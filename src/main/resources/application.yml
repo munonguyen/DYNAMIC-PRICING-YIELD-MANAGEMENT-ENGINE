@@ -1,6 +1,12 @@
 spring:
   application:
     name: yield-pricing-engine
+  messages:
+    basename: messages
+    encoding: UTF-8
+    fallback-to-system-locale: false
+  config:
+    import: optional:file:.env[.properties]
 
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5434/yield_engine}
@@ -11,7 +17,8 @@ spring:
       pool-name: YieldEngineHikariPool
       maximum-pool-size: 20
       minimum-idle: 5
-      connection-timeout: 30000
+      connection-timeout: 5000
+      keepalive-time: 30000
       idle-timeout: 600000
       max-lifetime: 1800000
       connection-init-sql: "SET lock_timeout = '2s'; SET statement_timeout = '5s'; SET idle_in_transaction_session_timeout = '10s';"
@@ -39,15 +46,6 @@ spring:
       port: ${SPRING_DATA_REDIS_PORT:6380}
       timeout: 2000ms
 
-elasticsearch:
-  enabled: ${ELASTICSEARCH_ENABLED:true}
-  uris: ${ELASTICSEARCH_URIS:http://localhost:9200}
-  connect-timeout-ms: 1500
-  read-timeout-ms: 3500
-  sync-interval-ms: 30000
-  bookings-index: arenapulse_bookings_analytics
-  courts-index: arenapulse_court_search
-
   threads:
     virtual:
       enabled: false # Set to true when running on Java 21+
@@ -63,6 +61,7 @@ elasticsearch:
     port: ${MAIL_PORT:587}
     username: ${MAIL_USERNAME:}
     password: ${MAIL_PASSWORD:}
+    sender: ${MAIL_SENDER:${MAIL_USERNAME:noreply@arenapulse.vn}}
     default-encoding: UTF-8
     properties:
       mail:
@@ -75,6 +74,18 @@ elasticsearch:
           timeout: 5000
           writetimeout: 5000
 
+elasticsearch:
+  enabled: ${ELASTICSEARCH_ENABLED:true}
+  uris: ${ELASTICSEARCH_URIS:http://localhost:9200}
+  connect-timeout-ms: 1500
+  read-timeout-ms: 3500
+  sync-interval-ms: 30000
+  bookings-index: arenapulse_bookings_analytics
+  courts-index: arenapulse_court_search
+
+cors:
+  allowed-origin-patterns: ${CORS_ALLOWED_ORIGIN_PATTERNS:http://localhost:*,http://127.0.0.1:*}
+
 storage:
   media:
     base-dir: ${MEDIA_STORAGE_DIR:./data/uploads/courts}
@@ -82,9 +93,14 @@ storage:
   kyc:
     base-dir: ${KYC_STORAGE_DIR:./data/uploads/kyc}
 
+account:
+  verification:
+    sandbox-hint: ${ACCOUNT_VERIFICATION_SANDBOX_HINT:false}
+
 momo:
   gateway:
     endpoint: ${MOMO_ENDPOINT:https://test-payment.momo.vn/v2/gateway/api/create}
+    sandbox-host: ${MOMO_SANDBOX_HOST:test-payment.momo.vn}
     partner-code: ${MOMO_PARTNER_CODE:}
     access-key: ${MOMO_ACCESS_KEY:}
     secret-key: ${MOMO_SECRET_KEY:}
@@ -96,6 +112,8 @@ vietqr:
   enabled: ${VIETQR_ENABLED:false}
   mode: ${VIETQR_MODE:SANDBOX}
   sandbox-base-url: ${VIETQR_SANDBOX_BASE_URL:https://dev.vietqr.org}
+  live-base-url: ${VIETQR_LIVE_BASE_URL:https://api.vietqr.org}
+  allowed-sandbox-host: ${VIETQR_ALLOWED_SANDBOX_HOST:dev.vietqr.org}
   merchant-username: ${VIETQR_MERCHANT_USERNAME:}
   merchant-password: ${VIETQR_MERCHANT_PASSWORD:}
   callback-username: ${VIETQR_CALLBACK_USERNAME:}
@@ -116,7 +134,7 @@ vnpay:
   default-order-type: ${VNPAY_ORDER_TYPE:other}
   default-locale: ${VNPAY_LOCALE:vn}
   return-url: ${VNPAY_RETURN_URL:http://127.0.0.1:5174/checkout}
-  ipn-url: ${VNPAY_IPN_URL:http://localhost:8080/api/v1/payments/vnpay/ipn}
+  ipn-url: ${VNPAY_IPN_URL:http://localhost:${SERVER_PORT:8080}/api/v1/payments/vnpay/ipn}
   expire-minutes: ${VNPAY_EXPIRE_MINUTES:15}
 
 server:
@@ -125,8 +143,8 @@ server:
 
 pricing:
   token:
-    secret-key: ${PRICING_TOKEN_SECRET:YieldEngineDeterministicSecretKeyHMACSHA256SecretValueMustBe256BitsMinimum!}
-    qr-secret-key: ${QR_TOKEN_SECRET:YieldEngineQrCheckInDistinctSecretKeyHMACSHA256MustBe256BitsMinimum!}
+    secret-key: ${PRICING_TOKEN_SECRET:}
+    qr-secret-key: ${QR_TOKEN_SECRET:}
     ttl-minutes: 10
   hold:
     ttl-minutes: 10

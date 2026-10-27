@@ -41,7 +41,7 @@ public class QrTicketEmailService {
             ReservationRepository reservationRepository,
             TicketPassService ticketPassService,
             TicketEmailTemplateRenderer templateRenderer,
-            @Value("${spring.mail.username:noreply@arenapulse.vn}") String senderEmail,
+            @Value("${spring.mail.sender:${spring.mail.username:}}") String senderEmail,
             @Value("${spring.mail.password:}") String mailPassword,
             @Value("${spring.mail.smtp.allow-anonymous:false}") boolean allowAnonymousSmtp
     ) {
@@ -49,9 +49,9 @@ public class QrTicketEmailService {
         this.reservationRepository = reservationRepository;
         this.ticketPassService = ticketPassService;
         this.templateRenderer = templateRenderer;
-        this.senderEmail = StringUtils.hasText(senderEmail) ? senderEmail.trim() : "noreply@arenapulse.vn";
+        this.senderEmail = StringUtils.hasText(senderEmail) ? senderEmail.trim() : "";
         this.mailPasswordConfigured = allowAnonymousSmtp
-                || (StringUtils.hasText(senderEmail) && StringUtils.hasText(mailPassword));
+                || (StringUtils.hasText(this.senderEmail) && StringUtils.hasText(mailPassword));
     }
 
     @Transactional(readOnly = true)

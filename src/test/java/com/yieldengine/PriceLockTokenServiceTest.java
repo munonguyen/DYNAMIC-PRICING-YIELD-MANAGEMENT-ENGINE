@@ -26,6 +26,7 @@ class PriceLockTokenServiceTest {
     void setUp() {
         pricingProperties = new PricingProperties();
         pricingProperties.getToken().setSecretKey("VerySecretHmacSha256KeyForTestingPurposeOnly1234567890!");
+        pricingProperties.getToken().setQrSecretKey("VerySecretQrHmacSha256KeyForTestingPurposeOnly1234567890!");
         objectMapper = new ObjectMapper();
         objectMapper.findAndRegisterModules();
         priceLockTokenService = new PriceLockTokenService(pricingProperties, objectMapper);

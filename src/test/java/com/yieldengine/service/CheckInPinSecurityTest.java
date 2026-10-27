@@ -82,6 +82,7 @@ class CheckInPinSecurityTest {
                 mock(VietQrBalanceService.class),
                 mock(BookingOrchestratorService.class),
                 auditLogService,
+                mock(UserNotificationService.class),
                 rbacGuard,
                 validator,
                 jdbcTemplate

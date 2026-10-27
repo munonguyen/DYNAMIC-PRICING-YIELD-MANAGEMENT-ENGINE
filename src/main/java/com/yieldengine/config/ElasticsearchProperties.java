@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Configuration;
 public class ElasticsearchProperties {
 
     private boolean enabled = true;
-    private String uris = "http://localhost:9200";
+    private String uris;
     private int connectTimeoutMs = 1500;
     private int readTimeoutMs = 3500;
     private long syncIntervalMs = 30000;

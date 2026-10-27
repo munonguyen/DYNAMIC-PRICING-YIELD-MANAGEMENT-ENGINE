@@ -14,8 +14,8 @@ import org.springframework.context.annotation.Configuration;
 @ConfigurationProperties(prefix = "vnpay")
 public class VnPayProperties {
 
-    private String payUrl = "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html";
-    private String apiUrl = "https://sandbox.vnpayment.vn/merchant_webapi/api/transaction";
+    private String payUrl;
+    private String apiUrl;
     private String tmnCode;
     private String hashSecret;
     private String version = "2.1.0";
@@ -23,8 +23,8 @@ public class VnPayProperties {
     private String currCode = "VND";
     private String defaultOrderType = "other";
     private String defaultLocale = "vn";
-    private String returnUrl = "http://127.0.0.1:5174/checkout";
-    private String ipnUrl = "http://localhost:8080/api/v1/payments/vnpay/ipn";
+    private String returnUrl;
+    private String ipnUrl;
     private int expireMinutes = 15;
 }
 

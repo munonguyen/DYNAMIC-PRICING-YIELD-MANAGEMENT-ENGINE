@@ -215,7 +215,8 @@ public class MoMoPaymentGatewayService {
     }
 
     public boolean isSandbox() {
-        return "test-payment.momo.vn".equalsIgnoreCase(URI.create(properties.getEndpoint()).getHost());
+        return hasText(properties.getEndpoint()) && hasText(properties.getSandboxHost())
+                && properties.getSandboxHost().equalsIgnoreCase(URI.create(properties.getEndpoint()).getHost());
     }
 
     private boolean hasValidMerchantCredentials() {
