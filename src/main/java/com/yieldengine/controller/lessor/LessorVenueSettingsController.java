@@ -5,10 +5,13 @@ import com.yieldengine.entity.CancellationPolicy;
 import com.yieldengine.entity.Tenant;
 import com.yieldengine.record.auth.CreateStaffRequest;
 import com.yieldengine.record.auth.UserSummaryResponse;
+import com.yieldengine.record.finance.CreatePartnerPayoutRequest;
+import com.yieldengine.record.finance.PartnerEscrowWalletResponse;
 import com.yieldengine.record.marketplace.CreateCancellationPolicyRequest;
 import com.yieldengine.record.marketplace.UpdateVenueSettingsRequest;
 import com.yieldengine.record.security.SessionPrincipal;
 import com.yieldengine.security.RbacGuard;
+import com.yieldengine.service.AccountantRevenueService;
 import com.yieldengine.service.AuthService;
 import com.yieldengine.service.InventoryService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -30,7 +33,30 @@ public class LessorVenueSettingsController {
 
     private final InventoryService inventoryService;
     private final AuthService authService;
+    private final AccountantRevenueService accountantRevenueService;
     private final RbacGuard rbacGuard;
+
+    @Operation(summary = "[MANAGER / ACCOUNTANT / ADMIN] Load live partner escrow wallet & settlement statement")
+    @GetMapping("/tenants/{id}/escrow-wallet")
+    public ResponseEntity<PartnerEscrowWalletResponse> getVenueEscrowWallet(@PathVariable UUID id) {
+        SessionPrincipal actor = rbacGuard.requireAuthenticated();
+        if (!actor.hasPlatformRole(SystemConstant.ROLE_ADMIN, SystemConstant.ROLE_ACCOUNTANT)
+                && !actor.hasTenantRole(id, SystemConstant.ROLE_MANAGER)) {
+            throw new com.yieldengine.exception.ForbiddenAccessException("Không có quyền truy cập ví đối soát của cơ sở này.");
+        }
+        return ResponseEntity.ok(accountantRevenueService.getTenantEscrowWallet(id));
+    }
+
+    @Operation(summary = "[MANAGER] Submit payout settlement request to Platform Accountant")
+    @PostMapping("/tenants/{id}/payout-requests")
+    public ResponseEntity<PartnerEscrowWalletResponse.PayoutRequestReceipt> createPayoutRequest(
+            @PathVariable UUID id,
+            @Valid @RequestBody CreatePartnerPayoutRequest request
+    ) {
+        SessionPrincipal actor = rbacGuard.requireTenantRoleOrAdmin(id, SystemConstant.ROLE_MANAGER);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(accountantRevenueService.submitPartnerPayoutRequest(id, request, actor));
+    }
 
     @Operation(summary = "[MANAGER] Update venue profile, check-in mode & staff chat toggle (UC-05)")
     @PatchMapping("/tenants/{id}/settings")

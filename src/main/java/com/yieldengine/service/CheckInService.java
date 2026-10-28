@@ -1,5 +1,6 @@
 package com.yieldengine.service;
 
+import com.yieldengine.record.ops.CheckInHistoryItem;
 import com.yieldengine.record.ops.CheckInResponse;
 import com.yieldengine.record.ops.QrCodeResponse;
 import com.yieldengine.record.ops.QrInspectResponse;
@@ -26,8 +27,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -52,6 +57,7 @@ public class CheckInService {
     private final VietQrBalanceService balances;
     private final BookingOrchestratorService bookings;
     private final AuditLogService auditLogService;
+    private final UserNotificationService userNotificationService;
     private final RbacGuard rbacGuard;
     private final BookingAndOpsValidator bookingValidator;
     private final JdbcTemplate jdbcTemplate;
@@ -69,6 +75,65 @@ public class CheckInService {
 
         TicketPassSnapshot pass = ticketPassService.buildPassSnapshot(reservation);
         return new QrCodeResponse(reservationId, pass.qrJti(), pass.qrToken(), pass.qrExpiresAt());
+    }
+
+    @Transactional(readOnly = true)
+    public List<CheckInHistoryItem> loadCheckInHistory(UUID tenantId, String method, int limit) {
+        int safeLimit = Math.max(1, Math.min(limit, 100));
+        String normalizedMethod = method == null || method.isBlank() ? null : method.trim().toUpperCase(Locale.ROOT);
+        StringBuilder sql = new StringBuilder("""
+            SELECT ci.id AS checkin_id, ci.reservation_id, ci.method, ci.qr_jti, ci.scanned_at,
+                   r.group_id, rg.name AS group_name, rg.checkin_mode AS group_checkin_mode,
+                   u.unit_number, r.slot_start,
+                   COALESCE(NULLIF(BTRIM(b.contact_name), ''),
+                       NULLIF(BTRIM(CONCAT_WS(' ', customer.first_name, customer.last_name)), ''),
+                       'Khách đặt sân') AS customer_name,
+                   COALESCE(b.contact_phone, customer.phone, '') AS customer_phone,
+                   COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', verifier.first_name, verifier.last_name)), ''),
+                       verifier.username, 'Nhân viên quầy') AS scanned_by_name
+            FROM check_ins ci
+            JOIN reservations r ON r.id = ci.reservation_id AND r.slot_start = ci.slot_start
+            JOIN resource_groups rg ON rg.id = r.group_id
+            JOIN units u ON u.id = r.unit_id
+            LEFT JOIN bookings b ON b.id = r.booking_id AND b.tenant_id = r.tenant_id
+            LEFT JOIN users customer ON customer.id = COALESCE(r.user_id, b.user_id)
+            LEFT JOIN users verifier ON verifier.id = ci.scanned_by
+            WHERE ci.tenant_id = ?
+            """);
+        List<Object> args = new ArrayList<>();
+        args.add(tenantId);
+        if (normalizedMethod != null && !"ALL".equals(normalizedMethod)) {
+            sql.append(" AND ci.method = ? ");
+            args.add(normalizedMethod);
+        }
+        sql.append(" ORDER BY ci.scanned_at DESC LIMIT ? ");
+        args.add(safeLimit);
+
+        return jdbcTemplate.query(sql.toString(), (rs, i) -> {
+            UUID resId = UUID.fromString(rs.getString("reservation_id"));
+            String rawPhone = rs.getString("customer_phone");
+            String digits = rawPhone == null ? "" : rawPhone.replaceAll("\\s+", "");
+            String last4 = digits.length() >= 4 ? digits.substring(digits.length() - 4) : "";
+            String qrJtiStr = rs.getString("qr_jti");
+            Timestamp slotTs = rs.getTimestamp("slot_start");
+            Timestamp scannedTs = rs.getTimestamp("scanned_at");
+            return new CheckInHistoryItem(
+                    UUID.fromString(rs.getString("checkin_id")),
+                    resId,
+                    "ORD-" + resId.toString().substring(0, 8).toUpperCase(Locale.ROOT),
+                    UUID.fromString(rs.getString("group_id")),
+                    rs.getString("group_name"),
+                    rs.getString("group_checkin_mode"),
+                    rs.getString("unit_number"),
+                    rs.getString("customer_name"),
+                    last4,
+                    rs.getString("method"),
+                    qrJtiStr != null ? UUID.fromString(qrJtiStr) : null,
+                    rs.getString("scanned_by_name"),
+                    slotTs != null ? slotTs.toInstant() : null,
+                    scannedTs != null ? scannedTs.toInstant() : null
+            );
+        }, args.toArray());
     }
 
     @Transactional(readOnly = true)
@@ -355,6 +420,18 @@ public class CheckInService {
                 checkIn.getId().toString(),
                 Map.of("reservationId", reservation.getReservationId().toString(), "method", method)
         );
+
+        if (reservation.getUserId() != null) {
+            userNotificationService.recordNotification(
+                    reservation.getUserId(),
+                    "TICKET_QR",
+                    "Đã xác nhận mở sân — " + group.getName(),
+                    "Nhân viên cơ sở đã xác thực nhận sân thành công (" + method + "). Chúc bạn thi đấu vui vẻ!",
+                    reservation.getReservationId(),
+                    "BOOKINGS",
+                    false
+            );
+        }
 
         return new CheckInResponse(
                 checkIn.getId(),

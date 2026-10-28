@@ -60,5 +60,37 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Ledger
             @Param("fromTime") Instant fromTime,
             @Param("toTime") Instant toTime
     );
+    @Query("""
+        SELECT le.accountCode, le.direction, COALESCE(SUM(le.amount), 0)
+        FROM LedgerEntry le
+        WHERE (:tenantId IS NULL OR le.tenantId = :tenantId)
+          AND EXISTS (SELECT 1 FROM LedgerJournal lj WHERE lj.id = le.journalId
+              AND substring(lj.idempotencyKey, 1, 13) <> 'SEED_V10_JRN_')
+          AND le.id.occurredAt >= :fromTime
+          AND le.id.occurredAt <= :toTime
+        GROUP BY le.accountCode, le.direction
+        """)
+    List<Object[]> aggregateAmountsByAccountAndDirection(
+            @Param("tenantId") UUID tenantId,
+            @Param("fromTime") Instant fromTime,
+            @Param("toTime") Instant toTime
+    );
+
+    @Query("""
+        SELECT COALESCE(SUM(le.amount), 0)
+        FROM LedgerEntry le
+        WHERE (:tenantId IS NULL OR le.tenantId = :tenantId)
+          AND EXISTS (SELECT 1 FROM LedgerJournal lj WHERE lj.id = le.journalId
+              AND substring(lj.idempotencyKey, 1, 13) <> 'SEED_V10_JRN_')
+          AND le.entryType = 'FORFEITED_DEPOSIT'
+          AND le.direction = 'CREDIT'
+          AND le.id.occurredAt >= :fromTime
+          AND le.id.occurredAt <= :toTime
+        """)
+    long sumForfeitedDepositCredits(
+            @Param("tenantId") UUID tenantId,
+            @Param("fromTime") Instant fromTime,
+            @Param("toTime") Instant toTime
+    );
 }
 

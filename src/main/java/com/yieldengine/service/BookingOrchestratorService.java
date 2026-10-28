@@ -3,6 +3,7 @@ package com.yieldengine.service;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yieldengine.dto.SlotOccupancyChangedEvent;
+import com.yieldengine.record.account.AccountActivityNotificationEvent;
 import com.yieldengine.record.ops.CancelBookingResponse;
 import com.yieldengine.record.ops.PaymentWebhookRequest;
 import com.yieldengine.record.ops.CreateQrPaymentRequest;
@@ -192,6 +193,19 @@ public class BookingOrchestratorService {
 
         HoldSlotResponse response = bookingMapper.toHoldSlotResponse(reservation, request.getUserId(), qrToken);
 
+        eventPublisher.publishEvent(new AccountActivityNotificationEvent(
+                resolvedUserUuid,
+                zeroDepositInstantConfirm ? "TICKET_QR" : "HOLD_TIMER",
+                zeroDepositInstantConfirm
+                        ? "Đặt sân " + group.getName() + " đã xác nhận"
+                        : "Đang giữ sân " + unit.getUnitNumber() + " (" + group.getName() + ")",
+                zeroDepositInstantConfirm
+                        ? "Ca thuê không cần cọc đã được cấp vé check-in sẵn sàng tại Trung tâm Tài khoản."
+                        : "Chỗ giữ sân có hiệu lực 10 phút. Vui lòng hoàn tất thanh toán để xuất vé QR.",
+                reservationId,
+                zeroDepositInstantConfirm ? "BOOKINGS" : "PAYMENTS"
+        ));
+
         if (idemKey != null) {
             Map<String, Object> responseMap = objectMapper.convertValue(response, new TypeReference<>() {});
             idempotencyKeyRepository.save(IdempotencyKey.builder()
@@ -306,6 +320,14 @@ public class BookingOrchestratorService {
         if (!"SUCCESS".equalsIgnoreCase(webhook.status())) {
             payment.setStatus("FAILED");
             paymentRepository.save(payment);
+            eventPublisher.publishEvent(new AccountActivityNotificationEvent(
+                    reservation.getUserId(),
+                    "PAYMENT",
+                    "Giao dịch thanh toán chưa thành công",
+                    "Cổng " + webhook.provider() + " báo giao dịch " + webhook.providerRef() + " chưa hoàn tất.",
+                    reservation.getReservationId(),
+                    "PAYMENTS"
+            ));
             return reservation;
         }
 
@@ -341,9 +363,25 @@ public class BookingOrchestratorService {
         if (confirmed) {
             financeLedgerService.recordDepositCollected(reservation, saved);
             queueQrTicketEmailIfAddressPresent(reservation, booking);
+            eventPublisher.publishEvent(new AccountActivityNotificationEvent(
+                    reservation.getUserId(),
+                    "TICKET_QR",
+                    "Thanh toán thành công & đã cấp vé QR",
+                    "Đã ghi nhận " + saved.getAmount() + "đ qua " + saved.getProvider() + " (" + saved.getProviderRef() + ") cho " + group.getName() + ".",
+                    reservation.getReservationId(),
+                    "BOOKINGS"
+            ));
         } else {
             log.warn("Provider confirmed a payment requiring reconciliation provider={} ref={} reservation={}",
                     payment.getProvider(), payment.getProviderRef(), reservation.getReservationId());
+            eventPublisher.publishEvent(new AccountActivityNotificationEvent(
+                    reservation.getUserId(),
+                    "PAYMENT",
+                    "Khoản thanh toán đang chờ đối soát",
+                    "Giao dịch " + payment.getProviderRef() + " (" + saved.getAmount() + "đ) đã được ghi nhận và chuyển kế toán đối soát.",
+                    reservation.getReservationId(),
+                    "PAYMENTS"
+            ));
         }
         return reservation;
     }
@@ -477,6 +515,17 @@ public class BookingOrchestratorService {
                         "venueInitiated", venueInitiated
                 )
         );
+
+        eventPublisher.publishEvent(new AccountActivityNotificationEvent(
+                reservation.getUserId(),
+                "BOOKING_CANCEL",
+                "Đã hủy lịch đặt sân " + group.getName(),
+                refundAmount > 0
+                        ? "Đơn đã hủy. Số tiền đủ điều kiện hoàn theo chính sách: " + refundAmount + "đ."
+                        : "Đơn đặt sân đã được hủy theo yêu cầu và nhả sân trống trở lại.",
+                reservationId,
+                "BOOKINGS"
+        ));
 
         return new CancelBookingResponse(
                 reservationId,

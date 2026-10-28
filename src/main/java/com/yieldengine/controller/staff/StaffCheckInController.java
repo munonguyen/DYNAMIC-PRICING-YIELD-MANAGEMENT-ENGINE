@@ -7,6 +7,7 @@ import org.springframework.http.CacheControl;
 import java.util.List;
 
 import com.yieldengine.entity.Reservation;
+import com.yieldengine.record.ops.CheckInHistoryItem;
 import com.yieldengine.record.ops.CheckInResponse;
 import com.yieldengine.record.ops.QrInspectResponse;
 import com.yieldengine.record.ops.ScanQrRequest;
@@ -56,6 +57,18 @@ public class StaffCheckInController {
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size) {
         UUID venue = rbac.resolveAuthorizedTenantId(tenantId, "STAFF", "MANAGER");
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(orders.loadRecentOrdersFromDb(venue, page, size));
+    }
+
+    @Operation(summary = "[STAFF / MANAGER] Read check-in history (QR scan / 6-digit PIN / manual) for venue")
+    @GetMapping("/history")
+    public ResponseEntity<List<CheckInHistoryItem>> checkInHistory(
+            @RequestParam(required = false) UUID tenantId,
+            @RequestParam(required = false) String method,
+            @RequestParam(defaultValue = "40") int limit) {
+        UUID venue = rbac.resolveAuthorizedTenantId(tenantId, "STAFF", "MANAGER");
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(checkInService.loadCheckInHistory(venue, method, limit));
     }
 
     @Operation(summary = "[STAFF / MANAGER] Inspect customer QR ticket layers & identity")

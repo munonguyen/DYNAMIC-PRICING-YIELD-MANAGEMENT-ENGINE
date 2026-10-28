@@ -26,10 +26,10 @@ public class LoginAttemptService {
     private final AuditLogService auditLogService;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void recordFailedAttempt(UUID userId, Instant now) {
+    public int recordFailedAttempt(UUID userId, Instant now) {
         User user = userRepository.findById(userId).orElse(null);
         if (user == null) {
-            return;
+            return 0;
         }
         short attempts = (short) ((user.getFailedLoginAttempts() != null ? user.getFailedLoginAttempts() : 0) + 1);
         user.setFailedLoginAttempts(attempts);
@@ -47,6 +47,7 @@ public class LoginAttemptService {
             );
         }
         userRepository.save(user);
+        return attempts;
     }
 }
 

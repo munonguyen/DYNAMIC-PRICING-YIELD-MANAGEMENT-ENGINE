@@ -3,10 +3,14 @@ package com.yieldengine.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @Entity
@@ -51,6 +55,26 @@ public class Tenant {
     @Column(nullable = false)
     @Builder.Default
     private String status = "ACTIVE";
+
+    @Column(name = "legal_entity_name", length = 200)
+    private String legalEntityName;
+
+    @Column(name = "tax_code", length = 20)
+    private String taxCode;
+
+    @Column(name = "bank_code", length = 40)
+    private String bankCode;
+
+    @Column(name = "bank_account_number", length = 40)
+    private String bankAccountNumber;
+
+    @Column(name = "bank_account_holder", length = 160)
+    private String bankAccountHolder;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(nullable = false, columnDefinition = "jsonb")
+    @Builder.Default
+    private Map<String, Map<String, String>> translations = new HashMap<>();
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

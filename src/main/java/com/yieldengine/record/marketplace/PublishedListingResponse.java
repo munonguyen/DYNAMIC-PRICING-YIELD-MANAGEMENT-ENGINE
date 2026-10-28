@@ -22,6 +22,7 @@ public record PublishedListingResponse(
         List<SlotListingQuoteDto> upcomingSlots,
         boolean published,
         List<CourtAddOn> addOnServices,
-        boolean staffChatEnabled
+        boolean staffChatEnabled,
+        int totalUnits
 ) {
 }

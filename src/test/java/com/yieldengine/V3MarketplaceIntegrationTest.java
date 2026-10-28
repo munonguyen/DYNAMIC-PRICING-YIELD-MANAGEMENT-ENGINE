@@ -59,6 +59,8 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(properties = {
+        "pricing.token.secret-key=IntegrationTestPriceLockSecretKeyHMACSHA256AtLeast256BitsLong!",
+        "pricing.token.qr-secret-key=IntegrationTestQrCheckInSecretKeyHMACSHA256AtLeast256BitsLong!",
         "vnpay.tmn-code=ARENA_TEST", "vnpay.hash-secret=arena-test-vnpay-fixture-key",
         "momo.gateway.partner-code=ARENA_MOMO_TEST", "momo.gateway.access-key=arena-momo-fixture-access",
         "momo.gateway.secret-key=arena-momo-fixture-secret",
@@ -297,6 +299,8 @@ class V3MarketplaceIntegrationTest {
                 () -> ReservationStatus.COMPLETED.assertCanTransitionTo(ReservationStatus.CANCELLED));
 
         PricingProperties props = new PricingProperties();
+        props.getToken().setSecretKey("IntegrationTestPriceLockSecretKeyHMACSHA256AtLeast256BitsLong!");
+        props.getToken().setQrSecretKey("IntegrationTestQrCheckInSecretKeyHMACSHA256AtLeast256BitsLong!");
         ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
         PriceLockTokenService tokenSvc = new PriceLockTokenService(props, mapper);
 
