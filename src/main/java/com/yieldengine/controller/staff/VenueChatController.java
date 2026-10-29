@@ -2,6 +2,7 @@ package com.yieldengine.controller.staff;
 
 import com.yieldengine.entity.Conversation;
 import com.yieldengine.entity.Message;
+import com.yieldengine.record.ops.ConversationSummaryResponse;
 import com.yieldengine.record.ops.OpenConversationRequest;
 import com.yieldengine.record.ops.SendMessageRequest;
 import com.yieldengine.service.ChatService;
@@ -35,6 +36,15 @@ public class VenueChatController {
     public ResponseEntity<List<Conversation>> listConversations(@RequestParam(required = false) UUID tenantId,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "30") int size) {
         return ResponseEntity.ok(chatService.listMyConversations(tenantId, page, size));
+    }
+
+    @Operation(summary = "[USER / STAFF / MANAGER] List enriched Messenger summaries with customer/venue names and unread counts")
+    @GetMapping("/summaries")
+    public ResponseEntity<List<ConversationSummaryResponse>> listConversationSummaries(
+            @RequestParam(required = false) UUID tenantId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "40") int size) {
+        return ResponseEntity.ok(chatService.listConversationSummaries(tenantId, page, size));
     }
 
     @Operation(summary = "[USER / STAFF / MANAGER] Send immutable message in conversation (UC-18)")

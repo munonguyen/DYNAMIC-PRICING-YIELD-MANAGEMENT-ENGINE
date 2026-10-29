@@ -1,0 +1,10 @@
+{
+  "name": "arenapulse-realtime-socket",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "socket.io": "^4.8.1"
+  }
+}
+
