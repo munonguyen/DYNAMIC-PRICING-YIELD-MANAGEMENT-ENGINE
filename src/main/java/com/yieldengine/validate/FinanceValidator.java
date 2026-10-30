@@ -1,5 +1,6 @@
 package com.yieldengine.validate;
 
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.record.finance.CreateCommissionRuleRequest;
 import org.springframework.stereotype.Component;
 
@@ -13,11 +14,11 @@ public class FinanceValidator {
 
     public void validateCommissionRuleRequest(CreateCommissionRuleRequest request) {
         if (!request.effectiveTo().isAfter(request.effectiveFrom())) {
-            throw new IllegalArgumentException("effectiveTo must be strictly after effectiveFrom");
+            throw new IllegalArgumentException(Messages.get("finance.commission_date_invalid"));
         }
         if (request.ratePercent().compareTo(BigDecimal.ZERO) < 0
                 || request.ratePercent().compareTo(BigDecimal.valueOf(100)) > 0) {
-            throw new IllegalArgumentException("ratePercent must be between 0.00 and 100.00");
+            throw new IllegalArgumentException(Messages.get("finance.commission_rate_invalid"));
         }
     }
 
