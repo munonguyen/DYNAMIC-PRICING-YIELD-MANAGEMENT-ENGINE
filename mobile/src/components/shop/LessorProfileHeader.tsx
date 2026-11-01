@@ -19,7 +19,7 @@ export const LessorProfileHeader: React.FC<LessorProfileHeaderProps> = ({
   onToggleFollow,
   onPressChat,
 }) => {
-  const followerTotal = provider.followersCount + (isFollowed ? 1 : 0);
+  const followerTotal = (provider.followersCount ?? 0) + (isFollowed ? 1 : 0);
 
   return (
     <View style={styles.wrapper}>

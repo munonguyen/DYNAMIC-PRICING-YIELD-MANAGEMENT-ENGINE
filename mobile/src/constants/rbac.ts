@@ -6,6 +6,7 @@ export interface RoleCapabilityRule {
   badgeColor: string;
   canViewPublicMarketplace: boolean;
   canAccessPricingStudio: boolean;
+  canOperateFrontDeskCheckIn: boolean;
   canPublishSystemAnnouncements: boolean;
   canManageVenueKycAndLedger: boolean;
   canConfigureSurgeCeiling: boolean;
@@ -18,6 +19,7 @@ export const ROLE_MATRIX: Record<RoleCode, RoleCapabilityRule> = {
     badgeColor: '#0E4F7E',
     canViewPublicMarketplace: true,
     canAccessPricingStudio: false,
+    canOperateFrontDeskCheckIn: false,
     canPublishSystemAnnouncements: false,
     canManageVenueKycAndLedger: false,
     canConfigureSurgeCeiling: false,
@@ -28,6 +30,7 @@ export const ROLE_MATRIX: Record<RoleCode, RoleCapabilityRule> = {
     badgeColor: '#16422C',
     canViewPublicMarketplace: true,
     canAccessPricingStudio: true,
+    canOperateFrontDeskCheckIn: true,
     canPublishSystemAnnouncements: false,
     canManageVenueKycAndLedger: false,
     canConfigureSurgeCeiling: false,
@@ -38,6 +41,7 @@ export const ROLE_MATRIX: Record<RoleCode, RoleCapabilityRule> = {
     badgeColor: '#475569',
     canViewPublicMarketplace: true,
     canAccessPricingStudio: false,
+    canOperateFrontDeskCheckIn: true,
     canPublishSystemAnnouncements: false,
     canManageVenueKycAndLedger: false,
     canConfigureSurgeCeiling: false,
@@ -48,6 +52,7 @@ export const ROLE_MATRIX: Record<RoleCode, RoleCapabilityRule> = {
     badgeColor: '#0E4F7E',
     canViewPublicMarketplace: true,
     canAccessPricingStudio: false,
+    canOperateFrontDeskCheckIn: false,
     canPublishSystemAnnouncements: false,
     canManageVenueKycAndLedger: true,
     canConfigureSurgeCeiling: false,
@@ -58,6 +63,7 @@ export const ROLE_MATRIX: Record<RoleCode, RoleCapabilityRule> = {
     badgeColor: '#D9532F',
     canViewPublicMarketplace: true,
     canAccessPricingStudio: true,
+    canOperateFrontDeskCheckIn: false,
     canPublishSystemAnnouncements: true,
     canManageVenueKycAndLedger: true,
     canConfigureSurgeCeiling: true,
@@ -68,4 +74,3 @@ export function hasPricingAccess(role: RoleCode, isAuthenticated: boolean): bool
   if (!isAuthenticated) return false;
   return ROLE_MATRIX[role].canAccessPricingStudio;
 }
-

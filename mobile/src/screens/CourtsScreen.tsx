@@ -1,14 +1,16 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import type { PublishedListing } from '@/types/domain';
-import { SEED_SPORTS } from '@/data/seedData';
+import { RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { PublishedListing, SportTypeItem } from '@/types/domain';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '@/theme';
 import { PillChip } from '@/components/common/PillChip';
 import { CourtCard } from '@/components/courts/CourtCard';
 
 interface CourtsScreenProps {
+  sports: SportTypeItem[];
   listings: PublishedListing[];
+  loading: boolean;
   selectedSport: string;
+  onRefresh: () => void;
   onSelectSport: (code: string) => void;
   onOpenCourt: (listing: PublishedListing) => void;
   onOpenLessorShop: (providerId: string) => void;
@@ -16,8 +18,11 @@ interface CourtsScreenProps {
 }
 
 export const CourtsScreen: React.FC<CourtsScreenProps> = ({
+  sports,
   listings,
+  loading,
   selectedSport,
+  onRefresh,
   onSelectSport,
   onOpenCourt,
   onOpenLessorShop,
@@ -34,6 +39,7 @@ export const CourtsScreen: React.FC<CourtsScreenProps> = ({
         !q ||
         item.groupName.toLowerCase().includes(q) ||
         item.provider.providerName.toLowerCase().includes(q) ||
+        item.venueAddress.toLowerCase().includes(q) ||
         item.city.toLowerCase().includes(q);
       const hasOpen = item.upcomingSlots.some((s) => s.availableCourts > 0);
       return matchSport && matchQuery && (!onlyAvailable || hasOpen);
@@ -42,12 +48,11 @@ export const CourtsScreen: React.FC<CourtsScreenProps> = ({
 
   return (
     <View style={styles.container}>
-      {/* Sticky Filter & Search Area */}
       <View style={styles.filterHeader}>
         <TextInput
           value={searchQuery}
           onChangeText={setSearchQuery}
-          placeholder="Tìm tên sân, quận/TP, chủ sân..."
+          placeholder="Tìm tên sân, địa chỉ, chủ sân..."
           placeholderTextColor={COLORS.subtleText}
           style={styles.searchInput}
         />
@@ -62,10 +67,10 @@ export const CourtsScreen: React.FC<CourtsScreenProps> = ({
             active={selectedSport === 'ALL'}
             onPress={() => onSelectSport('ALL')}
           />
-          {SEED_SPORTS.map((sp) => (
+          {sports.map((sp) => (
             <PillChip
               key={sp.code}
-              label={`${sp.icon} ${sp.name}`}
+              label={sp.name}
               active={selectedSport === sp.code}
               onPress={() => onSelectSport(sp.code)}
             />
@@ -81,6 +86,7 @@ export const CourtsScreen: React.FC<CourtsScreenProps> = ({
       <ScrollView
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={onRefresh} />}
       >
         <Text style={styles.resultMeta}>
           Hiển thị {filtered.length} cụm sân mở đặt lịch
@@ -118,11 +124,10 @@ const styles = StyleSheet.create({
     borderRadius: RADII.pill,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.sm + 2,
-    fontSize: 13,
+    fontSize: 13.5,
     color: COLORS.ink,
   },
-  chipsRow: { gap: SPACING.xs + 2 },
+  chipsRow: { gap: SPACING.sm },
   listContent: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: 32 },
   resultMeta: { ...TYPOGRAPHY.caption, color: COLORS.muted },
 });
-

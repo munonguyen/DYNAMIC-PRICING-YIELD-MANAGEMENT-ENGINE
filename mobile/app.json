@@ -12,7 +12,9 @@
     },
     "android": {
       "package": "vn.arenapulse.app"
-    }
+    },
+    "plugins": [
+      "expo-localization"
+    ]
   }
 }
-

@@ -1,6 +1,8 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import type { RoleCode } from '@/types/domain';
+import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '@/theme';
 
 interface AppHeaderProps {
@@ -23,12 +25,14 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   onOpenChat,
   onOpenAuth,
   onBack,
-}) => (
+}) => {
+  const { t } = useTranslation();
+  return (
   <View style={styles.container}>
     <View style={styles.leftRow}>
       {onBack ? (
         <Pressable onPress={onBack} style={styles.backBtn} hitSlop={8}>
-          <Text style={styles.backText}>← Quay lại</Text>
+          <Text style={styles.backText}>← {t('common.back')}</Text>
         </Pressable>
       ) : (
         <View style={styles.brandMark}>
@@ -48,14 +52,15 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
     </View>
 
     <View style={styles.rightRow}>
+      <LanguageSwitcher />
       <Pressable onPress={onOpenAuth} style={styles.roleBadge}>
         <Text style={styles.roleBadgeText}>
-          {isAuthenticated ? activeRole : 'Đăng nhập'}
+          {isAuthenticated ? activeRole : t('header.login')}
         </Text>
       </Pressable>
 
       <Pressable onPress={onOpenChat} style={styles.chatBtn}>
-        <Text style={styles.chatBtnText}>Chat</Text>
+        <Text style={styles.chatBtnText}>{t('header.chat')}</Text>
         {unreadChatCount > 0 ? (
           <View style={styles.unreadDot}>
             <Text style={styles.unreadDotText}>{unreadChatCount}</Text>
@@ -64,7 +69,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
       </Pressable>
     </View>
   </View>
-);
+  );
+};
 
 const styles = StyleSheet.create({
   container: {

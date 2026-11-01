@@ -5,7 +5,7 @@ import { COLORS, RADII, SPACING } from '@/theme';
 interface PrimaryButtonProps {
   label: string;
   onPress: () => void;
-  variant?: 'forest' | 'outline' | 'ink' | 'coral';
+  variant?: 'forest' | 'outline' | 'ink' | 'coral' | 'danger';
   disabled?: boolean;
   compact?: boolean;
 }
@@ -23,9 +23,11 @@ export const PrimaryButton: React.FC<PrimaryButtonProps> = ({
       ? styles.inkBg
       : variant === 'coral'
         ? styles.coralBg
-        : isOutline
-          ? styles.outlineBg
-          : styles.forestBg;
+        : variant === 'danger'
+          ? styles.dangerBg
+          : isOutline
+            ? styles.outlineBg
+            : styles.forestBg;
 
   return (
     <Pressable
@@ -65,6 +67,7 @@ const styles = StyleSheet.create({
   forestBg: { backgroundColor: COLORS.forest },
   inkBg: { backgroundColor: COLORS.ink },
   coralBg: { backgroundColor: COLORS.coral },
+  dangerBg: { backgroundColor: COLORS.danger },
   outlineBg: {
     backgroundColor: COLORS.white,
     borderWidth: 1,

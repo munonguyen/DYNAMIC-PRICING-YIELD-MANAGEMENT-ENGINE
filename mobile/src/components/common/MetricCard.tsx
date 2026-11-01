@@ -5,12 +5,14 @@ import { COLORS, RADII, SPACING, TYPOGRAPHY } from '@/theme';
 interface MetricCardProps {
   label: string;
   value: string;
+  hint?: string;
   accentColor?: string;
 }
 
 export const MetricCard: React.FC<MetricCardProps> = ({
   label,
   value,
+  hint,
   accentColor = COLORS.ink,
 }) => (
   <View style={styles.card}>
@@ -20,6 +22,11 @@ export const MetricCard: React.FC<MetricCardProps> = ({
     <Text style={[styles.value, { color: accentColor }]} numberOfLines={1}>
       {value}
     </Text>
+    {hint ? (
+      <Text style={styles.hint} numberOfLines={1}>
+        {hint}
+      </Text>
+    ) : null}
   </View>
 );
 
@@ -35,5 +42,6 @@ const styles = StyleSheet.create({
   },
   label: { ...TYPOGRAPHY.micro, color: COLORS.muted, fontWeight: '500' },
   value: { fontSize: 15, fontWeight: '700', marginTop: 4 },
+  hint: { fontSize: 10.5, color: COLORS.muted, marginTop: 2 },
 });
 
