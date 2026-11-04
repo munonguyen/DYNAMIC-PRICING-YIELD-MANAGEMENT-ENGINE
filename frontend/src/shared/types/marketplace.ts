@@ -352,6 +352,28 @@ export interface ReconciliationSummary {
   doubleEntryBalanced: boolean;
 }
 
+export interface VnPayQueryDrResult {
+  txnRef: string;
+  responseCode: string;
+  message: string;
+  transactionNo: string;
+  transactionStatus: string;
+  amountVnd: number;
+  bankCode: string;
+  payDate: string;
+  liveGatewayResponse: boolean;
+}
+
+export interface VnPayRefundResult {
+  txnRef: string;
+  responseCode: string;
+  message: string;
+  refundAmountVnd: number;
+  transactionType: string;
+  status: string;
+  liveGatewayResponse: boolean;
+}
+
 export interface QrInspectResult {
   valid: boolean;
   verdictCode:
@@ -458,8 +480,30 @@ export interface VenueCourtSnapshot {
   layouts: CourtFloorLayout[];
 }
 
-export interface CourtFloorPlacement {
-  unitId: string;
+export type VenueEnvironmentType = 'INDOOR' | 'COVERED_DOME' | 'OUTDOOR';
+
+export interface VenueModelSpec {
+  environmentType?: VenueEnvironmentType | string;
+  surfaceType?: string | null;
+  lightingType?: string | null;
+  ceilingHeightM?: string | null;
+  amenities?: string[];
+  overviewNote?: string | null;
+}
+
+export type FloorLandmarkType =
+  | 'ENTRANCE'
+  | 'RECEPTION'
+  | 'CANTEEN'
+  | 'LOCKER'
+  | 'PARKING'
+  | 'VIP_LOUNGE'
+  | 'CORRIDOR'
+  | 'OBSTACLE';
+
+export interface FloorLandmark {
+  id: string;
+  type: FloorLandmarkType | string;
   label: string;
   xCm: number;
   yCm: number;
@@ -467,11 +511,29 @@ export interface CourtFloorPlacement {
   lengthCm: number;
 }
 
+export interface CourtFloorPlacement {
+  unitId: string;
+  label: string;
+  xCm: number;
+  yCm: number;
+  widthCm: number;
+  lengthCm: number;
+  zoneName?: string | null;
+  surfaceSpec?: string | null;
+  features?: string[] | null;
+  positionNote?: string | null;
+  courtType?: string | null;
+  tier?: string | null;
+}
+
 export interface CourtFloorDraft {
   widthCm: number;
   lengthCm: number;
   placements: CourtFloorPlacement[];
   version: number;
+  archetype?: string;
+  venueModel?: VenueModelSpec | null;
+  landmarks?: FloorLandmark[] | null;
 }
 
 export interface CourtFloorLayout extends CourtFloorDraft {
@@ -481,6 +543,14 @@ export interface CourtFloorLayout extends CourtFloorDraft {
 export interface CourtFloorUnit {
   id: string;
   unitNumber: string;
+}
+
+export interface PhysicalCourtUnit {
+  id: string;
+  groupId: string;
+  unitNumber: string;
+  status: 'ACTIVE' | 'MAINTENANCE' | 'RETIRED';
+  createdAt?: string;
 }
 
 export interface CourtFloorEditorData {
@@ -602,7 +672,64 @@ export type AppPageId =
   | 'checkout'
   | 'pricing'
   | 'governance'
+  | 'account'
   | 'login';
+
+export type AccountTabId = 'PAYMENTS' | 'BOOKINGS' | 'NOTIFICATIONS' | 'PROFILE' | 'SETTINGS';
+
+export interface AccountProfile {
+  id: string;
+  username: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string | null;
+  status: string;
+  emailVerified: boolean;
+  emailVerifiedAt: string | null;
+  phoneVerified: boolean;
+  phoneVerifiedAt: string | null;
+  emailTicketEnabled: boolean;
+  emailReceiptEnabled: boolean;
+  inAppNotificationsEnabled: boolean;
+  defaultCheckinNote: string | null;
+  lastLoginAt: string | null;
+  roles: Array<{ roleCode: RoleCode; scope: 'PLATFORM' | 'TENANT'; tenantId: string | null }>;
+}
+
+export interface AccountVerificationChallenge {
+  challengeId: string;
+  channel: 'EMAIL' | 'PHONE';
+  maskedTarget: string;
+  expiresInSeconds: number;
+  deliveredViaExternalChannel: boolean;
+  deliveryMessage: string;
+  sandboxHintOtp?: string | null;
+}
+
+export interface AccountNotificationItem {
+  id: string;
+  category: 'TICKET_QR' | 'PAYMENT' | 'HOLD_TIMER' | 'BOOKING_CANCEL' | 'SECURITY' | 'ACCOUNT_VERIFY' | string;
+  title: string;
+  body: string;
+  reservationId?: string | null;
+  targetTab?: AccountTabId | null;
+  read: boolean;
+  readAt?: string | null;
+  createdAt: string;
+}
+
+export interface AccountNotificationFeed {
+  items: AccountNotificationItem[];
+  unreadCount: number;
+}
+
+export interface ChangePasswordResult {
+  changed: boolean;
+  accessToken?: string | null;
+  expiresAt?: string | null;
+  message: string;
+}
 
 export type AnnouncementAudience = 'ALL_USERS' | 'USER' | 'VIP';
 
@@ -977,6 +1104,226 @@ export interface AdminAuditLogEntry {
   createdAt: string;
 }
 
+export interface DailyRevenueCalcPoint {
+  date: string;
+  ordersCount: number;
+  gmv: number;
+  onlineCollected: number;
+  realizedCommission: number;
+  accruedCommission: number;
+  totalPlatformRevenue: number;
+  partnerNet: number;
+  refundAmount: number;
+}
+
+export interface PartnerSettlementRow {
+  tenantId: string;
+  tenantCode: string;
+  tenantName: string;
+  taxCode: string;
+  bankCode: string;
+  bankAccountNumber: string;
+  bankAccountHolder: string;
+  commissionRatePct: number;
+  commissionBasis: 'LOCKED_PRICE' | 'COLLECTED_DEPOSIT' | string;
+  completedOrders: number;
+  confirmedOrders: number;
+  cancelledOrNoShowOrders: number;
+  grossGmv: number;
+  onlineEscrowCollected: number;
+  customerRefunds: number;
+  realizedCommission: number;
+  accruedCommission: number;
+  grossPartnerPayable: number;
+  alreadyDisbursed: number;
+  remainingPayable: number;
+  lastDisbursedAt?: string | null;
+}
+
+export interface SportRevenueRow {
+  sportCode: string;
+  sportName: string;
+  ordersCount: number;
+  grossGmv: number;
+  onlineCollected: number;
+  realizedCommission: number;
+  accruedCommission: number;
+  totalCommission: number;
+  effectiveTakeRatePct: number;
+}
+
+export interface GatewayRevenueRow {
+  provider: string;
+  transactionsCount: number;
+  collectedVolume: number;
+  refundedVolume: number;
+  netClearedVolume: number;
+  sharePct: number;
+}
+
+export interface OrderRevenueCalcRow {
+  reservationId: string;
+  bookingId?: string | null;
+  orderCode: string;
+  slotStart: string;
+  createdAt: string;
+  tenantId: string;
+  tenantName: string;
+  groupName: string;
+  sportName: string;
+  unitNumber: string;
+  customerName: string;
+  customerPhone: string;
+  status: 'COMPLETED' | 'CONFIRMED' | 'NO_SHOW' | 'CANCELLED' | string;
+  lockedPrice: number;
+  addOnAmount: number;
+  grossOrderAmount: number;
+  onlinePaid: number;
+  counterRemaining: number;
+  refundAmount: number;
+  forfeitedAmount: number;
+  commissionRatePct: number;
+  commissionBasis: 'LOCKED_PRICE' | 'COLLECTED_DEPOSIT' | string;
+  revenueRecognitionState: 'REALIZED' | 'ACCRUED' | 'FORFEIT_REALIZED' | 'REFUNDED_ZERO' | string;
+  platformCommissionAmount: number;
+  vatComponentAmount: number;
+  netPlatformRevenue: number;
+  partnerNetAmount: number;
+  paymentProvider: string;
+  needVatInvoice: boolean;
+  vatCompanyName: string;
+  vatTaxCode: string;
+  vatInvoiceIssued: boolean;
+  vatInvoiceNumber: string;
+}
+
+export interface PartnerPayoutRequestRow {
+  requestId: string;
+  requestCode: string;
+  tenantId: string;
+  tenantName: string;
+  requestedAmount: number;
+  note: string;
+  status: string;
+  requestedAt: string;
+  bankCode: string;
+  bankAccountNumber: string;
+  bankAccountHolder: string;
+}
+
+export interface PartnerEscrowWallet {
+  tenantId: string;
+  tenantCode: string;
+  tenantName: string;
+  legalEntityName: string;
+  taxCode: string;
+  bankCode: string;
+  maskedBankAccountNumber: string;
+  bankAccountHolder: string;
+  commissionRatePct: number;
+  commissionBasis: string;
+  completedOrders: number;
+  confirmedOrders: number;
+  grossGmv: number;
+  onlineEscrowCollected: number;
+  realizedCommissionDeducted: number;
+  accruedCommissionPending: number;
+  grossPartnerPayable: number;
+  alreadyDisbursed: number;
+  withdrawableBalance: number;
+  pendingRequests: PartnerPayoutRequestRow[];
+  settlementHistory: PartnerSettlementHistoryRow[];
+  vatInvoices: VatInvoiceRecordRow[];
+}
+
+export interface PartnerSettlementHistoryRow {
+  settlementId: string;
+  settlementCode: string;
+  tenantId: string;
+  tenantName: string;
+  journalId: string;
+  periodLabel: string;
+  disbursedAmount: number;
+  remainingAfterSnapshot: number;
+  bankCode: string;
+  bankAccountNumber: string;
+  bankAccountHolder: string;
+  bankTransferRef: string;
+  status: string;
+  note: string;
+  disbursedAt: string;
+}
+
+export interface VatInvoiceRecordRow {
+  invoiceId: string;
+  invoiceNumber: string;
+  bookingId: string;
+  orderCode: string;
+  tenantId: string;
+  tenantName: string;
+  buyerCompanyName: string;
+  buyerTaxCode: string;
+  grossOrderAmount: number;
+  taxableCommissionAmount: number;
+  vatAmount: number;
+  netRevenueAfterVat: number;
+  status: string;
+  issuedAt: string;
+}
+
+export interface PlatformRevenueReport {
+  tenantId?: string | null;
+  fromTime: string;
+  toTime: string;
+  queryExecutionMs: number;
+  totalActiveOrders: number;
+  completedOrders: number;
+  confirmedOrders: number;
+  cancelledOrders: number;
+  noShowOrders: number;
+  vatInvoiceRequiredCount: number;
+  vatInvoiceIssuedCount: number;
+  grossMerchandiseValue: number;
+  onlineEscrowCollected: number;
+  counterRemainingCash: number;
+  totalCustomerRefunded: number;
+  pendingCustomerRefunds: number;
+  totalForfeitedDeposits: number;
+  realizedCompletedCommission: number;
+  realizedForfeitCommission: number;
+  realizedPlatformRevenue: number;
+  accruedConfirmedCommission: number;
+  grossSystemRevenue: number;
+  effectiveTakeRatePct: number;
+  estimatedVatPayable: number;
+  estimatedGatewayFeeCost: number;
+  netPlatformRevenueAfterVat: number;
+  totalPartnerGrossPayable: number;
+  totalPartnerAccruedPayable: number;
+  totalPartnerDisbursed: number;
+  remainingPartnerPayable: number;
+  doubleEntryBalanced: boolean;
+  dailySeries: DailyRevenueCalcPoint[];
+  partnerSettlements: PartnerSettlementRow[];
+  pendingPayoutRequests: PartnerPayoutRequestRow[];
+  settlementHistory: PartnerSettlementHistoryRow[];
+  sportBreakdown: SportRevenueRow[];
+  gatewayBreakdown: GatewayRevenueRow[];
+  orderRows: OrderRevenueCalcRow[];
+  vatInvoices: VatInvoiceRecordRow[];
+}
+
+export interface PartnerPayoutReceipt {
+  journalId: string;
+  tenantId: string;
+  tenantName: string;
+  disbursedAmount: number;
+  bankTransferRef: string;
+  settlementPeriodLabel: string;
+  occurredAt: string;
+  remainingPayableAfter: number;
+}
+
 
 
 export interface VenueOperationsSnapshot {
@@ -984,4 +1331,21 @@ export interface VenueOperationsSnapshot {
   today: string;
   revenue: { today: number; week: number; month: number };
   activity: { day: string; scheduled: number; arrivals: number }[];
+}
+
+export interface CheckInHistoryItem {
+  checkInId: string;
+  reservationId: string;
+  orderId: string;
+  groupId: string;
+  groupName: string;
+  groupCheckinMode: CheckinVerificationMode | string;
+  unitNumber: string;
+  customerName: string;
+  customerPhoneLast4: string;
+  method: 'QR_SCAN' | 'PIN_COUNTER' | 'MANUAL' | string;
+  qrJti?: string | null;
+  scannedByName: string;
+  slotStart: string;
+  scannedAt: string;
 }
