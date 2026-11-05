@@ -25,6 +25,7 @@ public class VenueCourtStatusService {
     private final JdbcTemplate jdbc;
     private final SearchAndAnalyticsSyncService orders;
     private final CourtFloorPlanService courtFloors;
+    private final VenueMasterFloorService masterFloors;
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Snapshot load(UUID tenantId) {
@@ -72,7 +73,9 @@ public class VenueCourtStatusService {
                     unit, status, current == null ? null : current.reservationId());
         }, Timestamp.from(asOf), tenantId);
 
-        return new Snapshot(tenantId, asOf, today, courts, bookings, courtFloors.loadForVenue(tenantId));
+        var floorViews = masterFloors.loadInternal(tenantId);
+        return new Snapshot(tenantId, asOf, today, courts, bookings, courtFloors.loadForVenue(tenantId),
+                floorViews.draft(), floorViews.published());
     }
 
     public enum CourtStatus { RENTED, AWAITING_CHECK_IN, PAYMENT_HOLD, UNAVAILABLE, AVAILABLE }
@@ -82,5 +85,6 @@ public class VenueCourtStatusService {
     public record Court(UUID id, UUID groupId, String groupName, String unitNumber,
                         CourtStatus status, UUID reservationId) {}
     public record Snapshot(UUID tenantId, Instant updatedAt, LocalDate today,
-                           List<Court> courts, List<LessorOrderSummaryDto> bookings, List<CourtFloorPlanService.Layout> layouts) {}
+                           List<Court> courts, List<LessorOrderSummaryDto> bookings, List<CourtFloorPlanService.Layout> layouts,
+                           VenueMasterFloorService.Layout masterFloor, VenueMasterFloorService.Layout publishedMasterFloor) {}
 }
