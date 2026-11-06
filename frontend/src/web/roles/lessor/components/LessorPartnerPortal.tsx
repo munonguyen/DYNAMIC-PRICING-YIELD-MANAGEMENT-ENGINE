@@ -65,6 +65,7 @@ import { BookingOrderDetailModal } from '@web/roles/staff/components/BookingOrde
 import { LiveCourtsInUseSection } from '@web/roles/staff/components/LiveCourtsInUseSection';
 import { StaffCourtStatus } from '@web/roles/staff/components/StaffCourtStatus';
 import { CourtFloorEditor } from './CourtFloorEditor';
+import { VenueMasterFloorEditor } from './VenueMasterFloorEditor';
 import type { VenueFloorArchetype } from '@shared/components/court-floor/CourtFloorCanvas';
 import { CourtUnitInventory } from '@web/roles/staff/components/CourtUnitInventory';
 import { WeeklyScheduleGrid, type WeeklyFixedBlock } from '@web/roles/staff/components/WeeklyScheduleGrid';
@@ -210,6 +211,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
     setSelectedCourtId(null);
     setInspectedCourtId(null);
   };
+  const [masterEditorTenant, setMasterEditorTenant] = useState<string | null>(null);
   const [floorEditor, setFloorEditor] = useState<{ groupId: string; groupName: string } | null>(null);
   const [courtSnapshot, setCourtSnapshot] = useState<VenueCourtSnapshot | null>(null);
   const [courtStatusError, setCourtStatusError] = useState<string | null>(null);
@@ -2242,6 +2244,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                       onInspectCourt={(court) => setInspectedCourtId(court.id)}
                       onRefresh={() => setCourtRefresh(revision => revision + 1)}
                       onOpenVenue={isStaffOnly && onOpenPublicShop ? () => onOpenPublicShop(activeProvider.providerId) : undefined}
+                      onEditMasterFloor={canEditFloor ? () => setMasterEditorTenant(tenantId) : undefined}
                       onEditFloor={canEditFloor ? (groupId, groupName) => setFloorEditor({ groupId, groupName }) : undefined}
                       onOpenOrder={setDetailOrderId} />
                   )}
@@ -3491,6 +3494,10 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
           </div>
         </div>
       </div>
+      {canEditFloor && masterEditorTenant === tenantId && (
+        <VenueMasterFloorEditor key={tenantId} tenantId={tenantId} venueName={activeProvider.providerName}
+          onClose={() => setMasterEditorTenant(null)} onSaved={() => setCourtRefresh(revision => revision + 1)} />
+      )}
       {canEditFloor && floorEditor && (
         <CourtFloorEditor key={`${tenantId}:${floorEditor.groupId}`} tenantId={tenantId} {...floorEditor}
           listing={myListings.find(item => item.groupId === floorEditor.groupId)}

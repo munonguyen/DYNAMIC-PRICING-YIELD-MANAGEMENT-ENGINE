@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Clock3,
   ExternalLink,
+  DraftingCompass,
   LayoutGrid,
   List,
   MapPin,
@@ -19,6 +20,7 @@ import type { LessorBookingOrder, PublishedListing, VenueCourt, VenueCourtSnapsh
 import { formatVnd } from '@shared/api/marketplaceApi';
 import { floorStatuses, type VenueFloorArchetype } from '@shared/components/court-floor/CourtFloorCanvas';
 import { LiveCourtFloor } from './LiveCourtFloor';
+import { StaffVenueMasterFloor } from './StaffVenueMasterFloor';
 import { PillSelect } from '@shared/components/ui/FairwayControls';
 import {
   AnimatedCounter,
@@ -109,6 +111,7 @@ type StaffCourtStatusProps = StaffCourtStatusBase & ({
   onSelectFloorGroup: (groupId: string) => void;
   onInspectCourt?: (court: VenueCourt) => void;
   onEditFloor?: (groupId: string, groupName: string) => void;
+  onEditMasterFloor?: () => void;
 } | {
   view: 'roster';
   onOpenSchedule: () => void;
@@ -120,6 +123,7 @@ const headerAction = 'inline-flex min-h-10 items-center gap-1.5 rounded-xl borde
 export function StaffCourtStatus(props: StaffCourtStatusProps) {
   const { snapshot, error, onRefresh, onOpenOrder } = props;
   const prefersReduced = useReducedMotion();
+  const [floorMode, setFloorMode] = useState<{ mode: 'MASTER' | 'PUBLISHED' | 'GROUP'; selected: string | null } | null>(null);
   const [rosterGroup, setRosterGroup] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState<RosterStatusFilter>('ALL');
   const [query, setQuery] = useState('');
@@ -195,7 +199,24 @@ export function StaffCourtStatus(props: StaffCourtStatusProps) {
     </p>;
 
   if (props.view === 'floor') {
-    const { venueName, onEditFloor, onOpenVenue, onInspectCourt } = props;
+    const { venueName, onEditFloor, onOpenVenue, onInspectCourt, onEditMasterFloor } = props;
+    const draft = snapshot?.masterFloor;
+    const published = snapshot?.publishedMasterFloor;
+    const showPublishedOption = !!published?.courts.length
+      && (draft?.version !== published.version || draft.courts.length !== published.courts.length);
+    const masterHasSelection = draft?.courts.some(({ unit }) => unit.id === props.selectedCourtId);
+    const publishedHasSelection = published?.courts.some(({ unit }) => unit.id === props.selectedCourtId);
+    const requestedMode = floorMode?.selected === props.selectedCourtId ? floorMode.mode : undefined;
+    const defaultMode = !props.selectedCourtId || masterHasSelection ? 'MASTER'
+      : publishedHasSelection ? 'PUBLISHED' : 'GROUP';
+    const mapMode = requestedMode && (requestedMode !== 'PUBLISHED' || showPublishedOption)
+      ? requestedMode : defaultMode;
+    const master = mapMode === 'PUBLISHED' ? published : draft;
+    const views = [
+      ['MASTER', published && !showPublishedOption ? 'Sơ đồ tổng' : 'Sơ đồ nội bộ'],
+      ...(showPublishedOption ? [['PUBLISHED', 'Sơ đồ khách đang xem']] as const : []),
+      ['GROUP', 'Sơ đồ từng cụm'],
+    ] as const;
     return (
       <ScrollReveal yOffset={16}>
       <section id="so-do-cum-san" tabIndex={-1} aria-label="Trạng thái sân hiện tại"
@@ -213,6 +234,11 @@ export function StaffCourtStatus(props: StaffCourtStatusProps) {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            {onEditMasterFloor && (
+              <button type="button" onClick={onEditMasterFloor} className={`${headerAction} cursor-pointer`}>
+                <DraftingCompass aria-hidden="true" size={15} /> Thiết lập sơ đồ tổng
+              </button>
+            )}
             {onOpenVenue && (
               <button type="button" onClick={onOpenVenue}
                 className={`${headerAction} hidden cursor-pointer lg:inline-flex`}>
@@ -230,7 +256,20 @@ export function StaffCourtStatus(props: StaffCourtStatusProps) {
         </header>
         <div className="space-y-4 px-4 py-4 sm:px-6">
           {loadStatus}
-          {snapshot && (activeGroup ? (
+          {!!(draft?.courts.length || published?.courts.length) && (
+            <div className="flex flex-wrap gap-2" aria-label="Chế độ sơ đồ">
+              {views.map(([mode, label]) => (
+                <button type="button" key={mode} aria-pressed={mapMode === mode}
+                  className={`${headerAction} aria-pressed:border-[#A9CABC] aria-pressed:bg-[#E7F3ED]`}
+                  onClick={() => setFloorMode({ mode, selected: props.selectedCourtId })}>{label}</button>
+              ))}
+            </div>
+          )}
+          {snapshot && master && mapMode !== 'GROUP' && (master.courts.length > 0 || showPublishedOption) ? (
+            <StaffVenueMasterFloor key={mapMode} map={master} snapshot={snapshot} selectedId={props.selectedCourtId}
+              onSelect={id => { setFloorMode({ mode: mapMode, selected: id }); props.onSelectCourt(id); }}
+              onInspect={onInspectCourt} onOpenOrder={onOpenOrder} bookingTime={order => bookingTime(order, snapshot.today)} />
+          ) : snapshot && (activeGroup ? (
             <>
               <div className="max-w-md">
                 <PillSelect variant="soft" ariaLabel="Chọn cụm sân trên sơ đồ" value={activeGroup[0]} onChange={props.onSelectFloorGroup}
@@ -241,7 +280,7 @@ export function StaffCourtStatus(props: StaffCourtStatusProps) {
                 listing={listing}
                 archetype={props.archetype}
                 onChangeArchetype={props.onChangeArchetype}
-                selectedId={props.selectedCourtId} onSelectCourt={props.onSelectCourt}
+                selectedId={props.selectedCourtId} onSelectCourt={id => { setFloorMode({ mode: 'GROUP', selected: id }); props.onSelectCourt(id); }}
                 sportCode={listing?.sportCode} sportName={listing?.sportName}
                 bookings={bookingById} bookingTime={order => bookingTime(order, snapshot.today)}
                 onInspectCourt={onInspectCourt}
