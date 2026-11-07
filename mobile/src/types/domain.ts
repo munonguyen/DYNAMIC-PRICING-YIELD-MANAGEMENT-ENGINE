@@ -209,7 +209,19 @@ export interface CourtFloorUnit {
   unitNumber: string;
 }
 
+export interface VenueMasterFloor {
+  title: string;
+  widthCm: number;
+  lengthCm: number;
+  courts: {
+    placement: CourtFloorPlacement & { rotationDeg: number };
+    unit: CourtFloorUnit & { groupId: string; sportCode: string; sportName: string };
+  }[];
+  landmarks: FloorLandmark[];
+}
+
 export interface BookingCourtAvailability {
+  masterFloor?: VenueMasterFloor | null;
   layout: CourtFloorLayout | null;
   courts: (CourtFloorUnit & { status: 'AVAILABLE' | 'TAKEN' | 'UNAVAILABLE' })[];
 }
