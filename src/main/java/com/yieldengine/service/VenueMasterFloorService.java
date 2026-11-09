@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -28,13 +29,21 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class VenueMasterFloorService {
+    private static final Map<String, Set<String>> SPORT_MODELS = Map.of(
+            "PICKLEBALL", Set.of("PICKLEBALL_STD", "PICKLEBALL_VIP", "PICKLEBALL_COMPACT"),
+            "BADMINTON", Set.of("BADMINTON_BWF", "BADMINTON_VIP"),
+            "TENNIS", Set.of("TENNIS_ITF", "TENNIS_COMPACT"),
+            "FOOTBALL", Set.of("FOOTBALL_5V5", "FOOTBALL_7V7", "FOOTBALL_FUTSAL", "FOOTBALL_11V11"),
+            "BASKETBALL", Set.of("BASKETBALL_5V5", "BASKETBALL_3X3"));
+    private static final Set<String> CUSTOM_MODELS = Set.of("CUSTOM_STD", "CUSTOM_VIP", "CUSTOM_MINI");
+
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Editor loadEditor(UUID tenantId) {
         var units = loadUnits(tenantId);
-        return new Editor(toLayout(loadStored(tenantId), units, false), units);
+        return new Editor(toLayout(loadStored(tenantId), units, false), units, loadGroups(tenantId));
     }
 
     public InternalViews loadInternal(UUID tenantId) {
@@ -53,10 +62,7 @@ public class VenueMasterFloorService {
 
     @Transactional
     public Layout save(UUID tenantId, Save request) {
-        if (jdbc.query("SELECT id FROM tenants WHERE id = ? FOR UPDATE",
-                (rs, row) -> rs.getObject(1, UUID.class), tenantId).isEmpty()) {
-            throw new ResourceNotFoundException("Không tìm thấy cơ sở.");
-        }
+        lockVenue(tenantId);
         Stored current = loadStored(tenantId);
         int version = current == null ? 0 : current.version();
         if (request.version() != version) {
@@ -87,6 +93,33 @@ public class VenueMasterFloorService {
         return toLayout(new Stored(nextVersion, draft, publishedPlan, publishedVersion), units, false);
     }
 
+    @Transactional
+    public void removeRetiredCourt(UUID tenantId, UUID unitId) {
+        lockVenue(tenantId);
+        Stored stored = loadStored(tenantId);
+        if (stored == null) return;
+
+        int nextVersion = stored.version() + 1;
+        Plan draft = stored.draft().withoutCourt(unitId);
+        Plan published = stored.publishedPlan() == null ? null : stored.publishedPlan().withoutCourt(unitId);
+        Integer publishedVersion = stored.publishedVersion();
+        if (publishedVersion != null && publishedVersion == stored.version()) publishedVersion = nextVersion;
+
+        jdbc.update("""
+                UPDATE venue_master_floor_plans
+                SET version = ?, draft = CAST(? AS jsonb), published_plan = CAST(? AS jsonb),
+                    published_version = ?, updated_at = now()
+                WHERE tenant_id = ?
+                """, nextVersion, encode(draft), encode(published), publishedVersion, tenantId);
+    }
+
+    private void lockVenue(UUID tenantId) {
+        if (jdbc.query("SELECT id FROM tenants WHERE id = ? FOR NO KEY UPDATE",
+                (rs, row) -> rs.getObject(1, UUID.class), tenantId).isEmpty()) {
+            throw new ResourceNotFoundException("Không tìm thấy cơ sở.");
+        }
+    }
+
     static void validate(Plan plan, Map<UUID, Unit> units) {
         var courts = new HashSet<UUID>();
         var landmarkIds = new HashSet<UUID>();
@@ -96,8 +129,12 @@ public class VenueMasterFloorService {
         }
         for (int index = 0; index < plan.placements().size(); index++) {
             var court = plan.placements().get(index);
-            if (!courts.add(court.unitId()) || !units.containsKey(court.unitId())) {
+            Unit unit = units.get(court.unitId());
+            if (!courts.add(court.unitId()) || unit == null) {
                 throw new IllegalArgumentException("Sân bị trùng hoặc không thuộc cơ sở đang quản lý.");
+            }
+            if (court.modelCode() != null && !SPORT_MODELS.getOrDefault(unit.sportCode(), CUSTOM_MODELS).contains(court.modelCode())) {
+                throw new IllegalArgumentException("Mẫu sân không phù hợp với bộ môn của " + court.label() + ".");
             }
             Rectangle rectangle = court.rectangle();
             checkBounds(plan, rectangle, court.label());
@@ -158,6 +195,19 @@ public class VenueMasterFloorService {
                 rs.getString("sport_name"), rs.getBoolean("public_visible")), tenantId);
     }
 
+    private List<Group> loadGroups(UUID tenantId) {
+        return jdbc.query("""
+                SELECT g.id, g.name, s.code AS sport_code, s.name AS sport_name,
+                    g.publish_status = 'PUBLISHED' AND t.status = 'ACTIVE' AS public_visible
+                FROM resource_groups g
+                JOIN tenants t ON t.id = g.tenant_id
+                JOIN sport_types s ON s.id = g.sport_type_id
+                WHERE g.tenant_id = ? AND g.status = 'ACTIVE' AND g.deleted_at IS NULL
+                ORDER BY s.name, g.name, g.id
+                """, (rs, row) -> new Group(rs.getObject("id", UUID.class), rs.getString("name"),
+                rs.getString("sport_code"), rs.getString("sport_name"), rs.getBoolean("public_visible")), tenantId);
+    }
+
     private Stored loadStored(UUID tenantId) {
         return jdbc.query("""
                 SELECT version, draft, published_plan, published_version
@@ -192,7 +242,8 @@ public class VenueMasterFloorService {
     public record Unit(UUID id, UUID groupId, String unitNumber, String groupName, String sportCode,
                        String sportName, boolean publicVisible) {}
     public record Court(Placement placement, Unit unit) {}
-    public record Editor(Layout layout, List<Unit> units) {}
+    public record Group(UUID groupId, String groupName, String sportCode, String sportName, boolean publicVisible) {}
+    public record Editor(Layout layout, List<Unit> units, List<Group> groups) {}
     public record InternalViews(Layout draft, Layout published) {}
     public record Layout(String title, int widthCm, int lengthCm, int version, Integer publishedVersion,
                          List<Court> courts, List<Landmark> landmarks) {}
@@ -204,6 +255,10 @@ public class VenueMasterFloorService {
                        @NotNull @Min(500) @Max(50000) Integer lengthCm,
                        @NotNull @Size(max = 160) List<@NotNull @Valid Placement> placements,
                        @NotNull @Size(max = 60) List<@NotNull @Valid Landmark> landmarks) {
+        Plan withoutCourt(UUID unitId) {
+            return new Plan(title, widthCm, lengthCm, placements.stream().filter(court -> !court.unitId().equals(unitId)).toList(), landmarks);
+        }
+
         Plan normalized() {
             return new Plan(title.strip(), widthCm, lengthCm, placements.stream().map(Placement::normalized).toList(),
                     landmarks.stream().map(Landmark::normalized).toList());
@@ -215,13 +270,14 @@ public class VenueMasterFloorService {
                             @NotNull @Min(-50000) @Max(50000) Integer yCm,
                             @NotNull @Min(100) @Max(50000) Integer widthCm,
                             @NotNull @Min(100) @Max(50000) Integer lengthCm,
-                            @NotNull @Min(-180) @Max(180) Integer rotationDeg) {
+                            @NotNull @Min(-180) @Max(180) Integer rotationDeg,
+                            @Size(max = 40) String modelCode) {
         Rectangle rectangle() {
             return new Rectangle(xCm, yCm, widthCm, lengthCm, rotationDeg);
         }
 
         Placement normalized() {
-            return new Placement(unitId, label.strip(), xCm, yCm, widthCm, lengthCm, rotationDeg);
+            return new Placement(unitId, label.strip(), xCm, yCm, widthCm, lengthCm, rotationDeg, modelCode);
         }
     }
 

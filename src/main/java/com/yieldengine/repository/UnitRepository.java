@@ -23,6 +23,9 @@ public interface UnitRepository extends JpaRepository<Unit, UUID> {
 
     List<Unit> findByResourceGroupId(UUID groupId);
 
+    @Query(value = "SELECT * FROM units WHERE id = :unitId FOR NO KEY UPDATE", nativeQuery = true)
+    Optional<Unit> lockForManagement(@Param("unitId") UUID unitId);
+
     @Query(value = """
         SELECT u.* FROM units u
         WHERE u.group_id = :groupId
