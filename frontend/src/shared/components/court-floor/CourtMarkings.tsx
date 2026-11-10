@@ -25,6 +25,13 @@ const markingsBySport: Record<string, Mark[]> = {
     line(0, 50, 100), circle(35, 41, 30, 18),
     box(20, 0, 60, 16), box(20, 84, 60, 16), box(36, 0, 28, 6), box(36, 94, 28, 6),
   ],
+  FOOTBALL_5V5: [
+    line(0, 50, 100), circle(36, 42, 28, 16), box(26, 0, 48, 15), box(26, 85, 48, 15),
+  ],
+  FOOTBALL_FUTSAL: [
+    line(0, 50, 100), circle(35, 42, 30, 16),
+    circle(21, 0, 58, 23), circle(21, 77, 58, 23), box(41, 0, 18, 3), box(41, 97, 18, 3),
+  ],
   BASKETBALL: [
     line(0, 50, 100), circle(38, 44, 24, 12),
     box(34, 0, 32, 21), box(34, 79, 32, 21),
@@ -37,6 +44,10 @@ const markingsBySport: Record<string, Mark[]> = {
   ],
 };
 
+export function courtMarkingsFor(sportCode?: string, courtType?: string | null): readonly Mark[] {
+  return (courtType && markingsBySport[courtType.toUpperCase()]) || markingsBySport[sportCode ?? ''] || [];
+}
+
 export function CourtMarkings({
   sportCode,
   courtType,
@@ -46,10 +57,7 @@ export function CourtMarkings({
   courtType?: string | null;
   landscape: boolean;
 }) {
-  const activeMarks =
-    (courtType && markingsBySport[courtType.toUpperCase()]) ||
-    markingsBySport[sportCode ?? ''] ||
-    [];
+  const activeMarks = courtMarkingsFor(sportCode, courtType);
   return (
     <span className="court-drawing-markings" aria-hidden="true" data-sport={sportCode}>
       {activeMarks.map((mark, index) => {

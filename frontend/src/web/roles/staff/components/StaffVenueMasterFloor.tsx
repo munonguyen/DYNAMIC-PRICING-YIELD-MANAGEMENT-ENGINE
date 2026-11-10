@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ArrowUpRight, MapPin } from 'lucide-react';
+import { findCourtSubtypeSpec } from '@shared/components/court-floor/sportCourtSpecs';
 import { floorStatuses } from '@shared/components/court-floor/CourtFloorCanvas';
 import { VenueFloorMap, type VenueMapStatus } from '@shared/components/venue-floor/VenueFloorMap';
 import type { LessorBookingOrder, VenueCourt, VenueCourtSnapshot, VenueMasterFloor } from '@shared/types/marketplace';
@@ -67,7 +68,8 @@ export function StaffVenueMasterFloor({ map, snapshot, selectedId, onSelect, onI
           {focused && live ? (
             <div className="mt-3 space-y-1.5 rounded-xl border border-[#DCEBE2] bg-white p-2.5 text-xs text-[#435F55]">
               <p className="font-bold text-[#163E31]">{focused.unit.unitNumber} · {focused.placement.label}</p>
-              <p>{focused.unit.sportName} · {focused.unit.groupName}</p>
+              <p>{findCourtSubtypeSpec(focused.unit.sportCode, focused.placement.modelCode).name}</p>
+              <p>{focused.unit.groupName}</p>
               <p className="font-semibold" style={{ color: statusDot[live.status] }}>{floorStatuses[live.status].label}</p>
               {order && <p>{bookingTime(order)} · {order.customerName}</p>}
               {onInspect && <button type="button" className="block font-semibold text-[#175740] hover:underline" onClick={() => onInspect(live)}>Thông tin sân</button>}

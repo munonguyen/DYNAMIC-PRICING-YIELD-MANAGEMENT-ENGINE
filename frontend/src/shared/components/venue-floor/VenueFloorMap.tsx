@@ -1,5 +1,7 @@
 import { useId, useRef, useState, type PointerEvent } from 'react';
 import { Minus, Plus } from 'lucide-react';
+import { courtMarkingsFor } from '@shared/components/court-floor/CourtMarkings';
+import { findCourtSubtypeSpec } from '@shared/components/court-floor/sportCourtSpecs';
 import type { VenueFloorCourt, VenueFloorLandmark, VenueFloorLandmarkType } from '@shared/types/marketplace';
 
 const sportPalette = [
@@ -9,6 +11,10 @@ const sportPalette = [
   { fill: '#E7DDF1', ink: '#513B70', lines: '#9A82B2' },
   { fill: '#F3DEC9', ink: '#724524', lines: '#B68860' },
 ];
+const variantPalette: Record<string, (typeof sportPalette)[number]> = {
+  FOOTBALL_FUTSAL: { fill: '#EEDCC9', ink: '#724524', lines: '#A77855' },
+  BASKETBALL_3X3: { fill: '#F4DFCB', ink: '#814A22', lines: '#B68257' },
+};
 const neutral = { fill: '#E3EAE7', ink: '#425451', lines: '#A5B4AD' };
 export const landmarkStyles: Record<VenueFloorLandmarkType, { label: string; fill: string; ink: string }> = {
   ENTRANCE: { label: 'Lối vào', fill: '#D7F1E5', ink: '#226953' },
@@ -168,7 +174,9 @@ export function VenueFloorMap({
             const { unitId, label, widthCm: width, lengthCm: depth, xCm, yCm, rotationDeg } = placement;
             const selected = selectedId === unitId;
             const status = statuses?.get(unitId);
-            const color = status?.muted ? neutral : venueSportColor(unit.sportCode);
+            const model = findCourtSubtypeSpec(unit.sportCode, placement.modelCode);
+            const color = status?.muted ? neutral : variantPalette[model.code] ?? venueSportColor(unit.sportCode);
+            const landscape = width > depth;
             const cx = width / 2;
             const cy = depth / 2;
             const pad = Math.min(width, depth) * 0.09;
@@ -178,8 +186,10 @@ export function VenueFloorMap({
             const hasAlias = label !== unit.unitNumber;
             const textSize = Math.min(font * 1.02, Math.min(width, depth) / Math.max(shortLabel.length * 0.63 + 1.3, 4));
             const badgeWidth = Math.min(width, depth, Math.max(textSize * 4.2, (shortLabel.length * 0.62 + 1.4) * textSize));
-            const badgeHeight = textSize * (hasAlias ? 2.65 : 1.7);
-            const accessibleLabel = [unit.unitNumber, label, unit.sportName, status?.label].filter(Boolean).join(' · ');
+            const badgeHeight = textSize * 2.65;
+            const subtitle = hasAlias ? `${unit.unitNumber} · ${model.shortTag}` : model.shortTag;
+            const subtitleSize = Math.min(textSize * 0.71, badgeWidth / (subtitle.length * 0.67 + 2));
+            const accessibleLabel = [unit.unitNumber, label, model.name, status?.label].filter(Boolean).join(' · ');
             return (
               <g key={unitId} transform={`translate(${xCm} ${yCm})`} {...bind(unitId, xCm, yCm, accessibleLabel, status?.disabled)}>
                 <title>{accessibleLabel}</title>
@@ -188,22 +198,39 @@ export function VenueFloorMap({
                     strokeWidth={selected ? 3 : 1.3} vectorEffect="non-scaling-stroke" />
                   <rect x={pad} y={pad} width={width - 2 * pad} height={depth - 2 * pad} fill="none"
                     stroke={color.lines} opacity=".76" vectorEffect="non-scaling-stroke" />
-                  <path d={`M ${pad} ${cy} H ${width - pad} M ${cx} ${pad} V ${depth - pad}`}
-                    fill="none" stroke={color.lines} opacity=".72" vectorEffect="non-scaling-stroke" />
-                  {unit.sportCode === 'FOOTBALL' || unit.sportCode === 'BASKETBALL'
-                    ? <circle cx={cx} cy={cy} r={Math.min(width, depth) * 0.19} fill="none" stroke={color.lines} vectorEffect="non-scaling-stroke" />
-                    : <path d={`M ${pad} ${depth * 0.32} H ${width - pad} M ${pad} ${depth * 0.68} H ${width - pad}`}
-                      fill="none" stroke={color.lines} opacity=".72" vectorEffect="non-scaling-stroke" />}
+                  <g aria-hidden="true" data-court-model={model.code}>
+                    {courtMarkingsFor(unit.sportCode, model.code).map((mark, index) => {
+                      const [x, y, w, h] = landscape
+                        ? [mark.y, mark.x, mark.height, mark.width]
+                        : [mark.x, mark.y, mark.width, mark.height];
+                      const markX = pad + (width - pad * 2) * x / 100;
+                      const markY = pad + (depth - pad * 2) * y / 100;
+                      const markW = (width - pad * 2) * w / 100;
+                      const markH = (depth - pad * 2) * h / 100;
+                      const strokeProps = { stroke: color.lines, opacity: 0.83, vectorEffect: 'non-scaling-stroke' };
+                      if (mark.kind === 'line' || mark.kind === 'net') {
+                        return <line key={index} x1={markX} y1={markY} x2={markX + markW} y2={markY + markH}
+                          strokeDasharray={mark.kind === 'net' ? '3 2' : undefined} {...strokeProps} />;
+                      }
+                      if (mark.kind === 'circle') {
+                        return <ellipse key={index} cx={markX + markW / 2} cy={markY + markH / 2}
+                          rx={markW / 2} ry={markH / 2} fill="none" {...strokeProps} />;
+                      }
+                      return <rect key={index} x={markX} y={markY} width={markW} height={markH}
+                        fill={mark.kind === 'zone' ? color.lines : 'none'}
+                        fillOpacity={mark.kind === 'zone' ? 0.18 : undefined} {...strokeProps} />;
+                    })}
+                  </g>
                 </g>
                 <g aria-hidden="true" pointerEvents="none">
                   <rect x={cx - badgeWidth / 2} y={cy - badgeHeight / 2} width={badgeWidth} height={badgeHeight}
                     rx={textSize * 0.56} fill={selected ? '#174A37' : '#FFFFFF'} opacity={selected ? 1 : 0.94} />
-                  <text x={cx - (status ? textSize * 0.35 : 0)} y={cy - (hasAlias ? textSize * 0.42 : 0)}
+                  <text x={cx - (status ? textSize * 0.35 : 0)} y={cy - textSize * 0.42}
                     dominantBaseline="central" textAnchor="middle" fontSize={textSize} fontWeight="750"
                     fill={selected ? 'white' : color.ink}>{shortLabel}</text>
-                  {hasAlias && <text x={cx} y={cy + textSize * 0.63} dominantBaseline="central" textAnchor="middle"
-                    fontSize={textSize * 0.71} fontWeight="650" fill={selected ? '#E3F3EA' : color.ink}>{unit.unitNumber}</text>}
-                  {status && <circle cx={cx + badgeWidth / 2 - textSize * 0.45} cy={cy - (hasAlias ? textSize * 0.42 : 0)}
+                  <text x={cx} y={cy + textSize * 0.63} dominantBaseline="central" textAnchor="middle"
+                    fontSize={subtitleSize} fontWeight="650" fill={selected ? '#E3F3EA' : color.ink}>{subtitle}</text>
+                  {status && <circle cx={cx + badgeWidth / 2 - textSize * 0.45} cy={cy - textSize * 0.42}
                     r={textSize * 0.22} fill={selected && status.color === '#29734D' ? '#B7E3C8' : status.color} />}
                 </g>
               </g>

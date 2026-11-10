@@ -1023,8 +1023,11 @@ class MarketplaceApiClient {
     return this.checkoutRequest<PhysicalCourtUnit[]>(`/inventory/groups/${groupId}/units`);
   }
 
-  addGroupUnits(groupId: string, payload: { count?: number; prefix?: string; unitNumbers?: string[] }): Promise<PhysicalCourtUnit[]> {
-    return this.checkoutRequest<PhysicalCourtUnit[]>(`/inventory/groups/${groupId}/units`, payload);
+  addGroupUnits(
+    groupId: string, payload: { count?: number; prefix?: string; unitNumbers?: string[] }, createdOnly = false
+  ): Promise<PhysicalCourtUnit[]> {
+    const filter = createdOnly ? '?createdOnly=true' : '';
+    return this.checkoutRequest<PhysicalCourtUnit[]>(`/inventory/groups/${groupId}/units${filter}`, payload);
   }
 
   updateGroupUnit(
