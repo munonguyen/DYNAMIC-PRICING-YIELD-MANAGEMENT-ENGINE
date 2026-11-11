@@ -214,7 +214,7 @@ export interface VenueMasterFloor {
   widthCm: number;
   lengthCm: number;
   courts: {
-    placement: CourtFloorPlacement & { rotationDeg: number };
+    placement: CourtFloorPlacement & { rotationDeg: number; modelCode?: string | null };
     unit: CourtFloorUnit & { groupId: string; sportCode: string; sportName: string };
   }[];
   landmarks: FloorLandmark[];
