@@ -50,6 +50,15 @@ public class OutboxEvent {
     @Builder.Default
     private Integer attempts = 0;
 
+    @Column(name = "next_attempt_at", nullable = false, insertable = false)
+    private Instant nextAttemptAt;
+
+    @Column(name = "failed_at")
+    private Instant failedAt;
+
+    @Column(name = "last_error_code", length = 100)
+    private String lastErrorCode;
+
     public static OutboxEvent ofSlotOccupancyChanged(UUID tenantId, UUID groupId, Instant slotStart, UUID reservationId) {
         Map<String, Object> payload = new java.util.HashMap<>();
         payload.put("groupId", groupId.toString());

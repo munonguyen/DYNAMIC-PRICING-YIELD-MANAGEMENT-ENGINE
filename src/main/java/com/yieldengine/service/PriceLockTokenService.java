@@ -34,8 +34,14 @@ public class PriceLockTokenService {
         private String userId;
         private UUID groupId;
         private Instant slotStart;
+        private Instant slotEnd;
+        private Integer durationSlots;
         private Long lockedPrice;
         private Instant expiresAt;
+
+        public int resolvedDurationSlots() {
+            return durationSlots != null && durationSlots >= 1 ? durationSlots : 1;
+        }
     }
 
     @Data
@@ -62,6 +68,21 @@ public class PriceLockTokenService {
             Long lockedPrice,
             Instant expiresAt
     ) {
+        return generateToken(kid, tokenJti, tenantId, userId, groupId, slotStart, null, 1, lockedPrice, expiresAt);
+    }
+
+    public String generateToken(
+            String kid,
+            UUID tokenJti,
+            UUID tenantId,
+            String userId,
+            UUID groupId,
+            Instant slotStart,
+            Instant slotEnd,
+            Integer durationSlots,
+            Long lockedPrice,
+            Instant expiresAt
+    ) {
         TokenPayload payload = TokenPayload.builder()
                 .kid(kid)
                 .tokenJti(tokenJti)
@@ -69,6 +90,8 @@ public class PriceLockTokenService {
                 .userId(userId)
                 .groupId(groupId)
                 .slotStart(slotStart)
+                .slotEnd(slotEnd)
+                .durationSlots(durationSlots != null && durationSlots >= 1 ? durationSlots : 1)
                 .lockedPrice(lockedPrice)
                 .expiresAt(expiresAt)
                 .build();

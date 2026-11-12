@@ -10,6 +10,8 @@ import com.yieldengine.record.ops.BookingPaymentStatus.BankTransfer;
 import com.yieldengine.record.ops.BookingPaymentStatus.State;
 import com.yieldengine.repository.PaymentRepository;
 import com.yieldengine.repository.ReservationRepository;
+import com.yieldengine.repository.ResourceGroupRepository;
+import com.yieldengine.repository.TenantRepository;
 import com.yieldengine.repository.VnPayTransactionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -25,6 +27,8 @@ import java.util.ArrayList;
 @RequiredArgsConstructor
 public class CheckoutPaymentService {
     private final ReservationRepository reservations;
+    private final ResourceGroupRepository groups;
+    private final TenantRepository tenants;
     private final PaymentRepository payments;
     private final VnPayTransactionRepository vnPayTransactions;
     private final MoMoPaymentGatewayService moMo;
@@ -41,11 +45,28 @@ public class CheckoutPaymentService {
         return providers;
     }
 
+    @Transactional(readOnly = true)
+    public List<String> configuredProviders(UUID tenantId, UUID groupId) {
+        List<String> systemProviders = configuredProviders();
+        UUID resolvedTenantId = tenantId;
+        if (resolvedTenantId == null && groupId != null) {
+            resolvedTenantId = groups.findById(groupId).map(g -> g.getTenant().getId()).orElse(null);
+        }
+        if (resolvedTenantId == null) {
+            return systemProviders;
+        }
+        List<String> accepted = tenants.findById(resolvedTenantId)
+                .map(t -> t.resolveAcceptedPaymentProviders())
+                .orElse(systemProviders);
+        return systemProviders.stream().filter(accepted::contains).toList();
+    }
+
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public BookingPaymentStatus getStatus(UUID reservationId, UUID userId) {
         var reservation = reservations.findByReservationId(reservationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt sân."));
         BookingOrchestratorService.requireOwner(reservation, userId);
+        List<String> venueProviders = configuredProviders(reservation.getTenantId(), reservation.getGroupId());
         String bookingStatus = reservation.getStatus();
         UUID bookingId = reservation.getBookingId();
         var paid = payments.findFirstByBookingIdAndGatewayVerifiedAtIsNotNullAndPaymentTypeNotAndStatusOrderByGatewayVerifiedAtDesc(
@@ -56,7 +77,7 @@ public class CheckoutPaymentService {
             long remaining = Math.max(0, reservation.getLockedPrice() - collected);
             return new BookingPaymentStatus(reservationId, bookingStatus, State.VERIFIED, collected,
                     remaining, null, receipt.getProvider(), receipt.getProviderRef(), receipt.getGatewayVerifiedAt(),
-                    null, balances.status(reservation, remaining));
+                    null, balances.status(reservation, remaining, venueProviders), null);
         }
         var review = payments.findFirstByBookingIdAndGatewayVerifiedAtIsNotNullAndPaymentTypeNotAndStatusOrderByGatewayVerifiedAtDesc(
                 bookingId, "REFUND", "REVIEW_REQUIRED");
@@ -96,8 +117,11 @@ public class CheckoutPaymentService {
             var pendingVnPay = lastVnPay.filter(tx -> tx.getStatus() == VnPayTransactionStatus.PENDING);
             if (pendingVnPay.isPresent()) {
                 var attempt = pendingVnPay.get();
+                PaymentQr vnPayQr = attempt.getPaymentUrl() != null
+                        ? new PaymentQr(attempt.getPaymentUrl(), holdUntil, vnPay.isSandbox(), null)
+                        : null;
                 return new BookingPaymentStatus(reservationId, bookingStatus, State.PENDING, 0, reservation.getLockedPrice(),
-                        attempt.getAmountVnd(), "VNPAY_ESCROW", attempt.getTxnRef(), null, null);
+                        attempt.getAmountVnd(), "VNPAY_ESCROW", attempt.getTxnRef(), null, vnPayQr, null, attempt.getPaymentUrl());
             }
             var lastPayment = payments.findFirstByBookingIdOrderByCreatedAtDescIdDesc(bookingId);
             var pendingQr = lastPayment.filter(payment -> List.of("MOMO_WALLET", VietQrTransferService.PROVIDER)
@@ -123,7 +147,7 @@ public class CheckoutPaymentService {
         }
         return new BookingPaymentStatus(reservationId, bookingStatus, state, 0, reservation.getLockedPrice(),
                 null, null, null, null, null, state == State.NO_DEPOSIT
-                ? balances.status(reservation, reservation.getLockedPrice()) : null);
+                ? balances.status(reservation, reservation.getLockedPrice(), venueProviders) : null, null);
     }
 
 }

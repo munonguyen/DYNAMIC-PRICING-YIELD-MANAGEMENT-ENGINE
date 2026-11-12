@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, KeyRound, MapPin, QrCode, Upload, X } from 'lucide-react';
 import type {
+  BalancePaymentMode,
   CheckinVerificationMode,
   PublishedListing,
   SportTypeItem,
@@ -12,6 +13,12 @@ import { ActionButton, PillSelect } from '@shared/components/ui/FairwayControls'
 import { InlineAlertBanner } from '@shared/components/ui/SystemToast';
 import { describeSystemError } from '@shared/utils/systemMessages';
 import { EXPO_EASE } from '@shared/components/ui/motionPrimitives';
+import {
+  buildDefaultCourtPostDraft,
+  CourtPostSpecsEditor,
+  draftToCourtSpecs,
+  type CourtPostSpecsDraft,
+} from './CourtPostSpecsEditor';
 
 interface CreateCourtGroupModalProps {
   open: boolean;
@@ -46,11 +53,14 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
   const [minPrice, setMinPrice] = useState(140000);
   const [maxPrice, setMaxPrice] = useState(360000);
   const [depositPct, setDepositPct] = useState(35);
+  const [advanceHorizonPreset, setAdvanceHorizonPreset] = useState<'3D' | '7D' | '14D' | 'NEXT_MONTH'>('3D');
+  const [maxDurationHours, setMaxDurationHours] = useState<number>(5);
   const [checkinMode, setCheckinMode] = useState<CheckinVerificationMode>('QR_STAFF');
-  const [surface, setSurface] = useState('Mặt sân tiêu chuẩn thi đấu chống trượt, thoát nước nhanh');
-  const [lighting, setLighting] = useState('Hệ thống đèn LED chống chói 500 Lux');
+  const [balancePaymentMode, setBalancePaymentMode] = useState<BalancePaymentMode>('AT_VENUE');
+  const [postSpecsDraft, setPostSpecsDraft] = useState<CourtPostSpecsDraft>(() =>
+    buildDefaultCourtPostDraft(sports[0]?.name ?? 'Pickleball', 4)
+  );
   const [coverUrl, setCoverUrl] = useState(presetCovers[0]?.url ?? '/images/court-pickleball-dome.jpg');
-  const [showSpecs, setShowSpecs] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -110,27 +120,30 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
       depositPercent: safeDeposit,
       slotMinutes: durationMinutes,
       checkinMode,
+      balancePaymentMode,
       imageUrl: coverUrl,
       galleryImages: [coverUrl],
       galleryCaptions: [`Ảnh thực tế cụm sân ${groupName.trim()} do Chủ sân đăng tải`],
       architecturalBadge: 'Cụm sân mới mở • Đã xác thực',
-      rating: 5.0,
-      reviewCount: 1,
+      rating: 0,
+      reviewCount: 0,
+      description: postSpecsDraft.description.trim() || undefined,
       provider: activeProvider,
-      specs: {
-        surface: surface.trim(),
-        lighting: lighting.trim(),
-        dimensions: `Tiêu chuẩn ${sportObj.name} (${capacity} sân vật lý)`,
-        amenities: [
-          'Bãi đỗ xe rộng',
-          'Phòng thay đồ',
-          checkinMode === 'PIN_COUNTER' ? 'Nhận sân bằng PIN 6 số' : 'Check-in mã QR nhanh',
-        ],
-      },
+      specs: draftToCourtSpecs(postSpecsDraft, checkinMode),
       addOnServices: [],
       published: false,
       upcomingSlots: [],
       totalUnits: capacity,
+      allowNextMonthBooking: advanceHorizonPreset === 'NEXT_MONTH',
+      maxAdvanceDays:
+        advanceHorizonPreset === 'NEXT_MONTH'
+          ? 45
+          : advanceHorizonPreset === '14D'
+            ? 14
+            : advanceHorizonPreset === '7D'
+              ? 7
+              : 3,
+      maxDurationHours,
     };
 
     setSubmitting(true);
@@ -429,6 +442,66 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
                   </div>
                 </div>
 
+                {/* Booking Horizon & Max Continuous Duration (Lessor Controlled) */}
+                <div className="grid grid-cols-1 gap-3.5 rounded-2xl border border-[#16422C]/20 bg-[#F8FBF9] p-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <label className="block font-bold text-[#16422C]">
+                      Phạm vi mở đặt lịch trước *
+                    </label>
+                    <p className="text-[11px] text-neutral-500">
+                      Chủ sân quyết định khách được xem và đặt tới hôm nay/mai/kia hay sang tháng sau.
+                    </p>
+                    <div className="grid grid-cols-2 gap-1.5 pt-1">
+                      {(
+                        [
+                          { id: '3D', label: '3 ngày (Nay/Mai/Kia)' },
+                          { id: '7D', label: '7 ngày tới' },
+                          { id: '14D', label: '14 ngày tới' },
+                          { id: 'NEXT_MONTH', label: 'Đặt sang tháng sau (45 ngày)' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setAdvanceHorizonPreset(opt.id)}
+                          className={`cursor-pointer rounded-xl border px-2.5 py-2 text-left text-[11px] font-semibold transition ${
+                            advanceHorizonPreset === opt.id
+                              ? 'border-[#16422C] bg-[#16422C] text-white shadow-xs'
+                              : 'border-neutral-200 bg-white text-neutral-700 hover:border-[#16422C]/40'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block font-bold text-[#16422C]">
+                      Thời lượng thuê liên tiếp tối đa / lượt
+                    </label>
+                    <p className="text-[11px] text-neutral-500">
+                      Cho phép khách gộp nhiều ca giờ liên tiếp trên cùng 1 sân vật lý (VD: 3 giờ hoặc 5 giờ).
+                    </p>
+                    <div className="grid grid-cols-3 gap-1.5 pt-1">
+                      {[3, 4, 5].map((hrs) => (
+                        <button
+                          key={hrs}
+                          type="button"
+                          onClick={() => setMaxDurationHours(hrs)}
+                          className={`cursor-pointer rounded-xl border px-2.5 py-2 text-center text-[11.5px] font-bold transition ${
+                            maxDurationHours === hrs
+                              ? 'border-[#16422C] bg-[#16422C] text-white shadow-xs'
+                              : 'border-neutral-200 bg-white text-neutral-700 hover:border-[#16422C]/40'
+                          }`}
+                        >
+                          Tối đa {hrs} giờ
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
                 {/* Live calculation summary */}
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#16422C]/20 bg-[#F4F8F4]/70 px-4 py-2.5 text-[11.5px]">
                   <span className="text-neutral-600">
@@ -445,41 +518,17 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
                   </div>
                 </div>
 
-                {/* Optional technical specs toggle */}
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => setShowSpecs((v) => !v)}
-                    className="text-[11px] font-semibold text-[#0E4F7E] hover:underline"
-                  >
-                    {showSpecs ? '− Ẩn thông số mặt sân & đèn' : '+ Tuỳ chỉnh thông số mặt sân & chiếu sáng (tuỳ chọn)'}
-                  </button>
-                  {showSpecs && (
-                    <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div>
-                        <label className="mb-1 block font-semibold text-neutral-700">
-                          Mặt sân &amp; Kết cấu
-                        </label>
-                        <input
-                          type="text"
-                          value={surface}
-                          onChange={(e) => setSurface(e.target.value)}
-                          className="w-full rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3 py-2 text-[#0F172A]"
-                        />
-                      </div>
-                      <div>
-                        <label className="mb-1 block font-semibold text-neutral-700">
-                          Hệ thống Chiếu sáng
-                        </label>
-                        <input
-                          type="text"
-                          value={lighting}
-                          onChange={(e) => setLighting(e.target.value)}
-                          className="w-full rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3 py-2 text-[#0F172A]"
-                        />
-                      </div>
-                    </div>
-                  )}
+                {/* Bài viết giới thiệu, Thông số mặt sân & Tiện ích đi kèm */}
+                <div className="space-y-3 rounded-2xl border border-[#16422C]/20 bg-[#F8FBF9] p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#16422C]">
+                      Bài viết giới thiệu, Thông số mặt sân &amp; Tiện ích đi kèm
+                    </span>
+                    <span className="text-[10.5px] font-medium text-neutral-500">
+                      Lưu trực tiếp vào hồ sơ sân trên sàn
+                    </span>
+                  </div>
+                  <CourtPostSpecsEditor draft={postSpecsDraft} onChange={setPostSpecsDraft} />
                 </div>
               </div>
 
@@ -528,6 +577,52 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
                         <p className="mt-1 text-[11px] leading-relaxed text-neutral-600">
                           {opt.desc}
                         </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* SECTION 4: BALANCE PAYMENT MODE */}
+              <div className="space-y-3 border-t border-neutral-100 pt-5">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#16422C]">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#16422C] text-[10px] text-white">
+                    4
+                  </span>
+                  Chính sách thu phần tiền còn lại sau đặt cọc
+                </div>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  {[
+                    {
+                      id: 'AT_VENUE' as const,
+                      title: 'Linh hoạt (Tại sân hoặc Online)',
+                      desc: 'Cọc qua Ký quỹ sàn; phần còn lại khách trả tại quầy hoặc chuyển thêm online trước giờ chơi.',
+                    },
+                    {
+                      id: 'ONLINE_REQUIRED' as const,
+                      title: 'Bắt buộc tất toán Online trước check-in',
+                      desc: 'Cọc qua sàn; khách bắt buộc trả đủ 100% qua Ký quỹ mới mở được check-in vào sân.',
+                    },
+                    {
+                      id: 'FULL_PREPAY' as const,
+                      title: 'Thanh toán 100% ngay khi đặt',
+                      desc: 'Không tách cọc; khách thanh toán toàn bộ giá sân vào Ký quỹ ngay lúc khóa chỗ.',
+                    },
+                  ].map((opt) => {
+                    const active = balancePaymentMode === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setBalancePaymentMode(opt.id)}
+                        className={`rounded-2xl border p-3 text-left transition cursor-pointer ${
+                          active
+                            ? 'border-[#16422C] bg-[#E7F7D4]/55 ring-2 ring-[#16422C]/25'
+                            : 'border-neutral-200 bg-[#F8FAFC] hover:border-neutral-300'
+                        }`}
+                      >
+                        <div className="text-xs font-bold text-[#0F172A]">{opt.title}</div>
+                        <p className="mt-1 text-[11px] leading-relaxed text-neutral-600">{opt.desc}</p>
                       </button>
                     );
                   })}

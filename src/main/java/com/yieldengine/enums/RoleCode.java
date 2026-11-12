@@ -2,6 +2,7 @@ package com.yieldengine.enums;
 
 public enum RoleCode {
     ADMIN("PLATFORM"),
+    MODERATOR("PLATFORM"),
     ACCOUNTANT("PLATFORM"),
     MANAGER("TENANT"),
     STAFF("TENANT"),

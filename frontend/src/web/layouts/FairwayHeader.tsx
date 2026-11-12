@@ -40,7 +40,6 @@ import {
   marketplaceApi,
   type VenueConversationSummary,
 } from '@shared/api/marketplaceApi';
-import { INITIAL_PERSONAL_NOTIFICATIONS } from '@shared/data/announcementsData';
 import type { LessorPortalTabId } from '@web/roles/lessor/components/LessorPartnerPortal';
 import { ArenaPulseLogo } from '@shared/components/ui/ArenaPulseLogo';
 import { ActionButton } from '@shared/components/ui/FairwayControls';
@@ -50,6 +49,7 @@ import type { BookingPaymentStatus } from '@shared/types/marketplace';
 import { EXPO_EASE } from '@shared/components/ui/motionPrimitives';
 import { MobileHeaderDrawer } from '@mobile/layouts/MobileHeaderDrawer';
 import { LanguageSwitcher } from '@shared/components/ui/LanguageSwitcher';
+import { NOTIFICATIONS_UPDATED_EVENT } from '@shared/hooks/useNotificationSocket';
 
 export interface PageNavItem {
   id: AppPageId;
@@ -61,6 +61,7 @@ export interface PageNavItem {
 export const PAGE_NAV_ITEMS: PageNavItem[] = [
   { id: 'home', path: '/', sectionId: 'hero', label: 'Trang chủ' },
   { id: 'courts', path: '/courts', sectionId: 'marketplace', label: 'Thuê sân' },
+  { id: 'community', path: '/community', sectionId: 'community', label: 'Cộng đồng' },
   { id: 'news', path: '/news', sectionId: 'news', label: 'Bài viết' },
   { id: 'announcements', path: '/announcements', sectionId: 'announcements', label: 'Thông báo' },
   { id: 'rankings', path: '/rankings', sectionId: 'rankings', label: 'Xếp hạng' },
@@ -80,6 +81,7 @@ export type AdminHeaderTabId =
   | 'GATEWAY_RECON'
   | 'COMMISSION_RULES'
   | 'ADMIN_KYC'
+  | 'COMMUNITY_MODERATION'
   | 'AUDIT_TRAIL';
 
 interface InternalNavOption {
@@ -115,6 +117,7 @@ const ROLE_DISPLAY_NAMES: Record<RoleCode, string> = {
   STAFF: 'Nhân viên Sân',
   ACCOUNTANT: 'Kế toán Doanh thu',
   ADMIN: 'Super Admin',
+  MODERATOR: 'Cộng đồng & Xác thực KYC',
 };
 
 export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
@@ -246,6 +249,14 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
     }[]
   >([]);
 
+  const [notifRefreshTick, setNotifRefreshTick] = useState(0);
+
+  useEffect(() => {
+    const onUpdated = () => setNotifRefreshTick((t) => t + 1);
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, onUpdated);
+    return () => window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, onUpdated);
+  }, []);
+
   useEffect(() => {
     const controller = new AbortController();
     const mapPersonalFeed = (items: AccountNotificationItem[]) =>
@@ -265,22 +276,8 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
 
     if (!session) {
       setUnreadNotifications(0);
-      setRoleAlertCount(unreadPublicCount);
-      setHoverPreviewItems(
-        publicAnnouncements.slice(0, 4).map((a) => ({
-          id: `pub:${a.id}`,
-          stream: 'PERSONAL' as const,
-          tag: 'Thông báo Sàn',
-          title: a.title,
-          body: a.summary,
-          timeLabel: a.publishedAt,
-          unread: true,
-          onClick: () => {
-            setNotifHoverOpen(false);
-            onNavigate('announcements');
-          },
-        }))
-      );
+      setRoleAlertCount(0);
+      setHoverPreviewItems([]);
       return () => controller.abort();
     }
 
@@ -289,7 +286,7 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
 
     if (activeRole === 'USER') {
       void Promise.all([
-        marketplaceApi.getAccountNotifications(false, 0, 6, controller.signal).catch(() => null),
+        marketplaceApi.getAccountNotifications(false, 0, 6, controller.signal, 'USER').catch(() => null),
         marketplaceApi.listConversationSummaries().catch(() => [] as VenueConversationSummary[]),
       ]).then(([feed, chats]) => {
         if (controller.signal.aborted) return;
@@ -317,21 +314,7 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
           }));
 
         const personalPreviews =
-          feed && feed.items.length > 0
-            ? mapPersonalFeed(feed.items)
-            : INITIAL_PERSONAL_NOTIFICATIONS.slice(0, 3).map((p) => ({
-                id: `init:${p.id}`,
-                stream: 'PERSONAL' as const,
-                tag: 'Cá nhân',
-                title: p.title,
-                body: p.body,
-                timeLabel: p.timestampLabel,
-                unread: Boolean(p.isNew),
-                onClick: () => {
-                  setNotifHoverOpen(false);
-                  onNavigate(p.actionTargetPage ?? 'announcements');
-                },
-              }));
+          feed && feed.items.length > 0 ? mapPersonalFeed(feed.items) : [];
 
         setHoverPreviewItems([...chatPreviews, ...personalPreviews].slice(0, 6));
       });
@@ -339,7 +322,7 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
       void Promise.all([
         marketplaceApi.getVenueOrders(tenantId).catch(() => []),
         marketplaceApi.listConversationSummaries(tenantId).catch(() => [] as VenueConversationSummary[]),
-        marketplaceApi.getAccountNotifications(false, 0, 4, controller.signal).catch(() => null),
+        marketplaceApi.getAccountNotifications(false, 0, 4, controller.signal, activeRole).catch(() => null),
       ]).then(([orders, chats, acctFeed]) => {
         if (controller.signal.aborted) return;
         const actionableOrders = orders.filter(
@@ -406,7 +389,7 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
       void Promise.all([
         marketplaceApi.listLessorApplicationsStrict().catch(() => []),
         marketplaceApi.fetchAdminLedgerEntriesStrict(undefined, 8).catch(() => []),
-        marketplaceApi.getAccountNotifications(false, 0, 4, controller.signal).catch(() => null),
+        marketplaceApi.getAccountNotifications(false, 0, 4, controller.signal, activeRole).catch(() => null),
       ]).then(([apps, ledger, acctFeed]) => {
         if (controller.signal.aborted) return;
         const pendingKyc = apps.filter((a) => a.status === 'PENDING_REVIEW');
@@ -448,8 +431,16 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
         setHoverPreviewItems([...kycPreviews, ...ledgerPreviews, ...personalPreviews].slice(0, 6));
       });
     } else {
-      setRoleAlertCount(unreadPublicCount);
-      setHoverPreviewItems([]);
+      void marketplaceApi
+        .getAccountNotifications(false, 0, 5, controller.signal, activeRole)
+        .catch(() => null)
+        .then((feed) => {
+          if (controller.signal.aborted) return;
+          const unreadAcct = feed?.unreadCount ?? 0;
+          setUnreadNotifications(unreadAcct);
+          setRoleAlertCount(unreadAcct + unreadPublicCount);
+          setHoverPreviewItems(feed?.items ? mapPersonalFeed(feed.items) : []);
+        });
     }
 
     return () => controller.abort();
@@ -459,6 +450,7 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
     currentPage,
     unreadPublicCount,
     notifHoverOpen,
+    notifRefreshTick,
     publicAnnouncements,
     onNavigate,
     onOpenChatDrawer,
@@ -581,6 +573,11 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
             targetPage: 'governance',
             lessorTab: 'ESCROW_WALLET',
           },
+          {
+            key: 'lessor-community',
+            label: 'Cộng đồng',
+            targetPage: 'community',
+          },
         ]
       : activeRole === 'STAFF'
         ? [
@@ -620,6 +617,11 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
               targetPage: 'governance',
               lessorTab: 'COURTS_INVENTORY',
             },
+            {
+              key: 'staff-community',
+              label: 'Cộng đồng',
+              targetPage: 'community',
+            },
           ]
         : activeRole === 'ADMIN'
           ? [
@@ -658,8 +660,32 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
                 label: 'Định giá Sàn',
                 targetPage: 'pricing',
               },
+              {
+                key: 'admin-moderation',
+                label: 'Kiểm duyệt & KYC',
+                targetPage: 'governance',
+                adminTab: 'COMMUNITY_MODERATION',
+              },
+              {
+                key: 'admin-community',
+                label: 'Cộng đồng',
+                targetPage: 'community',
+              },
             ]
-          : [
+          : activeRole === 'MODERATOR'
+            ? [
+                {
+                  key: 'mod-queue',
+                  label: 'Kiểm duyệt & Xác thực KYC',
+                  targetPage: 'governance',
+                },
+                {
+                  key: 'mod-community',
+                  label: 'Cộng đồng',
+                  targetPage: 'community',
+                },
+              ]
+            : [
               {
                 key: 'acc-ops',
                 label: 'Tính Doanh thu Sàn',
@@ -695,6 +721,11 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
                 label: 'Đối soát Cổng & KYC',
                 targetPage: 'governance',
                 adminTab: 'GATEWAY_RECON',
+              },
+              {
+                key: 'acc-community',
+                label: 'Cộng đồng',
+                targetPage: 'community',
               },
             ];
 
@@ -756,7 +787,7 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
           opacity: isRetracted ? 0 : 1,
         }}
         transition={{ duration: 0.36, ease: EXPO_EASE }}
-        className={`fixed inset-x-0 z-50 px-3 sm:px-6 transition-[top] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`fixed inset-x-0 z-50 px-2 sm:px-6 transition-[top] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isCompact ? 'top-2' : 'top-3'
         } ${isRetracted ? 'pointer-events-none' : 'pointer-events-auto'}`}
       >
@@ -764,11 +795,11 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
         <div
           className={`relative mx-auto overflow-visible rounded-full border transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             isCompact
-              ? 'max-w-[1320px] border-[#16422C]/14 bg-white/88 px-3.5 py-1.5 sm:px-4 shadow-[0_18px_46px_rgba(15,23,42,0.13)] backdrop-blur-2xl'
-              : 'max-w-[1440px] border-neutral-200/90 bg-white/95 px-4 py-2.5 sm:px-6 shadow-[0_12px_32px_rgba(15,23,42,0.07)] backdrop-blur-xl'
+              ? 'max-w-[1320px] border-[#16422C]/14 bg-white/88 px-2.5 py-1.5 sm:px-4 shadow-[0_18px_46px_rgba(15,23,42,0.13)] backdrop-blur-2xl'
+              : 'max-w-[1440px] border-neutral-200/90 bg-white/95 px-2.5 py-2 sm:px-6 sm:py-2.5 shadow-[0_12px_32px_rgba(15,23,42,0.07)] backdrop-blur-xl'
           }`}
         >
-          <div className="flex items-center justify-between gap-2.5 sm:gap-3">
+          <div className="flex items-center justify-between gap-1.5 sm:gap-3">
             {/* Brand: Click routes to Governance in Internal mode, Home in Customer mode */}
             <button
               type="button"
@@ -868,8 +899,9 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
             </nav>
 
             {/* Right Action Cluster: Language Switcher + Top-Right Notification Bell + Account Card */}
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0" ref={accountMenuRef}>
-              <LanguageSwitcher />
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0" ref={accountMenuRef}>
+              <LanguageSwitcher className="hidden sm:inline-flex" />
+              {session && (
               <div
                 className="relative"
                 onMouseEnter={openNotifPreview}
@@ -887,7 +919,7 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
                     setNotifHoverOpen(false);
                     onNavigate('announcements');
                   }}
-                  className={`group relative inline-flex h-9 w-9 items-center justify-center rounded-full border transition-all duration-300 cursor-pointer ${
+                  className={`group relative inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border transition-all duration-300 cursor-pointer ${
                     currentPage === 'announcements'
                       ? 'border-[#16422C] bg-[#16422C] text-[#E7F7D4] shadow-sm'
                       : isInternalWorkspaceMode
@@ -921,7 +953,7 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 6, scale: 0.97 }}
                       transition={{ duration: 0.18, ease: EXPO_EASE }}
-                      className="absolute right-0 top-full pt-2.5 z-50 w-[340px] sm:w-[396px]"
+                      className="absolute right-0 top-full pt-2.5 z-50 w-[340px] sm:w-[396px] max-w-[calc(100vw-1.5rem)]"
                     >
                       <div className="overflow-hidden rounded-[24px] border border-neutral-200/95 bg-white text-xs text-[#0F172A] shadow-[0_24px_60px_rgba(15,23,42,0.18)]">
                         {/* Card Header */}
@@ -1084,6 +1116,7 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
                   )}
                 </AnimatePresence>
               </div>
+              )}
 
               {session ? (
                 <div className="relative">
@@ -1091,7 +1124,7 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
                     type="button"
                     aria-expanded={accountMenuOpen}
                     onClick={() => setAccountMenuOpen((v) => !v)}
-                    className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-left transition ${
+                    className={`inline-flex items-center gap-1 sm:gap-2 rounded-full border px-1.5 py-1 sm:px-3 sm:py-1.5 text-left transition ${
                       isInternalWorkspaceMode
                         ? 'border-[#16422C]/25 bg-[#F4F8F4] text-[#0F172A] hover:border-[#16422C]'
                         : 'border-neutral-200 bg-white text-[#0F172A] hover:border-[#16422C]'
@@ -1104,7 +1137,7 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
                       {session.fullName}
                     </span>
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      className={`rounded-full px-1.5 py-0.5 text-[9.5px] sm:px-2 sm:text-[10px] font-bold ${
                         activeRole === 'MANAGER'
                           ? 'bg-[#E7F7D4] text-[#16422C]'
                           : activeRole === 'ADMIN'
@@ -1114,7 +1147,16 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
                               : 'bg-[#E6F1F8] text-[#0E4F7E]'
                       }`}
                     >
-                      {activeRole}
+                      <span className="sm:hidden">
+                        {activeRole === 'ACCOUNTANT'
+                          ? 'KT'
+                          : activeRole === 'MODERATOR'
+                            ? 'MOD'
+                            : activeRole === 'MANAGER'
+                              ? 'MGR'
+                              : activeRole}
+                      </span>
+                      <span className="hidden sm:inline">{activeRole}</span>
                     </span>
                     <span className="text-[10px] text-neutral-400" aria-hidden="true">
                       ▾
@@ -1129,7 +1171,7 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 6, scale: 0.97 }}
                         transition={{ duration: 0.2, ease: EXPO_EASE }}
-                        className="absolute right-0 mt-2.5 w-[340px] sm:w-[400px] max-h-[82vh] overflow-y-auto rounded-[24px] border border-neutral-200/95 bg-white p-4 text-xs text-[#0F172A] shadow-[0_24px_60px_rgba(15,23,42,0.18)] z-50"
+                        className="absolute right-0 mt-2.5 w-[340px] sm:w-[400px] max-w-[calc(100vw-1.5rem)] max-h-[82vh] overflow-y-auto rounded-[24px] border border-neutral-200/95 bg-white p-4 text-xs text-[#0F172A] shadow-[0_24px_60px_rgba(15,23,42,0.18)] z-50"
                       >
                         {/* Identity Summary */}
                         <div className="border-b border-neutral-100 pb-3">
@@ -1592,15 +1634,15 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
                   variant="outline"
                   size="sm"
                   onClick={onOpenAuthModal}
-                  className={`hidden sm:inline-flex transition-all duration-300 ${
-                    isCompact ? 'py-1.5 text-[11.5px]' : ''
+                  className={`px-2.5 py-1 text-[11px] sm:px-4 sm:py-1.5 sm:text-xs transition-all duration-300 ${
+                    isCompact ? 'sm:py-1.5 sm:text-[11.5px]' : ''
                   }`}
                 >
                   {t('nav.login')}
                 </ActionButton>
               )}
 
-              {/* Primary Customer CTA — HIDDEN when logged into Internal Lessor/Staff/Admin Workspace */}
+              {/* Primary Customer CTA — HIDDEN on xs mobile (covered by MobileBottomTabBar) and in Internal Workspace */}
               {!isInternalWorkspaceMode && currentPage !== 'schedule' && (
                 <ActionButton
                   variant="ink"
@@ -1618,7 +1660,7 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
                       onNavigate('courts');
                     }
                   }}
-                  className={`transition-all duration-300 ${
+                  className={`hidden sm:inline-flex transition-all duration-300 ${
                     isCompact ? 'py-1.5 text-[11.5px]' : ''
                   }`}
                 >
@@ -1634,7 +1676,7 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
                 type="button"
                 aria-label={mobileOpen ? t('nav.closeMenuAria') : t('nav.openMenuAria')}
                 onClick={() => setMobileOpen((v) => !v)}
-                className="inline-flex xl:hidden rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-800 hover:border-[#16422C]"
+                className="inline-flex xl:hidden rounded-full border border-neutral-200 px-2 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-xs font-medium text-neutral-800 hover:border-[#16422C]"
               >
                 {mobileOpen ? t('nav.closeMenu') : t('nav.menu')}
               </button>

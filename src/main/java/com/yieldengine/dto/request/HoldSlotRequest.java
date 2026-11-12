@@ -32,4 +32,9 @@ public class HoldSlotRequest {
 
     private String idempotencyKey;
     private UUID unitId;
+    private Integer durationSlots;
+
+    public int resolvedDurationSlots() {
+        return durationSlots != null && durationSlots >= 1 ? durationSlots : 1;
+    }
 }

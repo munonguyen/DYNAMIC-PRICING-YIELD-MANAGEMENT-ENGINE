@@ -133,7 +133,7 @@ export function VenueMasterFloorEditor({ tenantId, venueName, onClose, onSaved }
   const savedVersion = source?.layout?.version ?? 0;
   const planValid = !!plan?.title.trim() && plan.widthCm >= 500 && plan.widthCm <= 50000
     && plan.lengthCm >= 500 && plan.lengthCm <= 50000 && issues.size === 0
-    && plan.placements.every(item => item.label.trim() && item.widthCm >= 100 && item.lengthCm >= 100 && Math.abs(item.rotationDeg) <= 180)
+    && plan.placements.every(item => item.label.trim() && item.widthCm >= 100 && item.lengthCm >= 100 && Math.abs(item.rotationDeg) <= 360)
     && plan.landmarks.every(item => item.label.trim() && item.widthCm >= 25 && item.lengthCm >= 25);
   const dirty = !!plan && plan !== savedPlan.current;
   const canPublish = planValid && courts.some(court => court.unit.publicVisible);
@@ -228,7 +228,25 @@ export function VenueMasterFloorEditor({ tenantId, venueName, onClose, onSaved }
     setError('');
     setNotice('');
     try {
-      await marketplaceApi.updateGroupUnit(id, { status: 'RETIRED' });
+      const result =
+        typeof marketplaceApi.deleteGroupUnit === 'function'
+          ? await marketplaceApi.deleteGroupUnit(id, true)
+          : await (async () => {
+              const patched = await marketplaceApi.updateGroupUnit(id, {
+                status: 'RETIRED',
+                reassignActiveOrders: true,
+              });
+              return {
+                id: patched.id,
+                groupId: patched.groupId,
+                unitNumber: patched.unitNumber,
+                status: patched.status,
+                reassignedOrderCount: 0,
+                reassignedToUnits: [] as string[],
+                hardDeleted: false,
+                floorPlanVersion: null,
+              };
+            })();
       const layout = source.layout && {
         ...source.layout,
         version: source.layout.version + 1,
@@ -242,7 +260,11 @@ export function VenueMasterFloorEditor({ tenantId, venueName, onClose, onSaved }
       setPlan(previousSavedPlan === plan ? savedPlan.current : withoutCourt(plan, id));
       setRetireTarget(null);
       if (selectedId === id) setSelectedId(null);
-      setNotice(`Đã ngừng cho thuê sân ${unitNumber} và cập nhật sơ đồ.`);
+      setNotice(
+        result.reassignedOrderCount > 0
+          ? `Đã xóa sân ${unitNumber}, tự chuyển ${result.reassignedOrderCount} lịch đặt sang sân trống (${result.reassignedToUnits.join(', ')}) và cập nhật sơ đồ.`
+          : `Đã ngừng cho thuê sân ${unitNumber} và cập nhật sơ đồ.`
+      );
       onSaved();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Chưa ngừng cho thuê được sân.');
@@ -453,17 +475,27 @@ export function VenueMasterFloorEditor({ tenantId, venueName, onClose, onSaved }
                   {selectedCourt && (
                     <div className="space-y-1.5">
                       <label className="block space-y-1 text-[11px] font-semibold text-[#38594C]">
-                        <span className="flex items-center gap-1"><RotateCcw size={12} aria-hidden="true" /> Góc xoay (°)</span>
-                        <input className={input} type="number" min={-180} max={180} step={1} value={selectedCourt.rotationDeg}
+                        <span className="flex items-center gap-1"><RotateCcw size={12} aria-hidden="true" /> Góc xoay 360° (°)</span>
+                        <input className={input} type="number" min={-360} max={360} step={1} value={selectedCourt.rotationDeg}
                           onChange={event => updateItem(selectedId, 'rotationDeg', Math.round(Number(event.target.value)))} />
                       </label>
-                      <div className="grid grid-cols-3 gap-1">
-                        {[[0, 'Dọc'], [90, 'Ngang'], [45, 'Chéo']].map(([angle, label]) => (
-                          <button key={angle} type="button" className={secondary} aria-pressed={selectedCourt.rotationDeg === angle}
-                            onClick={() => updateItem(selectedId, 'rotationDeg', angle)}>{label}</button>
+                      <input
+                        type="range"
+                        min={0}
+                        max={360}
+                        step={1}
+                        aria-label="Thanh trượt góc xoay 360 độ"
+                        value={((selectedCourt.rotationDeg % 360) + 360) % 360}
+                        onChange={event => updateItem(selectedId, 'rotationDeg', Math.round(Number(event.target.value)))}
+                        className="w-full cursor-pointer accent-[#205E46]"
+                      />
+                      <div className="grid grid-cols-4 gap-1">
+                        {[[0, '0°'], [45, '45°'], [90, '90°'], [135, '135°'], [180, '180°'], [225, '225°'], [270, '270°'], [315, '315°']].map(([angle, label]) => (
+                          <button key={angle} type="button" className={secondary} aria-pressed={((selectedCourt.rotationDeg % 360) + 360) % 360 === angle}
+                            onClick={() => updateItem(selectedId, 'rotationDeg', Number(angle))}>{label}</button>
                         ))}
                       </div>
-                      <p className="text-[11px] text-[#546D62]">Xoay quanh tâm sân. Góc dương theo chiều kim đồng hồ.</p>
+                      <p className="text-[11px] text-[#546D62]">Xoay tự do quanh tâm sân 0°–360° theo chiều kim đồng hồ.</p>
                     </div>
                   )}
                   {issues.has(selectedId) && <p className="rounded-lg bg-rose-50 p-2 text-xs text-rose-800">{issues.get(selectedId)}</p>}

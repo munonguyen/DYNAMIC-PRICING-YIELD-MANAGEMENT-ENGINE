@@ -131,6 +131,10 @@ public class VnPayPaymentService {
                 && hasText(properties.getPayUrl());
     }
 
+    public boolean isSandbox() {
+        return properties.getPayUrl() == null || properties.getPayUrl().contains("sandbox");
+    }
+
     @Transactional
     public VnPayPaymentUrlResponse createPaymentUrl(CreateVnPayPaymentRequest request, String clientIp, UUID userId) {
         if (!isConfigured()) {
@@ -138,6 +142,7 @@ public class VnPayPaymentService {
         }
         Reservation refreshed = bookingOrchestratorService.prepareGatewayPayment(request.reservationId(), userId);
         long amountVnd = validator.validateAndResolveAmount(request, refreshed);
+        bookingOrchestratorService.validateTenantPaymentPolicy(refreshed, PROVIDER_CODE, amountVnd);
         syncCustomerContactIfProvided(request);
         UUID bookingId = refreshed.getBookingId();
 
@@ -199,6 +204,7 @@ public class VnPayPaymentService {
                 .clientIp(resolvedIp)
                 .status(VnPayTransactionStatus.PENDING)
                 .secureHashValid(false)
+                .paymentUrl(paymentUrl)
                 .build());
 
         log.info("Created VNPAY payment URL txnRef={} reservationId={} amountVnd={}",
@@ -215,6 +221,73 @@ public class VnPayPaymentService {
                 saved.getCreateDate(),
                 saved.getExpireDate(),
                 saved.getStatus().name()
+        );
+    }
+
+    @Transactional
+    public VnPayPaymentUrlResponse createBalanceTransactionUrl(
+            UUID reservationId,
+            String txnRef,
+            long amountVnd,
+            String clientIp
+    ) {
+        if (!isConfigured()) {
+            throw new AppException("Cổng VNPay chưa được cấu hình.", HttpStatus.SERVICE_UNAVAILABLE);
+        }
+        var existingOpt = txnRepository.findByTxnRef(txnRef);
+        if (existingOpt.isPresent()) {
+            var existing = existingOpt.get();
+            return new VnPayPaymentUrlResponse(
+                    "ok", "success", existing.getPaymentUrl(), existing.getTxnRef(),
+                    existing.getReservationId(), existing.getAmountVnd(), existing.getVnpAmount(),
+                    existing.getCreateDate(), existing.getExpireDate(), existing.getStatus().name()
+            );
+        }
+        Reservation reservation = reservationRepository.findByReservationId(reservationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt sân."));
+        Payment linkedPayment = paymentRepository.findByProviderAndProviderRef(PROVIDER_CODE, txnRef)
+                .orElse(null);
+
+        Instant now = Instant.now();
+        String createDate = cryptoCodec.formatTimestamp(now);
+        Instant expiresAt = linkedPayment != null && linkedPayment.getCheckoutQrExpiresAt() != null
+                ? linkedPayment.getCheckoutQrExpiresAt()
+                : now.plus(Duration.ofMinutes(properties.getExpireMinutes()));
+        String expireDate = cryptoCodec.formatTimestamp(expiresAt);
+        String resolvedIp = (clientIp != null && !clientIp.isBlank()) ? clientIp : "127.0.0.1";
+        String orderInfo = cryptoCodec.sanitizeOrderInfo(null, "Thanh toan phan con lai ArenaPulse " + txnRef);
+        long vnpAmount = amountVnd * 100L;
+
+        Map<String, String> vnpParams = buildPayParams(
+                txnRef, vnpAmount, orderInfo, properties.getDefaultOrderType(),
+                properties.getDefaultLocale(), resolvedIp, createDate, expireDate, null
+        );
+        String paymentUrl = cryptoCodec.buildSignedPaymentUrl(properties.getPayUrl(), vnpParams, properties.getHashSecret());
+
+        VnPayTransaction saved = txnRepository.save(VnPayTransaction.builder()
+                .tenantId(reservation.getTenantId())
+                .bookingId(reservation.getBookingId())
+                .reservationId(reservation.getReservationId())
+                .payment(linkedPayment)
+                .txnRef(txnRef)
+                .orderInfo(orderInfo)
+                .orderType(properties.getDefaultOrderType())
+                .amountVnd(amountVnd)
+                .vnpAmount(vnpAmount)
+                .currency(properties.getCurrCode())
+                .locale(properties.getDefaultLocale())
+                .createDate(createDate)
+                .expireDate(expireDate)
+                .clientIp(resolvedIp)
+                .status(VnPayTransactionStatus.PENDING)
+                .secureHashValid(false)
+                .paymentUrl(paymentUrl)
+                .build());
+
+        return new VnPayPaymentUrlResponse(
+                "ok", "success", paymentUrl, saved.getTxnRef(), saved.getReservationId(),
+                saved.getAmountVnd(), saved.getVnpAmount(), saved.getCreateDate(),
+                saved.getExpireDate(), saved.getStatus().name()
         );
     }
 

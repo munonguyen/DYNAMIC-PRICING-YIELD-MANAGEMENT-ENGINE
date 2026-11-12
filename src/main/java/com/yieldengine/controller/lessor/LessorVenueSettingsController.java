@@ -7,12 +7,16 @@ import com.yieldengine.record.auth.CreateStaffRequest;
 import com.yieldengine.record.auth.UserSummaryResponse;
 import com.yieldengine.record.finance.CreatePartnerPayoutRequest;
 import com.yieldengine.record.finance.PartnerEscrowWalletResponse;
+import com.yieldengine.record.finance.SubmitTenantBankKycRequest;
+import com.yieldengine.record.finance.TenantBankKycRequestDto;
+import com.yieldengine.record.finance.ToggleDirectTransferRequest;
 import com.yieldengine.record.marketplace.CreateCancellationPolicyRequest;
 import com.yieldengine.record.marketplace.UpdateVenueSettingsRequest;
 import com.yieldengine.record.security.SessionPrincipal;
 import com.yieldengine.security.RbacGuard;
 import com.yieldengine.service.AccountantRevenueService;
 import com.yieldengine.service.AuthService;
+import com.yieldengine.service.BankAndIdentityKycService;
 import com.yieldengine.service.InventoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -34,7 +38,29 @@ public class LessorVenueSettingsController {
     private final InventoryService inventoryService;
     private final AuthService authService;
     private final AccountantRevenueService accountantRevenueService;
+    private final BankAndIdentityKycService bankAndIdentityKycService;
     private final RbacGuard rbacGuard;
+
+    @Operation(summary = "[MANAGER] Submit or change Lessor receiving bank account (requires MODERATOR / ADMIN KYC approval)")
+    @PostMapping("/tenants/{id}/bank-kyc-request")
+    public ResponseEntity<TenantBankKycRequestDto> submitBankKycRequest(
+            @PathVariable UUID id,
+            @Valid @RequestBody SubmitTenantBankKycRequest request
+    ) {
+        SessionPrincipal actor = rbacGuard.requireTenantRoleOrAdmin(id, SystemConstant.ROLE_MANAGER);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(bankAndIdentityKycService.submitTenantBankKycRequest(id, request, actor));
+    }
+
+    @Operation(summary = "[MANAGER] Enable or disable direct user transfer routing to KYC-verified Lessor bank")
+    @PatchMapping("/tenants/{id}/direct-transfer")
+    public ResponseEntity<java.util.Map<String, Object>> toggleDirectTransfer(
+            @PathVariable UUID id,
+            @Valid @RequestBody ToggleDirectTransferRequest request
+    ) {
+        SessionPrincipal actor = rbacGuard.requireTenantRoleOrAdmin(id, SystemConstant.ROLE_MANAGER);
+        return ResponseEntity.ok(bankAndIdentityKycService.toggleDirectTransferMode(id, request.enabled(), actor));
+    }
 
     @Operation(summary = "[MANAGER / ACCOUNTANT / ADMIN] Load live partner escrow wallet & settlement statement")
     @GetMapping("/tenants/{id}/escrow-wallet")

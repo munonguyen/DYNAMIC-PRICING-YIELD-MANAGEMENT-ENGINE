@@ -46,18 +46,19 @@ import {
   marketplaceApi,
   type VenueConversationSummary,
 } from '@shared/api/marketplaceApi';
-import { INITIAL_PERSONAL_NOTIFICATIONS } from '@shared/data/announcementsData';
 import {
   ANNOUNCEMENTS_EN,
-  PERSONAL_NOTIFICATIONS_EN,
   localizeAnnouncement,
-  localizePersonalNotification,
 } from '@shared/data/announcementsEnData';
 import { useDynamicTranslatedLookup } from '@shared/i18n/dynamicTranslator';
 import type { AdminHeaderTabId } from '@web/layouts/FairwayHeader';
 import type { LessorPortalTabId } from '@web/roles/lessor/components/LessorPartnerPortal';
 import { ActionButton } from '@shared/components/ui/FairwayControls';
 import { EXPO_EASE } from '@shared/components/ui/motionPrimitives';
+import {
+  emitNotificationsUpdated,
+  NOTIFICATIONS_UPDATED_EVENT,
+} from '@shared/hooks/useNotificationSocket';
 
 export interface RoleNotificationItem {
   id: string;
@@ -110,6 +111,23 @@ function formatRelativeLocalized(
     hour: '2-digit',
     minute: '2-digit',
   }).format(new Date(ts));
+}
+
+function metaTagForRole(role: RoleCode): string {
+  switch (role) {
+    case 'MANAGER':
+      return 'Chủ sân';
+    case 'STAFF':
+      return 'Nhân viên';
+    case 'ACCOUNTANT':
+      return 'Kế toán';
+    case 'ADMIN':
+      return 'Super Admin';
+    case 'MODERATOR':
+      return 'Kiểm duyệt';
+    default:
+      return 'Tài khoản';
+  }
 }
 
 function readLocalSet(storageKey: string): Set<string> {
@@ -207,6 +225,17 @@ const ROLE_META: Record<
       { id: 'VENUE_OPS', label: 'Bản tin Công khai' },
     ],
   },
+  MODERATOR: {
+    badge: 'Moderator • Kiểm duyệt Cộng đồng & An toàn Đánh giá',
+    heading: 'Trung tâm Thông báo Kiểm duyệt & Chống Toxic',
+    subtitle:
+      'Theo dõi bài tìm đối chờ duyệt, bình luận bị hệ thống giữ, báo cáo vi phạm từ người chơi và cập nhật quy tắc chống toxic.',
+    categories: [
+      { id: 'ALL', label: 'Toàn hàng đợi' },
+      { id: 'PERSONAL_ACCOUNT', label: 'Thông báo Cá nhân' },
+      { id: 'VENUE_OPS', label: 'Bản tin Công khai' },
+    ],
+  },
 };
 
 function renderItemIcon(icon: RoleNotificationItem['icon'], priority: RoleNotificationItem['priority']) {
@@ -301,7 +330,7 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
     try {
       if (activeRole === 'USER') {
         const [notifRes, ticketsRes, chatsRes] = await Promise.all([
-          marketplaceApi.getAccountNotifications(false, 0, 40).catch(() => ({ items: [], unreadCount: 0 })),
+          marketplaceApi.getAccountNotifications(false, 0, 40, undefined, 'USER').catch(() => ({ items: [], unreadCount: 0 })),
           marketplaceApi.getPaymentHistory(0, 10).catch(() => []),
           marketplaceApi.listConversationSummaries().catch(() => []),
         ]);
@@ -316,7 +345,7 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
           activeRole === 'MANAGER'
             ? marketplaceApi.getManagedListings(tenantId).catch(() => [])
             : Promise.resolve([]),
-          marketplaceApi.getAccountNotifications(false, 0, 20).catch(() => ({ items: [], unreadCount: 0 })),
+          marketplaceApi.getAccountNotifications(false, 0, 25, undefined, activeRole).catch(() => ({ items: [], unreadCount: 0 })),
         ]);
         setVenueOrders(ordersRes);
         setCheckInLogs(checkinsRes);
@@ -328,11 +357,16 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
           marketplaceApi.fetchAdminLedgerEntriesStrict(undefined, 30).catch(() => []),
           marketplaceApi.listLessorApplicationsStrict().catch(() => []),
           marketplaceApi.fetchAdminAuditLogsStrict(undefined, undefined, 20).catch(() => []),
-          marketplaceApi.getAccountNotifications(false, 0, 20).catch(() => ({ items: [], unreadCount: 0 })),
+          marketplaceApi.getAccountNotifications(false, 0, 25, undefined, activeRole).catch(() => ({ items: [], unreadCount: 0 })),
         ]);
         setLedgerEntries(ledgerRes);
         setKycApps(kycRes);
         setAuditLogs(auditRes);
+        setUserFeed(notifRes.items);
+      } else {
+        const notifRes = await marketplaceApi
+          .getAccountNotifications(false, 0, 25, undefined, activeRole)
+          .catch(() => ({ items: [], unreadCount: 0 }));
         setUserFeed(notifRes.items);
       }
     } finally {
@@ -343,6 +377,12 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
   useEffect(() => {
     void loadRoleFeed();
   }, [loadRoleFeed, refreshTick, isEnglish]);
+
+  useEffect(() => {
+    const onUpdated = () => setRefreshTick((tick) => tick + 1);
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, onUpdated);
+    return () => window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, onUpdated);
+  }, []);
 
   const goLessorTab = useCallback(
     (tab: LessorPortalTabId) => {
@@ -414,30 +454,9 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
         });
       }
 
-      // 1. Live Backend Account Notifications (+ Personal Notification Fallback)
-      if (userFeed.length === 0) {
-        for (const rawP of INITIAL_PERSONAL_NOTIFICATIONS) {
-          const p = localizePersonalNotification(rawP, isEnglish);
-          const isPay = p.kind === 'PAYMENT';
-          list.push({
-            id: `usr-init:${p.id}`,
-            category: isPay ? 'PAYMENT_ESCROW' : 'TICKET_BOOKING',
-            categoryLabel: t('notifications.center.labels.personalAccount'),
-            priority: p.isNew ? 'ACTION' : 'INFO',
-            title: p.title,
-            body: p.body,
-            metaLabel: session
-              ? t('notifications.center.labels.accountNamePrefix', { name: session.fullName })
-              : t('notifications.center.labels.personalInbox'),
-            timestampLabel: p.timestampLabel,
-            sortTime: Date.now() - 900_000,
-            icon: isPay ? 'WALLET' : 'TICKET',
-            actionLabel: p.actionLabel ?? t('notifications.center.labels.checkNow'),
-            onAction: () => onNavigate(p.actionTargetPage ?? 'courts'),
-          });
-        }
-      }
-      for (const n of userFeed) {
+      // 1. Live Backend Account Notifications (ONLY for authenticated sessions)
+      if (session) {
+        for (const n of userFeed) {
         const isPayment = n.category === 'PAYMENT' || n.category === 'BOOKING_CANCEL';
         list.push({
           id: `acct:${n.id}`,
@@ -467,6 +486,7 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
             }
           },
         });
+        }
       }
 
       // 2. Upcoming Confirmed / Held Ticket Reminders (if not already covered)
@@ -506,12 +526,12 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
         });
       }
 
-      // 3. Public Venue Weather / Maintenance / Promotion Announcements
+      // 3. Real Operational Venue/Platform Announcements (persisted in MongoDB)
       for (const rawAnn of publicAnnouncements) {
         const ann = localizeAnnouncement(rawAnn, isEnglish);
         list.push({
           id: `pub:${ann.id}`,
-          backendRead: readPublicIds.includes(ann.id),
+          backendRead: Boolean(rawAnn.read) || readPublicIds.includes(ann.id),
           category: 'VENUE_OPS',
           categoryLabel:
             ann.category === 'WEATHER_OPS'
@@ -732,15 +752,15 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
       for (const ann of publicAnnouncements.slice(0, 4)) {
         list.push({
           id: `stf-ann:${ann.id}`,
-          backendRead: readPublicIds.includes(ann.id),
+          backendRead: Boolean(ann.read) || readPublicIds.includes(ann.id),
           category: 'VENUE_OPS',
           categoryLabel: 'Thông báo Vận hành & Thời tiết',
           priority: ann.severity === 'IMPORTANT' ? 'URGENT' : 'INFO',
           title: ann.title,
           body: ann.summary,
           metaLabel: `${ann.venueName} • ${ann.effectiveWindow}`,
-          timestampLabel: ann.publishedAt,
-          sortTime: Date.now() - 3_600_000,
+          timestampLabel: formatRelativeLocalized(ann.activeFrom ?? ann.publishedAt, isEnglish, t),
+          sortTime: ann.activeFrom ? Date.parse(ann.activeFrom) || Date.now() - 3_600_000 : Date.now() - 3_600_000,
           icon: 'VENUE',
           actionLabel: 'Xem Sơ đồ Cụm sân →',
           onAction: () => {
@@ -826,25 +846,61 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
         for (const ann of publicAnnouncements.slice(0, 5)) {
           list.push({
             id: `adm-pub:${ann.id}`,
-            backendRead: readPublicIds.includes(ann.id),
+            backendRead: Boolean(ann.read) || readPublicIds.includes(ann.id),
             category: 'VENUE_OPS',
             categoryLabel: 'Bản tin Công khai Toàn sàn',
             priority: 'INFO',
             title: ann.title,
             body: ann.summary,
             metaLabel: `${ann.venueName} • ${ann.effectiveWindow}`,
-            timestampLabel: ann.publishedAt,
-            sortTime: Date.now() - 3_600_000,
+            timestampLabel: formatRelativeLocalized(ann.activeFrom ?? ann.publishedAt, isEnglish, t),
+            sortTime: ann.activeFrom ? Date.parse(ann.activeFrom) || Date.now() - 3_600_000 : Date.now() - 3_600_000,
             icon: 'VENUE',
             actionLabel: 'Xem trên Sàn Đặt Sân →',
-            onAction: () => onNavigate('courts'),
+            onAction: () => {
+              onMarkPublicRead(ann.id);
+              onNavigate('courts');
+            },
           });
         }
       }
     }
 
+    if (session && activeRole !== 'USER') {
+      for (const n of userFeed) {
+        const mappedCategory =
+          (activeRole === 'MANAGER' || activeRole === 'STAFF') && n.category === 'CHAT_MESSAGE'
+            ? 'CUSTOMER_CHAT'
+            : 'PERSONAL_ACCOUNT';
+        list.push({
+          id: `acct:${n.id}`,
+          backendNotificationId: n.id,
+          backendRead: n.read,
+          category: mappedCategory,
+          categoryLabel: n.category === 'CHAT_MESSAGE' ? 'Tin nhắn Chat' : 'Thông báo Cá nhân',
+          priority: n.priority === 'URGENT' ? 'URGENT' : !n.read ? 'ACTION' : 'INFO',
+          title: n.title,
+          body: n.body,
+          metaLabel: n.entityId ? `#${n.entityId.slice(0, 8).toUpperCase()}` : metaTagForRole(activeRole),
+          timestampLabel: formatRelativeLocalized(n.createdAt, isEnglish, t),
+          sortTime: Date.parse(n.createdAt) || Date.now(),
+          icon: n.category === 'CHAT_MESSAGE' ? 'CHAT' : 'TICKET',
+          actionLabel: n.targetPage === 'community' ? 'Mở Cộng đồng →' : 'Mở Trung tâm Điều hành →',
+          onAction: () => {
+            if (n.targetPage === 'community') onNavigate('community');
+            else if (n.targetTab && (activeRole === 'MANAGER' || activeRole === 'STAFF')) {
+              goLessorTab(n.targetTab as LessorPortalTabId);
+            } else {
+              onNavigate('governance');
+            }
+          },
+        });
+      }
+    }
+
     return list.sort((a, b) => b.sortTime - a.sortTime);
   }, [
+    session,
     activeRole,
     userFeed,
     userTickets,
@@ -870,10 +926,11 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
 
   const isItemRead = useCallback(
     (item: RoleNotificationItem): boolean => {
+      if (!session && item.id.startsWith('pub:')) return true;
       if (item.backendRead) return true;
       return localReadIds.has(item.id);
     },
-    [localReadIds]
+    [localReadIds, session]
   );
 
   const unreadCount = useMemo(
@@ -910,9 +967,12 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
       setUserFeed((prev) =>
         prev.map((n) => (n.id === item.backendNotificationId ? { ...n, read: true } : n))
       );
+      emitNotificationsUpdated();
     }
     if (item.id.startsWith('pub:')) {
       onMarkPublicRead(item.id.slice(4));
+    } else if (item.id.startsWith('adm-pub:')) {
+      onMarkPublicRead(item.id.slice(8));
     }
   };
 
@@ -922,9 +982,16 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
     setLocalReadIds(next);
     writeLocalSet(storageKey, next);
 
-    if (activeRole === 'USER' && session) {
-      await marketplaceApi.markAllAccountNotificationsRead().catch(() => {});
+    if (session) {
+      await Promise.all([
+        marketplaceApi.markAllAccountNotificationsRead(activeRole).catch(() => {}),
+        marketplaceApi.markAllAnnouncementsRead().catch(() => {}),
+      ]);
       setUserFeed((prev) => prev.map((n) => ({ ...n, read: true })));
+      for (const ann of publicAnnouncements) {
+        onMarkPublicRead(ann.id);
+      }
+      emitNotificationsUpdated();
     }
   };
 
@@ -934,8 +1001,7 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
     const collected: string[] = [];
     for (const item of items) {
       const pubId = item.id.startsWith('pub:') ? item.id.slice(4) : null;
-      const initId = item.id.startsWith('usr-init:') ? item.id.slice(9) : null;
-      const hasStaticEn = Boolean((pubId && ANNOUNCEMENTS_EN[pubId]) || (initId && PERSONAL_NOTIFICATIONS_EN[initId]));
+      const hasStaticEn = Boolean(pubId && ANNOUNCEMENTS_EN[pubId]);
       if (!hasStaticEn) {
         collected.push(item.title, item.body, item.timestampLabel, item.actionLabel);
         if (activeRole !== 'USER') {
@@ -960,6 +1026,32 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
       })),
     };
   }, [activeRole, t]);
+
+  if (!session) {
+    return (
+      <div className="rounded-[28px] border border-neutral-200/90 bg-white p-6 sm:p-8 shadow-[0_18px_48px_rgba(15,23,42,0.05)]">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="max-w-2xl space-y-2">
+            <span className="inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-[#F8FAFC] px-3.5 py-1 text-xs font-semibold text-neutral-600">
+              <Bell className="h-3.5 w-3.5" />
+              Chưa đăng nhập • 0 thông báo cá nhân
+            </span>
+            <h2 className="text-xl sm:text-2xl font-bold tracking-[-0.02em] text-[#0F172A]">
+              Đăng nhập để nhận Thông báo cá nhân, Vé QR &amp; Tin nhắn từ Sân
+            </h2>
+            <p className="text-xs sm:text-sm leading-relaxed text-neutral-500">
+              Thông báo đặt sân, mã QR/PIN vào sân, biến động thanh toán và tin nhắn trò chuyện với chủ sân chỉ hiển thị sau khi bạn đăng nhập tài khoản.
+            </p>
+          </div>
+          <div className="shrink-0">
+            <ActionButton variant="forest" size="sm" arrow="right" onClick={() => onNavigate('login')}>
+              {t('notifications.center.loginPrompt')}
+            </ActionButton>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

@@ -49,6 +49,11 @@ const ROLE_BADGE_MAP: Record<RoleCode, { label: string; badge: string; avatar: s
     badge: 'bg-indigo-100 text-indigo-900 border-indigo-200',
     avatar: 'bg-indigo-600 text-white',
   },
+  MODERATOR: {
+    label: 'Kiểm duyệt viên',
+    badge: 'bg-violet-100 text-violet-900 border-violet-200',
+    avatar: 'bg-violet-700 text-white',
+  },
   USER: {
     label: 'Người chơi',
     badge: 'bg-slate-100 text-slate-700 border-slate-200',
@@ -119,7 +124,7 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
     const active = accounts.filter((a) => a.status === 'ACTIVE').length;
     const inactive = accounts.filter((a) => a.status !== 'ACTIVE').length;
     const internalCount = accounts.filter((a) =>
-      a.roles.some((r) => ['ADMIN', 'ACCOUNTANT', 'MANAGER', 'STAFF'].includes(r.roleCode))
+      a.roles.some((r) => ['ADMIN', 'MODERATOR', 'ACCOUNTANT', 'MANAGER', 'STAFF'].includes(r.roleCode))
     ).length;
     return { total, active, inactive, internalCount };
   }, [accounts]);
@@ -341,7 +346,7 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex flex-wrap gap-1.5">
-              {(['ALL', 'ADMIN', 'MANAGER', 'ACCOUNTANT', 'STAFF', 'USER'] as const).map((r) => (
+              {(['ALL', 'ADMIN', 'MODERATOR', 'MANAGER', 'ACCOUNTANT', 'STAFF', 'USER'] as const).map((r) => (
                 <button
                   key={r}
                   type="button"
@@ -651,6 +656,7 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
                         { value: 'MANAGER', label: 'MANAGER • Chủ cụm sân' },
                         { value: 'STAFF', label: 'STAFF • Nhân viên Sân' },
                         { value: 'ACCOUNTANT', label: 'ACCOUNTANT • Kế toán Sàn' },
+                        { value: 'MODERATOR', label: 'MODERATOR • Kiểm duyệt Cộng đồng' },
                         { value: 'ADMIN', label: 'ADMIN • Super Admin' },
                         { value: 'USER', label: 'USER • Khách đặt sân' },
                       ]}
@@ -740,6 +746,7 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
                     menuAlign="full"
                     options={[
                       { value: 'ADMIN', label: 'ADMIN (Platform)' },
+                      { value: 'MODERATOR', label: 'MODERATOR (Platform)' },
                       { value: 'ACCOUNTANT', label: 'ACCOUNTANT (Platform)' },
                       { value: 'MANAGER', label: 'MANAGER (Tenant)' },
                       { value: 'STAFF', label: 'STAFF (Tenant)' },

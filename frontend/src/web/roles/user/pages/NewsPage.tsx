@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type {
   AppPageId,
@@ -9,13 +9,12 @@ import type {
 } from '@shared/types/marketplace';
 import { EXPO_EASE, ScrollReveal } from '@shared/components/ui/motionPrimitives';
 import { ActionButton, PillSelect } from '@shared/components/ui/FairwayControls';
+import { marketplaceApi } from '@shared/api/marketplaceApi';
 
 interface NewsPageProps {
-  articles: NewsArticleItem[];
   activeRole: RoleCode;
   session: AuthSession | null;
   onNavigate: (page: AppPageId) => void;
-  onPublishArticle: (article: Omit<NewsArticleItem, 'id' | 'slug' | 'publishedDate'>) => void;
 }
 
 const NEWS_CAT_LABELS: Record<NewsCategory | 'ALL', string> = {
@@ -26,16 +25,32 @@ const NEWS_CAT_LABELS: Record<NewsCategory | 'ALL', string> = {
   COMMUNITY: 'Cộng đồng & Đối tác',
 };
 
+function readArticleSlug(): string {
+  const raw = window.location.hash.slice(1);
+  if (!raw) return '';
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 export const NewsPage: React.FC<NewsPageProps> = ({
-  articles,
   activeRole,
   session,
   onNavigate,
-  onPublishArticle,
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<NewsCategory | 'ALL'>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [activeArticleId, setActiveArticleId] = useState<string | null>(null);
+  const [slug, setSlug] = useState(readArticleSlug);
+  const [articles, setArticles] = useState<NewsArticleItem[]>([]);
+  const [loadedArticle, setLoadedArticle] = useState<NewsArticleItem | null>(null);
+  const [listLoading, setListLoading] = useState(true);
+  const [listError, setListError] = useState('');
+  const [detailError, setDetailError] = useState('');
+  const [publishError, setPublishError] = useState('');
+  const [publishing, setPublishing] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [showComposer, setShowComposer] = useState<boolean>(false);
 
@@ -48,6 +63,38 @@ export const NewsPage: React.FC<NewsPageProps> = ({
   const [draftQuote, setDraftQuote] = useState<string>('');
 
   const isAdmin = Boolean(session && activeRole === 'ADMIN');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setListLoading(true);
+    setListError('');
+    marketplaceApi.listNews(controller.signal)
+      .then(result => { if (!controller.signal.aborted) setArticles(result); })
+      .catch(() => { if (!controller.signal.aborted) setListError('Không tải được danh sách bài viết.'); })
+      .finally(() => { if (!controller.signal.aborted) setListLoading(false); });
+    return () => controller.abort();
+  }, [retry]);
+
+  useEffect(() => {
+    const sync = () => setSlug(readArticleSlug());
+    window.addEventListener('hashchange', sync);
+    window.addEventListener('popstate', sync);
+    return () => {
+      window.removeEventListener('hashchange', sync);
+      window.removeEventListener('popstate', sync);
+    };
+  }, []);
+
+  const listedArticle = articles.find(article => article.slug === slug);
+  useEffect(() => {
+    setDetailError('');
+    if (!slug || listedArticle) return;
+    const controller = new AbortController();
+    marketplaceApi.getNewsArticle(slug, controller.signal)
+      .then(article => { if (!controller.signal.aborted) setLoadedArticle(article); })
+      .catch(error => { if (!controller.signal.aborted) setDetailError(error instanceof Error ? error.message : 'Không tải được bài viết.'); });
+    return () => controller.abort();
+  }, [slug, listedArticle, retry]);
 
   const filteredArticles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -62,10 +109,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
     });
   }, [articles, selectedCategory, searchQuery]);
 
-  const activeArticle = useMemo(
-    () => (activeArticleId ? articles.find((a) => a.id === activeArticleId) ?? null : null),
-    [articles, activeArticleId]
-  );
+  const activeArticle = listedArticle ?? (loadedArticle?.slug === slug ? loadedArticle : null);
 
   const leadArticle = useMemo(
     () => filteredArticles.find((a) => a.featured) ?? filteredArticles[0] ?? null,
@@ -73,55 +117,64 @@ export const NewsPage: React.FC<NewsPageProps> = ({
   );
 
   const openArticle = (article: NewsArticleItem) => {
-    setActiveArticleId(article.id);
+    window.location.hash = article.slug;
+    setSlug(article.slug);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleCopyShareLink = (slug: string) => {
-    const url = `${window.location.origin}/news#${slug}`;
-    navigator.clipboard?.writeText(url).catch(() => {});
-    setCopiedLink(true);
-    window.setTimeout(() => setCopiedLink(false), 1800);
+  const closeArticle = () => {
+    const { pathname, search } = window.location;
+    window.history.pushState(null, '', pathname + search);
+    setSlug('');
+    window.scrollTo({ top: 0 });
   };
 
-  const handleCreateArticle = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!isAdmin || !draftTitle.trim() || !draftSapo.trim() || !draftBody.trim()) return;
-    const paragraphs = draftBody
-      .split(/\n+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-    onPublishArticle({
-      category: draftCat,
-      categoryLabel: NEWS_CAT_LABELS[draftCat],
-      title: draftTitle.trim(),
-      sapo: draftSapo.trim(),
-      authorName: session?.fullName ?? 'Ban Biên Tập ArenaPulse',
-      authorRole: 'Quản trị Hệ thống ArenaPulse.vn',
-      readMinutes: Math.max(2, Math.ceil(paragraphs.join(' ').split(/\s+/).length / 180)),
-      coverImageUrl: '/images/sport-complex-aerial.jpg',
-      imageCaption: 'Bài viết phân tích chính thức từ Ban Biên Tập ArenaPulse.vn.',
-      featured: false,
-      pullQuote: draftQuote.trim() || draftSapo.trim(),
-      keyTakeaways: [
-        'Cập nhật trực tiếp từ hệ thống vận hành ArenaPulse.vn.',
-        'Áp dụng cho toàn bộ người chơi và đối tác cụm sân.',
-      ],
-      sections: [
-        {
-          heading: draftHeading.trim() || 'Nội dung bài viết',
-          paragraphs,
-        },
-      ],
-      ctaLabel: 'Khám phá danh sách sân →',
-      ctaTargetPage: 'courts',
-    });
-    setDraftTitle('');
-    setDraftSapo('');
-    setDraftBody('');
-    setDraftQuote('');
-    setShowComposer(false);
+  const handleCopyShareLink = async (articleSlug: string) => {
+    const url = `${window.location.origin}/news#${encodeURIComponent(articleSlug)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 1800);
+    } catch {
+      setCopiedLink(false);
+    }
   };
+
+  const handleCreateArticle = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!isAdmin || publishing || !draftTitle.trim() || !draftSapo.trim() || !draftBody.trim()) return;
+    setPublishing(true);
+    setPublishError('');
+    try {
+      const article = await marketplaceApi.publishNewsArticle({
+        category: draftCat, title: draftTitle.trim(), sapo: draftSapo.trim(),
+        heading: draftHeading.trim(), body: draftBody.trim(), quote: draftQuote.trim(),
+      });
+      setArticles(previous => [article, ...previous.filter(item => item.id !== article.id)]);
+      setDraftTitle('');
+      setDraftSapo('');
+      setDraftBody('');
+      setDraftQuote('');
+      setShowComposer(false);
+      openArticle(article);
+    } catch (error) {
+      setPublishError(error instanceof Error ? error.message : 'Chưa xuất bản được bài viết.');
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  if (slug && !activeArticle) {
+    return (
+      <main className="mx-auto max-w-[1160px] px-4 pb-20 pt-28 sm:px-8">
+        <ActionButton variant="outline" onClick={closeArticle}>Quay lại Bài viết</ActionButton>
+        <p className="mt-4 text-sm text-neutral-700" role={detailError ? 'alert' : 'status'}>
+          {detailError || 'Đang tải bài viết…'}
+        </p>
+        {detailError && <button type="button" className="mt-3 text-sm underline" onClick={() => setRetry(value => value + 1)}>Thử lại</button>}
+      </main>
+    );
+  }
 
   // =========================================================================
   // FULL NEWSPAPER ARTICLE READER VIEW
@@ -144,7 +197,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
               <span>/</span>
               <button
                 type="button"
-                onClick={() => setActiveArticleId(null)}
+                onClick={closeArticle}
                 className="hover:text-[#0F172A]"
               >
                 Bài viết
@@ -155,10 +208,10 @@ export const NewsPage: React.FC<NewsPageProps> = ({
 
             <button
               type="button"
-              onClick={() => setActiveArticleId(null)}
+              onClick={closeArticle}
               className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-[#F8FAFC] px-3.5 py-1.5 font-semibold text-[#0F172A] hover:border-neutral-400"
             >
-              <span>←</span>
+              <span aria-hidden="true">←</span>
               <span>Quay lại trang Bài viết</span>
             </button>
           </div>
@@ -352,6 +405,12 @@ export const NewsPage: React.FC<NewsPageProps> = ({
           </div>
         </ScrollReveal>
 
+        {(listLoading || listError) && (
+          <p className="mt-4 text-sm text-neutral-700" role={listError ? 'alert' : 'status'}>
+            {listError || 'Đang tải danh sách bài viết…'}
+            {listError && <button type="button" className="ml-2 underline" onClick={() => setRetry(value => value + 1)}>Thử lại</button>}
+          </p>
+        )}
         {/* Admin-Only Article Composer */}
         <AnimatePresence>
           {isAdmin && showComposer && (
@@ -454,9 +513,10 @@ export const NewsPage: React.FC<NewsPageProps> = ({
                   />
                 </div>
               </div>
+              {publishError && <p role="alert" className="text-sm font-semibold text-rose-800">{publishError}</p>}
               <div className="flex justify-end">
-                <ActionButton type="submit" variant="forest" size="md">
-                  Đăng bài báo
+                <ActionButton type="submit" variant="forest" size="md" disabled={publishing}>
+                  {publishing ? 'Đang xuất bản…' : 'Đăng bài báo'}
                 </ActionButton>
               </div>
             </motion.form>

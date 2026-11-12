@@ -12,12 +12,14 @@
       "MANAGER": "Venue Owner",
       "STAFF": "Court Staff",
       "ACCOUNTANT": "Accountant",
-      "ADMIN": "Super Admin"
+      "ADMIN": "Super Admin",
+      "MODERATOR": "Moderator"
     }
   },
   "nav": {
     "home": "Home",
     "courts": "Book Courts",
+    "community": "Community",
     "news": "News",
     "announcements": "Notices",
     "rankings": "Rankings",

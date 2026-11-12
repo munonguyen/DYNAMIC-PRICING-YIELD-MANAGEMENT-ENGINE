@@ -1,14 +1,12 @@
 package com.yieldengine.service;
 
 import com.yieldengine.record.analytics.LessorOrderSummaryDto;
-import com.yieldengine.utils.DbClockUtils;
+import com.yieldengine.repository.custom.VenueOperationsRepositoryCustom;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -22,14 +20,14 @@ import java.util.UUID;
 public class VenueCourtStatusService {
     private static final ZoneId VENUE_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
-    private final JdbcTemplate jdbc;
+    private final VenueOperationsRepositoryCustom venueOperationsRepository;
     private final SearchAndAnalyticsSyncService orders;
     private final CourtFloorPlanService courtFloors;
     private final VenueMasterFloorService masterFloors;
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Snapshot load(UUID tenantId) {
-        Instant asOf = DbClockUtils.now(jdbc);
+        Instant asOf = venueOperationsRepository.currentDbTime();
         LocalDate today = asOf.atZone(VENUE_ZONE).toLocalDate();
         List<LessorOrderSummaryDto> bookings = orders.loadVenueOrdersForDay(tenantId,
                 today.atStartOfDay(VENUE_ZONE).toInstant(),
@@ -50,28 +48,16 @@ public class VenueCourtStatusService {
                     (first, next) -> first.status().compareTo(next.status()) <= 0 ? first : next);
         }
 
-        List<Court> courts = jdbc.query("""
-                SELECT u.id, u.group_id, u.unit_number, g.name AS group_name,
-                       u.status <> 'ACTIVE' OR g.publish_status <> 'PUBLISHED' OR EXISTS (
-                           SELECT 1 FROM unit_time_locks utl
-                           WHERE utl.unit_id = u.id AND utl.tenant_id = u.tenant_id
-                             AND utl.kind = 'MAINTENANCE' AND utl.period @> CAST(? AS timestamptz)
-                       ) AS unavailable
-                FROM units u
-                JOIN resource_groups g ON g.id = u.group_id AND g.tenant_id = u.tenant_id
-                WHERE u.tenant_id = ? AND u.status <> 'RETIRED'
-                  AND g.status = 'ACTIVE' AND g.deleted_at IS NULL
-                ORDER BY g.name, g.id, u.unit_number
-                """, (row, index) -> {
-            UUID groupId = row.getObject("group_id", UUID.class);
-            String unit = row.getString("unit_number");
-            CurrentBooking current = currentBookings.get(new CourtKey(groupId, unit));
-            CourtStatus status = current == null
-                    ? (row.getBoolean("unavailable") ? CourtStatus.UNAVAILABLE : CourtStatus.AVAILABLE)
-                    : current.status();
-            return new Court(row.getObject("id", UUID.class), groupId, row.getString("group_name"),
-                    unit, status, current == null ? null : current.reservationId());
-        }, Timestamp.from(asOf), tenantId);
+        List<Court> courts = venueOperationsRepository.findActiveCourtUnits(tenantId, asOf).stream()
+                .map(unit -> {
+                    CurrentBooking current = currentBookings.get(new CourtKey(unit.groupId(), unit.unitNumber()));
+                    CourtStatus status = current == null
+                            ? (unit.unavailable() ? CourtStatus.UNAVAILABLE : CourtStatus.AVAILABLE)
+                            : current.status();
+                    return new Court(unit.id(), unit.groupId(), unit.groupName(),
+                            unit.unitNumber(), status, current == null ? null : current.reservationId());
+                })
+                .toList();
 
         var floorViews = masterFloors.loadInternal(tenantId);
         return new Snapshot(tenantId, asOf, today, courts, bookings, courtFloors.loadForVenue(tenantId),

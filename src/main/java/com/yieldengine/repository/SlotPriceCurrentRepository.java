@@ -16,19 +16,21 @@ public interface SlotPriceCurrentRepository extends JpaRepository<SlotPriceCurre
 
     @Modifying
     @Query(value = """
-        UPDATE slot_price_current
-        SET current_price = :price,
-            rule_set_id = :ruleSetId,
-            applied_factors = CAST(:appliedFactors AS jsonb),
-            price_seq = :newSeq,
-            computed_at = NOW()
-        WHERE group_id = :groupId
-          AND slot_start = :slotStart
-          AND price_seq < :newSeq
+        INSERT INTO slot_price_current (group_id, slot_start, tenant_id, current_price,
+                                        rule_set_id, applied_factors, price_seq, computed_at)
+        VALUES (:groupId, :slotStart, :tenantId, :price, :ruleSetId, CAST(:appliedFactors AS jsonb), :newSeq, NOW())
+        ON CONFLICT (group_id, slot_start) DO UPDATE SET
+            current_price = EXCLUDED.current_price,
+            rule_set_id = EXCLUDED.rule_set_id,
+            applied_factors = EXCLUDED.applied_factors,
+            price_seq = EXCLUDED.price_seq,
+            computed_at = EXCLUDED.computed_at
+        WHERE slot_price_current.price_seq < EXCLUDED.price_seq
         """, nativeQuery = true)
-    int updatePriceIfSequenceHigher(
+    int savePriceIfSequenceHigher(
             @Param("groupId") UUID groupId,
             @Param("slotStart") Instant slotStart,
+            @Param("tenantId") UUID tenantId,
             @Param("price") Long price,
             @Param("ruleSetId") UUID ruleSetId,
             @Param("appliedFactors") String appliedFactorsJson,

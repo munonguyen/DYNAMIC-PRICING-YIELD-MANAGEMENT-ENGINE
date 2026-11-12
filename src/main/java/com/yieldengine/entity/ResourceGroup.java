@@ -2,6 +2,7 @@ package com.yieldengine.entity;
 
 import jakarta.persistence.*;
 import com.yieldengine.record.marketplace.CourtAddOn;
+import com.yieldengine.record.marketplace.CourtSpecsDto;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -96,6 +97,13 @@ public class ResourceGroup extends BaseEntity {
     @Builder.Default
     private List<CourtAddOn> addOnServices = List.of();
 
+    @Column(columnDefinition = "text")
+    private String description;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "court_specs", nullable = false, columnDefinition = "jsonb")
+    private CourtSpecsDto courtSpecs;
+
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false, columnDefinition = "jsonb")
     @Builder.Default
@@ -108,6 +116,27 @@ public class ResourceGroup extends BaseEntity {
 
     @Column(name = "deleted_at")
     private Instant deletedAt;
+
+    @Column(name = "max_advance_days", nullable = false)
+    @Builder.Default
+    private Integer maxAdvanceDays = 3;
+
+    @Column(name = "allow_next_month_booking", nullable = false)
+    @Builder.Default
+    private Boolean allowNextMonthBooking = false;
+
+    @Column(name = "max_duration_hours", nullable = false)
+    @Builder.Default
+    private Short maxDurationHours = 5;
+
+    public int resolvedMaxAdvanceDays() {
+        int base = maxAdvanceDays != null && maxAdvanceDays > 0 ? maxAdvanceDays : 3;
+        return Boolean.TRUE.equals(allowNextMonthBooking) ? Math.min(62, Math.max(base, 30)) : Math.min(30, base);
+    }
+
+    public int resolvedMaxDurationHours() {
+        return maxDurationHours != null && maxDurationHours >= 1 ? Math.min(8, maxDurationHours) : 5;
+    }
 
     /**
      * Resolves the effective venue check-in mode for this court group, inheriting from tenant when unset.

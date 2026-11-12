@@ -11,7 +11,7 @@ import com.yieldengine.i18n.Messages;
 import com.yieldengine.repository.SlotInventoryRepository;
 import com.yieldengine.repository.TimeSlotRepository;
 import com.yieldengine.repository.UnitRepository;
-import com.yieldengine.utils.DbClockUtils;
+import com.yieldengine.repository.custom.CourtFloorPlanRepositoryCustom;
 import com.yieldengine.validate.CourtFloorPlanValidator;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -21,13 +21,10 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
@@ -38,12 +35,8 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class CourtFloorPlanService {
-    private static final String SELECT_FLOORS = """
-            SELECT group_id, width_cm, length_cm, placements, version, archetype, venue_model, landmarks
-            FROM court_floor_plans
-            """;
 
-    private final JdbcTemplate jdbc;
+    private final CourtFloorPlanRepositoryCustom floorPlanRepository;
     private final ObjectMapper json;
     private final InventoryService inventory;
     private final TimeSlotRepository timeSlots;
@@ -59,18 +52,35 @@ public class CourtFloorPlanService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public BookingAvailability loadBookingAvailability(UUID groupId, Instant slotStart) {
+        return loadBookingAvailability(groupId, slotStart, 1);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public BookingAvailability loadBookingAvailability(UUID groupId, Instant slotStart, int durationSlots) {
         var group = inventory.getResourceGroup(groupId);
         if (!InventoryService.isPublishedForBooking(group)) {
             throw new ResourceNotFoundException("Không tìm thấy cụm sân.");
         }
-        SlotId slotId = new SlotId(groupId, slotStart);
-        var slot = timeSlots.findById(slotId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ca sân."));
-        boolean available = "OPEN".equals(slot.getStatus()) && slotStart.isAfter(DbClockUtils.now(jdbc))
-                && slotInventory.findById(slotId).filter(counts ->
-                        counts.getHeldCount() + counts.getConfirmedCount() < counts.getTotalCapacity()).isPresent();
-        var courts = units.findAvailability(groupId, slotStart, slot.getSlotEnd()).stream()
-                .map(unit -> new BookingCourt(unit.getId(), unit.getUnitNumber(), bookingStatus(unit, available)))
+        int safeDuration = Math.max(1, Math.min(group.resolvedMaxDurationHours(), durationSlots));
+        Instant now = floorPlanRepository.currentDbTime();
+        List<com.yieldengine.entity.TimeSlot> span;
+        boolean available = false;
+        Instant blockEnd;
+        try {
+            span = TimeSlotSequenceHelper.resolveConsecutiveSlots(timeSlots, group, slotStart, safeDuration, false);
+            blockEnd = span.get(span.size() - 1).getSlotEnd();
+            available = span.stream().allMatch(s ->
+                    InventoryService.isOpenForBooking(group, s, now) && slotInventory.findById(s.getId())
+                            .filter(counts -> counts.getHeldCount() + counts.getConfirmedCount() < counts.getTotalCapacity())
+                            .isPresent()
+            );
+        } catch (com.yieldengine.exception.SlotUnavailableException ex) {
+            int mins = group.getSlotMinutes() != null ? group.getSlotMinutes() : 60;
+            blockEnd = slotStart.plus(java.time.Duration.ofMinutes((long) mins * safeDuration));
+        }
+        final boolean isBlockAvailable = available;
+        var courts = units.findAvailability(groupId, slotStart, blockEnd).stream()
+                .map(unit -> new BookingCourt(unit.getId(), unit.getUnitNumber(), bookingStatus(unit, isBlockAvailable)))
                 .toList();
         Layout layout = currentLayout(groupId);
         if (layout != null) {
@@ -85,15 +95,22 @@ public class CourtFloorPlanService {
                                     placement.yCm(),
                                     placement.widthCm(),
                                     placement.lengthCm(),
-                                    placement.zoneName() != null ? translationService.translate(placement.zoneName(), "vi", "en") : null,
-                                    placement.surfaceSpec() != null ? translationService.translate(placement.surfaceSpec(), "vi", "en") : null,
-                                    placement.features() != null
-                                            ? placement.features().stream().map(f -> translationService.translate(f, "vi", "en")).toList()
+                                    placement.zoneName() != null
+                                            ? translationService.translate(placement.zoneName(), "vi", "en")
                                             : null,
-                                    placement.positionNote() != null ? translationService.translate(placement.positionNote(), "vi", "en") : null,
+                                    placement.surfaceSpec() != null
+                                            ? translationService.translate(placement.surfaceSpec(), "vi", "en")
+                                            : null,
+                                    placement.features() != null
+                                            ? placement.features().stream()
+                                                    .map(f -> translationService.translate(f, "vi", "en")).toList()
+                                            : null,
+                                    placement.positionNote() != null
+                                            ? translationService.translate(placement.positionNote(), "vi", "en")
+                                            : null,
                                     placement.courtType(),
-                                    placement.tier()
-                            )
+                                    placement.tier(),
+                                    placement.rotationDeg())
                             : placement)
                     .toList();
             var localizedLandmarks = layout.landmarks().stream()
@@ -105,8 +122,7 @@ public class CourtFloorPlanService {
                                     lm.xCm(),
                                     lm.yCm(),
                                     lm.widthCm(),
-                                    lm.lengthCm()
-                            )
+                                    lm.lengthCm())
                             : lm)
                     .toList();
             layout = new Layout(
@@ -117,15 +133,16 @@ public class CourtFloorPlanService {
                     layout.version(),
                     layout.archetype(),
                     layout.venueModel(),
-                    localizedLandmarks
-            );
+                    localizedLandmarks);
         }
         return new BookingAvailability(layout, courts, masterFloors.loadPublic(group.getTenant().getId(), groupId));
     }
 
     private static BookingStatus bookingStatus(UnitRepository.AvailabilityRow unit, boolean available) {
-        if (!"ACTIVE".equals(unit.getStatus()) || unit.getMaintenance()) return BookingStatus.UNAVAILABLE;
-        if (unit.getOccupied()) return BookingStatus.TAKEN;
+        if (!"ACTIVE".equals(unit.getStatus()) || unit.getMaintenance())
+            return BookingStatus.UNAVAILABLE;
+        if (unit.getOccupied())
+            return BookingStatus.TAKEN;
         return available ? BookingStatus.AVAILABLE : BookingStatus.UNAVAILABLE;
     }
 
@@ -136,7 +153,9 @@ public class CourtFloorPlanService {
     }
 
     public List<Layout> loadForVenue(UUID tenantId) {
-        return jdbc.query(SELECT_FLOORS + " WHERE tenant_id = ?", this::mapLayout, tenantId);
+        return floorPlanRepository.findByTenantId(tenantId).stream()
+                .map(this::toLayout)
+                .toList();
     }
 
     @Transactional
@@ -159,27 +178,14 @@ public class CourtFloorPlanService {
             floorPlanValidator.validateDraft(draft, revision, normalized, normalizedLandmarks, activeUnits);
         } else {
             if (draft.version() != revision) {
-                throw new BusinessConflictException("FLOORPLAN_VERSION_CONFLICT", Messages.get("booking.floorplan_stale"));
+                throw new BusinessConflictException("FLOORPLAN_VERSION_CONFLICT",
+                        Messages.get("booking.floorplan_stale"));
             }
             CourtFloorPlanValidator.validatePlacements(draft, normalized, activeUnits);
             CourtFloorPlanValidator.validateLandmarks(draft, normalizedLandmarks);
         }
 
-        jdbc.update("""
-                INSERT INTO court_floor_plans (
-                    group_id, tenant_id, width_cm, length_cm, placements, version, archetype, venue_model, landmarks
-                )
-                VALUES (?, ?, ?, ?, CAST(? AS jsonb), ?, ?, CAST(? AS jsonb), CAST(? AS jsonb))
-                ON CONFLICT (group_id) DO UPDATE SET
-                    width_cm = EXCLUDED.width_cm,
-                    length_cm = EXCLUDED.length_cm,
-                    placements = EXCLUDED.placements,
-                    version = EXCLUDED.version,
-                    archetype = EXCLUDED.archetype,
-                    venue_model = EXCLUDED.venue_model,
-                    landmarks = EXCLUDED.landmarks,
-                    updated_at = CURRENT_TIMESTAMP
-                """,
+        floorPlanRepository.upsertFloorPlan(
                 groupId,
                 tenantId,
                 draft.widthCm(),
@@ -199,30 +205,25 @@ public class CourtFloorPlanService {
                 revision + 1,
                 archetype,
                 modelSpec,
-                normalizedLandmarks
-        );
+                normalizedLandmarks);
     }
 
     private void requireGroup(UUID tenantId, UUID groupId, boolean forUpdate) {
-        List<UUID> group = jdbc.query("""
-                SELECT id FROM resource_groups
-                WHERE tenant_id = ? AND id = ? AND status = 'ACTIVE' AND deleted_at IS NULL
-                """ + (forUpdate ? " FOR UPDATE" : ""), (row, index) -> row.getObject(1, UUID.class), tenantId, groupId);
-        if (group.isEmpty()) throw new ResourceNotFoundException("Không tìm thấy cụm sân thuộc cơ sở này.");
+        if (!floorPlanRepository.existsActiveGroup(tenantId, groupId, forUpdate)) {
+            throw new ResourceNotFoundException("Không tìm thấy cụm sân thuộc cơ sở này.");
+        }
     }
 
     private Layout currentLayout(UUID groupId) {
-        return jdbc.query(SELECT_FLOORS + " WHERE group_id = ?", this::mapLayout, groupId)
-                .stream().findFirst().orElse(null);
+        return floorPlanRepository.findByGroupId(groupId)
+                .map(this::toLayout)
+                .orElse(null);
     }
 
     private List<PhysicalCourt> listUnits(UUID tenantId, UUID groupId) {
-        return jdbc.query("""
-                SELECT id, unit_number FROM units
-                WHERE tenant_id = ? AND group_id = ? AND status <> 'RETIRED'
-                ORDER BY unit_number, id
-                """, (row, index) -> new PhysicalCourt(row.getObject("id", UUID.class), row.getString("unit_number")),
-                tenantId, groupId);
+        return floorPlanRepository.findPhysicalCourts(tenantId, groupId).stream()
+                .map(row -> new PhysicalCourt(row.id(), row.unitNumber()))
+                .toList();
     }
 
     static void validatePlacements(Draft draft, List<CourtPlacement> placements, List<PhysicalCourt> units) {
@@ -234,35 +235,36 @@ public class CourtFloorPlanService {
     }
 
     private static String normalizeArchetype(String raw) {
-        if (raw == null || raw.isBlank()) return "PARALLEL_FACING";
+        if (raw == null || raw.isBlank())
+            return "PARALLEL_FACING";
         return raw.strip().toUpperCase(Locale.ROOT);
     }
 
-    private Layout mapLayout(ResultSet row, int index) throws SQLException {
+    private Layout toLayout(CourtFloorPlanRepositoryCustom.StoredCourtFloorPlan row) {
         try {
             List<CourtPlacement> placements = json.readValue(
-                    row.getString("placements"),
-                    new TypeReference<List<CourtPlacement>>() {}
-            );
-            String archetype = row.getString("archetype");
-            String modelRaw = row.getString("venue_model");
+                    row.placementsJson(),
+                    new TypeReference<List<CourtPlacement>>() {
+                    });
+            String archetype = row.archetype();
+            String modelRaw = row.venueModelJson();
             VenueModelSpec venueModel = modelRaw == null || modelRaw.isBlank()
                     ? VenueModelSpec.empty()
                     : json.readValue(modelRaw, VenueModelSpec.class);
-            String landmarksRaw = row.getString("landmarks");
+            String landmarksRaw = row.landmarksJson();
             List<FloorLandmark> landmarks = landmarksRaw == null || landmarksRaw.isBlank()
                     ? List.of()
-                    : json.readValue(landmarksRaw, new TypeReference<List<FloorLandmark>>() {});
+                    : json.readValue(landmarksRaw, new TypeReference<List<FloorLandmark>>() {
+                    });
             return new Layout(
-                    row.getObject("group_id", UUID.class),
-                    row.getInt("width_cm"),
-                    row.getInt("length_cm"),
+                    row.groupId(),
+                    row.widthCm(),
+                    row.lengthCm(),
                     placements,
-                    row.getInt("version"),
+                    row.version(),
                     normalizeArchetype(archetype),
                     venueModel,
-                    landmarks
-            );
+                    landmarks);
         } catch (JsonProcessingException ex) {
             throw new IllegalStateException("Không đọc được dữ liệu sơ đồ đã lưu.", ex);
         }
@@ -276,11 +278,22 @@ public class CourtFloorPlanService {
         }
     }
 
-    public record PhysicalCourt(UUID id, String unitNumber) {}
-    public enum BookingStatus { AVAILABLE, TAKEN, UNAVAILABLE }
-    public record BookingCourt(UUID id, String unitNumber, BookingStatus status) {}
-    public record BookingAvailability(Layout layout, List<BookingCourt> courts, VenueMasterFloorService.Layout masterFloor) {}
-    public record Editor(Layout layout, List<PhysicalCourt> units) {}
+    public record PhysicalCourt(UUID id, String unitNumber) {
+    }
+
+    public enum BookingStatus {
+        AVAILABLE, TAKEN, UNAVAILABLE
+    }
+
+    public record BookingCourt(UUID id, String unitNumber, BookingStatus status) {
+    }
+
+    public record BookingAvailability(Layout layout, List<BookingCourt> courts,
+            VenueMasterFloorService.Layout masterFloor) {
+    }
+
+    public record Editor(Layout layout, List<PhysicalCourt> units) {
+    }
 
     public record VenueModelSpec(
             @Size(max = 32) String environmentType,
@@ -288,8 +301,7 @@ public class CourtFloorPlanService {
             @Size(max = 120) String lightingType,
             @Size(max = 32) String ceilingHeightM,
             List<@Size(max = 64) String> amenities,
-            @Size(max = 400) String overviewNote
-    ) {
+            @Size(max = 400) String overviewNote) {
         public static VenueModelSpec empty() {
             return new VenueModelSpec("COVERED_DOME", null, null, null, List.of(), null);
         }
@@ -301,19 +313,18 @@ public class CourtFloorPlanService {
             List<String> cleanAmenities = amenities == null
                     ? List.of()
                     : amenities.stream()
-                    .filter(item -> item != null && !item.isBlank())
-                    .map(String::strip)
-                    .distinct()
-                    .limit(16)
-                    .toList();
+                            .filter(item -> item != null && !item.isBlank())
+                            .map(String::strip)
+                            .distinct()
+                            .limit(16)
+                            .toList();
             return new VenueModelSpec(
                     env,
                     trimOrNull(surfaceType),
                     trimOrNull(lightingType),
                     trimOrNull(ceilingHeightM),
                     cleanAmenities,
-                    trimOrNull(overviewNote)
-            );
+                    trimOrNull(overviewNote));
         }
     }
 
@@ -324,10 +335,14 @@ public class CourtFloorPlanService {
             @NotNull @Min(0) @Max(50000) Integer xCm,
             @NotNull @Min(0) @Max(50000) Integer yCm,
             @NotNull @Min(25) @Max(50000) Integer widthCm,
-            @NotNull @Min(25) @Max(50000) Integer lengthCm
-    ) {
-        int right() { return xCm + widthCm; }
-        int bottom() { return yCm + lengthCm; }
+            @NotNull @Min(25) @Max(50000) Integer lengthCm) {
+        int right() {
+            return xCm + widthCm;
+        }
+
+        int bottom() {
+            return yCm + lengthCm;
+        }
 
         FloorLandmark normalized() {
             return new FloorLandmark(
@@ -337,8 +352,7 @@ public class CourtFloorPlanService {
                     xCm,
                     yCm,
                     widthCm,
-                    lengthCm
-            );
+                    lengthCm);
         }
     }
 
@@ -350,8 +364,7 @@ public class CourtFloorPlanService {
             int version,
             String archetype,
             VenueModelSpec venueModel,
-            List<FloorLandmark> landmarks
-    ) {
+            List<FloorLandmark> landmarks) {
         public Layout(UUID groupId, int widthCm, int lengthCm, List<CourtPlacement> placements, int version) {
             this(groupId, widthCm, lengthCm, placements, version, "PARALLEL_FACING", VenueModelSpec.empty(), List.of());
         }
@@ -364,8 +377,7 @@ public class CourtFloorPlanService {
             @NotNull List<@NotNull @Valid CourtPlacement> placements,
             @Size(max = 40) String archetype,
             @Valid VenueModelSpec venueModel,
-            List<@NotNull @Valid FloorLandmark> landmarks
-    ) {
+            List<@NotNull @Valid FloorLandmark> landmarks) {
         public Draft(Integer widthCm, Integer lengthCm, Integer version, List<CourtPlacement> placements) {
             this(widthCm, lengthCm, version, placements, "PARALLEL_FACING", VenueModelSpec.empty(), List.of());
         }
@@ -374,8 +386,8 @@ public class CourtFloorPlanService {
     public record CourtPlacement(
             @NotNull UUID unitId,
             @NotBlank @Size(max = 48) String label,
-            @NotNull @Min(0) @Max(50000) Integer xCm,
-            @NotNull @Min(0) @Max(50000) Integer yCm,
+            @NotNull @Min(-50000) @Max(50000) Integer xCm,
+            @NotNull @Min(-50000) @Max(50000) Integer yCm,
             @NotNull @Min(25) @Max(50000) Integer widthCm,
             @NotNull @Min(25) @Max(50000) Integer lengthCm,
             @Size(max = 64) String zoneName,
@@ -383,10 +395,10 @@ public class CourtFloorPlanService {
             List<@Size(max = 48) String> features,
             @Size(max = 200) String positionNote,
             @Size(max = 64) String courtType,
-            @Size(max = 32) String tier
-    ) {
+            @Size(max = 32) String tier,
+            @Min(-360) @Max(360) Integer rotationDeg) {
         public CourtPlacement(UUID unitId, String label, Integer xCm, Integer yCm, Integer widthCm, Integer lengthCm) {
-            this(unitId, label, xCm, yCm, widthCm, lengthCm, null, null, null, null, null, null);
+            this(unitId, label, xCm, yCm, widthCm, lengthCm, null, null, null, null, null, null, null);
         }
 
         public CourtPlacement(
@@ -399,23 +411,49 @@ public class CourtFloorPlanService {
                 String zoneName,
                 String surfaceSpec,
                 List<String> features,
-                String positionNote
-        ) {
-            this(unitId, label, xCm, yCm, widthCm, lengthCm, zoneName, surfaceSpec, features, positionNote, null, null);
+                String positionNote) {
+            this(unitId, label, xCm, yCm, widthCm, lengthCm, zoneName, surfaceSpec, features, positionNote, null, null,
+                    null);
         }
 
-        int right() { return xCm + widthCm; }
-        int bottom() { return yCm + lengthCm; }
+        public CourtPlacement(
+                UUID unitId,
+                String label,
+                Integer xCm,
+                Integer yCm,
+                Integer widthCm,
+                Integer lengthCm,
+                String zoneName,
+                String surfaceSpec,
+                List<String> features,
+                String positionNote,
+                String courtType,
+                String tier) {
+            this(unitId, label, xCm, yCm, widthCm, lengthCm, zoneName, surfaceSpec, features, positionNote, courtType,
+                    tier, null);
+        }
+
+        public int effectiveRotationDeg() {
+            if (rotationDeg == null)
+                return 0;
+            int mod = rotationDeg % 360;
+            return mod < 0 ? mod + 360 : mod;
+        }
+
+        public com.yieldengine.validate.VenueFloorGeometry.Rectangle toGeometryRectangle() {
+            return new com.yieldengine.validate.VenueFloorGeometry.Rectangle(
+                    xCm, yCm, widthCm, lengthCm, effectiveRotationDeg());
+        }
 
         CourtPlacement normalized() {
             List<String> cleanFeatures = features == null
                     ? null
                     : features.stream()
-                    .filter(f -> f != null && !f.isBlank())
-                    .map(String::strip)
-                    .distinct()
-                    .limit(10)
-                    .toList();
+                            .filter(f -> f != null && !f.isBlank())
+                            .map(String::strip)
+                            .distinct()
+                            .limit(10)
+                            .toList();
             String cleanCourtType = trimOrNull(courtType);
             String cleanTier = trimOrNull(tier);
             return new CourtPlacement(
@@ -430,13 +468,14 @@ public class CourtFloorPlanService {
                     cleanFeatures,
                     trimOrNull(positionNote),
                     cleanCourtType != null ? cleanCourtType.toUpperCase(Locale.ROOT) : null,
-                    cleanTier != null ? cleanTier.toUpperCase(Locale.ROOT) : null
-            );
+                    cleanTier != null ? cleanTier.toUpperCase(Locale.ROOT) : null,
+                    effectiveRotationDeg());
         }
     }
 
     private static String trimOrNull(String value) {
-        if (value == null) return null;
+        if (value == null)
+            return null;
         String stripped = value.strip();
         return stripped.isEmpty() ? null : stripped;
     }

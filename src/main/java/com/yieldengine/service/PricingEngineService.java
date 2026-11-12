@@ -1,5 +1,6 @@
 package com.yieldengine.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yieldengine.dto.PricingAuditDto;
 import com.yieldengine.dto.response.PriceQuoteResponse;
@@ -40,11 +41,23 @@ public class PricingEngineService {
 
     @Transactional(readOnly = true)
     public PriceQuoteResponse getPriceQuote(UUID groupId, Instant slotStart, String userId) {
-        SlotId slotId = new SlotId(groupId, slotStart);
-        TimeSlot timeSlot = timeSlotRepository.findById(slotId)
-                .orElseThrow(() -> new ResourceNotFoundException("TimeSlot not found for group: " + groupId + " at: " + slotStart));
+        return getPriceQuote(groupId, slotStart, userId, 1);
+    }
 
-        return computeQuote(timeSlot, userId, Instant.now());
+    @Transactional(readOnly = true)
+    public PriceQuoteResponse getPriceQuote(UUID groupId, Instant slotStart, String userId, int durationSlots) {
+        ResourceGroup group = resourceGroupRepository.findById(groupId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cụm sân."));
+        Instant now = Instant.now();
+        TimeSlotSequenceHelper.validateAdvanceHorizon(group, slotStart, now);
+        List<TimeSlot> slots = TimeSlotSequenceHelper.resolveConsecutiveSlots(
+                timeSlotRepository, group, slotStart, durationSlots, true
+        );
+        InventoryService.requireOpenForBooking(group, slots.get(0), now);
+        if (slots.size() == 1) {
+            return computeQuote(slots.get(0), userId, now);
+        }
+        return computeMultiSlotQuote(slots, userId, now);
     }
 
     public PriceQuoteResponse computeQuote(TimeSlot timeSlot, String userId, Instant calculationTime) {
@@ -61,6 +74,8 @@ public class PricingEngineService {
                 userId,
                 timeSlot.getGroupId(),
                 timeSlot.getSlotStart(),
+                timeSlot.getSlotEnd(),
+                1,
                 audit.getClampedPrice(),
                 expiresAt
         );
@@ -69,12 +84,75 @@ public class PricingEngineService {
                 .groupId(timeSlot.getGroupId())
                 .slotStart(timeSlot.getSlotStart())
                 .slotEnd(timeSlot.getSlotEnd())
+                .durationSlots(1)
                 .currentPrice(audit.getClampedPrice())
                 .priceLockToken(token)
                 .tokenJti(tokenJti)
                 .kid(kid)
                 .expiresAt(expiresAt)
                 .audit(audit)
+                .build();
+    }
+
+    private PriceQuoteResponse computeMultiSlotQuote(List<TimeSlot> slots, String userId, Instant calculationTime) {
+        TimeSlot first = slots.get(0);
+        TimeSlot last = slots.get(slots.size() - 1);
+        long sumBase = 0L;
+        BigDecimal sumRaw = BigDecimal.ZERO;
+        long sumClamped = 0L;
+        PricingAuditDto firstAudit = null;
+
+        for (TimeSlot slot : slots) {
+            PricingAuditDto stepAudit = calculatePrice(slot, calculationTime);
+            if (firstAudit == null) {
+                firstAudit = stepAudit;
+            }
+            sumBase += stepAudit.getBasePrice();
+            sumRaw = sumRaw.add(stepAudit.getRawPrice());
+            sumClamped += stepAudit.getClampedPrice();
+        }
+
+        PricingAuditDto combinedAudit = PricingAuditDto.builder()
+                .basePrice(sumBase)
+                .timeMultiplier(firstAudit.getTimeMultiplier())
+                .matrixMultiplier(firstAudit.getMatrixMultiplier())
+                .contextMultiplier(firstAudit.getContextMultiplier())
+                .rawPrice(sumRaw)
+                .clampedPrice(sumClamped)
+                .occupancyPercentage(firstAudit.getOccupancyPercentage())
+                .leadHours(firstAudit.getLeadHours())
+                .calculatedAt(calculationTime)
+                .build();
+
+        UUID tokenJti = UUID.randomUUID();
+        Instant expiresAt = calculationTime.plus(Duration.ofMinutes(10));
+        String kid = getActivePriceKeyId();
+        int count = slots.size();
+
+        String token = priceLockTokenService.generateToken(
+                kid,
+                tokenJti,
+                first.getTenantId(),
+                userId,
+                first.getGroupId(),
+                first.getSlotStart(),
+                last.getSlotEnd(),
+                count,
+                sumClamped,
+                expiresAt
+        );
+
+        return PriceQuoteResponse.builder()
+                .groupId(first.getGroupId())
+                .slotStart(first.getSlotStart())
+                .slotEnd(last.getSlotEnd())
+                .durationSlots(count)
+                .currentPrice(sumClamped)
+                .priceLockToken(token)
+                .tokenJti(tokenJti)
+                .kid(kid)
+                .expiresAt(expiresAt)
+                .audit(combinedAudit)
                 .build();
     }
 
@@ -118,44 +196,29 @@ public class PricingEngineService {
     }
 
     @Transactional
-    public PriceQuoteResponse recalculateAndSnapshot(TimeSlot timeSlot) {
+    public void recalculateAndSnapshot(TimeSlot timeSlot) {
         Instant now = Instant.now();
-        PricingAuditDto audit = calculatePrice(timeSlot, now);
-        SlotId slotId = timeSlot.getId();
-
-        Optional<YieldRuleSet> ruleSetOpt = yieldRuleSetRepository.findActiveRuleSetForTime(timeSlot.getGroupId(), timeSlot.getSlotStart());
-        if (ruleSetOpt.isPresent()) {
-            YieldRuleSet ruleSet = ruleSetOpt.get();
-            long nextSeq = System.currentTimeMillis();
-            try {
-                if (!slotPriceCurrentRepository.existsById(slotId)) {
-                    SlotPriceCurrent initialCurrent = SlotPriceCurrent.builder()
-                            .id(slotId)
-                            .tenantId(timeSlot.getTenantId())
-                            .currentPrice(audit.getClampedPrice())
-                            .ruleSet(ruleSet)
-                            .appliedFactors(audit.toMap())
-                            .priceSeq(nextSeq)
-                            .computedAt(now)
-                            .build();
-                    slotPriceCurrentRepository.save(initialCurrent);
-                } else {
-                    String appliedFactorsJson = objectMapper.writeValueAsString(audit.toMap());
-                    slotPriceCurrentRepository.updatePriceIfSequenceHigher(
-                            timeSlot.getGroupId(),
-                            timeSlot.getSlotStart(),
-                            audit.getClampedPrice(),
-                            ruleSet.getId(),
-                            appliedFactorsJson,
-                            nextSeq
-                    );
-                }
-            } catch (Exception e) {
-                log.warn("Failed to update slot_price_current: {}", e.getMessage());
-            }
+        Optional<YieldRuleSet> ruleSetOpt = yieldRuleSetRepository.findActiveRuleSetForTime(
+                timeSlot.getGroupId(), timeSlot.getSlotStart());
+        if (ruleSetOpt.isEmpty()) {
+            return;
         }
 
-        return computeQuote(timeSlot, "SYSTEM", now);
+        PricingAuditDto audit = calculatePrice(timeSlot, now);
+        YieldRuleSet ruleSet = ruleSetOpt.get();
+        try {
+            slotPriceCurrentRepository.savePriceIfSequenceHigher(
+                    timeSlot.getGroupId(),
+                    timeSlot.getSlotStart(),
+                    timeSlot.getTenantId(),
+                    audit.getClampedPrice(),
+                    ruleSet.getId(),
+                    objectMapper.writeValueAsString(audit.toMap()),
+                    now.toEpochMilli()
+            );
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Không mã hóa được dữ liệu giá của ca sân.", e);
+        }
     }
 
     public BigDecimal calculateOccupancyPercentage(UUID groupId, Instant slotStart, int totalCapacity) {

@@ -22,7 +22,7 @@
 
 @media (min-width: 640px) {
   .court-drawing-viewport {
-    --drawing-fit-height: min(520px, max(180px, calc(64vh - 6.5rem)));
+    --drawing-fit-height: min(580px, max(200px, calc(66vh - 5.5rem)));
   }
 }
 
@@ -191,6 +191,15 @@
 .court-drawing-tile[data-invalid="true"] {
   --court-color: #fb7185;
   box-shadow: 0 0 0 2px #fb7185, 0 0 0 5px rgba(244, 63, 94, 0.32) !important;
+}
+
+.court-drawing-tile[data-maintenance="true"] {
+  --court-color: #cbd5e1;
+  --court-surface: #475569;
+  --court-line: #e2e8f0;
+  --court-caption: #1e293b;
+  --court-rim: #334155;
+  background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0) 0 7px, rgba(255, 255, 255, 0.08) 7px 9px);
 }
 
 /* Individual 3D court tile */

@@ -20,6 +20,7 @@ import { LessorOnboardingSection } from '@web/roles/lessor/components/LessorOnbo
 import { LessorPartnerPortal, type LessorPortalTabId } from '@web/roles/lessor/components/LessorPartnerPortal';
 import { AdminExecutivePortal } from '@web/roles/admin/components/AdminExecutivePortal';
 import { AccountantAuditPortal } from '@web/roles/accountant/components/AccountantAuditPortal';
+import { ModeratorTrustCenter } from '@web/roles/moderator/ModeratorTrustCenter';
 import type { AdminHeaderTabId } from '@web/layouts/FairwayHeader';
 
 interface MonteCarloAndRoleCenterSectionProps {
@@ -65,7 +66,7 @@ interface MonteCarloAndRoleCenterSectionProps {
   onPreviewCourt?: (listing: PublishedListing) => void;
 }
 
-const INTERNAL_ROLES: RoleCode[] = ['MANAGER', 'STAFF', 'ACCOUNTANT', 'ADMIN'];
+const INTERNAL_ROLES: RoleCode[] = ['MANAGER', 'STAFF', 'ACCOUNTANT', 'ADMIN', 'MODERATOR'];
 
 export const MonteCarloAndRoleCenterSection: React.FC<MonteCarloAndRoleCenterSectionProps> = ({
   activeRole,
@@ -111,10 +112,11 @@ export const MonteCarloAndRoleCenterSection: React.FC<MonteCarloAndRoleCenterSec
   const [loginPassword, setLoginPassword] = useState('');
 
   const isInternalAuthorized = Boolean(session && INTERNAL_ROLES.includes(activeRole));
-  const canReviewKyc = activeRole === 'ADMIN' || activeRole === 'ACCOUNTANT';
+  const canReviewKyc = activeRole === 'ADMIN' || activeRole === 'ACCOUNTANT' || activeRole === 'MODERATOR';
+  const canLoadReconciliation = activeRole === 'ADMIN' || activeRole === 'ACCOUNTANT';
 
   useEffect(() => {
-    if (!isInternalAuthorized || !canReviewKyc) {
+    if (!isInternalAuthorized || !canLoadReconciliation) {
       setReconciliation(null);
       return;
     }
@@ -141,7 +143,7 @@ export const MonteCarloAndRoleCenterSection: React.FC<MonteCarloAndRoleCenterSec
       request.abort();
       window.clearInterval(timer);
     };
-  }, [isInternalAuthorized, canReviewKyc, session?.userId]);
+  }, [isInternalAuthorized, canLoadReconciliation, session?.userId]);
 
   useEffect(() => {
     if (!isInternalAuthorized) return;
@@ -290,6 +292,15 @@ export const MonteCarloAndRoleCenterSection: React.FC<MonteCarloAndRoleCenterSec
             onSelectTab={setInternalTab}
             onNavigate={onNavigate}
             onOpenPublicShop={onOpenPublicShop}
+            onLogout={onLogout}
+          />
+        ) : activeRole === 'MODERATOR' ? (
+          <ModeratorTrustCenter
+            session={session}
+            controlledAdminTab={internalTab}
+            kycQueue={kycQueue}
+            reviewingId={reviewingId}
+            onReviewPartnerApplication={handleReviewApplication}
             onLogout={onLogout}
           />
         ) : (

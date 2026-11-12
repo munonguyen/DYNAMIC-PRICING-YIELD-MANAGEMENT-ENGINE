@@ -16,6 +16,7 @@ import com.yieldengine.service.BookingOrchestratorService;
 import com.yieldengine.service.CustomerTicketReadService;
 import com.yieldengine.service.CheckoutPaymentService;
 import com.yieldengine.service.MoMoPaymentGatewayService;
+import com.yieldengine.service.VietQrBalanceService;
 import com.yieldengine.service.VietQrTransferService;
 import com.yieldengine.service.VnPayPaymentService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -45,13 +46,17 @@ public class CustomerPaymentController {
     private final MoMoPaymentGatewayService moMoPaymentGatewayService;
     private final MoMoGatewayMapper moMoGatewayMapper;
     private final VietQrTransferService vietQrTransferService;
+    private final VietQrBalanceService vietQrBalanceService;
     private final VnPayPaymentService vnPayPaymentService;
     private final RbacGuard rbacGuard;
 
-    @Operation(summary = "[USER] List configured online payment providers for checkout")
+    @Operation(summary = "[USER] List configured online payment providers for checkout (optionally filtered by venue/group)")
     @GetMapping("/providers")
-    public List<String> paymentProviders() {
-        return checkoutPaymentService.configuredProviders();
+    public List<String> paymentProviders(
+            @RequestParam(required = false) UUID tenantId,
+            @RequestParam(required = false) UUID groupId
+    ) {
+        return checkoutPaymentService.configuredProviders(tenantId, groupId);
     }
 
     @Operation(summary = "[USER] List authenticated customer payment & ticket history from PostgreSQL")
@@ -122,6 +127,68 @@ public class CustomerPaymentController {
         vietQrTransferService.createBalance(reservationId, owner);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(checkoutPaymentService.getStatus(reservationId, owner));
+    }
+
+    @Operation(summary = "[USER] Create or retrieve a MoMo QR session for the remaining booking balance")
+    @PostMapping("/balance/{reservationId}/momo")
+    public ResponseEntity<BookingPaymentStatus> createMoMoBalance(@PathVariable UUID reservationId) {
+        UUID owner = rbacGuard.requireAuthenticated().userId();
+        String candidateOrderId = "AP_BAL_" + UUID.randomUUID().toString().replace("-", "").substring(0, 20);
+        var attempt = vietQrBalanceService.prepareForProvider(reservationId, owner, "MOMO_WALLET", candidateOrderId);
+        if (attempt.created()) {
+            String extraData = Base64.getEncoder().encodeToString(
+                    reservationId.toString().getBytes(StandardCharsets.UTF_8)
+            );
+            try {
+                MoMoPaymentInitResult init = moMoPaymentGatewayService.createPaymentSession(
+                        reservationId,
+                        attempt.amount(),
+                        attempt.order(),
+                        "Tat toan phan con lai " + reservationId.toString().substring(0, 8),
+                        extraData
+                );
+                vietQrBalanceService.attachGatewayQr(
+                        reservationId,
+                        "MOMO_WALLET",
+                        attempt.order(),
+                        init.qrCodeUrl(),
+                        moMoPaymentGatewayService.isSandbox()
+                );
+            } catch (MoMoSessionRejectedException ex) {
+                vietQrBalanceService.markGatewayRejected(reservationId, "MOMO_WALLET", attempt.order());
+                throw ex;
+            }
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(checkoutPaymentService.getStatus(reservationId, owner));
+    }
+
+    @Operation(summary = "[USER] Create or retrieve a VNPAY session for the remaining booking balance")
+    @PostMapping("/balance/{reservationId}/vnpay")
+    public ResponseEntity<VnPayPaymentUrlResponse> createVnPayBalance(
+            @PathVariable UUID reservationId,
+            HttpServletRequest httpRequest
+    ) {
+        UUID owner = rbacGuard.requireAuthenticated().userId();
+        String candidateTxnRef = "VNP_BAL_" + reservationId.toString().replace("-", "").substring(0, 8).toUpperCase()
+                + "_" + (System.currentTimeMillis() % 100_000_000L);
+        var attempt = vietQrBalanceService.prepareForProvider(reservationId, owner, "VNPAY_ESCROW", candidateTxnRef);
+        VnPayPaymentUrlResponse response = vnPayPaymentService.createBalanceTransactionUrl(
+                reservationId,
+                attempt.order(),
+                attempt.amount(),
+                resolveClientIp(httpRequest)
+        );
+        if (attempt.created() && response.paymentUrl() != null) {
+            vietQrBalanceService.attachGatewayQr(
+                    reservationId,
+                    "VNPAY_ESCROW",
+                    attempt.order(),
+                    response.paymentUrl(),
+                    vnPayPaymentService.isSandbox()
+            );
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(response);
     }
 
     @Operation(summary = "[USER] Create HMAC-SHA512 signed VNPAY PayGate v2.1.0 redirect URL")

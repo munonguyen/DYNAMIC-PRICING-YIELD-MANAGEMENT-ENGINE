@@ -3,20 +3,28 @@ package com.yieldengine.repository;
 import com.yieldengine.entity.OutboxEvent;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface OutboxEventRepository extends JpaRepository<OutboxEvent, Long> {
 
     @Query(value = """
-        SELECT * FROM outbox_events
-        WHERE published_at IS NULL
-        ORDER BY id ASC
+        SELECT id FROM outbox_events
+        WHERE published_at IS NULL AND failed_at IS NULL AND next_attempt_at <= NOW()
+        ORDER BY next_attempt_at, id
         LIMIT 100
+        """, nativeQuery = true)
+    List<Long> findReadyEventIds();
+
+    @Query(value = """
+        SELECT * FROM outbox_events
+        WHERE id = :id AND published_at IS NULL AND failed_at IS NULL AND next_attempt_at <= NOW()
         FOR UPDATE SKIP LOCKED
         """, nativeQuery = true)
-    List<OutboxEvent> findPendingEventsForRelay();
+    Optional<OutboxEvent> lockReadyEvent(@Param("id") Long id);
 }
 

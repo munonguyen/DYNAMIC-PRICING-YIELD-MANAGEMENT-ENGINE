@@ -38,7 +38,9 @@ public class BookingAndOpsValidator {
     }
 
     public void validateTokenTargetAndReplay(PriceLockTokenService.TokenPayload payload, HoldSlotRequest request) {
-        if (!payload.getGroupId().equals(request.getGroupId()) || !payload.getSlotStart().equals(request.getSlotStart())) {
+        if (!payload.getGroupId().equals(request.getGroupId())
+                || !payload.getSlotStart().equals(request.getSlotStart())
+                || payload.resolvedDurationSlots() != request.resolvedDurationSlots()) {
             throw new IllegalArgumentException(Messages.get("booking.token_target_mismatch"));
         }
         if (consumedTokenRepository.existsById(payload.getTokenJti())) {

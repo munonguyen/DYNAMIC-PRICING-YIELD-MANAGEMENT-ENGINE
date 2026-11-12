@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Clock3 } from 'lucide-react';
+import { Clock3, ShieldCheck } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import type { BookingPaymentStatus } from '@shared/types/marketplace';
 import { formatVnd } from '@shared/api/marketplaceApi';
@@ -60,20 +60,47 @@ export function CheckoutPaymentQr({ qr, provider, amount, reference, isBalance =
       <p className="mt-2 text-center text-sm text-neutral-700">
         {transfer
           ? qr.sandbox
-            ? 'Dùng Test Callback của VietQR để mô phỏng giao dịch này.'
-            : 'Dùng ứng dụng ngân hàng quét mã. Kiểm tra tài khoản nhận, số tiền và nội dung trước khi xác nhận.'
-          : `Mở ứng dụng ${gateway}, chọn quét mã rồi xác nhận số tiền trong ứng dụng.`}
+            ? 'Dùng Test Callback của VietQR để mô phỏng giao dịch Ký quỹ này.'
+            : 'Quét mã bằng ứng dụng ngân hàng. Tiền được tạm giữ an toàn tại Tài khoản Ký quỹ ArenaPulse.'
+          : resolvedProvider === 'VNPAY_ESCROW'
+            ? 'Quét mã QR hoặc bấm nút bên dưới để hoàn tất thanh toán qua Cổng Ký quỹ VNPAY.'
+            : `Mở ứng dụng ${gateway}, chọn quét mã rồi xác nhận số tiền trong ứng dụng.`}
       </p>
+      {resolvedProvider === 'VNPAY_ESCROW' && qr.payload.startsWith('http') && (
+        <div className="mt-3 flex justify-center">
+          <a
+            href={qr.payload}
+            className="inline-flex items-center justify-center rounded-full bg-[#16422C] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0F172A] transition"
+          >
+            Mở cổng thanh toán VNPAY →
+          </a>
+        </div>
+      )}
       {qr.sandbox && (
         <p className="mt-2 text-center text-xs font-medium text-amber-900">
-          {transfer ? 'Sandbox VietQR · Không chuyển tiền thật.' : 'Giao dịch thử nghiệm. Dùng ví MoMo Test.'}
+          {transfer
+            ? 'Sandbox VietQR · Không chuyển tiền thật.'
+            : resolvedProvider === 'VNPAY_ESCROW'
+              ? 'Sandbox VNPAY · Dùng thẻ test / VNPAY Sandbox.'
+              : 'Giao dịch thử nghiệm. Dùng ví MoMo Test.'}
         </p>
       )}
       {transfer && (
         <dl className="mt-4 space-y-2 rounded-xl border border-neutral-200 bg-white p-3 text-xs">
-          <div><dt className="text-neutral-600">Ngân hàng nhận</dt><dd>{transfer.bankName || transfer.bankCode}</dd></div>
-          <div><dt className="text-neutral-600">Chủ tài khoản</dt><dd>{transfer.accountName}</dd></div>
-          <div><dt className="text-neutral-600">Tài khoản nhận</dt><dd className="select-all font-mono font-semibold">{transfer.virtualAccount || transfer.bankAccount}</dd></div>
+          <div className="mb-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-[11px] text-emerald-900 space-y-0.5">
+            <div className="flex items-center gap-1.5 font-bold text-emerald-800">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Ký quỹ Bảo lãnh ArenaPulse (Shopee Guarantee)
+            </div>
+            <div>
+              {transfer.lessorBankVerified
+                ? `Tiền tạm giữ tại Ký quỹ Sàn và chỉ giải ngân về STK đã KYC của đối tác (${transfer.lessorBankName || transfer.lessorBankCode}) sau khi bạn check-in nhận sân.`
+                : 'Tiền tạm giữ tại Tài khoản Ký quỹ Sàn để bảo vệ quyền hoàn cọc 100% nếu sân sự cố.'}
+            </div>
+          </div>
+          <div><dt className="text-neutral-600">Ngân hàng ký quỹ nhận</dt><dd>{transfer.bankName || transfer.bankCode}</dd></div>
+          <div><dt className="text-neutral-600">Chủ tài khoản ký quỹ</dt><dd>{transfer.accountName}</dd></div>
+          <div><dt className="text-neutral-600">Số tài khoản nhận</dt><dd className="select-all font-mono font-semibold">{transfer.virtualAccount || transfer.bankAccount}</dd></div>
           <div><dt className="text-neutral-600">Nội dung chuyển khoản</dt><dd className="select-all break-all font-mono font-semibold">{transfer.content}</dd></div>
         </dl>
       )}

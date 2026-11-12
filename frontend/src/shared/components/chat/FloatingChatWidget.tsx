@@ -31,10 +31,10 @@ export function FloatingChatWidget({
 }: Props) {
   const prefersReduced = useReducedMotion();
 
-  if (activeRole === 'ADMIN' || activeRole === 'ACCOUNTANT') return null;
+  if (activeRole === 'ADMIN' || activeRole === 'ACCOUNTANT' || activeRole === 'MODERATOR') return null;
 
   const bottom = aboveMobileNavigation
-    ? 'bottom-[calc(4rem+env(safe-area-inset-bottom))] md:bottom-6'
+    ? 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6'
     : 'bottom-6';
 
   if (!open) {
@@ -43,7 +43,7 @@ export function FloatingChatWidget({
       <button
         type="button"
         onClick={() => onToggleOpen(true)}
-        className={`fixed right-6 z-40 inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#16422C] px-5 py-3 text-sm font-bold text-white shadow-[0_12px_30px_rgba(12,38,26,0.32)] transition hover:bg-[#1E583B] ${bottom}`}
+        className={`fixed right-4 sm:right-6 z-40 inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#16422C] px-4 py-2.5 sm:px-5 sm:py-3 text-xs sm:text-sm font-bold text-white shadow-[0_12px_30px_rgba(12,38,26,0.32)] transition hover:bg-[#1E583B] ${bottom}`}
       >
         <MessageSquare className="h-4 w-4 text-[#E7F7D4]" aria-hidden="true" />
         Chat với sân

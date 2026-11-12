@@ -19,6 +19,8 @@ public class HoldSlotResponse {
     private String unitNumber;
     private UUID groupId;
     private Instant slotStart;
+    private Instant slotEnd;
+    private Integer durationSlots;
     private String userId;
     private Long lockedPrice;
     private Long depositAmount;

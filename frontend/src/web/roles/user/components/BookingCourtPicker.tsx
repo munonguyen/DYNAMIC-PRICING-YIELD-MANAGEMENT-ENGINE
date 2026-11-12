@@ -41,13 +41,17 @@ export interface BookingCourtPickerControls {
 export function BookingCourtPicker({
   listing,
   slotStart,
+  durationSlots = 1,
   controls,
   disabled = false,
+  embeddedMode = false,
 }: {
   listing: PublishedListing;
   slotStart: string;
+  durationSlots?: number;
   controls: BookingCourtPickerControls;
   disabled?: boolean;
+  embeddedMode?: boolean;
 }) {
   const { selection, onSelect, revision } = controls;
   const [data, setData] = useState<BookingCourtAvailability | null>(null);
@@ -62,7 +66,12 @@ export function BookingCourtPicker({
       if (pending || document.hidden) return;
       pending = true;
       try {
-        const response = await marketplaceApi.getBookingCourtAvailability(listing.groupId, slotStart, controller.signal);
+        const response = await marketplaceApi.getBookingCourtAvailability(
+          listing.groupId,
+          slotStart,
+          controller.signal,
+          durationSlots
+        );
         if (!controller.signal.aborted) {
           setData(response);
           setError(false);
@@ -81,7 +90,7 @@ export function BookingCourtPicker({
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', load);
     };
-  }, [listing.groupId, slotStart, refresh, revision]);
+  }, [listing.groupId, slotStart, durationSlots, refresh, revision]);
 
   const courts = data?.courts ?? [];
   const availableCount = courts.filter((court) => court.status === 'AVAILABLE').length;
@@ -154,11 +163,14 @@ export function BookingCourtPicker({
     }
   };
 
-  return (
-    <ScrollReveal yOffset={12}>
+  const content = (
     <section
       aria-label="Chọn vị trí sân"
-      className="min-w-0 space-y-3.5 rounded-[24px] border border-[#DCEAE7] bg-white p-4 shadow-[0_8px_28px_rgba(21,49,43,0.05)] sm:p-5"
+      className={
+        embeddedMode
+          ? 'min-w-0 space-y-3 rounded-[22px] border border-[#DCEAE7] bg-[#FAFDFC] p-3.5 sm:p-4'
+          : 'min-w-0 space-y-3.5 rounded-[24px] border border-[#DCEAE7] bg-white p-4 shadow-[0_8px_28px_rgba(21,49,43,0.05)] sm:p-5'
+      }
     >
       {/* Compact Header Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -292,7 +304,11 @@ export function BookingCourtPicker({
             )}
           </div>}
 
-        <div className="grid min-w-0 items-start gap-3.5 lg:grid-cols-[minmax(0,1fr)_270px]">
+        <div
+          className={`grid min-w-0 items-start gap-3.5 ${
+            embeddedMode ? 'grid-cols-1' : 'lg:grid-cols-[minmax(0,1fr)_270px]'
+          }`}
+        >
           {/* Left: Compact 3D Floor Model */}
           <div className="min-w-0">
             {masterFloor ? (
@@ -344,7 +360,11 @@ export function BookingCourtPicker({
               <span className="block text-[11px] font-bold uppercase tracking-wider text-[#145D4A]">
                 Chọn nhanh mã sân
               </span>
-              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5 lg:grid-cols-2">
+              <div
+                className={`grid gap-1.5 ${
+                  embeddedMode ? 'grid-cols-3 sm:grid-cols-5' : 'grid-cols-2 sm:grid-cols-5 lg:grid-cols-2'
+                }`}
+              >
                 {courts.map((court) => {
                   const isSelected = selection?.id === court.id;
                   const isDisabled = disabledIds.has(court.id);
@@ -453,6 +473,7 @@ export function BookingCourtPicker({
         </div>
       )}
     </section>
-    </ScrollReveal>
   );
+
+  return embeddedMode ? content : <ScrollReveal yOffset={12}>{content}</ScrollReveal>;
 }

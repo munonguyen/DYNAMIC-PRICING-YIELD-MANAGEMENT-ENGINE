@@ -32,6 +32,7 @@ import type {
   CheckInHistoryItem,
   CheckinVerificationMode,
   CourtServiceOption,
+  CourtSpecsInfo,
   LessorBookingOrder,
   PartnerEscrowWallet,
   PhysicalCourtUnit,
@@ -61,6 +62,12 @@ import { LessorAnalyticsDashboard } from './LessorAnalyticsDashboard';
 import { VenueOperationsDashboard } from '@web/roles/staff/components/VenueOperationsDashboard';
 import { QrCheckInScannerModal, type QrModalTabId } from '@web/roles/staff/components/QrCheckInScannerModal';
 import { CreateCourtGroupModal } from './CreateCourtGroupModal';
+import {
+  buildDefaultCourtPostDraft,
+  CourtPostSpecsEditor,
+  draftToCourtSpecs,
+  type CourtPostSpecsDraft,
+} from './CourtPostSpecsEditor';
 import { BookingOrderDetailModal } from '@web/roles/staff/components/BookingOrderDetailModal';
 import { LiveCourtsInUseSection } from '@web/roles/staff/components/LiveCourtsInUseSection';
 import { StaffCourtStatus } from '@web/roles/staff/components/StaffCourtStatus';
@@ -71,6 +78,8 @@ import { CourtUnitInventory } from '@web/roles/staff/components/CourtUnitInvento
 import { WeeklyScheduleGrid, type WeeklyFixedBlock } from '@web/roles/staff/components/WeeklyScheduleGrid';
 import { VenueChatWorkspace } from '@shared/components/chat/VenueChatWorkspace';
 import { getActiveLessorServices, resolveCourtThumbnail } from '@shared/data/courtServicesData';
+import { LessorReviewManager } from './LessorReviewManager';
+import { LessorBankKycPanel } from './LessorBankKycPanel';
 
 export type LessorPortalTabId =
   | 'OVERVIEW'
@@ -80,6 +89,7 @@ export type LessorPortalTabId =
   | 'WEEKLY_SCHEDULE'
   | 'COURTS_INVENTORY'
   | 'MESSAGES'
+  | 'REVIEWS'
   | 'ADDON_PRODUCTS'
   | 'YIELD_PRICING'
   | 'SHOP_AND_STAFF'
@@ -106,6 +116,12 @@ interface LessorPartnerPortalProps {
       maxPrice: number;
       depositPercent: number;
       checkinMode?: CheckinVerificationMode;
+      balancePaymentMode?: import('@shared/types/marketplace').BalancePaymentMode;
+      maxAdvanceDays?: number;
+      allowNextMonthBooking?: boolean;
+      maxDurationHours?: number;
+      description?: string;
+      specs?: CourtSpecsInfo;
     }
   ) => void;
   onUpdateListingServices: (groupId: string, nextServices: CourtServiceOption[]) => void;
@@ -553,6 +569,14 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
   const [editMin, setEditMin] = useState<number>(120000);
   const [editMax, setEditMax] = useState<number>(350000);
   const [editDeposit, setEditDeposit] = useState<number>(35);
+  const [editAdvanceDays, setEditAdvanceDays] = useState<number>(3);
+  const [editAllowNextMonth, setEditAllowNextMonth] = useState<boolean>(false);
+  const [editMaxDurationHours, setEditMaxDurationHours] = useState<number>(5);
+  const [editBalanceMode, setEditBalanceMode] =
+    useState<import('@shared/types/marketplace').BalancePaymentMode>('AT_VENUE');
+  const [editPostDraft, setEditPostDraft] = useState<CourtPostSpecsDraft>(() =>
+    buildDefaultCourtPostDraft()
+  );
 
   const filteredMyListings = useMemo(() => {
     const q = courtSearchQuery.trim().toLowerCase();
@@ -794,6 +818,12 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
       id: 'SHOP_AND_STAFF',
       label: 'Hồ sơ Gian hàng & Nhân sự',
       sub: 'Ưu đãi shop công khai & cấp TK Staff',
+      staffAllowed: false,
+    },
+    {
+      id: 'REVIEWS',
+      label: 'Đánh giá Khách hàng',
+      sub: 'Shopee 1-5★ & Phản hồi Chủ sân',
       staffAllowed: false,
     },
     {
@@ -2541,7 +2571,10 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                       {courtCapacity} sân con • Cọc {court.depositPercent}%
                                     </div>
                                     <div className="text-[10.5px] text-neutral-500">
-                                      Thời lượng {court.slotMinutes} phút/ca
+                                      {court.slotMinutes}p/ca · Thuê tối đa {court.maxDurationHours ?? 5}h ·{' '}
+                                      {court.allowNextMonthBooking
+                                        ? `Đặt sang tháng sau (${court.maxAdvanceDays ?? 45} ngày)`
+                                        : `Đặt trước ${court.maxAdvanceDays ?? 3} ngày`}
                                     </div>
                                   </div>
 
@@ -2665,12 +2698,26 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                             setEditMin(court.minPrice);
                                             setEditMax(court.maxPrice);
                                             setEditDeposit(court.depositPercent);
+                                            setEditAdvanceDays(court.maxAdvanceDays ?? 3);
+                                            setEditAllowNextMonth(Boolean(court.allowNextMonthBooking));
+                                            setEditMaxDurationHours(court.maxDurationHours ?? 5);
+                                            setEditBalanceMode(court.balancePaymentMode ?? 'AT_VENUE');
+                                            setEditPostDraft(
+                                              buildDefaultCourtPostDraft(
+                                                court.sportName,
+                                                courtCapacity,
+                                                {
+                                                  description: court.description,
+                                                  specs: court.specs,
+                                                }
+                                              )
+                                            );
                                           }
                                         }}
                                         className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3.5 py-1.5 font-semibold text-[#0F172A] hover:border-[#0E4F7E] hover:text-[#0E4F7E]"
                                       >
                                         <SlidersHorizontal className="h-3.5 w-3.5" />
-                                        {isEditingPrice ? 'Đóng chỉnh giá' : 'Chỉnh giá & tiền cọc'}
+                                        {isEditingPrice ? 'Đóng chỉnh giá & bài viết' : 'Sửa giá, lịch & Bài viết sân'}
                                       </button>
                                     </div>
 
@@ -2901,77 +2948,166 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                   </div>
                                 )}
 
-                                {/* Inline Price Editor */}
+                                {/* Inline Price & Booking Horizon Editor */}
                                 {isEditingPrice && !isStaffOnly && (
-                                  <div className="grid grid-cols-2 gap-3 rounded-2xl border border-[#16422C]/25 bg-[#F4F8F4]/70 p-4 sm:grid-cols-5 items-end text-xs">
-                                    <div>
-                                      <label className="mb-1 block font-semibold text-neutral-700">
-                                        Giá thấp nhất (₫)
-                                      </label>
-                                      <input
-                                        type="number"
-                                        step={10000}
-                                        value={editMin}
-                                        onChange={(e) => setEditMin(Number(e.target.value) || 0)}
-                                        className="w-full rounded-xl border border-neutral-300 bg-white px-2.5 py-2 tabular-nums font-semibold"
+                                  <div className="space-y-3 rounded-2xl border border-[#16422C]/25 bg-[#F4F8F4]/70 p-4 text-xs">
+                                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 items-end">
+                                      <div>
+                                        <label className="mb-1 block font-semibold text-neutral-700">
+                                          Giá thấp nhất (₫)
+                                        </label>
+                                        <input
+                                          type="number"
+                                          step={10000}
+                                          value={editMin}
+                                          onChange={(e) => setEditMin(Number(e.target.value) || 0)}
+                                          className="w-full rounded-xl border border-neutral-300 bg-white px-2.5 py-2 tabular-nums font-semibold"
+                                        />
+                                      </div>
+                                      <div>
+                                        <label className="mb-1 block font-semibold text-neutral-700">
+                                          Giá tiêu chuẩn (₫)
+                                        </label>
+                                        <input
+                                          type="number"
+                                          step={10000}
+                                          value={editBase}
+                                          onChange={(e) => setEditBase(Number(e.target.value) || 0)}
+                                          className="w-full rounded-xl border border-neutral-300 bg-white px-2.5 py-2 tabular-nums font-semibold text-[#16422C]"
+                                        />
+                                      </div>
+                                      <div>
+                                        <label className="mb-1 block font-semibold text-neutral-700">
+                                          Giá giờ vàng (₫)
+                                        </label>
+                                        <input
+                                          type="number"
+                                          step={10000}
+                                          value={editMax}
+                                          onChange={(e) => setEditMax(Number(e.target.value) || 0)}
+                                          className="w-full rounded-xl border border-neutral-300 bg-white px-2.5 py-2 tabular-nums font-semibold"
+                                        />
+                                      </div>
+                                      <div>
+                                        <label className="mb-1 block font-semibold text-neutral-700">
+                                          Cọc (%)
+                                        </label>
+                                        <input
+                                          type="number"
+                                          min={10}
+                                          max={100}
+                                          value={editDeposit}
+                                          onChange={(e) => setEditDeposit(Number(e.target.value) || 30)}
+                                          className="w-full rounded-xl border border-neutral-300 bg-white px-2.5 py-2 tabular-nums font-semibold"
+                                        />
+                                      </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 gap-3 border-t border-[#16422C]/15 pt-3 sm:grid-cols-3 items-end">
+                                      <div>
+                                        <label className="mb-1 block font-semibold text-[#16422C]">
+                                          Phạm vi mở đặt lịch trước
+                                        </label>
+                                        <select
+                                          value={editAllowNextMonth ? 'NEXT_MONTH' : String(editAdvanceDays)}
+                                          onChange={(e) => {
+                                            const v = e.target.value;
+                                            if (v === 'NEXT_MONTH') {
+                                              setEditAllowNextMonth(true);
+                                              setEditAdvanceDays(45);
+                                            } else {
+                                              setEditAllowNextMonth(false);
+                                              setEditAdvanceDays(Number(v) || 3);
+                                            }
+                                          }}
+                                          className="w-full rounded-xl border border-neutral-300 bg-white px-2.5 py-2 font-semibold text-[#0F172A]"
+                                        >
+                                          <option value="3">3 ngày tới (Nay / Mai / Kia)</option>
+                                          <option value="7">7 ngày tới</option>
+                                          <option value="14">14 ngày tới</option>
+                                          <option value="NEXT_MONTH">Mở đặt sang tháng sau (45 ngày)</option>
+                                        </select>
+                                      </div>
+                                      <div>
+                                        <label className="mb-1 block font-semibold text-[#16422C]">
+                                          Thời lượng thuê liên tiếp tối đa
+                                        </label>
+                                        <select
+                                          value={String(editMaxDurationHours)}
+                                          onChange={(e) => setEditMaxDurationHours(Number(e.target.value) || 5)}
+                                          className="w-full rounded-xl border border-neutral-300 bg-white px-2.5 py-2 font-semibold text-[#0F172A]"
+                                        >
+                                          <option value="3">Tối đa 3 giờ / lượt</option>
+                                          <option value="4">Tối đa 4 giờ / lượt</option>
+                                          <option value="5">Tối đa 5 giờ / lượt</option>
+                                        </select>
+                                      </div>
+                                      <div>
+                                        <label className="mb-1 block font-semibold text-[#16422C]">
+                                          Thu phần còn lại sau cọc
+                                        </label>
+                                        <select
+                                          value={editBalanceMode}
+                                          onChange={(e) =>
+                                            setEditBalanceMode(
+                                              e.target.value as import('@shared/types/marketplace').BalancePaymentMode
+                                            )
+                                          }
+                                          className="w-full rounded-xl border border-neutral-300 bg-white px-2.5 py-2 font-semibold text-[#0F172A]"
+                                        >
+                                          <option value="AT_VENUE">Trả tại sân hoặc Online</option>
+                                          <option value="ONLINE_REQUIRED">Bắt buộc trả Online trước check-in</option>
+                                          <option value="FULL_PREPAY">Bắt buộc trả đủ 100% khi đặt</option>
+                                        </select>
+                                      </div>
+                                    </div>
+
+                                    <div className="border-t border-[#16422C]/15 pt-3 space-y-2.5">
+                                      <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <span className="font-bold text-[#16422C]">
+                                          Bài viết mô tả, Thông số kỹ thuật &amp; Tiện ích đi kèm
+                                        </span>
+                                        <span className="text-[10.5px] text-neutral-500">
+                                          Hiển thị trực tiếp trên trang chi tiết sân cho khách xem
+                                        </span>
+                                      </div>
+                                      <CourtPostSpecsEditor
+                                        compact
+                                        draft={editPostDraft}
+                                        onChange={setEditPostDraft}
                                       />
                                     </div>
-                                    <div>
-                                      <label className="mb-1 block font-semibold text-neutral-700">
-                                        Giá tiêu chuẩn (₫)
-                                      </label>
-                                      <input
-                                        type="number"
-                                        step={10000}
-                                        value={editBase}
-                                        onChange={(e) => setEditBase(Number(e.target.value) || 0)}
-                                        className="w-full rounded-xl border border-neutral-300 bg-white px-2.5 py-2 tabular-nums font-semibold text-[#16422C]"
-                                      />
+
+                                    <div className="flex justify-end border-t border-[#16422C]/15 pt-3">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          const safeMin = Math.max(50_000, editMin);
+                                          const safeMax = Math.max(safeMin + 10_000, editMax);
+                                          const safeBase = Math.min(safeMax, Math.max(safeMin, editBase));
+                                          onUpdateListingPricing(court.groupId, {
+                                            basePrice: safeBase,
+                                            minPrice: safeMin,
+                                            maxPrice: safeMax,
+                                            depositPercent: Math.min(100, Math.max(10, editDeposit)),
+                                            allowNextMonthBooking: editAllowNextMonth,
+                                            maxAdvanceDays: editAllowNextMonth ? 45 : editAdvanceDays,
+                                            maxDurationHours: editMaxDurationHours,
+                                            balancePaymentMode: editBalanceMode,
+                                            description: editPostDraft.description.trim(),
+                                            specs: draftToCourtSpecs(
+                                              editPostDraft,
+                                              court.checkinMode ?? 'QR_STAFF'
+                                            ),
+                                          });
+                                          setEditingPriceGroupId(null);
+                                          flashToast(`✓ Đã lưu giá, bài viết & thông số kỹ thuật cho "${court.groupName}"!`);
+                                        }}
+                                        className="cursor-pointer rounded-xl bg-[#16422C] px-5 py-2.5 font-bold text-white hover:bg-[#0F172A]"
+                                      >
+                                        Lưu cấu hình &amp; bài viết sân
+                                      </button>
                                     </div>
-                                    <div>
-                                      <label className="mb-1 block font-semibold text-neutral-700">
-                                        Giá giờ vàng (₫)
-                                      </label>
-                                      <input
-                                        type="number"
-                                        step={10000}
-                                        value={editMax}
-                                        onChange={(e) => setEditMax(Number(e.target.value) || 0)}
-                                        className="w-full rounded-xl border border-neutral-300 bg-white px-2.5 py-2 tabular-nums font-semibold"
-                                      />
-                                    </div>
-                                    <div>
-                                      <label className="mb-1 block font-semibold text-neutral-700">
-                                        Cọc (%)
-                                      </label>
-                                      <input
-                                        type="number"
-                                        min={10}
-                                        max={100}
-                                        value={editDeposit}
-                                        onChange={(e) => setEditDeposit(Number(e.target.value) || 30)}
-                                        className="w-full rounded-xl border border-neutral-300 bg-white px-2.5 py-2 tabular-nums font-semibold"
-                                      />
-                                    </div>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        const safeMin = Math.max(50_000, editMin);
-                                        const safeMax = Math.max(safeMin + 10_000, editMax);
-                                        const safeBase = Math.min(safeMax, Math.max(safeMin, editBase));
-                                        onUpdateListingPricing(court.groupId, {
-                                          basePrice: safeBase,
-                                          minPrice: safeMin,
-                                          maxPrice: safeMax,
-                                          depositPercent: Math.min(100, Math.max(10, editDeposit)),
-                                        });
-                                        setEditingPriceGroupId(null);
-                                        flashToast(`✓ Đã cập nhật giá cho "${court.groupName}"!`);
-                                      }}
-                                      className="rounded-xl bg-[#16422C] py-2.5 font-bold text-white hover:bg-[#0F172A]"
-                                    >
-                                      Lưu giá mới
-                                    </button>
                                   </div>
                                 )}
                               </div>
@@ -3348,6 +3484,25 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
               )}
 
               {/* ===================================================================== */}
+              {/* TAB: LESSOR CUSTOMER REVIEWS & REPLIES (SHOPEE STYLE)                 */}
+              {/* ===================================================================== */}
+              {activeTab === 'REVIEWS' && !isStaffOnly && (
+                <motion.div
+                  key="lessor-reviews"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.24, ease: EXPO_EASE }}
+                >
+                  <LessorReviewManager
+                    tenantId={tenantId}
+                    canReply={activeRole === 'MANAGER' || activeRole === 'ADMIN'}
+                    onFlashToast={flashToast}
+                  />
+                </motion.div>
+              )}
+
+              {/* ===================================================================== */}
               {/* TAB 6: ESCROW WALLET & NET PAYOUT SETTLEMENT                          */}
               {/* ===================================================================== */}
               {activeTab === 'ESCROW_WALLET' && !isStaffOnly && (
@@ -3451,6 +3606,19 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                     </div>
                   </div>
 
+                  {/* Bank Setting & KYC Verification Workflow */}
+                  <LessorBankKycPanel
+                    tenantId={tenantId}
+                    wallet={escrowWallet}
+                    fallbackProviderName={activeProvider.providerName}
+                    onRefreshWallet={() =>
+                      marketplaceApi
+                        .getTenantEscrowWallet(tenantId)
+                        .then((w) => setEscrowWallet(w))
+                    }
+                    onFlashToast={flashToast}
+                  />
+
                   {/* Payout History Table synced with Accountant partner_settlements */}
                   <div className="rounded-[26px] border border-neutral-200/90 bg-white p-6 shadow-xs space-y-4">
                     <h3 className="text-base font-bold text-[#0F172A]">
@@ -3502,6 +3670,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
         <CourtFloorEditor key={`${tenantId}:${floorEditor.groupId}`} tenantId={tenantId} {...floorEditor}
           listing={myListings.find(item => item.groupId === floorEditor.groupId)}
           onClose={() => setFloorEditor(null)}
+          onUnitsChanged={() => setCourtRefresh(revision => revision + 1)}
           onSaved={() => {
             setFloorEditor(null);
             setCourtRefresh(revision => revision + 1);

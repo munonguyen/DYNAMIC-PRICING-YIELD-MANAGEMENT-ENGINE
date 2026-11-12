@@ -3,6 +3,7 @@ package com.yieldengine.mapper;
 import com.yieldengine.dto.request.CreateTimeSlotRequest;
 import com.yieldengine.dto.request.ResourceGroupRequest;
 import com.yieldengine.entity.*;
+import com.yieldengine.record.marketplace.CourtSpecsDto;
 import org.mapstruct.Builder;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -26,6 +27,13 @@ public interface InventoryMapper {
         return "QR_STAFF";
     }
 
+    @Named("normalizeSpecs")
+    default CourtSpecsDto normalizeSpecs(CourtSpecsDto specs) {
+        return specs != null
+                ? specs.normalized()
+                : new CourtSpecsDto(null, null, null, null, java.util.List.of(), java.util.List.of(), null);
+    }
+
     @Mapping(target = "tenant", source = "tenant")
     @Mapping(target = "sportType", source = "sportType")
     @Mapping(target = "cancellationPolicy", source = "policy")
@@ -41,8 +49,13 @@ public interface InventoryMapper {
     @Mapping(target = "publishStatus", constant = "DRAFT")
     @Mapping(target = "depositPercent", expression = "java(request.getDepositPercent() != null ? request.getDepositPercent() : (short) 0)")
     @Mapping(target = "noshowGraceMinutes", expression = "java(request.getNoshowGraceMinutes() != null ? request.getNoshowGraceMinutes() : 15)")
-    @Mapping(target = "balancePaymentMode", constant = "AT_VENUE")
+    @Mapping(target = "balancePaymentMode", expression = "java(request.getBalancePaymentMode() != null && !request.getBalancePaymentMode().isBlank() ? request.getBalancePaymentMode() : \"AT_VENUE\")")
     @Mapping(target = "checkinMode", source = "request.checkinMode", qualifiedByName = "checkinMode", defaultValue = "QR_STAFF")
+    @Mapping(target = "allowNextMonthBooking", expression = "java(Boolean.TRUE.equals(request.getAllowNextMonthBooking()))")
+    @Mapping(target = "maxAdvanceDays", expression = "java(Boolean.TRUE.equals(request.getAllowNextMonthBooking()) ? Math.max(request.getMaxAdvanceDays() != null ? request.getMaxAdvanceDays() : 45, 30) : (request.getMaxAdvanceDays() != null ? Math.min(30, Math.max(1, request.getMaxAdvanceDays())) : 3))")
+    @Mapping(target = "maxDurationHours", expression = "java(request.getMaxDurationHours() != null ? (short) Math.min(8, Math.max(1, request.getMaxDurationHours())) : (short) 5)")
+    @Mapping(target = "description", expression = "java(request.getDescription() != null && !request.getDescription().isBlank() ? request.getDescription().trim() : null)")
+    @Mapping(target = "courtSpecs", source = "request.specs", qualifiedByName = "normalizeSpecs")
     @Mapping(target = "status", constant = "ACTIVE")
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "addOnServices", ignore = true)

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeftRight, BarChart3, Landmark, Percent, Receipt, Scale } from 'lucide-react';
+import { ArrowLeftRight, BarChart3, Landmark, Receipt, Scale } from 'lucide-react';
 import type { AppPageId } from '@shared/types/marketplace';
 import type { AdminHeaderTabId } from '@web/layouts/FairwayHeader';
 import type { MobileNavTabItem } from '@mobile/roles/user/userMobileNav';
@@ -34,15 +34,10 @@ export function buildAccountantMobileTabs(
       key: 'acc-orders-vat',
       label: 'Đơn & VAT',
       icon: <Receipt className="h-3.5 w-3.5" />,
-      active: currentPage === 'governance' && adminTab === 'ORDER_REVENUE_SHEET',
+      active:
+        currentPage === 'governance' &&
+        (adminTab === 'ORDER_REVENUE_SHEET' || adminTab === 'COMMISSION_RULES'),
       onClick: () => go('ORDER_REVENUE_SHEET'),
-    },
-    {
-      key: 'acc-commission',
-      label: 'Hoa hồng',
-      icon: <Percent className="h-3.5 w-3.5" />,
-      active: currentPage === 'governance' && adminTab === 'COMMISSION_RULES',
-      onClick: () => go('COMMISSION_RULES'),
     },
     {
       key: 'acc-ledger',

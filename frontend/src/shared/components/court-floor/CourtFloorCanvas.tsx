@@ -3,6 +3,7 @@ import { Box, Grid2X2, Layers, Maximize, Minus, Move, Plus } from 'lucide-react'
 import type { CourtFloorDraft, CourtFloorPlacement, CourtFloorUnit, FloorLandmark, VenueCourt } from '@shared/types/marketplace';
 import { CourtMarkings } from './CourtMarkings';
 import { findCourtSubtypeSpec } from './sportCourtSpecs';
+import { rotatedRectRadius } from '../venue-floor/venueGeometry';
 import './CourtFloorCanvas.css';
 
 export const floorStatuses = {
@@ -331,6 +332,7 @@ interface CourtFloorCanvasProps {
   onMove?: (id: string, xCm: number, yCm: number) => void;
   snapGridCm?: number;
   invalidUnitIds?: ReadonlySet<string>;
+  maintenanceIds?: ReadonlySet<string>;
   selectedLandmarkId?: string | null;
   onSelectLandmark?: (id: string) => void;
   onMoveLandmark?: (id: string, xCm: number, yCm: number) => void;
@@ -381,6 +383,7 @@ export function CourtFloorCanvas({
   onMove,
   snapGridCm = 10,
   invalidUnitIds,
+  maintenanceIds,
   selectedLandmarkId,
   onSelectLandmark,
   onMoveLandmark,
@@ -438,9 +441,23 @@ export function CourtFloorCanvas({
     const rawY = origin.initial.yCm + ((event.clientY - origin.y) / rect.height) * draft.lengthCm;
     const snappedX = Math.round(rawX / step) * step;
     const snappedY = Math.round(rawY / step) * step;
-    onMove(origin.id,
-      Math.max(0, Math.min(draft.widthCm - origin.initial.widthCm, snappedX)),
-      Math.max(0, Math.min(draft.lengthCm - origin.initial.lengthCm, snappedY)));
+    const rot = origin.initial.rotationDeg ?? 0;
+    const [rx, ry] = rotatedRectRadius({
+      xCm: 0,
+      yCm: 0,
+      widthCm: origin.initial.widthCm,
+      lengthCm: origin.initial.lengthCm,
+      rotationDeg: rot,
+    });
+    const minX = Math.round(rx - origin.initial.widthCm / 2);
+    const maxX = Math.round(draft.widthCm - rx - origin.initial.widthCm / 2);
+    const minY = Math.round(ry - origin.initial.lengthCm / 2);
+    const maxY = Math.round(draft.lengthCm - ry - origin.initial.lengthCm / 2);
+    onMove(
+      origin.id,
+      Math.max(minX, Math.min(maxX, snappedX)),
+      Math.max(minY, Math.min(maxY, snappedY))
+    );
   };
 
   const moveLandmark = (event: PointerEvent<HTMLButtonElement>) => {
@@ -605,6 +622,7 @@ export function CourtFloorCanvas({
               const selected = selectedId === court.unitId;
               const disabled = disabledIds?.has(court.unitId);
               const isInvalid = Boolean(invalidUnitIds?.has(court.unitId));
+              const isMaintenance = Boolean(maintenanceIds?.has(court.unitId));
               const subtypeSpec = court.courtType ? findCourtSubtypeSpec(sportCode, court.courtType) : null;
               const showSubtypeChip = Boolean(subtypeSpec && (court.courtType || onMove));
               const dimText = `${asMetres(court.widthCm)}×${asMetres(court.lengthCm)}m`;
@@ -615,7 +633,8 @@ export function CourtFloorCanvas({
                   data-state={state}
                   data-tier={court.tier ?? undefined}
                   data-invalid={isInvalid ? 'true' : undefined}
-                  title={labels ? `${court.label} (${dimText}) · ${labels.label}` : `${court.label} (${dimText})`}
+                  data-maintenance={isMaintenance ? 'true' : undefined}
+                  title={labels ? `${court.label} (${dimText}) · ${labels.label}` : `${court.label} (${dimText})${isMaintenance ? ' · Đang tạm khóa' : ''}`}
                   onClick={() => onSelect(court.unitId)}
                   onPointerDown={event => {
                     if (!onMove || event.button !== 0) return;
@@ -629,6 +648,7 @@ export function CourtFloorCanvas({
                   style={{
                     left: `${court.xCm / draft.widthCm * 100}%`, top: `${court.yCm / draft.lengthCm * 100}%`,
                     width: `${court.widthCm / draft.widthCm * 100}%`, height: `${court.lengthCm / draft.lengthCm * 100}%`,
+                    rotate: court.rotationDeg ? `${court.rotationDeg}deg` : undefined,
                   }}
                   className={`court-drawing-tile absolute min-w-0 overflow-hidden
                     transition-[filter,opacity] hover:z-10 hover:brightness-115 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white
@@ -643,7 +663,7 @@ export function CourtFloorCanvas({
                   {unitCodes?.get(court.unitId) && (
                     <span className="court-drawing-code">
                       {unitCodes.get(court.unitId)}
-                      {court.tier === 'VIP' ? ' · VIP' : ''}
+                      {isMaintenance ? ' · Tạm khóa' : court.tier === 'VIP' ? ' · VIP' : ''}
                     </span>
                   )}
                   <span className="court-drawing-caption pointer-events-none">

@@ -25,21 +25,21 @@ public class AdminKycReviewController {
     private final LessorOnboardingService lessorOnboardingService;
     private final RbacGuard rbacGuard;
 
-    @Operation(summary = "[ADMIN / ACCOUNTANT] List lessor KYC applications with risk score")
+    @Operation(summary = "[ADMIN / ACCOUNTANT / MODERATOR] List lessor KYC applications with risk score")
     @GetMapping
     public ResponseEntity<List<LessorApplicationResponse>> listApplicationsInternal() {
-        rbacGuard.requirePlatformRole(SystemConstant.ROLE_ADMIN, SystemConstant.ROLE_ACCOUNTANT);
+        rbacGuard.requirePlatformRole(SystemConstant.ROLE_ADMIN, SystemConstant.ROLE_ACCOUNTANT, SystemConstant.ROLE_MODERATOR);
         return ResponseEntity.ok(lessorOnboardingService.listAllApplicationsInternal());
     }
 
-    @Operation(summary = "[ADMIN] Approve or reject lessor KYC application and provision Venue Tenant")
+    @Operation(summary = "[ADMIN / MODERATOR] Approve or reject lessor KYC application and provision Venue Tenant")
     @PostMapping("/{id}/review")
     public ResponseEntity<LessorApplicationResponse> reviewApplicationInternal(
             @PathVariable UUID id,
             @Valid @RequestBody ReviewLessorApplicationRequest request
     ) {
-        SessionPrincipal admin = rbacGuard.requirePlatformRole(SystemConstant.ROLE_ADMIN);
-        return ResponseEntity.ok(lessorOnboardingService.reviewApplicationInternal(id, request, admin));
+        SessionPrincipal actor = rbacGuard.requirePlatformRole(SystemConstant.ROLE_ADMIN, SystemConstant.ROLE_MODERATOR);
+        return ResponseEntity.ok(lessorOnboardingService.reviewApplicationInternal(id, request, actor));
     }
 }
 

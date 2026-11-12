@@ -250,8 +250,33 @@ export function rectsOverlap(
 }
 
 /**
+ * Computes a spacious, non-overlapping initial land plot (in cm) for `count` courts
+ * with header room for an entrance / reception band at the top.
+ */
+export function computeRecommendedPlotSize(
+  count: number,
+  sampleWidthCm: number,
+  sampleLengthCm: number,
+  gapCm = 140,
+  headerOffsetCm = 260
+): { widthCm: number; lengthCm: number; cols: number; rows: number } {
+  const safeCount = Math.max(1, count);
+  const cols = Math.max(1, Math.min(4, Math.ceil(Math.sqrt(safeCount * 1.35))));
+  const rows = Math.max(1, Math.ceil(safeCount / cols));
+  const rawW = 140 + cols * sampleWidthCm + Math.max(0, cols - 1) * gapCm + 140;
+  const rawL = headerOffsetCm + rows * sampleLengthCm + Math.max(0, rows - 1) * gapCm + 140;
+  return {
+    cols,
+    rows,
+    widthCm: Math.min(50_000, Math.max(2400, Math.ceil(rawW / 100) * 100)),
+    lengthCm: Math.min(50_000, Math.max(2400, Math.ceil(rawL / 100) * 100)),
+  };
+}
+
+/**
  * Packs heterogeneous small courts onto the declared land plot while steering clear of
  * any OBSTACLE / void landmarks (columns, sloped walls, trees, walkways).
+ * Never falls back to overlapping stack coordinates; grows vertically down to 500 m if needed.
  */
 export function smartPackPlacements(
   units: CourtFloorUnit[],
@@ -260,7 +285,8 @@ export function smartPackPlacements(
   landLengthCm: number,
   landmarks: FloorLandmark[] = [],
   sportCode?: string,
-  gapCm = 120
+  gapCm = 120,
+  options?: { preserveExisting?: boolean }
 ): CourtFloorPlacement[] {
   const prevMap = new Map(existing.map((p) => [p.unitId, p]));
   const defaultSpec = findCourtSubtypeSpec(sportCode);
@@ -271,21 +297,56 @@ export function smartPackPlacements(
     .filter((lm) => lm.yCm < 450 && lm.type !== 'OBSTACLE')
     .reduce((max, lm) => Math.max(max, lm.yCm + lm.lengthCm), 0);
 
-  const placed: CourtFloorPlacement[] = [];
-  const stepCm = 100;
-  const startY = Math.min(Math.max(120, entranceBottom + 100), Math.max(120, landLengthCm - 200));
+  const startY = Math.max(120, entranceBottom + 100);
+  const scanWidthCm = Math.min(
+    50_000,
+    Math.max(landWidthCm, defaultSpec.widthCm + 240)
+  );
 
-  for (const unit of units) {
+  const placed: CourtFloorPlacement[] = [];
+  const toPack: CourtFloorUnit[] = [];
+
+  if (options?.preserveExisting) {
+    for (const unit of units) {
+      const prev = prevMap.get(unit.id);
+      if (
+        prev &&
+        prev.xCm >= 0 &&
+        prev.yCm >= 0 &&
+        prev.widthCm >= 100 &&
+        prev.lengthCm >= 100 &&
+        prev.xCm + prev.widthCm <= scanWidthCm &&
+        !placed.some((c) =>
+          rectsOverlap(prev.xCm, prev.yCm, prev.widthCm, prev.lengthCm, c.xCm, c.yCm, c.widthCm, c.lengthCm)
+        ) &&
+        !blockedZones.some((b) =>
+          rectsOverlap(prev.xCm, prev.yCm, prev.widthCm, prev.lengthCm, b.xCm, b.yCm, b.widthCm, b.lengthCm)
+        )
+      ) {
+        placed.push(prev);
+      } else {
+        toPack.push(unit);
+      }
+    }
+  } else {
+    toPack.push(...units);
+  }
+
+  const stepCm = 100;
+
+  for (const unit of toPack) {
     const prev = prevMap.get(unit.id);
     const w = prev?.widthCm && prev.widthCm >= 100 ? prev.widthCm : defaultSpec.widthCm;
     const l = prev?.lengthCm && prev.lengthCm >= 100 ? prev.lengthCm : defaultSpec.lengthCm;
+    const effWidth = Math.min(50_000, Math.max(scanWidthCm, w + 200));
 
-    let chosenX = 120;
+    let chosenX = 100;
     let chosenY = startY;
     let found = false;
+    const maxY = 50_000 - l;
 
-    for (let y = startY; y + l <= landLengthCm - 60 && !found; y += stepCm) {
-      for (let x = 100; x + w <= landWidthCm - 60 && !found; x += stepCm) {
+    for (let y = startY; y <= maxY && !found; y += stepCm) {
+      for (let x = 100; x + w <= effWidth - 60 && !found; x += stepCm) {
         const hitsCourt = placed.some((c) =>
           rectsOverlap(x - gapCm / 2, y - gapCm / 2, w + gapCm, l + gapCm, c.xCm, c.yCm, c.widthCm, c.lengthCm)
         );
@@ -302,13 +363,20 @@ export function smartPackPlacements(
     }
 
     if (!found) {
-      chosenX = Math.max(0, Math.min(landWidthCm - w, 100 + (placed.length % 3) * Math.min(w + 80, 400)));
-      chosenY = Math.max(0, Math.min(landLengthCm - l, startY + Math.floor(placed.length / 3) * Math.min(l + 80, 400)));
+      const bottomMost = placed.reduce((max, c) => Math.max(max, c.yCm + c.lengthCm), startY);
+      chosenX = 100;
+      chosenY = Math.min(maxY, bottomMost + gapCm);
     }
+
+    const defaultLabel = prev?.label ?? unit.unitNumber.replace(/^SAN[_ -]?(\d+)$/i, 'Sân $1');
+    const usedLabels = new Set(placed.map((c) => c.label.trim().toLocaleLowerCase('vi')));
+    const uniqueLabel = usedLabels.has(defaultLabel.trim().toLocaleLowerCase('vi'))
+      ? unit.unitNumber
+      : defaultLabel;
 
     placed.push({
       unitId: unit.id,
-      label: prev?.label ?? unit.unitNumber.replace(/^SAN[_ -]?(\d+)$/i, 'Sân $1'),
+      label: uniqueLabel,
       xCm: chosenX,
       yCm: chosenY,
       widthCm: w,
@@ -319,9 +387,11 @@ export function smartPackPlacements(
       positionNote: prev?.positionNote,
       courtType: prev?.courtType ?? defaultSpec.code,
       tier: prev?.tier ?? (defaultSpec.defaultTier ?? 'STANDARD'),
+      rotationDeg: prev?.rotationDeg ?? 0,
     });
   }
 
-  return placed;
+  const orderIndex = new Map(units.map((u, idx) => [u.id, idx]));
+  return placed.sort((a, b) => (orderIndex.get(a.unitId) ?? 0) - (orderIndex.get(b.unitId) ?? 0));
 }
 

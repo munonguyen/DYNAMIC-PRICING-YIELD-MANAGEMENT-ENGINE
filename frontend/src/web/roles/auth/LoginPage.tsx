@@ -207,19 +207,21 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       </div>
 
       {/* 2. Top Navigation Return Bar */}
-      <header className="relative z-20 mx-auto flex w-full max-w-[1360px] items-center justify-between px-5 py-5 sm:px-10 sm:py-6">
+      <header className="relative z-20 mx-auto flex w-full max-w-[1360px] items-center justify-between gap-2 px-4 py-4 sm:px-10 sm:py-6">
         <button
           type="button"
           onClick={onBack}
-          className="flex items-center text-left focus:outline-none rounded-lg"
+          className="flex min-w-0 items-center text-left focus:outline-none rounded-lg"
         >
-          <ArenaPulseLogo variant="light" size="md" />
+          <ArenaPulseLogo variant="light" size="sm" showDomain={false} className="sm:hidden" />
+          <ArenaPulseLogo variant="light" size="md" className="hidden sm:inline-flex" />
         </button>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex shrink-0 items-center gap-2">
           <LanguageSwitcher variant="dark" />
-          <ActionButton variant="glass" size="sm" arrow="back" onClick={onBack}>
-            {t('nav.backHome')}
+          <ActionButton variant="glass" size="sm" arrow="back" onClick={onBack} className="px-3 py-1.5 text-xs">
+            <span className="hidden sm:inline">{t('nav.backHome')}</span>
+            <span className="sm:hidden">Trang chủ</span>
           </ActionButton>
         </div>
       </header>

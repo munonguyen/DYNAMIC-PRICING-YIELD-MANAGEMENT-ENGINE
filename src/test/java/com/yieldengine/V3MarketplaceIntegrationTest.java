@@ -64,6 +64,9 @@ import static org.junit.jupiter.api.Assertions.*;
         "vnpay.tmn-code=ARENA_TEST", "vnpay.hash-secret=arena-test-vnpay-fixture-key",
         "momo.gateway.partner-code=ARENA_MOMO_TEST", "momo.gateway.access-key=arena-momo-fixture-access",
         "momo.gateway.secret-key=arena-momo-fixture-secret",
+        "momo.gateway.endpoint=https://test-payment.momo.vn/v2/gateway/api/create",
+        "momo.gateway.sandbox-host=test-payment.momo.vn",
+        "momo.gateway.ipn-url=",
         "vietqr.enabled=true", "vietqr.mode=SANDBOX", "vietqr.bank-code=MB", "vietqr.bank-account=10000001",
         "vietqr.account-name=ARENA TEST", "vietqr.merchant-username=fixture-merchant", "vietqr.merchant-password=fixture-secret",
         "vietqr.callback-username=fixture-vietqr-callback", "vietqr.callback-password=fixture-vietqr-callback-secret",
@@ -958,8 +961,13 @@ class V3MarketplaceIntegrationTest {
     }
 
     private HoldSlotResponse createPaymentTestHold(Instant start, UUID userId) {
-        inventoryService.createTimeSlot(CreateTimeSlotRequest.builder().groupId(DEFAULT_GROUP_ID)
-                .slotStart(start).slotEnd(start.plusSeconds(3600)).totalCapacity(10).contextMultiplier(BigDecimal.ONE).build());
+        try {
+            inventoryService.createTimeSlot(CreateTimeSlotRequest.builder().groupId(DEFAULT_GROUP_ID)
+                    .slotStart(start).slotEnd(start.plusSeconds(3600)).totalCapacity(10).contextMultiplier(BigDecimal.ONE).build());
+        } catch (BusinessConflictException ignored) {
+            jdbcTemplate.update("UPDATE time_slots SET status = 'OPEN', slot_end = ? WHERE group_id = ? AND slot_start = ?",
+                    java.sql.Timestamp.from(start.plusSeconds(3600)), DEFAULT_GROUP_ID, java.sql.Timestamp.from(start));
+        }
         var quote = pricingEngineService.getPriceQuote(DEFAULT_GROUP_ID, start, userId.toString());
         return bookingOrchestratorService.holdSlot(HoldSlotRequest.builder().groupId(DEFAULT_GROUP_ID)
                 .slotStart(start).userId(userId.toString()).priceLockToken(quote.getPriceLockToken()).build());

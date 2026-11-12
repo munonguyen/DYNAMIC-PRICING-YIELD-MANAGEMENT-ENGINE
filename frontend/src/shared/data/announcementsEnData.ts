@@ -214,7 +214,7 @@ export const PERSONAL_NOTIFICATIONS_EN: Record<string, Partial<PersonalUserNotif
   },
   'pn-5': {
     title: 'VietQR Bank Transfer Safety Reminder',
-    body: 'Verify the recipient account, exact amount, and transfer reference shown on your order. For Sandbox orders, use Test Callback to simulate payment.',
+    body: 'Verify the recipient account, exact amount, and transfer reference displayed on your checkout order before confirming.',
     timestampLabel: 'Yesterday',
   },
 };

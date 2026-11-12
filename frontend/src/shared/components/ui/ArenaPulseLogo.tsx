@@ -125,7 +125,7 @@ export const ArenaPulseLogo: React.FC<ArenaPulseLogoProps> = ({
           </span>
           {showDomain && (
             <span
-              className={`text-[11px] font-semibold tracking-tight ${
+              className={`hidden sm:inline text-[11px] font-semibold tracking-tight ${
                 isLight ? 'text-white/65' : 'text-neutral-400'
               }`}
             >

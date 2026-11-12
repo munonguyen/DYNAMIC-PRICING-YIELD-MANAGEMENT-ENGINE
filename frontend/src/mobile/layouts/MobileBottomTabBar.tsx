@@ -5,6 +5,7 @@ import type { LessorPortalTabId } from '@web/roles/lessor/components/LessorPartn
 import { buildAccountantMobileTabs } from '@mobile/roles/accountant/accountantMobileNav';
 import { buildAdminMobileTabs } from '@mobile/roles/admin/adminMobileNav';
 import { buildLessorMobileTabs } from '@mobile/roles/lessor/lessorMobileNav';
+import { buildModeratorMobileTabs } from '@mobile/roles/moderator/moderatorMobileNav';
 import { buildStaffMobileTabs } from '@mobile/roles/staff/staffMobileNav';
 import { buildUserMobileTabs } from '@mobile/roles/user/userMobileNav';
 
@@ -40,14 +41,15 @@ export const MobileBottomTabBar: React.FC<MobileBottomTabBarProps> = ({
         ? buildStaffMobileTabs(currentPage, lessorTab, onSelectLessorTab, onNavigate)
         : activeRole === 'ACCOUNTANT'
           ? buildAccountantMobileTabs(currentPage, adminTab, onSelectAdminTab, onNavigate)
-          : buildAdminMobileTabs(currentPage, adminTab, onSelectAdminTab, onNavigate);
+          : activeRole === 'MODERATOR'
+            ? buildModeratorMobileTabs(currentPage, adminTab, onSelectAdminTab, onNavigate)
+            : buildAdminMobileTabs(currentPage, adminTab, onSelectAdminTab, onNavigate);
 
   return (
     <nav
       aria-label="Thanh điều hướng nhanh trên di động"
-      className={`fixed inset-x-0 bottom-0 z-40 grid border-t border-neutral-200/90 bg-white/95 px-1 py-1.5 backdrop-blur-lg md:hidden ${
-        isInternal ? 'grid-cols-5' : 'grid-cols-6'
-      }`}
+      style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
+      className="fixed inset-x-0 bottom-0 z-40 grid border-t border-neutral-200/90 bg-white/95 px-1 py-1.5 backdrop-blur-lg md:hidden"
     >
       {tabs.map((tab) => (
         <button

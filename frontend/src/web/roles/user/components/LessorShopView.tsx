@@ -8,6 +8,7 @@ import type {
 import { formatSlotWindow, formatVnd } from '@shared/api/marketplaceApi';
 import { EXPO_EASE, ScrollReveal } from '@shared/components/ui/motionPrimitives';
 import { ActionButton, PillSelect } from '@shared/components/ui/FairwayControls';
+import { CourtShopeeReviewSection } from './CourtShopeeReviewSection';
 
 interface LessorShopViewProps {
   listings: PublishedListing[];
@@ -136,13 +137,13 @@ export const LessorShopView: React.FC<LessorShopViewProps> = ({
 
     return [...list].sort((a, b) => {
       if (shopSort === 'PRICE_ASC') return a.minPrice - b.minPrice;
-      if (shopSort === 'RATING_DESC') return (b.rating ?? 4.9) - (a.rating ?? 4.9);
+      if (shopSort === 'RATING_DESC') return (b.avgRating ?? b.rating ?? 0) - (a.avgRating ?? a.rating ?? 0);
       if (shopSort === 'AVAILABILITY') {
-        const capA = a.upcomingSlots.reduce((sum, s) => sum + s.availableCourts, 0);
-        const capB = b.upcomingSlots.reduce((sum, s) => sum + s.availableCourts, 0);
+        const capA = a.slotSummary?.maxAvailableCourts ?? a.upcomingSlots.reduce((sum, s) => sum + s.availableCourts, 0);
+        const capB = b.slotSummary?.maxAvailableCourts ?? b.upcomingSlots.reduce((sum, s) => sum + s.availableCourts, 0);
         return capB - capA;
       }
-      return (b.reviewCount ?? 100) - (a.reviewCount ?? 100);
+      return (b.reviewCount ?? 0) - (a.reviewCount ?? 0);
     });
   }, [shopListings, activeTab, shopSearchQuery, shopSort]);
 
@@ -161,13 +162,14 @@ export const LessorShopView: React.FC<LessorShopViewProps> = ({
 
   const isFollowed = followedProviderIds.includes(activeProvider.providerId);
   const followersDisplay = (activeProvider.followersCount ?? 12800) + (isFollowed ? 1 : 0);
-  const totalReviews = shopListings.reduce((sum, l) => sum + (l.reviewCount ?? 120), 0);
+  const totalReviews = shopListings.reduce((sum, l) => sum + (l.reviewCount ?? 0), 0);
+  const ratedListings = shopListings.filter((l) => (l.reviewCount ?? 0) > 0);
   const avgRating =
-    shopListings.length > 0
+    ratedListings.length > 0
       ? (
-          shopListings.reduce((sum, l) => sum + (l.rating ?? 4.9), 0) / shopListings.length
+          ratedListings.reduce((sum, l) => sum + (l.avgRating ?? l.rating ?? 0), 0) / ratedListings.length
         ).toFixed(1)
-      : '4.9';
+      : '0.0';
   const coverImage =
     activeProvider.coverImageUrl ||
     shopListings[0]?.imageUrl ||
@@ -505,38 +507,35 @@ export const LessorShopView: React.FC<LessorShopViewProps> = ({
                 </div>
               </ScrollReveal>
 
-              <ScrollReveal className="rounded-[24px] border border-neutral-200/90 bg-white p-6 shadow-2xs space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-base font-bold text-[#0F172A]">
-                    Đánh giá từ Người chơi đã Check-in QR
-                  </h3>
-                  <span className="tabular-nums text-xs font-bold text-amber-600">
-                    ★ {avgRating} / 5.0
-                  </span>
-                </div>
-
-                <div className="divide-y divide-neutral-100">
-                  {verifiedReviews.map((rev) => (
-                    <div key={rev.id} className="py-4 first:pt-1 last:pb-0">
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <div className="flex items-center gap-2">
+              {representativeListing ? (
+                <CourtShopeeReviewSection
+                  groupId={representativeListing.groupId}
+                  groupName={activeProvider.providerName}
+                  isAuthenticated={true}
+                />
+              ) : (
+                <ScrollReveal className="rounded-[24px] border border-neutral-200/90 bg-white p-6 shadow-2xs space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-base font-bold text-[#0F172A]">
+                      Đánh giá từ Người chơi đã Check-in QR
+                    </h3>
+                    <span className="tabular-nums text-xs font-bold text-amber-600">
+                      ★ {avgRating} / 5.0
+                    </span>
+                  </div>
+                  <div className="divide-y divide-neutral-100">
+                    {verifiedReviews.map((rev) => (
+                      <div key={rev.id} className="py-4 first:pt-1 last:pb-0">
+                        <div className="flex items-center justify-between gap-2 text-xs">
                           <span className="font-semibold text-[#0F172A]">{rev.playerName}</span>
-                          <span className="rounded-full bg-[#F4F8F4] px-2 py-0.5 text-[10px] font-semibold text-[#16422C]">
-                            {rev.sportTag}
-                          </span>
+                          <span className="tabular-nums font-bold text-amber-600">★ {rev.rating.toFixed(1)}</span>
                         </div>
-                        <span className="tabular-nums font-bold text-amber-600">
-                          ★ {rev.rating.toFixed(1)}
-                        </span>
+                        <p className="mt-1.5 text-xs leading-relaxed text-neutral-600">{rev.comment}</p>
                       </div>
-                      <p className="mt-1.5 text-xs leading-relaxed text-neutral-600">
-                        {rev.comment}
-                      </p>
-                      <div className="mt-1.5 text-[10.5px] text-neutral-400">{rev.dateLabel}</div>
-                    </div>
-                  ))}
-                </div>
-              </ScrollReveal>
+                    ))}
+                  </div>
+                </ScrollReveal>
+              )}
             </div>
 
             {/* Right 5 Cols: Frozen Deposit Refund Tiers */}
@@ -729,8 +728,12 @@ export const LessorShopView: React.FC<LessorShopViewProps> = ({
                                 – {formatVnd(listing.maxPrice)}
                               </span>
                             </div>
-                            <span className="tabular-nums text-xs font-semibold text-amber-600">
-                              ★ {(listing.rating ?? 4.9).toFixed(1)}
+                            <span
+                              className={`tabular-nums text-xs font-semibold ${
+                                (listing.reviewCount ?? 0) > 0 ? 'text-amber-600' : 'text-neutral-500'
+                              }`}
+                            >
+                              ★ {(listing.avgRating ?? listing.rating ?? 0).toFixed(1)} ({listing.reviewCount ?? 0})
                             </span>
                           </div>
 

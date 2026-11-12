@@ -1,5 +1,6 @@
 package com.yieldengine.service;
 
+import com.yieldengine.builder.TicketAndCheckInBuilder;
 import com.yieldengine.record.ops.CheckInHistoryItem;
 import com.yieldengine.record.ops.CheckInResponse;
 import com.yieldengine.record.ops.QrCodeResponse;
@@ -17,12 +18,13 @@ import com.yieldengine.exception.TokenExpiredException;
 import com.yieldengine.repository.CheckInRepository;
 import com.yieldengine.repository.ReservationRepository;
 import com.yieldengine.repository.ResourceGroupRepository;
+import com.yieldengine.repository.custom.DbClockRepositoryCustom;
+import com.yieldengine.repository.custom.DbClockRepositoryCustomImpl;
 import com.yieldengine.security.RbacGuard;
 import com.yieldengine.record.security.SessionPrincipal;
 import com.yieldengine.utils.CryptoHashUtils;
-import com.yieldengine.utils.DbClockUtils;
 import com.yieldengine.validate.BookingAndOpsValidator;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,12 +39,13 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Handles venue check-in verification: 4-layer QR inspection & scanning (Option 1),
- * single-use 6-digit email PIN verification with brute-force lockout (Option 2),
+ * Handles venue check-in verification: 4-layer QR inspection & scanning (Option
+ * 1),
+ * single-use 6-digit email PIN verification with brute-force lockout (Option
+ * 2),
  * manual manager override, and grace-period No-Show settlement.
  */
 @Service
-@RequiredArgsConstructor
 public class CheckInService {
 
     private static final int MAX_PIN_ATTEMPTS = 5;
@@ -60,7 +63,61 @@ public class CheckInService {
     private final UserNotificationService userNotificationService;
     private final RbacGuard rbacGuard;
     private final BookingAndOpsValidator bookingValidator;
-    private final JdbcTemplate jdbcTemplate;
+    private final DbClockRepositoryCustom dbClockRepository;
+
+    @Autowired
+    public CheckInService(
+            ReservationRepository reservationRepository,
+            ResourceGroupRepository resourceGroupRepository,
+            CheckInRepository checkInRepository,
+            PriceLockTokenService priceLockTokenService,
+            TicketPassService ticketPassService,
+            FinanceLedgerService financeLedgerService,
+            VietQrBalanceService balances,
+            BookingOrchestratorService bookings,
+            AuditLogService auditLogService,
+            UserNotificationService userNotificationService,
+            RbacGuard rbacGuard,
+            BookingAndOpsValidator bookingValidator,
+            DbClockRepositoryCustom dbClockRepository
+    ) {
+        this.reservationRepository = reservationRepository;
+        this.resourceGroupRepository = resourceGroupRepository;
+        this.checkInRepository = checkInRepository;
+        this.priceLockTokenService = priceLockTokenService;
+        this.ticketPassService = ticketPassService;
+        this.financeLedgerService = financeLedgerService;
+        this.balances = balances;
+        this.bookings = bookings;
+        this.auditLogService = auditLogService;
+        this.userNotificationService = userNotificationService;
+        this.rbacGuard = rbacGuard;
+        this.bookingValidator = bookingValidator;
+        this.dbClockRepository = dbClockRepository;
+    }
+
+    CheckInService(
+            ReservationRepository reservationRepository,
+            ResourceGroupRepository resourceGroupRepository,
+            CheckInRepository checkInRepository,
+            PriceLockTokenService priceLockTokenService,
+            TicketPassService ticketPassService,
+            FinanceLedgerService financeLedgerService,
+            VietQrBalanceService balances,
+            BookingOrchestratorService bookings,
+            AuditLogService auditLogService,
+            UserNotificationService userNotificationService,
+            RbacGuard rbacGuard,
+            BookingAndOpsValidator bookingValidator,
+            JdbcTemplate jdbcTemplate
+    ) {
+        this(
+                reservationRepository, resourceGroupRepository, checkInRepository,
+                priceLockTokenService, ticketPassService, financeLedgerService,
+                balances, bookings, auditLogService, userNotificationService,
+                rbacGuard, bookingValidator, new DbClockRepositoryCustomImpl(jdbcTemplate)
+        );
+    }
 
     @Transactional
     public QrCodeResponse issueOrGetQrCode(UUID reservationId) {
@@ -79,61 +136,7 @@ public class CheckInService {
 
     @Transactional(readOnly = true)
     public List<CheckInHistoryItem> loadCheckInHistory(UUID tenantId, String method, int limit) {
-        int safeLimit = Math.max(1, Math.min(limit, 100));
-        String normalizedMethod = method == null || method.isBlank() ? null : method.trim().toUpperCase(Locale.ROOT);
-        StringBuilder sql = new StringBuilder("""
-            SELECT ci.id AS checkin_id, ci.reservation_id, ci.method, ci.qr_jti, ci.scanned_at,
-                   r.group_id, rg.name AS group_name, rg.checkin_mode AS group_checkin_mode,
-                   u.unit_number, r.slot_start,
-                   COALESCE(NULLIF(BTRIM(b.contact_name), ''),
-                       NULLIF(BTRIM(CONCAT_WS(' ', customer.first_name, customer.last_name)), ''),
-                       'Khách đặt sân') AS customer_name,
-                   COALESCE(b.contact_phone, customer.phone, '') AS customer_phone,
-                   COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', verifier.first_name, verifier.last_name)), ''),
-                       verifier.username, 'Nhân viên quầy') AS scanned_by_name
-            FROM check_ins ci
-            JOIN reservations r ON r.id = ci.reservation_id AND r.slot_start = ci.slot_start
-            JOIN resource_groups rg ON rg.id = r.group_id
-            JOIN units u ON u.id = r.unit_id
-            LEFT JOIN bookings b ON b.id = r.booking_id AND b.tenant_id = r.tenant_id
-            LEFT JOIN users customer ON customer.id = COALESCE(r.user_id, b.user_id)
-            LEFT JOIN users verifier ON verifier.id = ci.scanned_by
-            WHERE ci.tenant_id = ?
-            """);
-        List<Object> args = new ArrayList<>();
-        args.add(tenantId);
-        if (normalizedMethod != null && !"ALL".equals(normalizedMethod)) {
-            sql.append(" AND ci.method = ? ");
-            args.add(normalizedMethod);
-        }
-        sql.append(" ORDER BY ci.scanned_at DESC LIMIT ? ");
-        args.add(safeLimit);
-
-        return jdbcTemplate.query(sql.toString(), (rs, i) -> {
-            UUID resId = UUID.fromString(rs.getString("reservation_id"));
-            String rawPhone = rs.getString("customer_phone");
-            String digits = rawPhone == null ? "" : rawPhone.replaceAll("\\s+", "");
-            String last4 = digits.length() >= 4 ? digits.substring(digits.length() - 4) : "";
-            String qrJtiStr = rs.getString("qr_jti");
-            Timestamp slotTs = rs.getTimestamp("slot_start");
-            Timestamp scannedTs = rs.getTimestamp("scanned_at");
-            return new CheckInHistoryItem(
-                    UUID.fromString(rs.getString("checkin_id")),
-                    resId,
-                    "ORD-" + resId.toString().substring(0, 8).toUpperCase(Locale.ROOT),
-                    UUID.fromString(rs.getString("group_id")),
-                    rs.getString("group_name"),
-                    rs.getString("group_checkin_mode"),
-                    rs.getString("unit_number"),
-                    rs.getString("customer_name"),
-                    last4,
-                    rs.getString("method"),
-                    qrJtiStr != null ? UUID.fromString(qrJtiStr) : null,
-                    rs.getString("scanned_by_name"),
-                    slotTs != null ? slotTs.toInstant() : null,
-                    scannedTs != null ? scannedTs.toInstant() : null
-            );
-        }, args.toArray());
+        return checkInRepository.findCheckInHistory(tenantId, method, limit);
     }
 
     @Transactional(readOnly = true)
@@ -196,7 +199,7 @@ public class CheckInService {
         return completeCheckInInternal(reservation, scanner, "QR_SCAN", payload.getQrJti());
     }
 
-    @Transactional(noRollbackFor = {BusinessConflictException.class})
+    @Transactional(noRollbackFor = { BusinessConflictException.class })
     public CheckInResponse verifyPinCheckIn(UUID reservationId, String rawPin, String phoneLast4) {
         SessionPrincipal staff = rbacGuard.requireAuthenticated();
         Reservation reservation = lockReservation(reservationId);
@@ -204,9 +207,10 @@ public class CheckInService {
         validatePinCheckInEligibility(reservation, staff);
         ticketPassService.requirePaymentForPass(reservation);
 
-        Instant dbNow = DbClockUtils.now(jdbcTemplate);
+        Instant dbNow = dbClockRepository.now();
         if (reservation.getPinLockedUntil() != null && dbNow.isBefore(reservation.getPinLockedUntil())) {
-            throw new BusinessConflictException("Đã nhập sai mã PIN quá 5 lần — quầy tạm khóa 5 phút để chống đoán mã.");
+            throw new BusinessConflictException(
+                    "Đã nhập sai mã PIN quá 5 lần — quầy tạm khóa 5 phút để chống đoán mã.");
         }
 
         ticketPassService.attachSecurityCredentials(reservation);
@@ -243,7 +247,7 @@ public class CheckInService {
         ResourceGroup group = resourceGroupRepository.findById(reservation.getGroupId())
                 .orElseThrow(() -> new ResourceNotFoundException("ResourceGroup not found"));
 
-        Instant dbNow = DbClockUtils.now(jdbcTemplate);
+        Instant dbNow = dbClockRepository.now();
         int graceMinutes = group.getNoshowGraceMinutes() != null ? group.getNoshowGraceMinutes() : 15;
         bookingValidator.validateNoShowEligibility(reservation, actor, graceMinutes, dbNow);
         ticketPassService.requirePaymentForPass(reservation);
@@ -268,8 +272,7 @@ public class CheckInService {
                 "RESERVATION_MARKED_NO_SHOW",
                 "RESERVATION",
                 reservationId.toString(),
-                Map.of("forfeitedDeposit", reservation.getForfeitedAmount())
-        );
+                Map.of("forfeitedDeposit", reservation.getForfeitedAmount()));
         return reservation;
     }
 
@@ -288,7 +291,8 @@ public class CheckInService {
             throw new BusinessConflictException("Mã PIN nhận sân này đã được sử dụng trước đó (Chống dùng lại 1 lần).");
         }
         if (!ReservationStatus.CONFIRMED.name().equals(reservation.getStatus())) {
-            throw new BusinessConflictException("Đơn không ở trạng thái CONFIRMED để nhận sân (" + reservation.getStatus() + ").");
+            throw new BusinessConflictException(
+                    "Đơn không ở trạng thái CONFIRMED để nhận sân (" + reservation.getStatus() + ").");
         }
     }
 
@@ -330,6 +334,12 @@ public class CheckInService {
                     "Vé không còn hiệu lực nhận sân (trạng thái: " + reservation.getStatus() + ").",
                     true, false, reservation.getStatus(), null);
         }
+        ResourceGroup group = resourceGroupRepository.findById(reservation.getGroupId()).orElse(null);
+        if (group != null && "ONLINE_REQUIRED".equals(group.getBalancePaymentMode()) && pass.remainingAtVenue() > 0) {
+            return inspectFromSnapshot(pass, qrJti, false, "BALANCE_UNPAID",
+                    "Cụm sân yêu cầu khách tất toán nốt " + pass.remainingAtVenue() + "đ online qua ký quỹ trước khi vào sân.",
+                    true, true, reservation.getStatus(), null);
+        }
 
         return inspectFromSnapshot(pass, qrJti, true, "VALID_READY",
                 "Vé hợp lệ (Đã xác thực chữ ký điện tử • Đúng cơ sở • Chưa sử dụng).",
@@ -345,15 +355,9 @@ public class CheckInService {
             boolean venueMatched,
             boolean unused,
             String status,
-            Instant previousScannedAt
-    ) {
-        return new QrInspectResponse(
-                valid, verdictCode, verdictMessage, true, true, venueMatched, unused,
-                pass.reservationId(), qrJti, pass.unitNumber(), pass.groupName(),
-                pass.slotStart(), pass.slotEnd(), pass.customerName(), pass.customerPhoneMasked(),
-                pass.customerEmail(), pass.lockedPrice(),
-                pass.paidAmount(), pass.remainingAtVenue(), status, previousScannedAt
-        );
+            Instant previousScannedAt) {
+        return TicketAndCheckInBuilder.acceptedInspect(
+                valid, verdictCode, verdictMessage, venueMatched, unused, pass, qrJti, status, previousScannedAt);
     }
 
     private QrInspectResponse rejectedInspect(
@@ -363,28 +367,33 @@ public class CheckInService {
             boolean notExpired,
             boolean venueMatched,
             boolean unused,
-            String status
-    ) {
-        return new QrInspectResponse(
-                false, verdictCode, message, sigValid, notExpired, venueMatched, unused,
-                null, null, null, null, null, null,
-                null, null, null, 0L, 0L, 0L, status, null
-        );
+            String status) {
+        return TicketAndCheckInBuilder.rejectedInspect(
+                verdictCode, message, sigValid, notExpired, venueMatched, unused, status);
     }
 
     private CheckInResponse completeCheckInInternal(
             Reservation reservation,
             SessionPrincipal actor,
             String method,
-            UUID qrJti
-    ) {
+            UUID qrJti) {
         ticketPassService.requirePaymentForPass(reservation);
         ReservationStatus.valueOf(reservation.getStatus()).assertCanTransitionTo(ReservationStatus.COMPLETED);
         ResourceGroup group = resourceGroupRepository.findById(reservation.getGroupId())
                 .orElseThrow(() -> new ResourceNotFoundException("ResourceGroup not found"));
 
-        Instant now = DbClockUtils.now(jdbcTemplate);
+        Instant now = dbClockRepository.now();
         balances.requireNoActiveAttempt(reservation, now);
+        if ("ONLINE_REQUIRED".equals(group.getBalancePaymentMode())) {
+            long paid = ticketPassService.resolveTotalPaidAmount(reservation);
+            long remaining = Math.max(0L, reservation.getLockedPrice() - paid);
+            if (remaining > 0) {
+                throw new BusinessConflictException(
+                        "BALANCE_ONLINE_REQUIRED",
+                        "Cụm sân yêu cầu khách thanh toán nốt phần còn lại (" + remaining + "đ) online qua ký quỹ trước khi check-in."
+                );
+            }
+        }
         if ("PIN_COUNTER".equals(method)) {
             reservation.setPinFailedAttempts(0);
             reservation.setPinLockedUntil(null);
@@ -408,8 +417,7 @@ public class CheckInService {
                 reservation,
                 group.getSportType() != null ? group.getSportType().getId() : null,
                 collectedEscrow,
-                balances.commissionBasis(reservation, collectedEscrow)
-        );
+                balances.commissionBasis(reservation, collectedEscrow));
 
         auditLogService.record(
                 actor.userId(),
@@ -418,8 +426,7 @@ public class CheckInService {
                 "RESERVATION_CHECKED_IN",
                 "CHECK_IN",
                 checkIn.getId().toString(),
-                Map.of("reservationId", reservation.getReservationId().toString(), "method", method)
-        );
+                Map.of("reservationId", reservation.getReservationId().toString(), "method", method));
 
         if (reservation.getUserId() != null) {
             userNotificationService.recordNotification(
@@ -429,8 +436,7 @@ public class CheckInService {
                     "Nhân viên cơ sở đã xác thực nhận sân thành công (" + method + "). Chúc bạn thi đấu vui vẻ!",
                     reservation.getReservationId(),
                     "BOOKINGS",
-                    false
-            );
+                    false);
         }
 
         return new CheckInResponse(
@@ -439,7 +445,6 @@ public class CheckInService {
                 reservation.getTenantId(),
                 method,
                 reservation.getStatus(),
-                checkIn.getScannedAt() != null ? checkIn.getScannedAt() : now
-        );
+                checkIn.getScannedAt() != null ? checkIn.getScannedAt() : now);
     }
 }

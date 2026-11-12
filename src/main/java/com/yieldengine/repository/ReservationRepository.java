@@ -2,6 +2,7 @@ package com.yieldengine.repository;
 
 import com.yieldengine.entity.Reservation;
 import com.yieldengine.entity.ReservationId;
+import com.yieldengine.repository.custom.ReservationRepositoryCustom;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -15,7 +16,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public interface ReservationRepository extends JpaRepository<Reservation, ReservationId> {
+public interface ReservationRepository extends JpaRepository<Reservation, ReservationId>, ReservationRepositoryCustom {
 
     @Query("SELECT r FROM Reservation r WHERE r.id.id = :id")
     Optional<Reservation> findByReservationId(@Param("id") UUID id);

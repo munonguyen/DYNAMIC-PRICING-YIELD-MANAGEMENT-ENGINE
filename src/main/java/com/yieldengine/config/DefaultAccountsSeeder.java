@@ -97,6 +97,11 @@ public class DefaultAccountsSeeder implements ApplicationRunner {
                         SystemConstant.ROLE_ACCOUNTANT, SystemConstant.SCOPE_PLATFORM, null
                 ),
                 new SeedAccountSpec(
+                        "kiemduyet.congdong", "moderator@arenapulse.vn",
+                        "Lê Minh", "Châu", "0902111999",
+                        SystemConstant.ROLE_MODERATOR, SystemConstant.SCOPE_PLATFORM, null
+                ),
+                new SeedAccountSpec(
                         "khach.thuesan", "khach.thuesan@arenapulse.vn",
                         "Nguyễn Minh", "Quân", "0988776655",
                         SystemConstant.ROLE_USER, SystemConstant.SCOPE_PLATFORM, null

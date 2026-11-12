@@ -142,14 +142,21 @@ public class InventoryAndPolicyValidator {
             String rawPrefix = request.prefix() != null && !request.prefix().isBlank()
                     ? request.prefix().trim().toUpperCase(Locale.ROOT).replaceAll("\\s+", "_")
                     : "SAN_";
-            if (rawPrefix.length() > 12) {
+            if (!rawPrefix.endsWith("_") && !rawPrefix.endsWith("-")) {
+                rawPrefix = rawPrefix + "_";
+            }
+            if (rawPrefix.length() > 13) {
                 throw new IllegalArgumentException(Messages.get("inventory.unit_prefix_too_long"));
             }
             requestedCodes = new ArrayList<>(count);
             int seq = 1;
             while (requestedCodes.size() < count) {
                 String candidate = String.format("%s%02d", rawPrefix, seq++);
-                if (!takenUpperCodes.contains(candidate.toUpperCase(Locale.ROOT))) {
+                String altNoUnderscore = rawPrefix.endsWith("_")
+                        ? rawPrefix.substring(0, rawPrefix.length() - 1) + String.format("%02d", seq - 1)
+                        : candidate;
+                if (!takenUpperCodes.contains(candidate.toUpperCase(Locale.ROOT))
+                        && !takenUpperCodes.contains(altNoUnderscore.toUpperCase(Locale.ROOT))) {
                     requestedCodes.add(candidate);
                 }
             }
@@ -187,13 +194,7 @@ public class InventoryAndPolicyValidator {
         }
     }
 
-    public void validateUnitDeactivationSafe(Unit unit, List<Unit> allUnits, boolean occupied, boolean published) {
-        if (occupied) {
-            throw new BusinessConflictException(
-                    "UNIT_HAS_ACTIVE_ORDERS",
-                    Messages.get("inventory.unit_busy_active_orders", unit.getUnitNumber())
-            );
-        }
+    public void validateHasRemainingActiveUnits(Unit unit, List<Unit> allUnits, boolean published) {
         if (!published) return;
         long remainingActive = allUnits.stream()
                 .filter(other -> !other.getId().equals(unit.getId()) && "ACTIVE".equalsIgnoreCase(other.getStatus()))
@@ -201,5 +202,15 @@ public class InventoryAndPolicyValidator {
         if (remainingActive < 1) {
             throw new BusinessConflictException("UNIT_LAST_ACTIVE", Messages.get("inventory.unit_last_active_guard"));
         }
+    }
+
+    public void validateUnitDeactivationSafe(Unit unit, List<Unit> allUnits, boolean occupied, boolean published) {
+        if (occupied) {
+            throw new BusinessConflictException(
+                    "UNIT_HAS_ACTIVE_ORDERS",
+                    Messages.get("inventory.unit_busy_active_orders", unit.getUnitNumber())
+            );
+        }
+        validateHasRemainingActiveUnits(unit, allUnits, published);
     }
 }
