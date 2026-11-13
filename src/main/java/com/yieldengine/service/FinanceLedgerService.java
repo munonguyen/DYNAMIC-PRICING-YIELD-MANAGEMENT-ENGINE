@@ -43,6 +43,7 @@ public class FinanceLedgerService {
     private final LedgerJournalRepository ledgerJournalRepository;
     private final LedgerEntryRepository ledgerEntryRepository;
     private final AuditLogService auditLogService;
+    private final com.yieldengine.repository.PartnerSettlementRepository settlements;
     private final FinanceValidator financeValidator;
 
     @Transactional
@@ -90,6 +91,24 @@ public class FinanceLedgerService {
             return BigDecimal.ZERO;
         }
         return rule.getRatePercent();
+    }
+
+    public void requireNoOtherDirectBooking(UUID owner) {
+        settlements.requireNoOtherDirectBooking(owner);
+    }
+
+    public void reserveDirectCommission(UUID tenant, long price, BigDecimal rate) {
+        settlements.requireVerifiedBankAndLock(tenant);
+        settlements.requireCapacityForDirectBooking(tenant, calculateCommissionAmount(price, rate));
+    }
+
+    private BigDecimal forfeitRate(Reservation reservation, Short sportTypeId) {
+        Object frozen = reservation.getPolicySnapshot() == null ? null : reservation.getPolicySnapshot().get("forfeitCommissionPct");
+        return frozen != null ? new BigDecimal(frozen.toString()) : resolveCommissionRate(reservation.getTenantId(), sportTypeId, Instant.now(), true);
+    }
+
+    public void recordCounterReceipt(Reservation reservation, long amount, UUID actor) {
+        settlements.recordCounterReceipt(reservation.getReservationId(), reservation.getTenantId(), amount, actor);
     }
 
     public long calculateCommissionAmount(long revenueBase, BigDecimal ratePercent) {
@@ -145,11 +164,13 @@ public class FinanceLedgerService {
 
     @Transactional
     public void recordRentalCompleted(Reservation reservation, Short sportTypeId, long escrowAmount, long commissionBasis) {
-        if (escrowAmount <= 0) {
-            return;
-        }
-        BigDecimal rate = resolveCommissionRate(reservation.getTenantId(), sportTypeId, Instant.now(), false);
-        long commission = calculateCommissionAmount(commissionBasis, rate);
+        Object snapshot = reservation.getPolicySnapshot() == null ? null
+                : reservation.getPolicySnapshot().get("rentalCommissionPct");
+        BigDecimal rate = snapshot == null
+                ? resolveCommissionRate(reservation.getTenantId(), sportTypeId, Instant.now(), false)
+                : new BigDecimal(snapshot.toString());
+        long commission = calculateCommissionAmount(snapshot == null ? commissionBasis : reservation.getLockedPrice(), rate);
+        if (escrowAmount == 0 && commission == 0) return;
         List<JournalLeg> legs = buildEscrowSplitLegs(escrowAmount, commission, "REVENUE", "REVENUE");
 
         postBalancedJournal(
@@ -189,7 +210,7 @@ public class FinanceLedgerService {
             legs.add(new JournalLeg("CUSTOMER_REFUND_PAYABLE", "REFUND", "CREDIT", refund));
         }
         if (forfeit > 0) {
-            BigDecimal rate = resolveCommissionRate(reservation.getTenantId(), sportTypeId, Instant.now(), true);
+            BigDecimal rate = forfeitRate(reservation, sportTypeId);
             long commission = calculateCommissionAmount(forfeit, rate);
             long venueForfeitNet = forfeit - commission;
             if (commission > 0) {
@@ -233,7 +254,7 @@ public class FinanceLedgerService {
         if (forfeit <= 0) {
             return;
         }
-        BigDecimal rate = resolveCommissionRate(reservation.getTenantId(), sportTypeId, Instant.now(), true);
+        BigDecimal rate = forfeitRate(reservation, sportTypeId);
         List<JournalLeg> legs = buildEscrowSplitLegs(forfeit, calculateCommissionAmount(forfeit, rate),
                 "FORFEITED_DEPOSIT", "FORFEITED_DEPOSIT");
 
@@ -374,7 +395,12 @@ public class FinanceLedgerService {
         long venueNet = escrowAmount - commission;
 
         List<JournalLeg> legs = new ArrayList<>();
-        legs.add(new JournalLeg("PLATFORM_ESCROW_LIABILITY", debitType, "DEBIT", escrowAmount));
+        if (escrowAmount > 0) {
+            legs.add(new JournalLeg("PLATFORM_ESCROW_LIABILITY", debitType, "DEBIT", escrowAmount));
+        }
+        if (venueNet < 0) {
+            legs.add(new JournalLeg("VENUE_PAYABLE", "COMMISSION", "DEBIT", -venueNet));
+        }
         if (commission > 0) {
             legs.add(new JournalLeg("PLATFORM_COMMISSION_REVENUE", "COMMISSION", "CREDIT", commission));
         }
