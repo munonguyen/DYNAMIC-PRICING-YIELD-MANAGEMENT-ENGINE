@@ -22,7 +22,7 @@ public record UpdateCourtGroupRequest(
         @Min(1) @Max(8) Integer maxDurationHours,
         @Size(max = 4000) String description,
         @Valid CourtSpecsDto specs,
-        @Pattern(regexp = "AT_VENUE|ONLINE_OPTIONAL|ONLINE_REQUIRED|FULL_PREPAY") String balancePaymentMode
+        @Pattern(regexp = "AT_VENUE|ONLINE_OPTIONAL|ONLINE_REQUIRED|FULL_PREPAY|DIRECT_OPTIONAL") String balancePaymentMode
 ) {
     public UpdateCourtGroupRequest(
             Long basePrice,

@@ -35,6 +35,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -214,7 +215,16 @@ public class BookingOrchestratorService {
         UUID resolvedUserUuid = AuthContext.current()
                 .map(SessionPrincipal::userId)
                 .orElseGet(() -> CommonTextAndPageUtils.parseUuidOrNull(request.getUserId()));
-        boolean zeroDepositInstantConfirm = (depositAmount == 0L);
+        Short sport = group.getSportType() == null ? null : group.getSportType().getId();
+        BigDecimal rate = financeLedgerService.resolveCommissionRate(tenantId, sport, now, false);
+        policySnapshot.put("rentalCommissionPct", rate);
+        policySnapshot.put("forfeitCommissionPct", financeLedgerService.resolveCommissionRate(tenantId, sport, now, true));
+        policySnapshot.put("balancePaymentMode", group.getBalancePaymentMode());
+        boolean zeroDepositInstantConfirm = depositAmount == 0L && !"FULL_PREPAY".equals(group.getBalancePaymentMode())
+                && !"DIRECT_OPTIONAL".equals(group.getBalancePaymentMode());
+        if (zeroDepositInstantConfirm && !"ONLINE_REQUIRED".equals(group.getBalancePaymentMode())) {
+            financeLedgerService.reserveDirectCommission(tenantId, payload.getLockedPrice(), rate);
+        }
 
         String initialStatus = zeroDepositInstantConfirm ? ReservationStatus.CONFIRMED.name() : ReservationStatus.HELD.name();
         String lockKind = zeroDepositInstantConfirm ? "BOOKING" : "HOLD";
@@ -365,7 +375,7 @@ public class BookingOrchestratorService {
                     "Chủ sân chưa kích hoạt phương thức thanh toán " + provider + " cho cơ sở này."
             );
         }
-        if ("FULL_PREPAY".equals(group.getBalancePaymentMode())
+        if ("FULL_PREPAY".equals(reservation.balanceMode(group))
                 && reservation.getLockedPrice() != null
                 && reservation.getLockedPrice() > 0
                 && requestedAmount != null
@@ -761,6 +771,34 @@ public class BookingOrchestratorService {
                 .currency(group.getCurrency())
                 .status("PENDING")
                 .build());
+    }
+
+    @Transactional
+    public void confirmPayAtVenue(UUID id, UUID owner) {
+        Reservation reservation = lockReservation(id);
+        requireOwner(reservation, owner);
+        if ("CONFIRMED".equals(reservation.getStatus()) && Boolean.TRUE.equals(reservation.getPolicySnapshot().get("payAtVenue"))) return;
+        ResourceGroup group = resourceGroupRepository.findById(reservation.getGroupId()).orElseThrow();
+        Instant now = dbClockRepository.now();
+        if (!"DIRECT_OPTIONAL".equals(reservation.getPolicySnapshot().get("balancePaymentMode")) || !"HELD".equals(reservation.getStatus())
+                || !reservation.getHoldExpiresAt().isAfter(now) || !reservation.getSlotStart().isAfter(now)) {
+            throw new BusinessConflictException("Lượt giữ không còn đủ điều kiện thanh toán tại sân.");
+        }
+        Booking booking = bookingRepository.findById(reservation.getBookingId()).orElseThrow();
+        if (paymentRepository.findFirstByBookingIdOrderByCreatedAtDescIdDesc(booking.getId()).isPresent()
+                || vnPayTransactionRepository.findFirstByReservationIdOrderByCreatedAtDesc(id).isPresent()) {
+            throw new BusinessConflictException("Đơn đã khởi tạo giao dịch online.");
+        }
+        BigDecimal rate = new BigDecimal(reservation.getPolicySnapshot().get("rentalCommissionPct").toString());
+        financeLedgerService.requireNoOtherDirectBooking(owner);
+        financeLedgerService.reserveDirectCommission(reservation.getTenantId(), reservation.getLockedPrice(), rate);
+        reservation.setDepositAmount(0L);
+        booking.setDepositTotal(0L);
+        reservation.getPolicySnapshot().put("payAtVenue", true);
+        reservation.getPolicySnapshot().put("depositPercent", 0);
+        confirmActiveHold(reservation, booking, group, now);
+        eventPublisher.publishEvent(new AccountActivityNotificationEvent(owner, "TICKET_QR",
+                "Đã xác nhận trả tại sân", "Vé nhận sân đã có trong tài khoản của bạn.", id, "BOOKINGS"));
     }
 
     private void confirmActiveHold(Reservation reservation, Booking booking, ResourceGroup group, Instant now) {
