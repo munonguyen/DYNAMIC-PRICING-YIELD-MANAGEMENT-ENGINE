@@ -73,7 +73,8 @@ public interface SearchAndAnalyticsRepositoryCustom {
             String customerName,
             String customerPhone,
             String paymentProvider,
-            long paidAmount
+            long paidAmount,
+            long counterAmount
     ) {}
 }
 

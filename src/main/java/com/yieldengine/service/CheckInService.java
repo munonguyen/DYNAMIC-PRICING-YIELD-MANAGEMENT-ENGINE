@@ -180,6 +180,11 @@ public class CheckInService {
 
     @Transactional
     public CheckInResponse scanQrCheckIn(String qrToken, String phoneLast4) {
+        return scanQrCheckIn(qrToken, phoneLast4, null);
+    }
+
+    @Transactional
+    public CheckInResponse scanQrCheckIn(String qrToken, String phoneLast4, Long counterAmount) {
         PriceLockTokenService.QrTokenPayload payload = priceLockTokenService.verifyAndExtractQrToken(qrToken);
         SessionPrincipal scanner = rbacGuard.requireAuthenticated();
 
@@ -196,11 +201,16 @@ public class CheckInService {
             }
         }
 
-        return completeCheckInInternal(reservation, scanner, "QR_SCAN", payload.getQrJti());
+        return completeCheckInInternal(reservation, scanner, "QR_SCAN", payload.getQrJti(), counterAmount);
     }
 
     @Transactional(noRollbackFor = { BusinessConflictException.class })
     public CheckInResponse verifyPinCheckIn(UUID reservationId, String rawPin, String phoneLast4) {
+        return verifyPinCheckIn(reservationId, rawPin, phoneLast4, null);
+    }
+
+    @Transactional(noRollbackFor = { BusinessConflictException.class })
+    public CheckInResponse verifyPinCheckIn(UUID reservationId, String rawPin, String phoneLast4, Long counterAmount) {
         SessionPrincipal staff = rbacGuard.requireAuthenticated();
         Reservation reservation = lockReservation(reservationId);
 
@@ -226,17 +236,22 @@ public class CheckInService {
             }
         }
 
-        return completeCheckInInternal(reservation, staff, "PIN_COUNTER", null);
+        return completeCheckInInternal(reservation, staff, "PIN_COUNTER", null, counterAmount);
     }
 
     @Transactional
     public CheckInResponse manualCheckIn(UUID reservationId) {
+        return manualCheckIn(reservationId, null);
+    }
+
+    @Transactional
+    public CheckInResponse manualCheckIn(UUID reservationId, Long counterAmount) {
         Reservation reservation = lockReservation(reservationId);
 
         SessionPrincipal manager = rbacGuard.requireAuthenticated();
         bookingValidator.validateManualCheckIn(reservation, manager);
 
-        return completeCheckInInternal(reservation, manager, "MANUAL", null);
+        return completeCheckInInternal(reservation, manager, "MANUAL", null, counterAmount);
     }
 
     @Transactional
@@ -254,6 +269,10 @@ public class CheckInService {
 
         reservation.setStatus(ReservationStatus.NO_SHOW.name());
         reservation.setNoShowMarkedAt(dbNow);
+        if (reservation.getUserId() != null) {
+            userNotificationService.recordNotification(reservation.getUserId(), "PAYMENT", "Cơ sở đã báo vắng mặt",
+                    "Bạn có thể khiếu nại quyết toán trong 24 giờ.", reservationId, "BOOKINGS", true);
+        }
         reservation.setRefundAmount(0L);
         reservation.setForfeitedAmount(reservation.getDepositAmount());
         long collectedEscrow = ticketPassService.resolveEscrowSettlementAmount(reservation);
@@ -335,9 +354,11 @@ public class CheckInService {
                     true, false, reservation.getStatus(), null);
         }
         ResourceGroup group = resourceGroupRepository.findById(reservation.getGroupId()).orElse(null);
-        if (group != null && "ONLINE_REQUIRED".equals(group.getBalancePaymentMode()) && pass.remainingAtVenue() > 0) {
+        long onlineDue = group != null && reservation.requiresOnlineBalance(group)
+                ? reservation.getLockedPrice() - ticketPassService.resolveEscrowSettlementAmount(reservation) : 0;
+        if (onlineDue > 0) {
             return inspectFromSnapshot(pass, qrJti, false, "BALANCE_UNPAID",
-                    "Cụm sân yêu cầu khách tất toán nốt " + pass.remainingAtVenue() + "đ online qua ký quỹ trước khi vào sân.",
+                    "Cụm sân yêu cầu khách tất toán nốt " + onlineDue + "đ online qua ký quỹ trước khi vào sân.",
                     true, true, reservation.getStatus(), null);
         }
 
@@ -376,7 +397,7 @@ public class CheckInService {
             Reservation reservation,
             SessionPrincipal actor,
             String method,
-            UUID qrJti) {
+            UUID qrJti, Long counterAmount) {
         ticketPassService.requirePaymentForPass(reservation);
         ReservationStatus.valueOf(reservation.getStatus()).assertCanTransitionTo(ReservationStatus.COMPLETED);
         ResourceGroup group = resourceGroupRepository.findById(reservation.getGroupId())
@@ -384,8 +405,8 @@ public class CheckInService {
 
         Instant now = dbClockRepository.now();
         balances.requireNoActiveAttempt(reservation, now);
-        if ("ONLINE_REQUIRED".equals(group.getBalancePaymentMode())) {
-            long paid = ticketPassService.resolveTotalPaidAmount(reservation);
+        if (reservation.requiresOnlineBalance(group)) {
+            long paid = ticketPassService.resolveEscrowSettlementAmount(reservation);
             long remaining = Math.max(0L, reservation.getLockedPrice() - paid);
             if (remaining > 0) {
                 throw new BusinessConflictException(
@@ -393,6 +414,14 @@ public class CheckInService {
                         "Cụm sân yêu cầu khách thanh toán nốt phần còn lại (" + remaining + "đ) online qua ký quỹ trước khi check-in."
                 );
             }
+        }
+        long dueAtCounter = Math.max(0, reservation.getLockedPrice() - ticketPassService.resolveTotalPaidAmount(reservation));
+        boolean needsReceipt = dueAtCounter > 0 && reservation.getPolicySnapshot().containsKey("rentalCommissionPct");
+        if ((needsReceipt && counterAmount == null) || (counterAmount != null && counterAmount != dueAtCounter)) {
+            throw new BusinessConflictException("Cần xác nhận đúng số tiền thực thu tại quầy: " + dueAtCounter + "đ.");
+        }
+        if (counterAmount != null && counterAmount > 0) {
+            financeLedgerService.recordCounterReceipt(reservation, counterAmount, actor.userId());
         }
         if ("PIN_COUNTER".equals(method)) {
             reservation.setPinFailedAttempts(0);
@@ -433,7 +462,7 @@ public class CheckInService {
                     reservation.getUserId(),
                     "TICKET_QR",
                     "Đã xác nhận mở sân — " + group.getName(),
-                    "Nhân viên cơ sở đã xác thực nhận sân thành công (" + method + "). Chúc bạn thi đấu vui vẻ!",
+                    "Đã nhận sân. Số tiền ghi nhận thu tại quầy: " + (counterAmount == null ? 0 : counterAmount) + "đ.",
                     reservation.getReservationId(),
                     "BOOKINGS",
                     false);

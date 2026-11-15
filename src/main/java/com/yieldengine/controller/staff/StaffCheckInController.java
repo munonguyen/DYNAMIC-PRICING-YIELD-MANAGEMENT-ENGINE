@@ -80,7 +80,7 @@ public class StaffCheckInController {
     @Operation(summary = "[STAFF / MANAGER] Scan QR code once at venue (UC-16)")
     @PostMapping("/scan")
     public ResponseEntity<CheckInResponse> scanQr(@Valid @RequestBody ScanQrRequest request) {
-        return ResponseEntity.ok(checkInService.scanQrCheckIn(request.qrToken(), request.phoneLast4()));
+        return ResponseEntity.ok(checkInService.scanQrCheckIn(request.qrToken(), request.phoneLast4(), request.counterAmount()));
     }
 
     @Operation(summary = "[STAFF / MANAGER] Verify 6-digit single-use PIN from customer email")
@@ -89,14 +89,14 @@ public class StaffCheckInController {
         return ResponseEntity.ok(checkInService.verifyPinCheckIn(
                 request.reservationId(),
                 request.pinCode(),
-                request.phoneLast4()
+                request.phoneLast4(), request.counterAmount()
         ));
     }
 
     @Operation(summary = "[MANAGER] Manual check-in for venues without front-desk staff (UC-16)")
     @PostMapping("/{reservationId}/manual")
-    public ResponseEntity<CheckInResponse> manualCheckIn(@PathVariable UUID reservationId) {
-        return ResponseEntity.ok(checkInService.manualCheckIn(reservationId));
+    public ResponseEntity<CheckInResponse> manualCheckIn(@PathVariable UUID reservationId, @RequestParam(required = false) Long counterAmount) {
+        return ResponseEntity.ok(checkInService.manualCheckIn(reservationId, counterAmount));
     }
 
     @Operation(summary = "[STAFF / MANAGER] Mark confirmed booking as NO_SHOW & forfeit deposit (UC-17)")

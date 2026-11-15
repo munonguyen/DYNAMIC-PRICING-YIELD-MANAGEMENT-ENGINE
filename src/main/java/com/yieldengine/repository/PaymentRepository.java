@@ -12,6 +12,9 @@ import java.util.UUID;
 
 @Repository
 public interface PaymentRepository extends JpaRepository<Payment, UUID> {
+    @Query(value = "SELECT COALESCE((SELECT amount FROM counter_rental_receipts WHERE reservation_id=:id),0)", nativeQuery = true)
+    long counterAmount(@Param("id") UUID reservationId);
+
     Optional<Payment> findByProviderAndProviderRef(String provider, String providerRef);
 
     Optional<Payment> findFirstByBookingIdAndGatewayVerifiedAtIsNotNullAndPaymentTypeNotAndStatusOrderByGatewayVerifiedAtDesc(

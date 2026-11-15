@@ -141,7 +141,7 @@ public final class TicketAndCheckInBuilder {
                 .status(row.status())
                 .lockedPrice(row.lockedPrice())
                 .depositAmount(row.depositAmount())
-                .paidOnlineAmount(row.paidAmount())
+                .paidOnlineAmount(row.escrowAmount())
                 .remainingAtVenue(Math.max(0, row.lockedPrice() - row.paidAmount()))
                 .contactEmail(row.contactEmail())
                 .qrJti(row.qrJti())

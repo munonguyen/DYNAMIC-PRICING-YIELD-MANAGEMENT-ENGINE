@@ -125,9 +125,10 @@ public class ReservationRepositoryCustomImpl implements ReservationRepositoryCus
                        u.unit_number, g.name AS group_name, t.name AS venue_name,
                        t.address AS venue_address, g.slot_minutes, g.noshow_grace_minutes,
                        COALESCE(NULLIF(BTRIM(g.checkin_mode), ''), t.checkin_mode, 'QR_STAFF') AS checkin_mode,
-                       amounts.paid, amounts.escrow, attempt.provider, attempt.provider_ref,
+                       amounts.paid + COALESCE(cash.amount,0) AS paid, amounts.escrow, attempt.provider, attempt.provider_ref,
                        CASE WHEN attempt.status = 'SUCCESS' THEN attempt.gateway_verified_at END AS paid_at
                 FROM reservation_page r
+                LEFT JOIN counter_rental_receipts cash ON cash.reservation_id=r.id
                 LEFT JOIN bookings b ON b.id = r.booking_id
                 LEFT JOIN vat_invoices vi ON vi.booking_id = r.booking_id AND vi.status = 'ISSUED'
                 LEFT JOIN units u ON u.id = r.unit_id
