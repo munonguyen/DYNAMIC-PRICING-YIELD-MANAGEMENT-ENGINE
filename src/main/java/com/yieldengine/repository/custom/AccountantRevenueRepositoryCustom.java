@@ -44,7 +44,7 @@ public interface AccountantRevenueRepositoryCustom {
             UUID disbursedBy
     );
 
-    void resolvePendingPayoutRequests(UUID settlementId, UUID tenantId);
+    void resolvePendingPayoutRequest(UUID settlementId, UUID tenantId, UUID requestId);
 
     List<UUID> findActiveTenantManagerUserIds(UUID tenantId);
 

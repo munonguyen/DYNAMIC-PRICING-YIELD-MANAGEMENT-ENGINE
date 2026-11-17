@@ -249,7 +249,7 @@ public final class RevenueReportAccumulator {
             counterRemainingCash += counterRemaining;
             state = "REALIZED";
 
-            long calcBase = "LOCKED_PRICE".equalsIgnoreCase(row.ruleBasis())
+            long calcBase = "RENTAL_PRICE".equals(row.ruleBasis()) ? row.lockedPrice() : "LOCKED_PRICE".equalsIgnoreCase(row.ruleBasis())
                     ? grossOrderAmount
                     : Math.max(onlinePaid, depositAmount);
             platformCommission = ledgerCommAmt > 0
@@ -267,7 +267,7 @@ public final class RevenueReportAccumulator {
             counterRemainingCash += counterRemaining;
             state = "ACCRUED";
 
-            long calcBase = "LOCKED_PRICE".equalsIgnoreCase(row.ruleBasis())
+            long calcBase = "RENTAL_PRICE".equals(row.ruleBasis()) ? row.lockedPrice() : "LOCKED_PRICE".equalsIgnoreCase(row.ruleBasis())
                     ? grossOrderAmount
                     : Math.max(onlinePaid, depositAmount);
             platformCommission = MoneyMathUtils.halfUpPercentageCapped(calcBase, ratePct);

@@ -12,6 +12,7 @@ public record RecordPartnerPayoutRequest(
         @Min(1000) long amount,
         @NotBlank @Size(max = 80) String bankTransferRef,
         @Size(max = 80) String settlementPeriodLabel,
-        @Size(max = 240) String note
+        @Size(max = 240) String note,
+        UUID requestId
 ) {}
 

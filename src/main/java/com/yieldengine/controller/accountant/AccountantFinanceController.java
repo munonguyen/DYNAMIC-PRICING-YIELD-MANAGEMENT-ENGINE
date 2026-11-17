@@ -79,6 +79,13 @@ public class AccountantFinanceController {
                 .body(accountantRevenueService.recordPartnerPayout(request, actor));
     }
 
+    @PostMapping("/finance/payout-requests/{id}/reject")
+    public ResponseEntity<Void> rejectPayout(@PathVariable UUID id, @Valid @RequestBody ReviewResolution resolution) {
+        var actor = rbacGuard.requirePlatformRole(SystemConstant.ROLE_ACCOUNTANT, SystemConstant.ROLE_ADMIN);
+        accountantRevenueService.rejectPayout(id, resolution.note(), actor);
+        return ResponseEntity.noContent().build();
+    }
+
     @Operation(summary = "[ACCOUNTANT / ADMIN] Issue & record VAT e-invoice for a customer booking")
     @PostMapping("/finance/vat-invoices/{bookingId}/issue")
     public ResponseEntity<Map<String, Object>> issueVatInvoice(

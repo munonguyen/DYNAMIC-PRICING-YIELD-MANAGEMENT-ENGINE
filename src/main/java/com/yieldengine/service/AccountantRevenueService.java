@@ -35,6 +35,7 @@ public class AccountantRevenueService {
     private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final Instant MIN_REPORT_INSTANT = Instant.parse("2020-01-01T00:00:00Z");
 
+    private final com.yieldengine.repository.PartnerSettlementRepository settlements;
     private final AccountantRevenueRepositoryCustom accountantRevenueRepository;
     private final FinanceLedgerService financeLedgerService;
     private final TenantRepository tenantRepository;
@@ -91,6 +92,7 @@ public class AccountantRevenueService {
                 ? tenant.getBankAccountHolder()
                 : (snap != null && !snap.bankAccountHolder().isBlank() ? snap.bankAccountHolder() : tenant.getName());
 
+        var balance = settlements.balance(tenantId);
         return FinanceAndRevenueBuilder.partnerEscrowWallet(
                 tenant,
                 report,
@@ -101,7 +103,8 @@ public class AccountantRevenueService {
                 rawAcc,
                 resolvedHolder,
                 bankRequests
-        );
+        ).toBuilder().withdrawableBalance(balance.available()).heldBalance(balance.held())
+                .reservedBalance(balance.reserved()).commissionDebt(balance.debt()).build();
     }
 
     @Transactional
@@ -109,17 +112,18 @@ public class AccountantRevenueService {
             UUID tenantId,
             CreatePartnerPayoutRequest request,
             SessionPrincipal actor) {
+        settlements.requireVerifiedBankAndLock(tenantId);
         Tenant tenant = tenantRepository.findById(tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cơ sở đối tác: " + tenantId));
 
-        PartnerEscrowWalletResponse wallet = getTenantEscrowWallet(tenantId);
-        if (wallet.withdrawableBalance() <= 0) {
+        var wallet = settlements.balance(tenantId);
+        if (wallet.available() <= 0) {
             throw new BusinessConflictException("Cơ sở hiện không còn số dư ký quỹ chờ tất toán.");
         }
-        if (request.amount() > wallet.withdrawableBalance()) {
+        if (request.amount() > wallet.available()) {
             throw new BusinessConflictException(
                     "Số tiền yêu cầu giải ngân (" + request.amount() + "₫) vượt quá số dư khả dụng ("
-                            + wallet.withdrawableBalance() + "₫).");
+                            + wallet.available() + "₫).");
         }
 
         UUID requestId = UUID.randomUUID();
@@ -162,8 +166,16 @@ public class AccountantRevenueService {
     }
 
     @Transactional
+    public void rejectPayout(UUID id, String reason, SessionPrincipal actor) {
+        UUID tenant = settlements.rejectPending(id);
+        auditLogService.record(actor.userId(), actor.primaryRoleCode(), tenant, "PAYOUT_REQUEST_REJECTED",
+                "PAYOUT_REQUEST", id.toString(), Map.of("reason", reason));
+    }
+
+    @Transactional
     public PartnerPayoutReceiptResponse recordPartnerPayout(RecordPartnerPayoutRequest request,
             SessionPrincipal actor) {
+        settlements.requireVerifiedBankAndLock(request.tenantId());
         Tenant tenant = tenantRepository.findById(request.tenantId())
                 .orElseThrow(
                         () -> new ResourceNotFoundException("Không tìm thấy đối tác chủ sân: " + request.tenantId()));
@@ -180,9 +192,9 @@ public class AccountantRevenueService {
                 .findFirst()
                 .orElse(null);
 
-        long maxPayable = partnerSnap != null
-                ? Math.max(currentReport.remainingPartnerPayable(), partnerSnap.remainingPayable())
-                : currentReport.remainingPartnerPayable();
+        var balance = settlements.balance(tenant.getId());
+        long reservedForRequest = settlements.reservedFor(tenant.getId(), request.requestId(), request.amount());
+        long maxPayable = Math.max(0, balance.net() - balance.reserved() + reservedForRequest);
 
         if (maxPayable <= 0) {
             throw new BusinessConflictException("Đối tác này không còn số dư công nợ chờ giải ngân.");
@@ -246,7 +258,9 @@ public class AccountantRevenueService {
         }
 
         // Resolve any open payout requests from this Lessor
-        accountantRevenueRepository.resolvePendingPayoutRequests(settlementId, tenant.getId());
+        if (request.requestId() != null) {
+            accountantRevenueRepository.resolvePendingPayoutRequest(settlementId, tenant.getId(), request.requestId());
+        }
 
         // Notify Venue Managers of this Tenant
         List<UUID> managerUsers = accountantRevenueRepository.findActiveTenantManagerUserIds(tenant.getId());
