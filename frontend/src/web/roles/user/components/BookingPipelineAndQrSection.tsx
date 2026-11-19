@@ -1142,6 +1142,17 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
                   </ActionButton>
                 )}
 
+                {balancePaymentMode === 'DIRECT_OPTIONAL' && matchingHold && !isHoldExpired && state === 'NOT_STARTED' && (
+                  <ActionButton variant="outline" disabled={paymentBusy} onClick={async () => {
+                    try {
+                      await marketplaceApi.confirmPayAtVenue(matchingHold.reservationId);
+                      setPaymentError(null);
+                      setStatusRequest(value => value + 1);
+                    } catch (error) {
+                      setPaymentError(error instanceof Error ? error.message : 'Chưa xác nhận được đơn.');
+                    }
+                  }}>Xác nhận giữ sân · Trả tại quầy {formatVnd(lockedPrice)}</ActionButton>
+                )}
                 {canStartPayment && (
                   <ActionButton variant="forest" size="lg" fullWidth disabled={paymentBusy} onClick={validateAndSubmitPayment}>
                     {paymentBusy

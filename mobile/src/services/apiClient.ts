@@ -277,8 +277,8 @@ class MobileApiClient {
     return this.request('/bookings/hold', { body: payload });
   }
 
-  getCheckoutProviders(): Promise<CheckoutProvider[]> {
-    return this.request('/payments/providers');
+  getCheckoutProviders(groupId: string): Promise<CheckoutProvider[]> {
+    return this.request(`/payments/providers?groupId=${encodeURIComponent(groupId)}`);
   }
 
   createVietQrPayment(payload: {
@@ -321,6 +321,10 @@ class MobileApiClient {
     bookingNote?: string;
   }): Promise<{ paymentUrl?: string }> {
     return this.request('/payments/vnpay/create-payment', { body: payload });
+  }
+
+  confirmPayAtVenue(reservationId: string): Promise<void> {
+    return this.request(`/bookings/${encodeURIComponent(reservationId)}/confirm-at-venue`, { body: {} });
   }
 
   getBookingPaymentStatus(reservationId: string): Promise<BookingPaymentStatus> {
@@ -624,28 +628,30 @@ class MobileApiClient {
     return this.request('/checkins/inspect', { body: { qrToken: qrToken.trim() } });
   }
 
-  scanQrCheckIn(qrToken: string, phoneLast4?: string): Promise<CheckInResult> {
+  scanQrCheckIn(qrToken: string, phoneLast4?: string, counterAmount?: number): Promise<CheckInResult> {
     return this.request('/checkins/scan', {
-      body: { qrToken: qrToken.trim(), phoneLast4: phoneLast4?.trim() || undefined },
+      body: { qrToken: qrToken.trim(), counterAmount, phoneLast4: phoneLast4?.trim() || undefined },
     });
   }
 
   verifyPinCheckIn(
     reservationId: string,
     pinCode: string,
-    phoneLast4?: string
+    phoneLast4?: string,
+    counterAmount?: number
   ): Promise<CheckInResult> {
     return this.request('/checkins/verify-pin', {
       body: {
         reservationId,
         pinCode: pinCode.trim(),
+        counterAmount,
         phoneLast4: phoneLast4?.trim() || undefined,
       },
     });
   }
 
-  manualCheckIn(reservationId: string): Promise<CheckInResult> {
-    return this.request(`/checkins/${encodeURIComponent(reservationId)}/manual`, { body: {} });
+  manualCheckIn(reservationId: string, counterAmount: number): Promise<CheckInResult> {
+    return this.request(`/checkins/${encodeURIComponent(reservationId)}/manual?counterAmount=${counterAmount}`, { body: {} });
   }
 
   markNoShow(reservationId: string): Promise<{ reservationId: string; status: string }> {

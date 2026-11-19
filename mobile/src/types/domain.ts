@@ -103,6 +103,7 @@ export interface VenueProviderInfo {
 }
 
 export interface PublishedListing {
+  balancePaymentMode?: 'AT_VENUE' | 'DIRECT_OPTIONAL' | 'FULL_PREPAY' | 'ONLINE_REQUIRED' | 'ONLINE_OPTIONAL';
   groupId: string;
   groupCode: string;
   groupName: string;
