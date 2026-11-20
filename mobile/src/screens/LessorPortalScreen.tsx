@@ -173,9 +173,9 @@ export const LessorPortalScreen: React.FC<LessorPortalScreenProps> = ({
     }
   };
 
-  const handleManualCheckIn = async (reservationId: string) => {
+  const handleManualCheckIn = async (reservationId: string, counterAmount: number) => {
     try {
-      await mobileApiClient.manualCheckIn(reservationId);
+      await mobileApiClient.manualCheckIn(reservationId, counterAmount);
       setNotice('Đã xác nhận nhận sân thủ công.');
       await loadPortal();
     } catch (err) {
@@ -426,8 +426,8 @@ export const LessorPortalScreen: React.FC<LessorPortalScreenProps> = ({
               </Text>
               {o.status === 'CONFIRMED' ? (
                 <PrimaryButton
-                  label="Nhận sân thủ công"
-                  onPress={() => void handleManualCheckIn(o.reservationId)}
+                  label={o.remainingAtVenue > 0 ? `Đã thu ${formatVnd(o.remainingAtVenue)} · Nhận sân` : "Nhận sân thủ công"}
+                  onPress={() => void handleManualCheckIn(o.reservationId, o.remainingAtVenue)}
                   variant="forest"
                   compact
                 />

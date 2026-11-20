@@ -1,3 +1,4 @@
+import { QRCodeSVG } from 'qrcode.react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -645,6 +646,21 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
     }
   };
 
+  const [debtQr, setDebtQr] = useState<Awaited<ReturnType<typeof marketplaceApi.requestCommissionDebtQr>> | null>(null);
+  const [debtError, setDebtError] = useState('');
+  useEffect(() => { setDebtQr(null); setDebtError(''); }, [tenantId]);
+  useEffect(() => {
+    if (!debtQr || !tenantId) return;
+    let active = true;
+    const timer = window.setInterval(async () => {
+      if (Date.parse(debtQr.expiresAt) <= Date.now()) { setDebtQr(null); return; }
+      try {
+        const wallet = await marketplaceApi.getTenantEscrowWallet(tenantId);
+        if (active) { setEscrowWallet(wallet); if (wallet.commissionDebt !== debtQr.amount) setDebtQr(null); }
+      } catch { /* Retry while the QR remains valid. */ }
+    }, 5000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [debtQr, tenantId]);
   const [escrowWallet, setEscrowWallet] = useState<PartnerEscrowWallet | null>(null);
   const [payoutReqAmount, setPayoutReqAmount] = useState<string>('');
   const [payoutReqNote, setPayoutReqNote] = useState<string>('');
@@ -3057,6 +3073,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                         >
                                           <option value="AT_VENUE">Trả tại sân hoặc Online</option>
                                           <option value="ONLINE_REQUIRED">Bắt buộc trả Online trước check-in</option>
+                                          <option value="DIRECT_OPTIONAL">Cho phép khách xác nhận trả tại sân, không cọc</option>
                                           <option value="FULL_PREPAY">Bắt buộc trả đủ 100% khi đặt</option>
                                         </select>
                                       </div>
@@ -3521,8 +3538,22 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                       </span>
                       <div className="mt-2 tabular-nums text-2xl sm:text-3xl font-bold text-[#16422C]">
                         {formatVnd(escrowWallet?.withdrawableBalance ?? metrics.withdrawableBalance)}
+                        {escrowWallet && <small className="block text-xs font-normal">
+                          Chờ đối soát {formatVnd(escrowWallet.heldBalance)} · Đã dành cho lệnh chi {formatVnd(escrowWallet.reservedBalance)}
+                          {' · '}Nợ phí sân {formatVnd(escrowWallet.commissionDebt)}
+                        </small>}
                       </div>
                       <p className="mt-1 text-xs text-neutral-600">
+                        {escrowWallet && escrowWallet.commissionDebt > 0 && <button type="button" onClick={async () => {
+                          if (!tenantId) return;
+                          try { setDebtQr(await marketplaceApi.requestCommissionDebtQr(tenantId)); setDebtError(''); }
+                          catch (err) { setDebtError(err instanceof Error ? err.message : 'Không tạo được QR.'); }
+                        }}>Tạo VietQR tất toán phí</button>}
+                        {debtQr && <span className="block">Thanh toán phí {formatVnd(debtQr.amount)} · {debtQr.reference}
+                          <QRCodeSVG value={debtQr.payload} size={160} />
+                          {debtQr.sandbox && 'Môi trường thử nghiệm · Không chuyển tiền thật'}
+                        </span>}
+                        {debtError && <span role="alert">{debtError}</span>}
                         Đã giải ngân: <strong>{formatVnd(escrowWallet?.alreadyDisbursed ?? 0)}</strong> • Khấu trừ HH Sàn:{' '}
                         <strong>-{formatVnd(escrowWallet?.realizedCommissionDeducted ?? metrics.commissionAmt)}</strong>
                       </p>
