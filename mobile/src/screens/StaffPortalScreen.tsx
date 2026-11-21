@@ -42,6 +42,8 @@ export const StaffPortalScreen: React.FC<StaffPortalScreenProps> = ({
   const [loading, setLoading] = useState(false);
 
   const [qrTokenInput, setQrTokenInput] = useState('');
+  const [cash, setCash] = useState('');
+  const counterAmount = cash.trim() ? Number(cash) : undefined;
   const [phoneLast4, setPhoneLast4] = useState('');
   const [inspected, setInspected] = useState<QrInspectResult | null>(null);
 
@@ -94,7 +96,8 @@ export const StaffPortalScreen: React.FC<StaffPortalScreenProps> = ({
     setError(null);
     setNotice(null);
     try {
-      const res = await mobileApiClient.scanQrCheckIn(qrTokenInput, phoneLast4);
+      const res = await mobileApiClient.scanQrCheckIn(qrTokenInput, phoneLast4, counterAmount);
+      setCash('');
       setNotice(`✓ Đã nhận sân thành công (${res.method}) lúc ${formatDateTimeVi(res.scannedAt)}`);
       setQrTokenInput('');
       setPhoneLast4('');
@@ -115,7 +118,8 @@ export const StaffPortalScreen: React.FC<StaffPortalScreenProps> = ({
     setError(null);
     setNotice(null);
     try {
-      const res = await mobileApiClient.verifyPinCheckIn(targetId, targetPin, last4 ?? phoneLast4);
+      const res = await mobileApiClient.verifyPinCheckIn(targetId, targetPin, last4 ?? phoneLast4, counterAmount);
+      setCash('');
       setNotice(`✓ Xác thực PIN thành công lúc ${formatDateTimeVi(res.scannedAt)}`);
       setPinCode('');
       await loadStaffData();
@@ -198,6 +202,9 @@ export const StaffPortalScreen: React.FC<StaffPortalScreenProps> = ({
         {subTab === 'CHECKIN' ? (
           <>
             <View style={styles.card}>
+              <Text style={styles.cardTitle}>Tiền thực thu tại quầy (đ)</Text>
+              <TextInput value={cash} onChangeText={text => setCash(text.replace(/[^0-9]/g, ''))}
+                placeholder="Để trống nếu khách đã trả đủ online" keyboardType="number-pad" style={styles.input} />
               <Text style={styles.cardTitle}>1. Soát vé QR 4 lớp chống giả mạo</Text>
               <TextInput
                 value={qrTokenInput}
