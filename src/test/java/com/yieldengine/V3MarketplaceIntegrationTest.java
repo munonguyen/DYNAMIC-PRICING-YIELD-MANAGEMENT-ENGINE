@@ -528,9 +528,24 @@ class V3MarketplaceIntegrationTest {
 
         // 6. Venue Staff scans QR -> COMPLETED; Second scan -> 409 Conflict
         AuthContext.set(staffPrincipal, staffAuth.accessToken());
-        CheckInResponse checkIn = checkInService.scanQrCheckIn(qr.qrToken());
+        long counterAmount = held.getLockedPrice() - held.getDepositAmount();
+        assertThrows(BusinessConflictException.class, () -> checkInService.scanQrCheckIn(qr.qrToken()));
+        assertThrows(BusinessConflictException.class, () -> checkInService.scanQrCheckIn(qr.qrToken(), null, counterAmount - 1));
+        CheckInResponse checkIn = checkInService.scanQrCheckIn(qr.qrToken(), null, counterAmount);
+        assertEquals(counterAmount, jdbcTemplate.queryForObject(
+                "SELECT amount FROM counter_rental_receipts WHERE reservation_id=?", Long.class, held.getReservationId()));
+        assertEquals(0, checkoutPayment.getStatus(held.getReservationId(), player.id()).remainingAtVenue());
         assertEquals("COMPLETED", checkIn.reservationStatus());
         assertThrows(BusinessConflictException.class, () -> checkInService.scanQrCheckIn(qr.qrToken()));
+
+        var settlementBefore = settlements.balance(DEFAULT_TENANT_ID);
+        assertTrue(settlementBefore.held() > 0);
+        disputes.open(held.getReservationId(), player.id(), "Kiểm tra biên lai");
+        assertThrows(BusinessConflictException.class, () -> disputes.open(held.getReservationId(), player.id(), "Đơn trùng"));
+        assertTrue(disputes.pending().stream().anyMatch(item -> item.reservationId().equals(held.getReservationId())));
+        assertEquals(settlementBefore.held(), settlements.balance(DEFAULT_TENANT_ID).held());
+        disputes.release(held.getReservationId(), player.id(), "QA verified the disputed receipt");
+        assertFalse(disputes.pending().stream().anyMatch(item -> item.reservationId().equals(held.getReservationId())));
 
         // 7. Chat between Player and Staff (when staff chat enabled vs disabled)
         AuthContext.set(playerPrincipal, playerAuth.accessToken());
@@ -944,6 +959,111 @@ class V3MarketplaceIntegrationTest {
         assertEquals(hold.getLockedPrice(), jdbcTemplate.queryForObject("""
                 SELECT total_amount FROM ledger_journals WHERE reservation_id = ? AND event_type = 'RENTAL_COMPLETED'
                 """, Long.class, reservationId));
+    }
+
+    @Autowired
+    private com.yieldengine.repository.PartnerSettlementRepository settlements;
+
+    @Autowired
+    private com.yieldengine.service.CommissionDebtService commissionDebt;
+
+    @Test
+    @Order(13)
+    void sameRentalFeeForFullDepositSmallDepositAndCash() {
+        long price = 300_000L;
+        for (long escrow : List.of(price, 90_000L, 15_000L, 0L)) {
+            UUID id = UUID.randomUUID();
+            var rental = com.yieldengine.entity.Reservation.builder()
+                    .id(new com.yieldengine.entity.ReservationId(id, Instant.now())).tenantId(DEFAULT_TENANT_ID)
+                    .lockedPrice(price).depositAmount(escrow).policySnapshot(Map.of("rentalCommissionPct", 10)).build();
+            financeLedgerService.recordRentalCompleted(rental, null, escrow, escrow);
+            financeLedgerService.recordRentalCompleted(rental, null, escrow, escrow);
+            assertEquals(30_000L, jdbcTemplate.queryForObject("""
+                    SELECT SUM(amount) FROM ledger_entries WHERE reservation_id=?
+                    AND account_code='PLATFORM_COMMISSION_REVENUE' AND direction='CREDIT'
+                    """, Long.class, id));
+            assertEquals(escrow - 30_000L, jdbcTemplate.queryForObject("""
+                    SELECT SUM(CASE WHEN direction='CREDIT' THEN amount ELSE -amount END)
+                    FROM ledger_entries WHERE reservation_id=? AND account_code='VENUE_PAYABLE'
+                    """, Long.class, id));
+        }
+    }
+
+    @Test
+    @Order(14)
+    void commissionDebtOnlyClearsOnceAfterMatchingBankCredit() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        var venue = tenantRepository.save(com.yieldengine.entity.Tenant.builder().code("FEE_" + suffix)
+                .name("Đối soát phí").status("ACTIVE").bankCode("MB").bankAccountHolder("QA")
+                .bankAccountNumber("10000001").bankVerified(true).build());
+        var rental = com.yieldengine.entity.Reservation.builder().tenantId(venue.getId())
+                .id(new com.yieldengine.entity.ReservationId(UUID.randomUUID(), Instant.now()))
+                .lockedPrice(300_000L).depositAmount(0L).policySnapshot(Map.of("rentalCommissionPct", 10)).build();
+        financeLedgerService.recordRentalCompleted(rental, null, 0);
+        var qr = commissionDebt.issue(venue.getId());
+        assertEquals(30_000L, qr.amount());
+        assertEquals(qr.reference(), commissionDebt.issue(venue.getId()).reference());
+        var tokenResponse = mvc.perform(MockMvcRequestBuilders.post(VIETQR + "/api/token_generate")
+                .header("Authorization", basicHeader("fixture-vietqr-callback:fixture-vietqr-callback-secret")))
+                .andReturn().getResponse();
+        String bank = "Bearer " + JSON.readTree(tokenResponse.getContentAsString()).path("access_token").asText();
+        String content = "VQR" + qr.reference();
+        sendBankNotice(bank, suffix+"-short", 29_000L, content, qr.reference(), "C", 200);
+        assertEquals(30_000L, settlements.balance(venue.getId()).debt());
+        sendBankNotice(bank, suffix+"-ok", 30_000L, content, qr.reference(), "C", 200);
+        sendBankNotice(bank, suffix+"-ok", 30_000L, content, qr.reference(), "C", 200);
+        assertEquals(0L, settlements.balance(venue.getId()).net());
+        assertThrows(BusinessConflictException.class, () -> commissionDebt.issue(venue.getId()));
+    }
+
+    @Autowired
+    private com.yieldengine.service.RentalDisputeService disputes;
+
+    @Test
+    @Order(15)
+    void directBookingIsAnOwnerChoiceAndKeepsItsExposureUntilCheckout() {
+        var customer = authService.register(new RegisterRequest("direct_" + UUID.randomUUID().toString().substring(0,8),
+                UUID.randomUUID() + "@example.test", "Pass12345!", "Test", "Customer", null));
+        var login = authService.login(new LoginRequest(customer.username(), "Pass12345!"));
+        AuthContext.set(sessionStore.findSession(login.accessToken()).orElseThrow(), login.accessToken());
+        String original = jdbcTemplate.queryForObject("SELECT balance_payment_mode FROM resource_groups WHERE id=?", String.class, DEFAULT_GROUP_ID);
+        try {
+            jdbcTemplate.update("UPDATE resource_groups SET balance_payment_mode='DIRECT_OPTIONAL' WHERE id=?", DEFAULT_GROUP_ID);
+            var start = Instant.now().plus(Duration.ofDays(11)).truncatedTo(ChronoUnit.MILLIS);
+            var first = createPaymentTestHold(start, customer.id());
+            var second = createPaymentTestHold(start.plusSeconds(7200), customer.id());
+            var id = first.getReservationId();
+            assertEquals("HELD", first.getStatus());
+            bookingOrchestratorService.confirmPayAtVenue(id, customer.id());
+            bookingOrchestratorService.confirmPayAtVenue(id, customer.id());
+            assertEquals(State.NO_DEPOSIT, checkoutPayment.getStatus(id, customer.id()).paymentStatus());
+            assertThrows(BusinessConflictException.class, () -> bookingOrchestratorService.confirmPayAtVenue(second.getReservationId(), customer.id()));
+            assertThrows(BusinessConflictException.class, () -> settlements.requireCapacityForDirectBooking(DEFAULT_TENANT_ID, 500_000));
+        } finally {
+            jdbcTemplate.update("UPDATE resource_groups SET balance_payment_mode=? WHERE id=?", original, DEFAULT_GROUP_ID);
+        }
+    }
+
+    @Autowired
+    private com.yieldengine.service.WeeklyPartnerPayouts weeklyPayouts;
+
+    @Test
+    @Order(16)
+    void weeklyRunReservesMatureFundsOnceAndKeepsNewRentalCreditsHeld() {
+        long available = settlements.balance(DEFAULT_TENANT_ID).available();
+        assertTrue(available >= 1000);
+        weeklyPayouts.queueAvailableFunds();
+        weeklyPayouts.queueAvailableFunds();
+        var ids = jdbcTemplate.queryForList("""
+                SELECT id FROM partner_payout_requests WHERE payout_week IS NOT NULL AND tenant_id=?
+                """, UUID.class, DEFAULT_TENANT_ID);
+        assertEquals(1, ids.size());
+        assertEquals(available, settlements.reservedFor(DEFAULT_TENANT_ID, ids.get(0), available));
+        assertThrows(BusinessConflictException.class, () -> settlements.reservedFor(DEFAULT_TENANT_ID, ids.get(0), available + 1));
+        assertEquals(0, settlements.balance(DEFAULT_TENANT_ID).available());
+        assertTrue(settlements.balance(DEFAULT_TENANT_ID).held() > 0);
+        settlements.rejectPending(ids.get(0));
+        assertEquals(available, settlements.balance(DEFAULT_TENANT_ID).available());
     }
 
     private JsonNode sendBankNotice(String auth, String suffix, long amount, String content, String order, String direction, int code)
