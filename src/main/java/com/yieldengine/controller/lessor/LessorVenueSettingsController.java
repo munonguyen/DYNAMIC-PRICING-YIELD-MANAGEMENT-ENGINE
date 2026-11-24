@@ -17,6 +17,7 @@ import com.yieldengine.security.RbacGuard;
 import com.yieldengine.service.AccountantRevenueService;
 import com.yieldengine.service.AuthService;
 import com.yieldengine.service.BankAndIdentityKycService;
+import com.yieldengine.service.CommissionDebtService;
 import com.yieldengine.service.InventoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -39,6 +40,7 @@ public class LessorVenueSettingsController {
     private final AuthService authService;
     private final AccountantRevenueService accountantRevenueService;
     private final BankAndIdentityKycService bankAndIdentityKycService;
+    private final CommissionDebtService debtService;
     private final RbacGuard rbacGuard;
 
     @Operation(summary = "[MANAGER] Submit or change Lessor receiving bank account (requires MODERATOR / ADMIN KYC approval)")
@@ -73,10 +75,8 @@ public class LessorVenueSettingsController {
         return ResponseEntity.ok(accountantRevenueService.getTenantEscrowWallet(id));
     }
 
-    private final com.yieldengine.service.CommissionDebtService debtService;
-
     @PostMapping("/tenants/{id}/commission-debt/qr")
-    public com.yieldengine.service.CommissionDebtService.DebtQr debtQr(@PathVariable UUID id) {
+    public CommissionDebtService.DebtQr debtQr(@PathVariable UUID id) {
         rbacGuard.requireTenantRoleOrAdmin(id, SystemConstant.ROLE_MANAGER);
         return debtService.issue(id);
     }
