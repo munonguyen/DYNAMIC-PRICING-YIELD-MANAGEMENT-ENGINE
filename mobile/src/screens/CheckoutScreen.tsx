@@ -67,6 +67,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerEmail, setCustomerEmail] = useState(session?.email ?? '');
   const [needVat, setNeedVat] = useState(false);
+  const [escrowRulesAccepted, setEscrowRulesAccepted] = useState(false);
   const [vatCompany, setVatCompany] = useState('');
   const [vatTaxCode, setVatTaxCode] = useState('');
   const [bookingNote, setBookingNote] = useState('');
@@ -193,6 +194,10 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
 
   const handleDirectBooking = async () => {
     if (!holdResult || busy || !canConfigure) return;
+    if (!escrowRulesAccepted) {
+      setError('Vui lòng xác nhận tuân thủ Quy luật Bảo lãnh Ký quỹ hai chiều trước khi đặt.');
+      return;
+    }
     setBusy('DIRECT');
     setError(null);
     try {
@@ -207,6 +212,10 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
 
   const handleCreatePayment = async () => {
     if (!holdResult || !canCreatePayment || !selectedProvider || busy || paymentRequest.current.active) return;
+    if (!escrowRulesAccepted) {
+      setError('Vui lòng đọc và xác nhận tuân thủ Quy luật Bảo lãnh Ký quỹ hai chiều trước khi thanh toán.');
+      return;
+    }
     if (!customerName.trim() || !customerPhone.trim()) {
       setError('Vui lòng nhập họ tên và số điện thoại liên hệ.');
       return;
@@ -417,7 +426,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
 
               {listing.balancePaymentMode === 'DIRECT_OPTIONAL' && currentPayment?.paymentStatus === 'NOT_STARTED' && (
                 <PrimaryButton label="Đặt không cọc · Trả tại sân" onPress={() => void handleDirectBooking()}
-                  disabled={!canConfigure || busy !== null} variant="outline" />
+                  disabled={!canConfigure || busy !== null || !escrowRulesAccepted} variant="outline" />
               )}
               {requiresFull ? <Text style={styles.mutedText}>Trả đủ online {formatVnd(effectivePrice)} khi đặt sân.</Text> : depositAmount > 0 ? (
                 <View style={styles.chipsRow}>
@@ -524,6 +533,19 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
                 </View>
               ) : null}
 
+              <View style={styles.vatBox}>
+                <Text style={[styles.label, { color: COLORS.forest, fontWeight: '700' }]}>
+                  Quy luật Bảo lãnh Ký quỹ ArenaPulse (Shopee Guarantee)
+                </Text>
+                <Text style={styles.mutedText}>
+                  Tiền thanh toán giữ tại Tài khoản Ký quỹ Sàn, chỉ giải ngân về STK đối tác sau khi check-in. Hủy trước ≥ 11h hoàn 100% cọc; 4h–&lt;11h hoàn 50% cọc; &lt; 4h hoặc No-Show quá 15 phút khấu trừ phần cọc {listing.depositPercent}%.
+                </Text>
+                <View style={styles.switchRow}>
+                  <Text style={styles.label}>Tôi xác nhận tuân thủ quy tắc Ký quỹ *</Text>
+                  <Switch value={escrowRulesAccepted} onValueChange={setEscrowRulesAccepted} />
+                </View>
+              </View>
+
               <PrimaryButton
                 label={
                   busy === 'PAY'
@@ -532,7 +554,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
                 }
                 onPress={() => void handleCreatePayment()}
                 variant="coral"
-                disabled={busy !== null || !canCreatePayment}
+                disabled={busy !== null || !canCreatePayment || !escrowRulesAccepted}
               />
             </View>
 
