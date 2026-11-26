@@ -323,8 +323,16 @@ class MobileApiClient {
     return this.request('/payments/vnpay/create-payment', { body: payload });
   }
 
-  confirmPayAtVenue(reservationId: string): Promise<void> {
-    return this.request(`/bookings/${encodeURIComponent(reservationId)}/confirm-at-venue`, { body: {} });
+  confirmPayAtVenue(reservationId: string, contact?: {
+    customerName: string;
+    customerPhone: string;
+    customerEmail: string;
+    needVatInvoice?: boolean;
+    vatCompanyName?: string;
+    vatTaxCode?: string;
+    bookingNote?: string;
+  }): Promise<void> {
+    return this.request(`/bookings/${encodeURIComponent(reservationId)}/confirm-at-venue`, { body: contact ?? {} });
   }
 
   getBookingPaymentStatus(reservationId: string): Promise<BookingPaymentStatus> {

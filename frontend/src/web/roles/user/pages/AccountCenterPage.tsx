@@ -1,3 +1,6 @@
+import type { CountryCode } from 'libphonenumber-js/max';
+import { InternationalPhoneInput } from '@shared/components/ui/InternationalPhoneInput';
+import { contactNameError, contactPhoneCountry, normalizedContactPhone } from '@shared/utils/contactDetails';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
@@ -108,6 +111,7 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [phoneCountry, setPhoneCountry] = useState<CountryCode>('VN');
   const [emailChangePassword, setEmailChangePassword] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
@@ -165,6 +169,7 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
     setLastName(p.lastName);
     setEmail(p.email);
     setPhone(p.phone ?? '');
+    setPhoneCountry(contactPhoneCountry(p.phone));
     setResendEmailInput((prev) => prev || p.email);
     setEmailTicketEnabled(p.emailTicketEnabled);
     setEmailReceiptEnabled(p.emailReceiptEnabled);
@@ -253,6 +258,13 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
   const emailChangedFromSaved = Boolean(
     profile && email.trim().toLowerCase() !== profile.email.trim().toLowerCase()
   );
+  const emailMatchesSaved = Boolean(
+    profile && email.trim().toLowerCase() === profile.email.trim().toLowerCase()
+  );
+  const verifiedEmailIsCurrent = Boolean(profile?.emailVerified && emailMatchesSaved);
+  const phoneMatchesSaved = Boolean(profile && normalizedContactPhone(phone, phoneCountry)
+    === normalizedContactPhone(profile.phone ?? '', contactPhoneCountry(profile.phone)));
+  const verifiedPhoneIsCurrent = Boolean(profile?.phoneVerified && phoneMatchesSaved && phone.trim());
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -260,11 +272,15 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
     setProfileError(null);
     setSavingProfile(true);
     try {
+      const nameError = contactNameError(`${firstName} ${lastName}`);
+      const normalizedPhone = phone.trim() ? normalizedContactPhone(phone, phoneCountry) : null;
+      if (nameError) throw Error(nameError);
+      if (phone.trim() && !normalizedPhone) throw Error('Số điện thoại chưa hợp lệ theo quốc gia đã chọn.');
       const updated = await marketplaceApi.updateAccountProfile({
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         email: email.trim(),
-        phone: phone.trim() || null,
+        phone: normalizedPhone,
         currentPassword: emailChangedFromSaved ? emailChangePassword : undefined,
       });
       hydrateProfileFields(updated);
@@ -289,7 +305,7 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
     try {
       const challenge = await marketplaceApi.requestAccountVerification(
         channel,
-        channel === 'EMAIL' ? email : phone
+        channel === 'EMAIL' ? email : normalizedContactPhone(phone, phoneCountry) ?? phone
       );
       if (channel === 'EMAIL') {
         setEmailChallenge(challenge);
@@ -459,23 +475,23 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                 <span
                   className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold ${
-                    profile?.emailVerified
+                    verifiedEmailIsCurrent
                       ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                       : 'border-amber-200 bg-amber-50 text-amber-800'
                   }`}
                 >
-                  {profile?.emailVerified ? <ShieldCheck className="h-3.5 w-3.5" /> : <ShieldAlert className="h-3.5 w-3.5" />}
-                  {profile?.emailVerified ? 'Email đã xác thực' : 'Email chưa xác thực'}
+                  {verifiedEmailIsCurrent ? <ShieldCheck className="h-3.5 w-3.5" /> : <ShieldAlert className="h-3.5 w-3.5" />}
+                  {verifiedEmailIsCurrent ? 'Email đã xác thực' : 'Email chưa xác thực'}
                 </span>
                 <span
                   className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold ${
-                    profile?.phoneVerified
+                    verifiedPhoneIsCurrent
                       ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                       : 'border-amber-200 bg-amber-50 text-amber-800'
                   }`}
                 >
-                  {profile?.phoneVerified ? <ShieldCheck className="h-3.5 w-3.5" /> : <ShieldAlert className="h-3.5 w-3.5" />}
-                  {profile?.phoneVerified ? 'SĐT đã xác thực' : 'SĐT chưa xác thực'}
+                  {verifiedPhoneIsCurrent ? <ShieldCheck className="h-3.5 w-3.5" /> : <ShieldAlert className="h-3.5 w-3.5" />}
+                  {verifiedPhoneIsCurrent ? 'SĐT đã xác thực' : 'SĐT chưa xác thực'}
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#0E4F7E]/20 bg-[#0E4F7E]/5 px-2.5 py-1 font-semibold text-[#0E4F7E]">
                   <Bell className="h-3.5 w-3.5" />
@@ -1039,11 +1055,20 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
                   <label className="mb-1 block font-semibold text-neutral-700">Email liên hệ &amp; nhận vé *</label>
                   <input
                     type="email"
+                    autoComplete="email"
                     required
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    disabled={profileLoading || savingProfile}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setEmailChallenge(null);
+                      setEmailOtpInput('');
+                    }}
                     className="w-full rounded-xl border border-neutral-200 bg-[#F8F9FA] px-3.5 py-2.5 text-sm text-[#0F172A]"
                   />
+                  <p className="mt-1 text-[11px] text-neutral-500">
+                    Email phải được xác thực trước khi đặt sân. Nếu đổi email, hãy lưu thông tin rồi xác thực địa chỉ mới.
+                  </p>
                   {emailChangedFromSaved && (
                     <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
                       <p className="text-amber-900 font-medium">
@@ -1062,16 +1087,12 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
                 </div>
 
                 <div className="text-xs">
-                  <label className="mb-1 block font-semibold text-neutral-700">Số điện thoại nhận vé</label>
-                  <input
-                    type="tel"
-                    placeholder="0988776655"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="w-full rounded-xl border border-neutral-200 bg-[#F8F9FA] px-3.5 py-2.5 text-sm text-[#0F172A]"
-                  />
+                  <label htmlFor="profile-phone" className="mb-1 block font-semibold text-neutral-700">Số điện thoại nhận vé</label>
+                  <InternationalPhoneInput id="profile-phone" value={phone} country={phoneCountry}
+                    onChange={value => { setPhone(value); setPhoneChallenge(null); setPhoneOtpInput(''); }}
+                    onCountryChange={value => { setPhoneCountry(value); setPhone(''); setPhoneChallenge(null); setPhoneOtpInput(''); }} disabled={savingProfile || phoneBusy} />
                   <p className="mt-1 text-[11px] text-neutral-500">
-                    Đổi số điện thoại mới sẽ tự động xóa dấu xác thực SĐT cũ để xác thực OTP lại.
+                    Bạn có thể nhập hoặc sửa số điện thoại. Lưu số mới trước khi xác thực; email cần được xác thực trước khi gửi OTP SĐT.
                   </p>
                 </div>
 
@@ -1093,6 +1114,7 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
 
           {/* OTP Verification Panels for Email & Phone */}
           <div className="lg:col-span-6 space-y-5">
+            <p className="text-xs leading-relaxed text-neutral-600">Email là điều kiện bắt buộc để đặt sân. Hãy xác thực email trước; sau đó bạn có thể xác thực thêm số điện thoại nếu muốn.</p>
             {otpFeedback && (
               <div
                 role={otpFeedback.type === 'err' ? 'alert' : 'status'}
@@ -1113,31 +1135,32 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
                   <Mail className="h-4 w-4 text-[#16422C]" />
                   Xác thực địa chỉ Email
                 </div>
-                {profile?.emailVerified ? (
+                {verifiedEmailIsCurrent ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
                     <CheckCircle2 className="h-3.5 w-3.5" /> Đã xác thực
                   </span>
                 ) : (
                   <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
-                    Chưa xác thực
+                    {emailMatchesSaved ? 'Chưa xác thực' : 'Email mới chưa lưu'}
                   </span>
                 )}
               </div>
               <p className="text-xs text-neutral-600">
-                Email hiện tại: <strong>{profile?.email || email}</strong>
-                {profile?.emailVerifiedAt && ` • Xác thực lúc ${formatDateTimeVi(profile.emailVerifiedAt)}`}
+                Email cần xác thực: <strong>{emailMatchesSaved ? profile?.email || email : email}</strong>
+                {verifiedEmailIsCurrent && profile?.emailVerifiedAt && ` • Xác thực lúc ${formatDateTimeVi(profile.emailVerifiedAt)}`}
               </p>
 
-              {!profile?.emailVerified && (
+              {!verifiedEmailIsCurrent && (
                 <div className="space-y-3 pt-1">
                   <ActionButton
                     variant="outline"
                     size="sm"
-                    disabled={emailBusy}
+                    disabled={emailBusy || !emailMatchesSaved || !email.trim()}
                     onClick={() => void handleRequestOtp('EMAIL')}
                   >
                     {emailBusy ? 'Đang gửi OTP…' : 'Gửi mã OTP xác thực Email'}
                   </ActionButton>
+                  {!emailMatchesSaved && <p className="text-xs text-amber-900">Lưu email mới trước khi gửi mã xác thực.</p>}
 
                   {emailChallenge && (
                     <div className="rounded-2xl border border-[#0E4F7E]/20 bg-[#F8FAFC] p-3.5 space-y-2.5 text-xs">
@@ -1178,9 +1201,9 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <div className="inline-flex items-center gap-2 text-sm font-bold text-[#0F172A]">
                   <Phone className="h-4 w-4 text-[#0E4F7E]" />
-                  Xác thực Số điện thoại
+                  Xác thực Số điện thoại (không bắt buộc)
                 </div>
-                {profile?.phoneVerified ? (
+                {verifiedPhoneIsCurrent ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
                     <CheckCircle2 className="h-3.5 w-3.5" /> Đã xác thực
                   </span>
@@ -1191,16 +1214,21 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
                 )}
               </div>
               <p className="text-xs text-neutral-600">
-                Số điện thoại: <strong>{phone || profile?.phone || 'Chưa cập nhật'}</strong>
-                {profile?.phoneVerifiedAt && ` • Xác thực lúc ${formatDateTimeVi(profile.phoneVerifiedAt)}`}
+                Số điện thoại: <strong>{phone || 'Chưa cập nhật'}</strong>
+                {verifiedPhoneIsCurrent && profile?.phoneVerifiedAt && ` • Xác thực lúc ${formatDateTimeVi(profile.phoneVerifiedAt)}`}
               </p>
+              <p className="text-xs text-neutral-500">Email vẫn là điều kiện bắt buộc để đặt sân; xác thực SĐT không thay thế xác thực email.</p>
 
-              {!profile?.phoneVerified && (
+              {!verifiedPhoneIsCurrent && (
                 <div className="space-y-3 pt-1">
+                  {!verifiedEmailIsCurrent && <p className="text-xs text-amber-900">
+                    {emailMatchesSaved ? 'Hãy xác thực email trước khi xác thực SĐT.' : 'Lưu và xác thực email mới trước khi xác thực SĐT.'}
+                  </p>}
+                  {!phoneMatchesSaved && <p className="text-xs text-amber-900">Lưu số điện thoại mới trước khi gửi mã xác thực.</p>}
                   <ActionButton
                     variant="outline"
                     size="sm"
-                    disabled={phoneBusy || !phone.trim()}
+                    disabled={phoneBusy || !phone.trim() || !normalizedContactPhone(phone, phoneCountry) || !verifiedEmailIsCurrent || !phoneMatchesSaved}
                     onClick={() => void handleRequestOtp('PHONE')}
                   >
                     {phoneBusy ? 'Đang tạo OTP…' : 'Gửi mã OTP xác thực SĐT'}

@@ -5,6 +5,8 @@ import com.yieldengine.dto.request.HoldSlotRequest;
 import com.yieldengine.dto.response.HoldSlotResponse;
 import com.yieldengine.exception.BusinessConflictException;
 import com.yieldengine.record.ops.*;
+import com.yieldengine.record.account.*;
+import com.yieldengine.service.ContactVerificationService;
 import com.yieldengine.record.security.SessionPrincipal;
 import com.yieldengine.security.RbacGuard;
 import com.yieldengine.service.BookingOrchestratorService;
@@ -40,6 +42,28 @@ public class CustomerBookingController {
     private final CheckoutPaymentService checkoutPaymentService;
     private final QrTicketEmailService qrTicketEmailService;
     private final RbacGuard rbacGuard;
+    private final ContactVerificationService contactVerificationService;
+
+    @GetMapping("/{reservationId}/contact-verification")
+    public ResponseEntity<java.util.Map<String, VerifiedCheckoutContact>> contactVerification(@PathVariable UUID reservationId) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(java.util.Collections.singletonMap("verification",
+                        contactVerificationService.checkoutGrant(rbacGuard.requireAuthenticated().userId(), reservationId)));
+    }
+
+    @PostMapping("/{reservationId}/contact-verification/request")
+    public ResponseEntity<AccountVerificationResponse> requestContactVerification(@PathVariable UUID reservationId,
+            @Valid @RequestBody CheckoutContactChallengeRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(contactVerificationService.requestCheckout(
+                rbacGuard.requireAuthenticated().userId(), reservationId, request));
+    }
+
+    @PostMapping("/{reservationId}/contact-verification/verify")
+    public ResponseEntity<VerifiedCheckoutContact> verifyContact(@PathVariable UUID reservationId,
+            @Valid @RequestBody AccountVerifyCodeRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(contactVerificationService.verifyCheckout(
+                rbacGuard.requireAuthenticated().userId(), reservationId, request));
+    }
 
     @Operation(summary = "[USER] Hold court with PriceLockToken & Idempotency-Key (UC-12)")
     @PostMapping("/hold")
@@ -57,8 +81,9 @@ public class CustomerBookingController {
 
     @PostMapping("/{reservationId}/confirm-at-venue")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void confirmAtVenue(@PathVariable UUID reservationId) {
-        bookingOrchestratorService.confirmPayAtVenue(reservationId, rbacGuard.requireAuthenticated().userId());
+    public void confirmAtVenue(@PathVariable UUID reservationId,
+                               @Valid @RequestBody ConfirmPayAtVenueRequest request) {
+        bookingOrchestratorService.confirmPayAtVenue(reservationId, rbacGuard.requireAuthenticated().userId(), request);
     }
 
     @Operation(summary = "[USER] Poll verified checkout payment status for a reservation")

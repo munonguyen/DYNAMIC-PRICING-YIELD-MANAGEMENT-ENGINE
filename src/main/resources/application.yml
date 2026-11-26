@@ -99,7 +99,11 @@ storage:
 
 account:
   verification:
-    sandbox-hint: ${ACCOUNT_VERIFICATION_SANDBOX_HINT:false}
+    sms:
+      account-sid: ${TWILIO_ACCOUNT_SID:}
+      auth-token: ${TWILIO_AUTH_TOKEN:}
+      from: ${TWILIO_FROM:}
+      messaging-service-sid: ${TWILIO_MESSAGING_SERVICE_SID:}
 
 momo:
   gateway:

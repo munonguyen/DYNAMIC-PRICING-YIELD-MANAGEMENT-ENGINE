@@ -115,6 +115,7 @@ public interface BookingMapper {
     @Mapping(target = "userId", source = "userId")
     @Mapping(target = "lockedPrice", source = "reservation.lockedPrice")
     @Mapping(target = "depositAmount", source = "reservation.depositAmount")
+    @Mapping(target = "balancePaymentMode", expression = "java(reservation.getPolicySnapshot() == null ? null : (String) reservation.getPolicySnapshot().get(\"balancePaymentMode\"))")
     @Mapping(target = "status", source = "reservation.status")
     @Mapping(target = "holdExpiresAt", source = "reservation.holdExpiresAt")
     @Mapping(target = "qrToken", source = "qrToken")

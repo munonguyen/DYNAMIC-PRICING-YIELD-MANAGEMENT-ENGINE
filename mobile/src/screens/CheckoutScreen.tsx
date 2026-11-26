@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type {
+  AccountProfile,
   AuthSession,
   BookingPaymentStatus,
   CancelBookingResult,
@@ -66,6 +67,8 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
   const [customerName, setCustomerName] = useState(session?.fullName ?? '');
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerEmail, setCustomerEmail] = useState(session?.email ?? '');
+  const [verifiedProfileEmail, setVerifiedProfileEmail] = useState<{ email: string; verified: boolean } | null>(null);
+  const contactEdited = useRef({ name: false, phone: false, email: false });
   const [needVat, setNeedVat] = useState(false);
   const [escrowRulesAccepted, setEscrowRulesAccepted] = useState(false);
   const [vatCompany, setVatCompany] = useState('');
@@ -81,6 +84,22 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const emailVerifiedForCheckout = Boolean(verifiedProfileEmail?.verified
+    && customerEmail.trim().toLowerCase() === verifiedProfileEmail.email.trim().toLowerCase());
+
+  useEffect(() => {
+    if (!session) { setVerifiedProfileEmail(null); return; }
+    let active = true;
+    void mobileApiClient.getAccountProfile().then((profile: AccountProfile) => {
+      if (!active) return;
+      setVerifiedProfileEmail({ email: profile.email, verified: profile.emailVerified });
+      if (!contactEdited.current.name) setCustomerName(`${profile.firstName} ${profile.lastName}`.trim());
+      if (!contactEdited.current.phone && profile.phone) setCustomerPhone(profile.phone);
+      if (!contactEdited.current.email) setCustomerEmail(profile.email);
+    }).catch(() => { if (active) setVerifiedProfileEmail(null); });
+    return () => { active = false; };
+  }, [session]);
 
   useEffect(() => {
     if (session) {
@@ -198,10 +217,26 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
       setError('Vui lòng xác nhận tuân thủ Quy luật Bảo lãnh Ký quỹ hai chiều trước khi đặt.');
       return;
     }
+    if (!customerName.trim() || !customerPhone.trim() || !customerEmail.trim()) {
+      setError('Vui lòng nhập họ tên, số điện thoại và email nhận vé.');
+      return;
+    }
+    if (!emailVerifiedForCheckout) {
+      setError('Email phải được xác thực trong Hồ sơ & Xác thực trước khi đặt sân.');
+      return;
+    }
     setBusy('DIRECT');
     setError(null);
     try {
-      await mobileApiClient.confirmPayAtVenue(holdResult.reservationId);
+      await mobileApiClient.confirmPayAtVenue(holdResult.reservationId, {
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim(),
+        customerEmail: customerEmail.trim(),
+        needVatInvoice: needVat,
+        vatCompanyName: needVat ? vatCompany.trim() || undefined : undefined,
+        vatTaxCode: needVat ? vatTaxCode.trim() || undefined : undefined,
+        bookingNote: bookingNote.trim() || undefined,
+      });
       setPaymentStatus(await mobileApiClient.getBookingPaymentStatus(holdResult.reservationId));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Chưa xác nhận được đơn trả tại sân.');
@@ -218,6 +253,14 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
     }
     if (!customerName.trim() || !customerPhone.trim()) {
       setError('Vui lòng nhập họ tên và số điện thoại liên hệ.');
+      return;
+    }
+    if (!customerEmail.trim()) {
+      setError('Vui lòng nhập email nhận vé.');
+      return;
+    }
+    if (!emailVerifiedForCheckout) {
+      setError('Email phải được xác thực trong Hồ sơ & Xác thực trước khi thanh toán.');
       return;
     }
     paymentRequest.current.active = true;
@@ -479,7 +522,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
               <Text style={styles.label}>Họ và tên người nhận sân *</Text>
               <TextInput
                 value={customerName}
-                onChangeText={setCustomerName}
+                onChangeText={value => { contactEdited.current.name = true; setCustomerName(value); }}
                 placeholder="Nguyễn Văn A"
                 style={styles.input}
               />
@@ -487,21 +530,24 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
               <Text style={styles.label}>Số điện thoại *</Text>
               <TextInput
                 value={customerPhone}
-                onChangeText={setCustomerPhone}
+                onChangeText={value => { contactEdited.current.phone = true; setCustomerPhone(value); }}
                 placeholder="090xxxxxxx"
                 keyboardType="phone-pad"
                 style={styles.input}
               />
 
-              <Text style={styles.label}>Email nhận vé QR &amp; hóa đơn</Text>
+              <Text style={styles.label}>Email nhận vé QR &amp; hóa đơn *</Text>
               <TextInput
                 value={customerEmail}
-                onChangeText={setCustomerEmail}
+                onChangeText={value => { contactEdited.current.email = true; setCustomerEmail(value); }}
                 placeholder="email@arenapulse.vn"
                 keyboardType="email-address"
                 autoCapitalize="none"
                 style={styles.input}
               />
+              <Text style={emailVerifiedForCheckout ? styles.successText : styles.mutedText}>
+                {emailVerifiedForCheckout ? 'Email đã xác thực.' : 'Email phải được xác thực trong Hồ sơ & Xác thực trước khi tiếp tục.'}
+              </Text>
 
               <Text style={styles.label}>Ghi chú tại quầy (tùy chọn)</Text>
               <TextInput
@@ -675,6 +721,7 @@ const styles = StyleSheet.create({
   },
   cardTitle: { ...TYPOGRAPHY.sectionTitle, color: COLORS.ink },
   mutedText: { fontSize: 12.5, color: COLORS.muted, lineHeight: 18 },
+  successText: { fontSize: 12.5, color: COLORS.forest, lineHeight: 18, fontWeight: '600' },
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   label: { fontSize: 12, fontWeight: '600', color: COLORS.ink, marginTop: 2 },
   input: {

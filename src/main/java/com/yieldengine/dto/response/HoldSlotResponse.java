@@ -24,6 +24,7 @@ public class HoldSlotResponse {
     private String userId;
     private Long lockedPrice;
     private Long depositAmount;
+    private String balancePaymentMode;
     private String status;
     private Instant holdExpiresAt;
     private String qrToken;

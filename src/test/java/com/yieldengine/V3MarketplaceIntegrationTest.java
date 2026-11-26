@@ -449,6 +449,7 @@ class V3MarketplaceIntegrationTest {
                 .priceLockToken(quote.getPriceLockToken())
                 .build();
 
+        com.yieldengine.fixtures.VerifiedContactFixtures.profileEmail(jdbcTemplate, player.id());
         HoldSlotResponse held = bookingOrchestratorService.holdSlot(holdReq, idemKey);
         assertEquals("HELD", held.getStatus());
         assertEquals((quote.getCurrentPrice() * 35) / 100L, held.getDepositAmount());
@@ -472,14 +473,14 @@ class V3MarketplaceIntegrationTest {
         var unavailableMoMo = mvc.perform(MockMvcRequestBuilders.post("/api/v1/payments/momo/create")
                 .header("Authorization", "Bearer " + playerAuth.accessToken())
                 .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                .content(JSON.writeValueAsString(Map.of("reservationId", held.getReservationId(), "amount", held.getDepositAmount()))))
+                .content(JSON.writeValueAsString(Map.of("reservationId", held.getReservationId(), "amount", held.getDepositAmount(), "customerName", "Test Customer", "customerPhone", "0912345678", "customerEmail", "fixture@example.test"))))
                 .andReturn().getResponse();
         assertEquals(503, unavailableMoMo.getStatus());
         AuthContext.set(playerPrincipal, playerAuth.accessToken());
 
         // A provider session and browser return leave the booking on hold.
         var paymentRequest = new CreateVnPayPaymentRequest(held.getReservationId(), held.getDepositAmount(),
-                null, "vn", null, null, null, null, null, null, null, null, null);
+                null, "vn", null, null, "Test Customer", "0912345678", "fixture@example.test", false, null, null, null);
         assertEquals(State.NOT_STARTED, checkoutPayment.getStatus(held.getReservationId(), player.id()).paymentStatus());
         assertThrows(ForbiddenAccessException.class, () -> checkoutPayment.getStatus(held.getReservationId(), manager.id()));
         assertThrows(ForbiddenAccessException.class, () -> vnPay.createPaymentUrl(paymentRequest, "127.0.0.1", manager.id()));
@@ -595,10 +596,11 @@ class V3MarketplaceIntegrationTest {
         inventoryService.createTimeSlot(CreateTimeSlotRequest.builder().groupId(DEFAULT_GROUP_ID)
                 .slotStart(start).slotEnd(start.plusSeconds(3600)).totalCapacity(10).contextMultiplier(BigDecimal.ONE).build());
         var quote = pricingEngineService.getPriceQuote(DEFAULT_GROUP_ID, start, player.id().toString());
+        com.yieldengine.fixtures.VerifiedContactFixtures.profileEmail(jdbcTemplate, player.id());
         var hold = bookingOrchestratorService.holdSlot(HoldSlotRequest.builder().groupId(DEFAULT_GROUP_ID)
                 .slotStart(start).userId(player.id().toString()).priceLockToken(quote.getPriceLockToken()).build());
         var create = new CreateQrPaymentRequest(hold.getReservationId(), hold.getDepositAmount(),
-                null, null, null, false, null, null, null);
+                "Test Customer", "0912345678", "fixture@example.test", false, null, null, null);
         String orderId = "TEST_" + suffix;
         bookingOrchestratorService.beginQrPayment(create, player.id(), "MOMO_WALLET", orderId);
         assertNull(checkoutPayment.getStatus(hold.getReservationId(), player.id()).paymentQr());
@@ -658,7 +660,7 @@ class V3MarketplaceIntegrationTest {
         Instant start = Instant.now().plus(Duration.ofDays(7)).truncatedTo(ChronoUnit.MILLIS);
         var hold = createPaymentTestHold(start, player.id());
         var create = new CreateVnPayPaymentRequest(hold.getReservationId(), hold.getLockedPrice(),
-                "INTCARD", "vn", null, null, null, null, null, null, null, null, null);
+                "INTCARD", "vn", null, null, "Test Customer", "0912345678", "fixture@example.test", false, null, null, null);
         var attempt = vnPay.createPaymentUrl(create, "127.0.0.1", player.id());
         var foreigner = new com.yieldengine.record.security.SessionPrincipal(UUID.randomUUID(), "other-player",
                 List.of(), Instant.now(), Instant.now().plusSeconds(60));
@@ -702,8 +704,10 @@ class V3MarketplaceIntegrationTest {
         } finally {
             jdbcTemplate.update("UPDATE resource_groups SET deposit_percent = ? WHERE id = ?", original, DEFAULT_GROUP_ID);
         }
+        assertEquals("HELD", hold.getStatus());
+        bookingOrchestratorService.confirmPayAtVenue(hold.getReservationId(), player.id());
         var status = checkoutPayment.getStatus(hold.getReservationId(), player.id());
-        assertEquals("CONFIRMED", hold.getStatus());
+        assertEquals("CONFIRMED", status.reservationStatus());
         assertEquals(State.NO_DEPOSIT, status.paymentStatus());
         assertEquals(0, status.paidAmount());
         assertEquals(hold.getLockedPrice(), status.remainingAtVenue());
@@ -721,7 +725,7 @@ class V3MarketplaceIntegrationTest {
         AuthContext.set(sessionStore.findSession(login.accessToken()).orElseThrow(), login.accessToken());
         var hold = createPaymentTestHold(Instant.now().plusSeconds(42000).truncatedTo(ChronoUnit.MILLIS), player.id());
         var request = new CreateQrPaymentRequest(hold.getReservationId(), hold.getDepositAmount(),
-                null, null, null, false, null, null, null);
+                "Test Customer", "0912345678", "fixture@example.test", false, null, null, null);
         var newPayment = mvc.perform(MockMvcRequestBuilders.post(VIETQR + "/create")
                         .header("Authorization", "Bearer " + login.accessToken())
                         .contentType("application/json").content(JSON.writeValueAsString(request)))
@@ -790,7 +794,7 @@ class V3MarketplaceIntegrationTest {
 
         var cancelledHold = createPaymentTestHold(Instant.now().plusSeconds(48000).truncatedTo(ChronoUnit.MILLIS), player.id());
         var fullPayment = new CreateQrPaymentRequest(cancelledHold.getReservationId(), cancelledHold.getLockedPrice(),
-                null, null, null, false, null, null, null);
+                "Test Customer", "0912345678", "fixture@example.test", false, null, null, null);
         var created = mvc.perform(MockMvcRequestBuilders.post(VIETQR + "/create")
                         .header("Authorization", "Bearer " + login.accessToken())
                         .contentType("application/json").content(JSON.writeValueAsString(fullPayment)))
@@ -880,7 +884,7 @@ class V3MarketplaceIntegrationTest {
         assertEquals(409, start.call().getStatus());
 
         var request = new CreateQrPaymentRequest(reservationId, hold.getDepositAmount(),
-                null, null, null, false, null, null, null);
+                "Test Customer", "0912345678", "fixture@example.test", false, null, null, null);
         var deposit = mvc.perform(MockMvcRequestBuilders.post(VIETQR + "/create").header("Authorization", customerBearer)
                         .contentType("application/json").content(JSON.writeValueAsBytes(request)))
                 .andReturn().getResponse();
@@ -1089,8 +1093,11 @@ class V3MarketplaceIntegrationTest {
                     java.sql.Timestamp.from(start.plusSeconds(3600)), DEFAULT_GROUP_ID, java.sql.Timestamp.from(start));
         }
         var quote = pricingEngineService.getPriceQuote(DEFAULT_GROUP_ID, start, userId.toString());
-        return bookingOrchestratorService.holdSlot(HoldSlotRequest.builder().groupId(DEFAULT_GROUP_ID)
+        com.yieldengine.fixtures.VerifiedContactFixtures.profileEmail(jdbcTemplate, userId);
+        var hold = bookingOrchestratorService.holdSlot(HoldSlotRequest.builder().groupId(DEFAULT_GROUP_ID)
                 .slotStart(start).userId(userId.toString()).priceLockToken(quote.getPriceLockToken()).build());
+        com.yieldengine.fixtures.VerifiedContactFixtures.bookingContact(jdbcTemplate, hold.getBookingId());
+        return hold;
     }
 
     private long refundCredits(UUID reservationId, String account) {

@@ -12,6 +12,9 @@ import type {
   AdminVenueGroup,
   AnalyticsDashboardData,
   AuthSession,
+  BookingContactDetails,
+  CheckoutContactProfile,
+  VerifiedCheckoutContact,
   CancelBookingResult,
   ChangePasswordResult,
   CheckInResult,
@@ -499,8 +502,8 @@ class MarketplaceApiClient {
     return this.checkoutRequest(`/finance/payout-requests/${id}/reject`, { note });
   }
 
-  confirmPayAtVenue(reservationId: string): Promise<void> {
-    return this.checkoutRequest(`/bookings/${reservationId}/confirm-at-venue`, {});
+  confirmPayAtVenue(reservationId: string, contact: BookingContactDetails): Promise<void> {
+    return this.checkoutRequest(`/bookings/${reservationId}/confirm-at-venue`, contact);
   }
 
   getBookingPaymentStatus(reservationId: string, signal?: AbortSignal): Promise<import('@shared/types/marketplace').BookingPaymentStatus> {
@@ -583,6 +586,26 @@ class MarketplaceApiClient {
 
   getAccountProfile(signal?: AbortSignal): Promise<AccountProfile> {
     return this.checkoutRequest('/account/profile', undefined, signal);
+  }
+
+  getCheckoutContactProfile(signal?: AbortSignal): Promise<CheckoutContactProfile> {
+    return this.checkoutRequest('/account/checkout-contact', undefined, signal);
+  }
+
+  async getCheckoutContactVerification(reservationId: string, signal?: AbortSignal): Promise<VerifiedCheckoutContact | null> {
+    const result = await this.checkoutRequest<{ verification: VerifiedCheckoutContact | null }>(
+      `/bookings/${encodeURIComponent(reservationId)}/contact-verification`, undefined, signal);
+    return result.verification;
+  }
+
+  requestCheckoutContactOtp(reservationId: string, channel: 'EMAIL' | 'PHONE', targetValue: string, phoneCountry: string): Promise<AccountVerificationChallenge> {
+    return this.checkoutRequest(`/bookings/${encodeURIComponent(reservationId)}/contact-verification/request`,
+      { channel, targetValue, phoneCountry });
+  }
+
+  verifyCheckoutContactOtp(reservationId: string, challengeId: string, otpCode: string): Promise<VerifiedCheckoutContact> {
+    return this.checkoutRequest(`/bookings/${encodeURIComponent(reservationId)}/contact-verification/verify`,
+      { challengeId, otpCode });
   }
 
   updateAccountProfile(payload: {
@@ -1362,9 +1385,17 @@ class MarketplaceApiClient {
   }
 
   async getVenueOrders(tenantId: string): Promise<LessorBookingOrder[]> {
-    const query = new URLSearchParams({ tenantId });
-    const rows = await this.checkoutRequest<LessorBookingOrder[]>(`/checkins/orders?${query}`);
-    return rows.map((order) => this.normalizeVenueOrder(order, tenantId));
+    const pageSize = 100;
+    const allRows = new Map<string, LessorBookingOrder>();
+    for (let page = 0; ; page += 1) {
+      const query = new URLSearchParams({ tenantId, page: String(page), size: String(pageSize) });
+      const rows = await this.checkoutRequest<LessorBookingOrder[]>(`/checkins/orders?${query}`);
+      const previousSize = allRows.size;
+      for (const order of rows) allRows.set(order.reservationId, order);
+      if (rows.length < pageSize) break;
+      if (allRows.size === previousSize) throw new Error('Danh sách đơn chưa tải đầy đủ. Vui lòng thử lại.');
+    }
+    return [...allRows.values()].map((order) => this.normalizeVenueOrder(order, tenantId));
   }
 
   async getVenueCourtStatus(tenantId: string, signal: AbortSignal): Promise<VenueCourtSnapshot> {
