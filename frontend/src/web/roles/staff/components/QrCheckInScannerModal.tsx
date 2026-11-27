@@ -63,6 +63,8 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
   const [phoneLast4Check, setPhoneLast4Check] = useState<string>('');
   const [qrChallengeError, setQrChallengeError] = useState<string | null>(null);
   const [confirmingQr, setConfirmingQr] = useState(false);
+  const [confirmedQrHere, setConfirmedQrHere] = useState(false);
+  const [confirmedCounterAmount, setConfirmedCounterAmount] = useState(0);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
   const pendingOrders = providerOrders.filter((o) => o.status === 'CONFIRMED');
@@ -98,6 +100,8 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
     setTab(nextTab);
     setPhoneLast4Check('');
     setQrChallengeError(null);
+    setConfirmedQrHere(false);
+    setConfirmedCounterAmount(0);
     setStatusNotice(null);
     setCameraError(null);
     setPinCodeInput('');
@@ -128,6 +132,8 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
     setInspecting(true);
     setPhoneLast4Check('');
     setQrChallengeError(null);
+    setConfirmedQrHere(false);
+    setConfirmedCounterAmount(0);
     setStatusNotice(null);
     try {
       setInspectResult(null);
@@ -263,12 +269,16 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
       }
       const targetOrderId = inspectResult.orderId;
       onConfirmCheckIn(targetOrderId, 'QR_SCAN');
+      setConfirmedQrHere(true);
+      setConfirmedCounterAmount(inspectResult.remainingAtVenue ?? 0);
       setInspectResult({
         ...inspectResult,
         valid: false,
         verdictCode: 'ALREADY_USED',
         unusedAntiReplay: false,
-        verdictMessage: 'Đã hoàn tất mở sân và khóa hiệu lực vé dùng 1 lần.',
+        verdictMessage: 'Đã ghi nhận thanh toán đủ tiền sân và khóa hiệu lực vé dùng 1 lần.',
+        remainingAtVenue: 0,
+        status: 'COMPLETED',
       });
     } finally {
       setConfirmingQr(false);
@@ -513,7 +523,7 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     className={`rounded-2xl border p-5 space-y-4 ${
-                      inspectResult.valid
+                      inspectResult.valid || confirmedQrHere
                         ? 'border-emerald-200 bg-emerald-50/55'
                         : 'border-rose-200 bg-rose-50/70'
                     }`}
@@ -522,10 +532,10 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
                       <div className="flex items-center gap-3">
                         <span
                           className={`flex h-9 w-9 items-center justify-center rounded-full text-white ${
-                            inspectResult.valid ? 'bg-emerald-600' : 'bg-rose-600'
+                            inspectResult.valid || confirmedQrHere ? 'bg-emerald-600' : 'bg-rose-600'
                           }`}
                         >
-                          {inspectResult.valid ? (
+                          {inspectResult.valid || confirmedQrHere ? (
                             <CheckCircle2 className="h-5 w-5" />
                           ) : (
                             <AlertCircle className="h-5 w-5" />
@@ -533,7 +543,7 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
                         </span>
                         <div>
                           <div className="text-sm font-bold text-[#0F172A]">
-                            {inspectResult.valid
+                            {confirmedQrHere ? 'Đã xác nhận nhận sân và thanh toán' : inspectResult.valid
                               ? 'Vé hợp lệ — Chờ xác nhận thông tin khách'
                               : 'Không đủ điều kiện mở sân'}
                           </div>
@@ -577,7 +587,7 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
                         <div
                           key={gate.label}
                           className={`rounded-xl border px-3 py-2 bg-white ${
-                            gate.ok ? 'border-emerald-200 text-emerald-900' : 'border-rose-200 text-rose-800'
+                            gate.ok || (confirmedQrHere && gate.label === 'Hiệu lực dùng 1 lần') ? 'border-emerald-200 text-emerald-900' : 'border-rose-200 text-rose-800'
                           }`}
                         >
                           <div className="font-medium text-neutral-500">{gate.label}</div>
@@ -631,6 +641,12 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
                             </strong>
                           </div>
 
+                          {confirmedQrHere && confirmedCounterAmount > 0 && (
+                            <div className="flex justify-between text-emerald-800">
+                              <span>Vừa xác nhận thu tại sân</span>
+                              <strong className="tabular-nums">{formatVnd(confirmedCounterAmount)}</strong>
+                            </div>
+                          )}
                           {inspectResult.valid && (
                             <div className="pt-1 space-y-1">
                               <input

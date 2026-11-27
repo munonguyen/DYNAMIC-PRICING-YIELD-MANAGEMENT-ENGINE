@@ -66,6 +66,11 @@ public class CheckoutPaymentService {
         var reservation = reservations.findByReservationId(reservationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt sân."));
         BookingOrchestratorService.requireOwner(reservation, userId);
+        return buildStatus(reservation).withSettlement(reservation.getLockedPrice(), payments.counterAmount(reservationId));
+    }
+
+    private BookingPaymentStatus buildStatus(com.yieldengine.entity.Reservation reservation) {
+        UUID reservationId = reservation.getReservationId();
         List<String> venueProviders = configuredProviders(reservation.getTenantId(), reservation.getGroupId());
         String bookingStatus = reservation.getStatus();
         UUID bookingId = reservation.getBookingId();

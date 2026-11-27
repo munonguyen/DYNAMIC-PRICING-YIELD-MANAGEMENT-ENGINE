@@ -166,6 +166,12 @@ public class CheckInService {
                     true, true, venueMatched, false, "NOT_FOUND");
         }
 
+        if (!reservation.getTenantId().equals(payload.getTenantId())
+                || reservation.getQrJti() == null || !reservation.getQrJti().equals(payload.getQrJti())) {
+            return rejectedInspect("REVOKED_OR_MISMATCHED", "Vé QR đã bị thay thế hoặc không khớp với đơn đặt sân.",
+                    true, true, false, false, reservation.getStatus());
+        }
+
         if (venueMatched && !ticketPassService.hasPaymentForPass(reservation)) {
             return rejectedInspect("CANCELLED_OR_NO_SHOW", "Đơn này chưa có xác nhận thanh toán từ cổng.",
                     true, true, true, false, reservation.getStatus());
@@ -192,6 +198,12 @@ public class CheckInService {
         Reservation reservation = lockReservation(payload.getReservationId());
         if (!reservation.getSlotStart().equals(payload.getSlotStart())) {
             throw new ResourceNotFoundException("Reservation not found");
+        }
+
+        if (!reservation.getTenantId().equals(payload.getTenantId())
+                || reservation.getQrJti() == null || !reservation.getQrJti().equals(payload.getQrJti())) {
+            throw new BusinessConflictException("BOOKING_QR_REVOKED_OR_MISMATCHED",
+                    "Vé QR đã bị thay thế hoặc không khớp với đơn đặt sân.");
         }
 
         if (phoneLast4 != null && !phoneLast4.isBlank()) {
@@ -416,9 +428,7 @@ public class CheckInService {
             }
         }
         long dueAtCounter = Math.max(0, reservation.getLockedPrice() - ticketPassService.resolveTotalPaidAmount(reservation));
-        boolean needsReceipt = dueAtCounter > 0
-                && reservation.getPolicySnapshot() != null
-                && reservation.getPolicySnapshot().containsKey("rentalCommissionPct");
+        boolean needsReceipt = dueAtCounter > 0;
         if ((needsReceipt && counterAmount == null) || (counterAmount != null && counterAmount != dueAtCounter)) {
             throw new BusinessConflictException("Cần xác nhận đúng số tiền thực thu tại quầy: " + dueAtCounter + "đ.");
         }
