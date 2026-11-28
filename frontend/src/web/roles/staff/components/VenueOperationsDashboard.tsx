@@ -280,7 +280,7 @@ export function VenueOperationsDashboard({
                 Doanh thu thực thu &amp; Nhịp vận hành
               </h2>
               <p className="mt-0.5 text-xs text-neutral-600">
-                Tiền đã được cổng xác nhận, sau khi trừ các khoản đã hoàn.
+                Tiền online đã xác nhận và tiền tại quầy có biên nhận, trừ các khoản hoàn online đã xác minh.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -343,7 +343,11 @@ export function VenueOperationsDashboard({
                         {label}
                       </dt>
                       <dd className="mt-2 break-words text-xl font-bold tracking-tight lg:text-2xl">
-                        <AnimatedVnd value={data.revenue[key]} />
+                        <AnimatedVnd value={data.totalRevenue?.[key] ?? data.revenue[key]} />
+                      </dd>
+                      <dd className={`mt-2 space-y-0.5 text-[10px] leading-relaxed ${primary ? 'text-emerald-100/80' : 'text-neutral-500'}`}>
+                        <div>Online: {formatVnd(data.revenue[key])}</div>
+                        <div>Tại quầy: {data.counterRevenue ? formatVnd(data.counterRevenue[key]) : 'Chưa có dữ liệu'}</div>
                       </dd>
                     </motion.div>
                   );

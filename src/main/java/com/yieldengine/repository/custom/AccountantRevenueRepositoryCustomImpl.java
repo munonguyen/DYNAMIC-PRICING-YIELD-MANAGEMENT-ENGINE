@@ -20,7 +20,9 @@ public class AccountantRevenueRepositoryCustomImpl implements AccountantRevenueR
         StringBuilder sql = new StringBuilder("""
                 SELECT le.tenant_id, COALESCE(SUM(le.amount), 0) AS total_disbursed, MAX(le.occurred_at) AS last_at
                 FROM ledger_entries le
+                JOIN ledger_journals lj ON lj.id = le.journal_id
                 WHERE le.account_code = 'VENUE_PAYABLE' AND le.direction = 'DEBIT'
+                  AND left(lj.idempotency_key, 15) = 'PARTNER_PAYOUT:'
                   AND le.occurred_at >= ? AND le.occurred_at <= ?
                 """);
         params.add(Timestamp.from(from));
@@ -99,6 +101,15 @@ public class AccountantRevenueRepositoryCustomImpl implements AccountantRevenueR
 
     @Override
     public List<RevenueOrderCalcInputRow> findRevenueOrderCalcInputs(UUID tenantId, Instant from, Instant to) {
+        return findRevenueOrderCalcInputs(tenantId, from, to, null);
+    }
+
+    @Override
+    public List<RevenueOrderCalcInputRow> findBookingRevenueOrderCalcInputs(UUID bookingId) {
+        return findRevenueOrderCalcInputs(null, Instant.EPOCH, Instant.parse("9999-01-01T00:00:00Z"), bookingId);
+    }
+
+    private List<RevenueOrderCalcInputRow> findRevenueOrderCalcInputs(UUID tenantId, Instant from, Instant to, UUID bookingId) {
         List<Object> params = new ArrayList<>();
         StringBuilder cteSql = new StringBuilder(
                 """
@@ -130,6 +141,10 @@ public class AccountantRevenueRepositoryCustomImpl implements AccountantRevenueR
             cteSql.append(" AND r.tenant_id = ? ");
             params.add(tenantId);
         }
+        if (bookingId != null) {
+            cteSql.append(" AND r.booking_id = ? ");
+            params.add(bookingId);
+        }
         cteSql.append(
                 """
                         ),
@@ -145,8 +160,12 @@ public class AccountantRevenueRepositoryCustomImpl implements AccountantRevenueR
                         booking_pay_totals AS (
                             SELECT
                                 p.booking_id,
-                                COALESCE(SUM(CASE WHEN p.status = 'SUCCESS' AND p.payment_type IN ('DEPOSIT', 'BALANCE') THEN p.amount ELSE 0 END), 0) AS paid_amt,
-                                COALESCE(MAX(CASE WHEN p.payment_type IN ('DEPOSIT', 'BALANCE') THEN p.provider END), MAX(p.provider), 'ESCROW') AS provider
+                                COALESCE(SUM(CASE WHEN p.status = 'SUCCESS' AND p.gateway_verified_at IS NOT NULL
+                                    AND p.payment_type IN ('DEPOSIT', 'BALANCE', 'FULL_SETTLEMENT') THEN p.amount ELSE 0 END), 0) AS paid_amt,
+                                COALESCE(SUM(CASE WHEN p.status = 'SUCCESS' AND p.gateway_verified_at IS NOT NULL
+                                    AND p.payment_type = 'REFUND' THEN p.amount ELSE 0 END), 0) AS refunded_amt,
+                                COALESCE(MAX(CASE WHEN p.status = 'SUCCESS' AND p.gateway_verified_at IS NOT NULL
+                                    AND p.payment_type IN ('DEPOSIT', 'BALANCE', 'FULL_SETTLEMENT') THEN p.provider END), '—') AS provider
                             FROM payments p
                             JOIN booking_scope bs ON bs.booking_id = p.booking_id
                             GROUP BY p.booking_id
@@ -180,6 +199,9 @@ public class AccountantRevenueRepositoryCustomImpl implements AccountantRevenueR
                             fr.locked_price,
                             fr.deposit_amount,
                             fr.refund_amount,
+                            CASE WHEN COALESCE(brt.sum_locked, 0) > 0
+                                THEN round(COALESCE(bpt.refunded_amt, 0)::numeric * fr.locked_price / brt.sum_locked)::bigint
+                                ELSE 0 END AS verified_refund_amount,
                             fr.forfeited_amount,
                             COALESCE(b.total_amount, fr.locked_price) AS booking_total_amount,
                             COALESCE(brt.sum_locked, fr.locked_price) AS booking_sum_locked,
@@ -241,7 +263,7 @@ public class AccountantRevenueRepositoryCustomImpl implements AccountantRevenueR
                 rs.getString("status"),
                 rs.getLong("locked_price"),
                 rs.getLong("deposit_amount"),
-                rs.getLong("refund_amount"),
+                rs.getLong("verified_refund_amount"),
                 rs.getLong("forfeited_amount"),
                 rs.getLong("booking_total_amount"),
                 rs.getLong("booking_sum_locked"),
@@ -257,8 +279,24 @@ public class AccountantRevenueRepositoryCustomImpl implements AccountantRevenueR
                 rs.getBoolean("need_vat_invoice"),
                 rs.getString("vat_company_name"),
                 rs.getString("vat_tax_code"),
-                rs.getString("vat_invoice_number")
+                rs.getString("vat_invoice_number"),
+                rs.getLong("refund_amount")
         ), params.toArray());
+    }
+
+    @Override
+    public void lockBookingForInvoice(UUID bookingId) {
+        jdbcTemplate.queryForList("SELECT id FROM bookings WHERE id = ? FOR UPDATE", UUID.class, bookingId);
+    }
+
+    @Override
+    public Optional<IssuedInvoiceRow> findIssuedInvoice(UUID bookingId) {
+        return jdbcTemplate.query("""
+                SELECT invoice_number, buyer_company_name, buyer_tax_code, vat_amount, issued_at, status
+                FROM vat_invoices WHERE booking_id = ?
+                """, (rs, i) -> new IssuedInvoiceRow(rs.getString("invoice_number"),
+                rs.getString("buyer_company_name"), rs.getString("buyer_tax_code"),
+                rs.getLong("vat_amount"), toInstant(rs.getTimestamp("issued_at")), rs.getString("status")), bookingId).stream().findFirst();
     }
 
     @Override

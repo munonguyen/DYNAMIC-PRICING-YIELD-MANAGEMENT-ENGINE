@@ -4,6 +4,7 @@ import com.yieldengine.record.analytics.*;
 import com.yieldengine.repository.custom.SearchAndAnalyticsRepositoryCustom.ActiveCourtGroupRow;
 import com.yieldengine.repository.custom.SearchAndAnalyticsRepositoryCustom.AnalyticsReservationRow;
 import com.yieldengine.repository.custom.SearchAndAnalyticsRepositoryCustom.SlotCapacityRow;
+import com.yieldengine.repository.custom.SearchAndAnalyticsRepositoryCustom.PaymentChannelRow;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -64,9 +65,6 @@ public final class AnalyticsDashboardAccumulator {
             int hour = row.slotStart().atZone(VN_ZONE).getHour();
             hourlyPrices.computeIfAbsent(hour, k -> new ArrayList<>()).add(lockedPrice);
 
-            if (paidAmt > 0) {
-                channelSums.merge(formatChannelName(row.paymentProvider()), paidAmt, Long::sum);
-            }
             sportSums.merge(row.sportName(), lockedPrice, Long::sum);
             revByGroup.merge(row.groupId(), lockedPrice, Long::sum);
             countByGroup.merge(row.groupId(), 1, Integer::sum);
@@ -79,6 +77,12 @@ public final class AnalyticsDashboardAccumulator {
             capacityByDate.merge(slot.day(), use, Capacity::add);
             capacityByHour.merge(slot.hour(), use, Capacity::add);
             capacityByGroup.merge(slot.groupId(), use, Capacity::add);
+        }
+    }
+
+    public void acceptPaymentChannels(List<PaymentChannelRow> channels) {
+        for (PaymentChannelRow channel : channels) {
+            if (channel.amount() > 0) channelSums.merge(formatChannelName(channel.provider()), channel.amount(), Long::sum);
         }
     }
 
@@ -137,7 +141,7 @@ public final class AnalyticsDashboardAccumulator {
                 .grossRevenue(grossRevenue)
                 .escrowHeld(escrowHeld)
                 .commissionAmount(commission)
-                .withdrawableBalance(Math.max(0, bookedLedger.getOrDefault("VENUE_PAYABLE", 0L)))
+                .withdrawableBalance(Math.max(0, bookedLedger.getOrDefault("WITHDRAWABLE_AVAILABLE", 0L)))
                 .totalBookings(rowCount)
                 .pendingCheckins(pendingCheckins)
                 .avgOccupancyPct(avgOcc)

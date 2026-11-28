@@ -14,6 +14,12 @@ public interface AccountantRevenueRepositoryCustom {
 
     List<RevenueOrderCalcInputRow> findRevenueOrderCalcInputs(UUID tenantId, Instant from, Instant to);
 
+    List<RevenueOrderCalcInputRow> findBookingRevenueOrderCalcInputs(UUID bookingId);
+
+    void lockBookingForInvoice(UUID bookingId);
+
+    java.util.Optional<IssuedInvoiceRow> findIssuedInvoice(UUID bookingId);
+
     void insertPartnerPayoutRequest(
             UUID requestId,
             String requestCode,
@@ -124,8 +130,11 @@ public interface AccountantRevenueRepositoryCustom {
             boolean needVatInvoice,
             String vatCompanyName,
             String vatTaxCode,
-            String vatInvoiceNumber
+            String vatInvoiceNumber,
+            long refundDueAmount
     ) {}
+
+    record IssuedInvoiceRow(String invoiceNumber, String companyName, String taxCode, long vatAmount, Instant issuedAt, String status) {}
 
     record BookingReservationTotalsRow(UUID firstReservationId, long grossAmt, long depAmt) {}
 

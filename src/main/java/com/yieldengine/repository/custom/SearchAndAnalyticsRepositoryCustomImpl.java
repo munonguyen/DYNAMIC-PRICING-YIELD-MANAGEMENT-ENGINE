@@ -31,7 +31,9 @@ public class SearchAndAnalyticsRepositoryCustomImpl implements SearchAndAnalytic
                 r.id, r.slot_start, r.tenant_id, r.group_id, r.status,
                 r.locked_price,
                 COALESCE(p.provider, '—') AS payment_provider,
-                COALESCE(p.amount, 0) AS paid_amount,
+                CASE WHEN COALESCE(bt.total_price, 0) > 0
+                    THEN round(COALESCE(p.amount, 0)::numeric * r.locked_price / bt.total_price)::bigint
+                    ELSE 0 END AS paid_amount,
                 st.name AS sport_name
             FROM reservations r
             JOIN resource_groups rg ON r.group_id = rg.id
@@ -41,6 +43,8 @@ public class SearchAndAnalyticsRepositoryCustomImpl implements SearchAndAnalytic
                 FROM payments WHERE booking_id = r.booking_id AND status = 'SUCCESS'
                     AND gateway_verified_at IS NOT NULL AND payment_type IN ('DEPOSIT', 'FULL_SETTLEMENT', 'BALANCE')
             ) p ON true
+            LEFT JOIN LATERAL (SELECT SUM(all_res.locked_price) AS total_price
+                FROM reservations all_res WHERE all_res.booking_id = r.booking_id) bt ON true
             WHERE r.slot_start >= ? AND r.slot_start < ?
                 AND r.status IN ('CONFIRMED', 'COMPLETED')
                 AND COALESCE(r.pricing_audit->>'source', '') <> 'SEED_V10'
@@ -76,7 +80,11 @@ public class SearchAndAnalyticsRepositoryCustomImpl implements SearchAndAnalytic
             FROM slot_inventory si
             LEFT JOIN LATERAL (
                 SELECT count(*) AS count FROM reservations r
-                WHERE r.group_id = si.group_id AND r.slot_start = si.slot_start
+                WHERE r.group_id = si.group_id AND r.tenant_id = si.tenant_id
+                    AND r.slot_start < (SELECT ts.slot_end FROM time_slots ts WHERE ts.group_id = si.group_id AND ts.slot_start = si.slot_start)
+                    AND COALESCE(r.slot_end, r.slot_start + make_interval(mins =>
+                        (SELECT rg.slot_minutes FROM resource_groups rg WHERE rg.id = r.group_id)
+                        * GREATEST(1, r.duration_slots))) > si.slot_start
                     AND r.status IN ('CONFIRMED', 'COMPLETED')
                     AND COALESCE(r.pricing_audit->>'source', '') <> 'SEED_V10'
             ) usage ON true
@@ -116,6 +124,40 @@ public class SearchAndAnalyticsRepositoryCustomImpl implements SearchAndAnalytic
             bookedLedger.put(rs.getString("account_code"), rs.getLong("balance"));
         }, params.toArray());
         return bookedLedger;
+    }
+
+    @Override
+    public long findAvailableBalance(UUID tenantId) {
+        String sql = "SELECT COALESCE(SUM(available), 0) FROM partner_settlement_balances"
+                + (tenantId == null ? "" : " WHERE tenant_id = ?");
+        Long value = tenantId == null ? jdbcTemplate.queryForObject(sql, Long.class)
+                : jdbcTemplate.queryForObject(sql, Long.class, tenantId);
+        return value == null ? 0L : value;
+    }
+
+    @Override
+    public List<PaymentChannelRow> findPaymentChannels(TimestampRange range, UUID tenantId) {
+        List<Object> params = new ArrayList<>(List.of(Timestamp.from(range.from()), Timestamp.from(range.until())));
+        if (tenantId != null) params.add(tenantId);
+        String sql = """
+                WITH scoped_bookings AS (
+                    SELECT r.booking_id, SUM(r.locked_price) AS scoped_price
+                    FROM reservations r
+                    WHERE r.slot_start >= ? AND r.slot_start < ?
+                      AND r.status IN ('CONFIRMED', 'COMPLETED')
+                      AND COALESCE(r.pricing_audit->>'source', '') <> 'SEED_V10'
+                """ + (tenantId == null ? "" : " AND r.tenant_id = ? ") + """
+                    GROUP BY r.booking_id
+                )
+                SELECT p.provider, SUM(round(p.amount::numeric * sb.scoped_price / NULLIF(bt.total_price, 0)))::bigint AS amount
+                FROM scoped_bookings sb
+                JOIN payments p ON p.booking_id = sb.booking_id
+                JOIN LATERAL (SELECT SUM(r.locked_price) AS total_price FROM reservations r WHERE r.booking_id = sb.booking_id) bt ON true
+                WHERE p.status = 'SUCCESS' AND p.gateway_verified_at IS NOT NULL
+                  AND p.payment_type IN ('DEPOSIT', 'FULL_SETTLEMENT', 'BALANCE')
+                GROUP BY p.provider ORDER BY amount DESC, p.provider
+                """;
+        return jdbcTemplate.query(sql, (rs, i) -> new PaymentChannelRow(rs.getString("provider"), rs.getLong("amount")), params.toArray());
     }
 
     @Override

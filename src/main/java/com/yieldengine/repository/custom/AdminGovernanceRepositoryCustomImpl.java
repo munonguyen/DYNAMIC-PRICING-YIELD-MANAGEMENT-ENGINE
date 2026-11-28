@@ -35,7 +35,7 @@ public class AdminGovernanceRepositoryCustomImpl implements AdminGovernanceRepos
                 (SELECT COUNT(*) FROM resource_groups rg WHERE rg.tenant_id = t.id AND rg.publish_status = 'PUBLISHED') AS published_count,
                 (SELECT COUNT(*) FROM units u WHERE u.tenant_id = t.id AND u.status = 'ACTIVE') AS unit_count,
                 (SELECT COUNT(*) FROM reservations r WHERE r.tenant_id = t.id AND r.status NOT IN ('CANCELLED', 'EXPIRED')) AS reservation_count,
-                COALESCE((SELECT SUM(r.locked_price) FROM reservations r WHERE r.tenant_id = t.id AND r.status NOT IN ('CANCELLED', 'EXPIRED')), 0) AS gross_revenue,
+                COALESCE((SELECT SUM(r.locked_price) FROM reservations r WHERE r.tenant_id = t.id AND r.status IN ('CONFIRMED', 'COMPLETED') AND COALESCE(r.pricing_audit->>'source', '') <> 'SEED_V10'), 0) AS gross_revenue,
                 COALESCE((
                     SELECT cr.rate_percent
                     FROM commission_rules cr

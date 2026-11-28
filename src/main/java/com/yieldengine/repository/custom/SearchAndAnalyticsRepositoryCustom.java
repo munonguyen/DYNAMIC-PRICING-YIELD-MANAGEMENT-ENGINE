@@ -18,6 +18,10 @@ public interface SearchAndAnalyticsRepositoryCustom {
 
     Map<String, Long> findLedgerBalances(TimestampRange range, UUID tenantId);
 
+    long findAvailableBalance(UUID tenantId);
+
+    List<PaymentChannelRow> findPaymentChannels(TimestampRange range, UUID tenantId);
+
     List<CourtSearchResultDto> searchPublishedCourts(String query, String sportCode, UUID tenantId);
 
     List<IndexDoc> loadCourtDocuments();
@@ -31,6 +35,8 @@ public interface SearchAndAnalyticsRepositoryCustom {
     List<VenueOrderRow> findDayVenueOrders(UUID tenantId, Instant dayStart, Instant dayEnd, Instant asOf);
 
     record TimestampRange(Instant from, Instant until) {}
+
+    record PaymentChannelRow(String provider, long amount) {}
 
     record AnalyticsReservationRow(
             String status,
