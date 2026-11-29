@@ -7,6 +7,7 @@ import com.yieldengine.entity.User;
 import com.yieldengine.entity.UserRole;
 import com.yieldengine.exception.ResourceNotFoundException;
 import com.yieldengine.exception.UnauthorizedException;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.repository.RoleRepository;
 import com.yieldengine.repository.UserRepository;
 import com.yieldengine.repository.UserRoleRepository;
@@ -79,13 +80,26 @@ public class AuthService {
     public AuthResponse login(LoginRequest request) {
         Instant now = Instant.now();
         User user = userRepository.findByUsername(request.username().trim())
-                .orElseThrow(() -> new UnauthorizedException(AuthAndRbacValidator.GENERIC_AUTH_ERROR));
+                .orElseThrow(() -> new UnauthorizedException("AUTH_INVALID_CREDENTIALS", AuthAndRbacValidator.genericAuthError()));
 
         authValidator.validateUserEligibleForLogin(user, now);
 
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
-            loginAttemptService.recordFailedAttempt(user.getId(), now);
-            throw new UnauthorizedException(AuthAndRbacValidator.GENERIC_AUTH_ERROR);
+            int attemptsUsed = loginAttemptService.recordFailedAttempt(user.getId(), now);
+            int remaining = LoginAttemptService.MAX_FAILED_ATTEMPTS - attemptsUsed;
+            if (remaining <= 0) {
+                throw new UnauthorizedException(
+                        "AUTH_ACCOUNT_LOCKED",
+                        Messages.get("auth.account_locked_now", 15)
+                );
+            }
+            if (remaining <= 2) {
+                throw new UnauthorizedException(
+                        "AUTH_INVALID_CREDENTIALS_ATTEMPTS_LEFT",
+                        Messages.get("auth.invalid_credentials_attempts_left", remaining)
+                );
+            }
+            throw new UnauthorizedException("AUTH_INVALID_CREDENTIALS", AuthAndRbacValidator.genericAuthError());
         }
 
         user.setFailedLoginAttempts((short) 0);
