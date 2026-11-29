@@ -116,6 +116,8 @@ export function VenueChatWorkspace({
       : availableVenues[0]?.[0] ?? (isVenueOperator ? [...hostedTenants][0] : undefined);
 
   const [threads, setThreads] = useState<VenueConversationSummary[]>([]);
+  const threadsRef = useRef(threads);
+  threadsRef.current = threads;
   const [selectedThreadId, setSelectedThreadId] = useState<string>('');
   const [messages, setMessages] = useState<VenueMessage[]>([]);
   const [loadingThreads, setLoadingThreads] = useState(false);
@@ -142,39 +144,51 @@ export function VenueChatWorkspace({
   }, [threads, selectedThreadId, isVenueOperator, effectiveTenantId]);
 
   const activeThreadId = activeThread?.id ?? null;
+  const activeThreadRef = useRef(activeThreadId);
+  activeThreadRef.current = activeThreadId;
+  const seenMessages = useRef(new Set<string>());
+  const threadScopeRef = useRef('');
+  threadScopeRef.current = `${userId ?? ''}:${isVenueOperator ? effectiveTenantId ?? '' : 'customer'}`;
 
-  const refreshThreads = useCallback(async () => {
+  const refreshThreads = useCallback(async (background = false) => {
     if (!userId) return;
     if (isVenueOperator && !effectiveTenantId) return;
-    setLoadingThreads(true);
+    const scope = threadScopeRef.current;
+    if (!background) setLoadingThreads(true);
     try {
       const rows = await marketplaceApi.listConversationSummaries(
         isVenueOperator ? effectiveTenantId : undefined
       );
+      if (scope !== threadScopeRef.current) return;
       setThreads(rows);
-      const totalUnread = rows.reduce((sum, r) => sum + (r.unreadCount || 0), 0);
-      onUnreadCountChange?.(totalUnread);
-      setError('');
+      if (!background) setError('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không tải được danh sách tin nhắn.');
+      if (!background && scope === threadScopeRef.current) setError(err instanceof Error ? err.message : 'Không tải được danh sách tin nhắn.');
     } finally {
-      setLoadingThreads(false);
+      if (!background && scope === threadScopeRef.current) setLoadingThreads(false);
     }
-  }, [userId, isVenueOperator, effectiveTenantId, onUnreadCountChange]);
+  }, [userId, isVenueOperator, effectiveTenantId]);
 
-  const refreshMessages = useCallback(async (convId: string) => {
-    setLoadingMessages(true);
+  useEffect(() => {
+    onUnreadCountChange?.(threads.reduce((sum, thread) => sum + (thread.unreadCount || 0), 0));
+  }, [threads, onUnreadCountChange]);
+
+  const refreshMessages = useCallback(async (convId: string, background = false) => {
+    if (!background) setLoadingMessages(true);
     try {
       const rows = await marketplaceApi.listMessages(convId);
-      setMessages(rows);
+      if (activeThreadRef.current !== convId) return;
+      const ids = new Set(rows.map(row => row.id.id));
+      setMessages(previous => [...rows, ...previous.filter(row => row.conversationId === convId && !ids.has(row.id.id))]
+        .sort((a, b) => a.id.createdAt.localeCompare(b.id.createdAt) || a.id.id.localeCompare(b.id.id)).slice(-100));
       setThreads((prev) =>
         prev.map((t) => (t.id === convId ? { ...t, unreadCount: 0 } : t))
       );
-      setError('');
+      if (!background) setError('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không tải được nội dung cuộc trò chuyện.');
+      if (!background && activeThreadRef.current === convId) setError(err instanceof Error ? err.message : 'Không tải được nội dung cuộc trò chuyện.');
     } finally {
-      setLoadingMessages(false);
+      if (!background && activeThreadRef.current === convId) setLoadingMessages(false);
     }
   }, []);
 
@@ -187,6 +201,7 @@ export function VenueChatWorkspace({
       setMessages([]);
       return;
     }
+    setMessages([]);
     void refreshMessages(activeThreadId);
   }, [activeThreadId, userId, refreshMessages]);
 
@@ -204,7 +219,12 @@ export function VenueChatWorkspace({
   // Socket.IO realtime subscription across the whole chat system
   const handleIncomingSocketMessage = useCallback(
     (incoming: RealtimeChatMessage) => {
-      if (!incoming?.conversationId || !incoming?.id?.id) return;
+      if (!incoming?.conversationId || !incoming?.id?.id || seenMessages.current.has(incoming.id.id)) return;
+      seenMessages.current.add(incoming.id.id);
+      if (seenMessages.current.size > 500) {
+        const oldest = seenMessages.current.values().next().value;
+        if (oldest) seenMessages.current.delete(oldest);
+      }
 
       if (incoming.conversationId === activeThreadId) {
         setMessages((prev) => {
@@ -213,12 +233,14 @@ export function VenueChatWorkspace({
         });
       }
 
+      if (!threadsRef.current.some(thread => thread.id === incoming.conversationId)) {
+        void refreshThreads(true);
+        return;
+      }
+
       setThreads((prev) => {
         const exists = prev.find((t) => t.id === incoming.conversationId);
-        if (!exists) {
-          void refreshThreads();
-          return prev;
-        }
+        if (!exists || (exists.lastMessageAt && Date.parse(exists.lastMessageAt) > Date.parse(incoming.id.createdAt))) return prev;
         const isUnreadIncrement =
           incoming.senderUserId !== userId && incoming.conversationId !== activeThreadId ? 1 : 0;
         const updated: VenueConversationSummary = {
@@ -229,12 +251,10 @@ export function VenueChatWorkspace({
           unreadCount: isUnreadIncrement > 0 ? (exists.unreadCount || 0) + 1 : exists.unreadCount,
         };
         const rest = prev.filter((t) => t.id !== incoming.conversationId);
-        const nextList = [updated, ...rest];
-        onUnreadCountChange?.(nextList.reduce((sum, r) => sum + (r.unreadCount || 0), 0));
-        return nextList;
+        return [updated, ...rest];
       });
     },
-    [activeThreadId, userId, refreshThreads, onUnreadCountChange]
+    [activeThreadId, userId, refreshThreads]
   );
 
   const { connected, onlineUserIds, typingByConv, emitTyping } = useChatSocket({
@@ -244,15 +264,25 @@ export function VenueChatWorkspace({
     onMessage: handleIncomingSocketMessage,
   });
 
-  // Fallback light background sync only if Socket.IO is temporarily disconnected
   useEffect(() => {
-    if (connected || !userId) return;
-    const timer = window.setInterval(() => {
-      if (document.hidden) return;
-      void refreshThreads();
-      if (activeThreadId) void refreshMessages(activeThreadId);
-    }, 10_000);
-    return () => window.clearInterval(timer);
+    if (!userId) return;
+    let pending = false;
+    async function synchronize() {
+      if (document.hidden || pending) return;
+      pending = true;
+      try {
+        await Promise.all([refreshThreads(true), activeThreadId ? refreshMessages(activeThreadId, true) : undefined]);
+      } finally {
+        pending = false;
+      }
+    }
+    if (connected) void synchronize();
+    const timer = window.setInterval(synchronize, activeThreadId ? 5_000 : 15_000);
+    document.addEventListener('visibilitychange', synchronize);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', synchronize);
+    };
   }, [connected, userId, activeThreadId, refreshThreads, refreshMessages]);
 
   const handleDraftChange = (val: string) => {
@@ -610,7 +640,7 @@ export function VenueChatWorkspace({
                       <Sparkles className="mx-auto h-6 w-6 text-[#148162]" />
                       <p className="text-sm font-bold text-[#152938]">Bắt đầu cuộc trò chuyện với {peerDisplayName}</p>
                       <p className="text-xs text-[#526674]">
-                        Gửi tin nhắn hoặc chọn mẫu câu gợi ý bên dưới. Tin nhắn sẽ truyền tức thì qua Socket.IO.
+                        Gửi tin nhắn hoặc chọn một câu gợi ý bên dưới.
                       </p>
                     </div>
                   </div>
@@ -694,7 +724,7 @@ export function VenueChatWorkspace({
                       maxLength={4000}
                       disabled={sending}
                       onChange={(e) => handleDraftChange(e.target.value)}
-                      placeholder="Nhập tin nhắn… (Nhấn Enter để gửi tức thì)"
+                      placeholder="Nhập tin nhắn… (Enter để gửi)"
                       className="min-w-0 flex-1 rounded-2xl border border-[#D4E2DC] bg-[#F8FBF9] px-4 py-2.5 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#16422C] focus:bg-white focus:outline-none"
                     />
                     <button

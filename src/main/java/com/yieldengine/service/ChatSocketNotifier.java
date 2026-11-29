@@ -1,82 +1,92 @@
 package com.yieldengine.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.yieldengine.entity.Conversation;
-import com.yieldengine.entity.Message;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.util.LinkedHashMap;
+import java.time.Instant;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
-/**
- * Best-effort async HTTP bridge pushing persisted chat messages to the Socket.IO realtime gateway.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class ChatSocketNotifier {
+    private static final int MAX_ATTEMPTS = 3;
 
     private final ObjectMapper objectMapper;
-
     private final HttpClient httpClient = HttpClient.newBuilder()
+            .version(HttpClient.Version.HTTP_1_1)
             .connectTimeout(Duration.ofMillis(600))
             .build();
 
-    @Value("${arenapulse.chat-socket.url:http://127.0.0.1:18125}")
+    @Value("${arenapulse.chat-socket.url:${ARENAPULSE_CHAT_SOCKET_URL:http://127.0.0.1:18125}}")
     private String socketBaseUrl;
 
-    @Value("${arenapulse.chat-socket.secret:arenapulse-local-socket-bridge}")
+    @Value("${arenapulse.chat-socket.secret:${ARENAPULSE_CHAT_SOCKET_SECRET:arenapulse-local-socket-bridge}}")
     private String socketBridgeSecret;
 
-    public void emitNewMessage(Conversation conversation, Message message) {
-        if (socketBaseUrl == null || socketBaseUrl.isBlank()) {
-            return;
-        }
+    public record MessageCommitted(UUID conversationId, UUID tenantId, UUID ownerUserId, UUID messageId,
+                                   Instant createdAt, UUID senderUserId, String senderRole, String body) {}
+
+    @TransactionalEventListener
+    public void emitNewMessage(MessageCommitted message) {
+        if (socketBaseUrl == null || socketBaseUrl.isBlank()) return;
         try {
-            Map<String, Object> envelope = new LinkedHashMap<>();
-            envelope.put("event", "chat:message");
-            envelope.put("conversationId", conversation.getId().toString());
-            envelope.put("tenantId", conversation.getTenantId().toString());
-            envelope.put("ownerUserId", conversation.getUserId().toString());
-
-            Map<String, Object> msgDto = new LinkedHashMap<>();
-            msgDto.put("id", Map.of(
-                    "id", message.getId().getId().toString(),
-                    "createdAt", message.getId().getCreatedAt().toString()
-            ));
-            msgDto.put("conversationId", message.getConversationId().toString());
-            msgDto.put("senderUserId", message.getSenderUserId().toString());
-            msgDto.put("senderRole", message.getSenderRole());
-            msgDto.put("body", message.getBody());
-            msgDto.put("tenantId", conversation.getTenantId().toString());
-
-            envelope.put("data", msgDto);
-
-            String json = objectMapper.writeValueAsString(envelope);
-            HttpRequest req = HttpRequest.newBuilder()
+            var payload = Map.of(
+                    "event", "chat:message",
+                    "conversationId", message.conversationId(),
+                    "tenantId", message.tenantId(),
+                    "ownerUserId", message.ownerUserId(),
+                    "data", Map.of(
+                            "id", Map.of("id", message.messageId(), "createdAt", message.createdAt().toString()),
+                            "conversationId", message.conversationId(),
+                            "tenantId", message.tenantId(),
+                            "senderUserId", message.senderUserId(),
+                            "senderRole", message.senderRole(),
+                            "body", message.body()
+                    )
+            );
+            var request = HttpRequest.newBuilder()
                     .uri(URI.create(socketBaseUrl.replaceAll("/+$", "") + "/internal/chat-emit"))
                     .timeout(Duration.ofSeconds(2))
                     .header("Content-Type", "application/json")
                     .header("X-ArenaPulse-Socket-Key", socketBridgeSecret)
-                    .POST(HttpRequest.BodyPublishers.ofString(json))
+                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload)))
                     .build();
-
-            httpClient.sendAsync(req, HttpResponse.BodyHandlers.discarding())
-                    .exceptionally(ex -> {
-                        log.debug("Socket.IO bridge unavailable for chat emit: {}", ex.getMessage());
-                        return null;
-                    });
+            long startedAt = System.nanoTime();
+            deliver(request, message, 1, startedAt);
         } catch (Exception ex) {
-            log.debug("Skipped Socket.IO chat emit: {}", ex.getMessage());
+            log.warn("Chat broadcast setup failed messageId={} conversationId={}",
+                    message.messageId(), message.conversationId(), ex);
         }
     }
-}
 
+    private void deliver(HttpRequest request, MessageCommitted message, int attempt, long startedAt) {
+        httpClient.sendAsync(request, HttpResponse.BodyHandlers.discarding()).whenComplete((response, error) -> {
+            int status = response == null ? 0 : response.statusCode();
+            if (status >= 200 && status < 300) {
+                log.debug("Chat broadcast accepted messageId={} conversationId={} attempt={} elapsedMs={}",
+                        message.messageId(), message.conversationId(), attempt,
+                        TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt));
+            } else if (attempt < MAX_ATTEMPTS && (error != null || status >= 500 || status == 429)) {
+                CompletableFuture.delayedExecutor(250L * attempt, TimeUnit.MILLISECONDS)
+                        .execute(() -> deliver(request, message, attempt + 1, startedAt));
+            } else {
+                log.warn("Chat broadcast unavailable messageId={} conversationId={} attempts={} httpStatus={} cause={}",
+                        message.messageId(), message.conversationId(), attempt, status,
+                        error == null ? null : error.getClass().getSimpleName());
+            }
+        });
+    }
+}

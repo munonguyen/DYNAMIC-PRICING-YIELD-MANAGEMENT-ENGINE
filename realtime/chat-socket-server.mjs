@@ -3,6 +3,7 @@ import { Server } from 'socket.io';
 
 const PORT = Number(process.env.CHAT_SOCKET_PORT || 18125);
 const BACKEND_BASE = (process.env.CHAT_BACKEND_BASE || 'http://127.0.0.1:8085').replace(/\/$/, '');
+const deliveredMessageIds = new Set();
 const INTERNAL_SECRET = process.env.ARENAPULSE_CHAT_SOCKET_SECRET || 'arenapulse-local-socket-bridge';
 
 function parseBody(req) {
@@ -26,6 +27,7 @@ async function verifyUserToken(token) {
   try {
     const res = await fetch(`${BACKEND_BASE}/api/v1/users/me`, {
       headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(2500),
     });
     if (!res.ok) return null;
     return await res.json();
@@ -37,8 +39,9 @@ async function verifyUserToken(token) {
 async function canAccessConversation(token, conversationId) {
   if (!token || !conversationId) return false;
   try {
-    const res = await fetch(`${BACKEND_BASE}/api/v1/conversations/${encodeURIComponent(conversationId)}/messages?limit=1`, {
+    const res = await fetch(`${BACKEND_BASE}/api/v1/conversations/${encodeURIComponent(conversationId)}/access`, {
       headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(2500),
     });
     return res.ok;
   } catch {
@@ -62,7 +65,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     const headerSecret = req.headers['x-arenapulse-socket-key'];
-    if (headerSecret && headerSecret !== INTERNAL_SECRET) {
+    if (headerSecret !== INTERNAL_SECRET) {
       res.writeHead(403, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'Invalid socket bridge key' }));
       return;
@@ -74,8 +77,13 @@ const server = http.createServer(async (req, res) => {
       if (conversationId) rooms.add(`conv:${conversationId}`);
       if (tenantId) rooms.add(`tenant:${tenantId}`);
       if (ownerUserId) rooms.add(`user:${ownerUserId}`);
-      if (rooms.size > 0) {
+      const messageId = event === 'chat:message' ? data?.id?.id : null;
+      if (rooms.size > 0 && (!messageId || !deliveredMessageIds.has(messageId))) {
         io.to([...rooms]).emit(event, data);
+        if (messageId) {
+          deliveredMessageIds.add(messageId);
+          if (deliveredMessageIds.size > 2000) deliveredMessageIds.delete(deliveredMessageIds.values().next().value);
+        }
       }
       res.writeHead(202, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ emittedTo: [...rooms] }));
@@ -142,9 +150,10 @@ io.on('connection', (socket) => {
       if (typeof ack === 'function') ack({ ok: false });
       return;
     }
+    socket.data.requestedConversation = conversationId;
     const allowed = await canAccessConversation(socket.data.token, conversationId);
-    if (!allowed) {
-      if (typeof ack === 'function') ack({ ok: false, error: 'FORBIDDEN' });
+    if (!allowed || socket.data.requestedConversation !== conversationId) {
+      if (typeof ack === 'function') ack({ ok: false, error: allowed ? 'STALE' : 'FORBIDDEN' });
       return;
     }
     await socket.join(`conv:${conversationId}`);
@@ -153,13 +162,14 @@ io.on('connection', (socket) => {
 
   socket.on('chat:leave', async (payload) => {
     if (payload?.conversationId) {
+      if (socket.data.requestedConversation === payload.conversationId) socket.data.requestedConversation = null;
       await socket.leave(`conv:${payload.conversationId}`);
     }
   });
 
   socket.on('chat:typing', (payload) => {
     const conversationId = payload?.conversationId;
-    if (!conversationId) return;
+    if (!conversationId || !socket.rooms.has(`conv:${conversationId}`)) return;
     socket.to(`conv:${conversationId}`).emit('chat:typing', {
       conversationId,
       userId,

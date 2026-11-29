@@ -56,6 +56,12 @@ public class VenueChatController {
         return ResponseEntity.status(HttpStatus.CREATED).body(chatService.sendMessage(id, request));
     }
 
+    @GetMapping("/{id}/access")
+    public ResponseEntity<Void> checkConversationAccess(@PathVariable UUID id) {
+        chatService.checkConversationAccess(id);
+        return ResponseEntity.noContent().build();
+    }
+
     @Operation(summary = "[USER / STAFF / MANAGER] Read messages in conversation (UC-18)")
     @GetMapping("/{id}/messages")
     public ResponseEntity<List<Message>> getMessages(

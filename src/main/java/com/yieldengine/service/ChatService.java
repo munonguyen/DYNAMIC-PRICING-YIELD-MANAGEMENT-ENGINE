@@ -17,6 +17,7 @@ import com.yieldengine.utils.CommonTextAndPageUtils;
 import com.yieldengine.validate.AuthAndRbacValidator;
 import com.yieldengine.validate.BookingAndOpsValidator;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,7 +41,7 @@ public class ChatService {
     private final RbacGuard rbacGuard;
     private final AuthAndRbacValidator authValidator;
     private final BookingAndOpsValidator bookingValidator;
-    private final ChatSocketNotifier chatSocketNotifier;
+    private final ApplicationEventPublisher events;
     private final JdbcTemplate jdbcTemplate;
 
     @Transactional
@@ -79,26 +80,22 @@ public class ChatService {
         conv.setLastMessageAt(now);
         conversationRepository.save(conv);
         markRead(conv.getId(), actor.userId(), now);
-        chatSocketNotifier.emitNewMessage(conv, msg);
+        events.publishEvent(new ChatSocketNotifier.MessageCommitted(conv.getId(), conv.getTenantId(),
+                conv.getUserId(), msg.getId().getId(), msg.getId().getCreatedAt(), msg.getSenderUserId(),
+                msg.getSenderRole(), msg.getBody()));
 
         return msg;
     }
 
     @Transactional
     public List<Message> getMessages(UUID conversationId, int limit) {
-        SessionPrincipal actor = rbacGuard.requireAuthenticated();
-        Conversation conv = loadConversation(conversationId);
-        Tenant tenant = loadVenue(conv.getTenantId());
-
-        if (!actor.hasPlatformRole("ADMIN")) {
-            bookingValidator.validateAndResolveChatSenderRole(actor, conv, tenant);
-        }
+        SessionPrincipal actor = requireConversationReader(conversationId);
 
         var messages = new ArrayList<>(messageRepository.findByConversationIdOrderByIdCreatedAtDescIdIdDesc(
                 conversationId,
                 CommonTextAndPageUtils.boundedPageable(0, limit, 200)
         ));
-        if (!messages.isEmpty()) markRead(conv.getId(), actor.userId(), messages.get(0).getId().getCreatedAt());
+        if (!messages.isEmpty()) markRead(conversationId, actor.userId(), messages.get(0).getId().getCreatedAt());
         Collections.reverse(messages);
         return messages;
     }
@@ -174,6 +171,20 @@ public class ChatService {
                     rs.getLong("unread_count")
             );
         }, actor.userId(), actor.userId(), scopeId, pagination.getPageSize(), pagination.getOffset());
+    }
+
+    @Transactional(readOnly = true)
+    public void checkConversationAccess(UUID conversationId) {
+        requireConversationReader(conversationId);
+    }
+
+    private SessionPrincipal requireConversationReader(UUID conversationId) {
+        SessionPrincipal actor = rbacGuard.requireAuthenticated();
+        Conversation conversation = loadConversation(conversationId);
+        if (!actor.hasPlatformRole("ADMIN")) {
+            bookingValidator.validateAndResolveChatSenderRole(actor, conversation, loadVenue(conversation.getTenantId()));
+        }
+        return actor;
     }
 
     private Conversation loadConversation(UUID conversationId) {
