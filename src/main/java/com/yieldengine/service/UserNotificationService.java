@@ -65,13 +65,9 @@ public class UserNotificationService {
         if (userId == null) {
             return;
         }
-        if (!forceAlways) {
-            boolean enabled = userRepository.findById(userId)
-                    .map(User::isInAppNotificationsEnabled)
-                    .orElse(true);
-            if (!enabled) {
-                return;
-            }
+        User recipient = userRepository.findById(userId).orElse(null);
+        if (recipient == null || (!forceAlways && !recipient.isInAppNotificationsEnabled())) {
+            return;
         }
         notificationRepository.save(UserNotification.builder()
                 .userId(userId)
