@@ -478,6 +478,8 @@ export interface VenueCourtSnapshot {
   courts: VenueCourt[];
   bookings: LessorBookingOrder[];
   layouts: CourtFloorLayout[];
+  masterFloor?: VenueMasterFloor | null;
+  publishedMasterFloor?: VenueMasterFloor | null;
 }
 
 export type VenueEnvironmentType = 'INDOOR' | 'COVERED_DOME' | 'OUTDOOR';
@@ -560,6 +562,7 @@ export interface CourtFloorEditorData {
 
 export interface BookingCourtAvailability {
   layout: CourtFloorLayout | null;
+  masterFloor?: VenueMasterFloor | null;
   courts: (CourtFloorUnit & { status: 'AVAILABLE' | 'TAKEN' | 'UNAVAILABLE' })[];
 }
 
@@ -1357,4 +1360,70 @@ export interface CheckInHistoryItem {
   scannedByName: string;
   slotStart: string;
   scannedAt: string;
+}
+
+export interface VenueFloorRect {
+  xCm: number;
+  yCm: number;
+  widthCm: number;
+  lengthCm: number;
+}
+
+export interface VenueFloorPlacement extends VenueFloorRect {
+  unitId: string;
+  label: string;
+  rotationDeg: number;
+  modelCode?: string | null;
+}
+
+export type VenueFloorLandmarkType = 'ENTRANCE' | 'RECEPTION' | 'CORRIDOR' | 'OBSTACLE';
+
+export interface VenueFloorLandmark extends VenueFloorRect {
+  id: string;
+  type: VenueFloorLandmarkType;
+  label: string;
+}
+
+export interface VenueFloorGroup {
+  groupId: string;
+  groupName: string;
+  sportCode: string;
+  sportName: string;
+  publicVisible: boolean;
+}
+
+export interface VenueFloorUnit extends CourtFloorUnit, VenueFloorGroup {}
+
+export interface VenueFloorCourt {
+  placement: VenueFloorPlacement;
+  unit: VenueFloorUnit;
+}
+
+interface VenueFloorBase {
+  title: string;
+  widthCm: number;
+  lengthCm: number;
+  landmarks: VenueFloorLandmark[];
+}
+
+export interface VenueFloorPlan extends VenueFloorBase {
+  placements: VenueFloorPlacement[];
+}
+
+export interface VenueMasterFloor extends VenueFloorBase {
+  version: number;
+  publishedVersion: number | null;
+  courts: VenueFloorCourt[];
+}
+
+export interface VenueFloorEditorData {
+  layout: VenueMasterFloor | null;
+  units: VenueFloorUnit[];
+  groups: VenueFloorGroup[];
+}
+
+export interface VenueFloorSave {
+  version: number;
+  action: 'DRAFT' | 'PUBLISH' | 'UNPUBLISH';
+  plan: VenueFloorPlan;
 }

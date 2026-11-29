@@ -68,9 +68,10 @@ class InventoryAndPolicyValidatorTest {
         Unit unit1 = Unit.builder().unitNumber("SAN_01").status("ACTIVE").build();
         unit1.setId(u1);
         assertThrows(BusinessConflictException.class,
-                () -> validator.validateUnitDeactivationSafe(unit1, List.of(unit1), 0));
+                () -> validator.validateUnitDeactivationSafe(unit1, List.of(unit1), false, true));
         assertThrows(BusinessConflictException.class,
-                () -> validator.validateUnitDeactivationSafe(unit1, List.of(unit1), 2));
+                () -> validator.validateUnitDeactivationSafe(unit1, List.of(unit1), true, false));
+        assertDoesNotThrow(() -> validator.validateUnitDeactivationSafe(unit1, List.of(unit1), false, false));
     }
 }
 

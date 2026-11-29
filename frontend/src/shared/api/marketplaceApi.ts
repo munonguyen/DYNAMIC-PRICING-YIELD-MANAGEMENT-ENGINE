@@ -47,6 +47,9 @@ import type {
   SlotListingQuote,
   SportTypeItem,
   VenueCourtSnapshot,
+  VenueFloorEditorData,
+  VenueFloorSave,
+  VenueMasterFloor,
   VenueOperationsSnapshot,
   VenueProviderInfo,
   VnPayQueryDrResult,
@@ -1045,8 +1048,11 @@ class MarketplaceApiClient {
     return this.checkoutRequest<PhysicalCourtUnit[]>(`/inventory/groups/${groupId}/units`);
   }
 
-  addGroupUnits(groupId: string, payload: { count?: number; prefix?: string; unitNumbers?: string[] }): Promise<PhysicalCourtUnit[]> {
-    return this.checkoutRequest<PhysicalCourtUnit[]>(`/inventory/groups/${groupId}/units`, payload);
+  addGroupUnits(
+    groupId: string, payload: { count?: number; prefix?: string; unitNumbers?: string[] }, createdOnly = false
+  ): Promise<PhysicalCourtUnit[]> {
+    const filter = createdOnly ? '?createdOnly=true' : '';
+    return this.checkoutRequest<PhysicalCourtUnit[]>(`/inventory/groups/${groupId}/units${filter}`, payload);
   }
 
   updateGroupUnit(
@@ -1142,6 +1148,16 @@ class MarketplaceApiClient {
     const query = new URLSearchParams({ tenantId });
     const snapshot = await this.checkoutRequest<VenueCourtSnapshot>(`/checkins/court-status?${query}`, undefined, signal);
     return { ...snapshot, bookings: snapshot.bookings.map((order) => this.normalizeVenueOrder(order, tenantId)) };
+  }
+
+  getVenueFloor(tenantId: string, signal: AbortSignal): Promise<VenueFloorEditorData> {
+    const query = new URLSearchParams({ tenantId });
+    return this.checkoutRequest(`/inventory/venue-floor-plan?${query}`, undefined, signal);
+  }
+
+  saveVenueFloor(tenantId: string, request: VenueFloorSave): Promise<VenueMasterFloor> {
+    const query = new URLSearchParams({ tenantId });
+    return this.checkoutRequest(`/inventory/venue-floor-plan?${query}`, request, undefined, 'PUT');
   }
 
   getCourtFloor(tenantId: string, groupId: string, signal: AbortSignal): Promise<CourtFloorEditorData> {

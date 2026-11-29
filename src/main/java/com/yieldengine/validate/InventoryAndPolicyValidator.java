@@ -187,13 +187,14 @@ public class InventoryAndPolicyValidator {
         }
     }
 
-    public void validateUnitDeactivationSafe(Unit unit, List<Unit> allUnits, Integer activeBookingsOrHolds) {
-        if (activeBookingsOrHolds != null && activeBookingsOrHolds > 0) {
+    public void validateUnitDeactivationSafe(Unit unit, List<Unit> allUnits, boolean occupied, boolean published) {
+        if (occupied) {
             throw new BusinessConflictException(
                     "UNIT_HAS_ACTIVE_ORDERS",
                     Messages.get("inventory.unit_busy_active_orders", unit.getUnitNumber())
             );
         }
+        if (!published) return;
         long remainingActive = allUnits.stream()
                 .filter(other -> !other.getId().equals(unit.getId()) && "ACTIVE".equalsIgnoreCase(other.getStatus()))
                 .count();

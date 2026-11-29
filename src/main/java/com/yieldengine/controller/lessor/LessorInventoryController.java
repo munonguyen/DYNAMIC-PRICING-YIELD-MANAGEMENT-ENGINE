@@ -12,6 +12,7 @@ import com.yieldengine.record.marketplace.UpdateCourtGroupRequest;
 import com.yieldengine.record.marketplace.UpdateCourtUnitRequest;
 import com.yieldengine.security.RbacGuard;
 import com.yieldengine.service.CourtFloorPlanService;
+import com.yieldengine.service.VenueMasterFloorService;
 import com.yieldengine.service.InventoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -36,6 +37,23 @@ public class LessorInventoryController {
     private final InventoryService inventoryService;
     private final RbacGuard rbacGuard;
     private final CourtFloorPlanService courtFloors;
+    private final VenueMasterFloorService masterFloors;
+
+    @Operation(summary = "[MANAGER] Read venue floor plan and inventory across sports")
+    @GetMapping("/venue-floor-plan")
+    public ResponseEntity<VenueMasterFloorService.Editor> getVenueFloor(@RequestParam(required = false) UUID tenantId) {
+        UUID tenant = rbacGuard.resolveAuthorizedTenantId(tenantId, SystemConstant.ROLE_MANAGER);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(masterFloors.loadEditor(tenant));
+    }
+
+    @Operation(summary = "[MANAGER] Save draft, publish or withdraw the venue floor plan")
+    @PutMapping("/venue-floor-plan")
+    public ResponseEntity<VenueMasterFloorService.Layout> saveVenueFloor(@RequestParam(required = false) UUID tenantId,
+            @Valid @RequestBody VenueMasterFloorService.Save request) {
+        UUID tenant = rbacGuard.resolveAuthorizedTenantId(tenantId, SystemConstant.ROLE_MANAGER);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(masterFloors.save(tenant, request));
+    }
+
 
     @Operation(summary = "[MANAGER] Read floor plan and physical courts for editing")
     @GetMapping("/groups/{id}/floor-plan")
@@ -85,10 +103,11 @@ public class LessorInventoryController {
     @PostMapping("/groups/{id}/units")
     public ResponseEntity<List<PhysicalUnitDto>> addGroupUnits(
             @PathVariable UUID id,
+            @RequestParam(defaultValue = "false") boolean createdOnly,
             @Valid @RequestBody AddCourtUnitsRequest request
     ) {
         requireGroupManager(id);
-        return ResponseEntity.status(HttpStatus.CREATED).body(inventoryService.addGroupUnits(id, request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(inventoryService.addGroupUnits(id, request, createdOnly));
     }
 
     @Operation(summary = "[MANAGER] Rename a physical court unit or toggle ACTIVE / MAINTENANCE / RETIRED")

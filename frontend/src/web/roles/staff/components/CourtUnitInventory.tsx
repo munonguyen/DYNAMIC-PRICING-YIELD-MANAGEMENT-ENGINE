@@ -186,7 +186,7 @@ export function CourtUnitInventory({
                 Tra cứu từng Mã sân ngoài Thực tế
               </h2>
               <p className="mt-0.5 text-xs text-neutral-600">
-                Chọn bất kỳ thẻ nào để làm nổi bật đúng vị trí trên Mô hình Sân 3D phía trên.
+                Chọn bất kỳ thẻ nào để làm nổi bật đúng vị trí trên sơ đồ phía trên.
               </p>
             </div>
             {onCreateGroup && (

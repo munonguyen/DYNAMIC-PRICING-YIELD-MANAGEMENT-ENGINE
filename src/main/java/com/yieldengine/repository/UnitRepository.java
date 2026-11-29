@@ -13,14 +13,18 @@ import java.util.UUID;
 
 @Repository
 public interface UnitRepository extends JpaRepository<Unit, UUID> {
-    String OVERLAPPING_LOCK = """
-            EXISTS (SELECT 1 FROM unit_time_locks utl
-                WHERE utl.unit_id = u.id
-                  AND utl.period && tstzrange(CAST(:slotStart AS timestamptz), CAST(:slotEnd AS timestamptz), '[)')
-                  AND (utl.expires_at IS NULL OR utl.expires_at > NOW()))
+    String ACTIVE_SLOT_LOCK = """
+            utl.unit_id = u.id AND utl.tenant_id = u.tenant_id
+            AND utl.period && tstzrange(CAST(:slotStart AS timestamptz), CAST(:slotEnd AS timestamptz), '[)')
+            AND (utl.expires_at IS NULL OR utl.expires_at > NOW())
             """;
+    String OVERLAPPING_LOCK = "EXISTS (SELECT 1 FROM unit_time_locks utl WHERE " + ACTIVE_SLOT_LOCK + ")";
+
 
     List<Unit> findByResourceGroupId(UUID groupId);
+
+    @Query(value = "SELECT * FROM units WHERE id = :unitId FOR NO KEY UPDATE", nativeQuery = true)
+    Optional<Unit> lockForManagement(@Param("unitId") UUID unitId);
 
     @Query(value = """
         SELECT u.* FROM units u
@@ -47,9 +51,16 @@ public interface UnitRepository extends JpaRepository<Unit, UUID> {
 
     @Query(value = """
         SELECT u.id AS id, u.unit_number AS "unitNumber", u.status AS status,
-        """ + OVERLAPPING_LOCK + """
-        AS occupied
-        FROM units u WHERE u.group_id = :groupId AND u.status <> 'RETIRED'
+               locks.maintenance, locks.occupied
+        FROM units u
+        CROSS JOIN LATERAL (
+            SELECT COALESCE(bool_or(utl.kind = 'MAINTENANCE'), false) AS maintenance,
+                   COALESCE(bool_or(utl.kind IN ('HOLD', 'BOOKING')), false) AS occupied
+            FROM unit_time_locks utl
+            WHERE
+        """ + ACTIVE_SLOT_LOCK + """
+        ) locks
+        WHERE u.group_id = :groupId AND u.status <> 'RETIRED'
         ORDER BY u.unit_number, u.id
         """, nativeQuery = true)
     List<AvailabilityRow> findAvailability(@Param("groupId") UUID groupId,
@@ -60,5 +71,6 @@ public interface UnitRepository extends JpaRepository<Unit, UUID> {
         String getUnitNumber();
         String getStatus();
         boolean getOccupied();
+        boolean getMaintenance();
     }
 }

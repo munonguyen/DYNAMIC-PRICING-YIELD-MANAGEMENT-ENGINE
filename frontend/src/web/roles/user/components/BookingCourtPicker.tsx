@@ -21,10 +21,11 @@ const ENV_LABELS: Record<string, string> = {
   OUTDOOR: 'Ngoài trời',
 };
 import { ScrollReveal } from '@shared/components/ui/motionPrimitives';
+import { VenueFloorMap, type VenueMapStatus } from '@shared/components/venue-floor/VenueFloorMap';
 
 const choiceLabels = {
   AVAILABLE: { label: 'Còn trống', short: 'Trống', color: 'AVAILABLE', dot: 'bg-[#29734D]' },
-  TAKEN: { label: 'Đã có khách', short: 'Đã đặt', color: 'AWAITING_CHECK_IN', dot: 'bg-[#D69232]' },
+  TAKEN: { label: 'Đã có người giữ hoặc đặt', short: 'Đã đặt', color: 'AWAITING_CHECK_IN', dot: 'bg-[#D69232]' },
   UNAVAILABLE: { label: 'Tạm khóa', short: 'Đóng', color: 'UNAVAILABLE', dot: 'bg-slate-400' },
 } satisfies Record<
   BookingCourtAvailability['courts'][number]['status'],
@@ -52,6 +53,7 @@ export function BookingCourtPicker({
   const [data, setData] = useState<BookingCourtAvailability | null>(null);
   const [error, setError] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const [showGroupOnly, setShowGroupOnly] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -116,8 +118,17 @@ export function BookingCourtPicker({
     [courts, disabled, error]
   );
 
+  const masterFloor = showGroupOnly ? null : data?.masterFloor;
+  const masterStatuses = new Map<string, VenueMapStatus>(masterFloor?.courts.map(({ unit }) => {
+    const court = courtsById.get(unit.id);
+    const status = court?.status;
+    const color = status === 'AVAILABLE' ? '#29734D' : status === 'TAKEN' ? '#B07218' : '#647771';
+    return [unit.id, { label: status ? choiceLabels[status].label : 'Cụm khác', color,
+      muted: !court, disabled: !court || disabledIds.has(unit.id) }];
+  }));
   const selectedCourt = selection ? courtsById.get(selection.id) : undefined;
   const selectedUnavailable = Boolean(selection && data && selectedCourt?.status !== 'AVAILABLE');
+  const selectedMasterPlacement = data?.masterFloor?.courts.find(({ unit }) => unit.id === selectedCourt?.id)?.placement;
   const selectedPlacement = selectedCourt ? placementsById.get(selectedCourt.id) : undefined;
   const venueModel = data?.layout?.venueModel;
   const landmarks = data?.layout?.landmarks ?? [];
@@ -138,7 +149,8 @@ export function BookingCourtPicker({
   const choose = (id: string) => {
     const court = courtsById.get(id);
     if (court && !disabledIds.has(id)) {
-      onSelect({ id, label: labels.get(id) ?? courtDisplayName(court.unitNumber) });
+      const location = data?.masterFloor?.courts.find(({ unit }) => unit.id === id)?.placement;
+      onSelect({ id, label: location?.label ?? labels.get(id) ?? courtDisplayName(court.unitNumber) });
     }
   };
 
@@ -164,7 +176,7 @@ export function BookingCourtPicker({
           <p className="mt-0.5 text-xs text-[#526674]">
             {selection
               ? <>Đã chọn <strong className="text-[#16422C]">{selectedCourt?.unitNumber ?? ''} · {selection.label}</strong> — giữ đúng sân này khi đặt cọc.</>
-              : 'Chạm trực tiếp vào sân trên sơ đồ 3D hoặc chọn mã sân bên cạnh (hoặc để hệ thống tự xếp).'}
+              : 'Chạm vào sân trên sơ đồ hoặc chọn nhanh theo mã sân.'}
           </p>
         </div>
 
@@ -202,7 +214,7 @@ export function BookingCourtPicker({
       )}
       {!data && !error && (
         <p role="status" className="py-2 text-xs text-[#476458]">
-          Đang tải mô hình sân 3D và tình trạng từng sân…
+          Đang tải mặt bằng và tình trạng từng sân…
         </p>
       )}
       {selectedUnavailable && (
@@ -218,8 +230,16 @@ export function BookingCourtPicker({
 
       {courts.length > 0 && (
         <div className="space-y-3.5">
-          {/* Venue Court Model Specification Banner */}
-          <div className="rounded-2xl border border-[#DCEAE7] bg-[#F7FBF9] p-3.5 text-xs space-y-2">
+          {data?.masterFloor && (
+            <div aria-label="Chế độ sơ đồ đặt sân" className="flex flex-wrap items-center gap-2">
+              {([[false, 'Sơ đồ tổng'], [true, 'Sơ đồ cụm sân']] as const).map(([groupOnly, label]) => (
+                <button key={label} type="button" onClick={() => setShowGroupOnly(groupOnly)} aria-pressed={showGroupOnly === groupOnly}
+                  className="rounded-lg border border-[#DCEAE7] px-3 py-1.5 text-xs font-semibold text-[#205840] aria-pressed:border-[#B0CDBD] aria-pressed:bg-[#E7F3ED]">{label}</button>
+              ))}
+              {masterFloor && <p className="text-[11px] text-[#526674]">Sân thuộc cụm khác có màu xám.</p>}
+            </div>
+          )}
+          {!masterFloor && <div className="rounded-2xl border border-[#DCEAE7] bg-[#F7FBF9] p-3.5 text-xs space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 font-bold text-[#145D4A]">
                 <Layers size={14} className="shrink-0" />
@@ -270,12 +290,14 @@ export function BookingCourtPicker({
             {venueModel?.overviewNote && (
               <p className="text-[11.5px] text-[#476458] leading-snug">{venueModel.overviewNote}</p>
             )}
-          </div>
+          </div>}
 
         <div className="grid min-w-0 items-start gap-3.5 lg:grid-cols-[minmax(0,1fr)_270px]">
           {/* Left: Compact 3D Floor Model */}
           <div className="min-w-0">
-            {draft.placements.length > 0 ? (
+            {masterFloor ? (
+              <VenueFloorMap {...masterFloor} statuses={masterStatuses} selectedId={selection?.id} onSelect={choose} />
+            ) : draft.placements.length > 0 ? (
               <CourtFloorCanvas
                 draft={draft}
                 selectedId={selection?.id ?? null}
@@ -367,7 +389,17 @@ export function BookingCourtPicker({
             </div>
 
             {/* Selected Court Position Insight */}
-            {selectedCourt && selectedLocation ? (
+            {masterFloor && selectedCourt ? (
+              <div className="space-y-1.5 rounded-xl border border-[#C7DCCD] bg-white p-3 text-xs text-[#36574A]">
+                <p className="font-bold text-[#15473B]">{selectedCourt.unitNumber} · {selection?.label}</p>
+                {selectedMasterPlacement
+                  ? <>
+                    <p>{findCourtSubtypeSpec(listing.sportCode, selectedMasterPlacement.modelCode).name}</p>
+                    <p>{selectedMasterPlacement.widthCm / 100} × {selectedMasterPlacement.lengthCm / 100} m · Góc {selectedMasterPlacement.rotationDeg}°</p>
+                  </>
+                  : <p>Sân này chưa được bố trí trên sơ đồ tổng.</p>}
+              </div>
+            ) : selectedCourt && selectedLocation ? (
               <div className="space-y-1.5 rounded-xl border border-[#C7DCCD] bg-white p-3 text-[11.5px] shadow-2xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1 font-bold text-[#16422C]">
@@ -412,7 +444,7 @@ export function BookingCourtPicker({
                   Đang bật chế độ tự xếp sân
                 </p>
                 <p className="mt-0.5">
-                  Chạm 1 ô trên mô hình 3D hoặc bấm mã sân (VD: <strong>SAN_01</strong>) để tự chọn đúng sân yêu thích.
+                  Chạm vào sân trên sơ đồ hoặc chọn một mã sân còn trống.
                 </p>
               </div>
             )}

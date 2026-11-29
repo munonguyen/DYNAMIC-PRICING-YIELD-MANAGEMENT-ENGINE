@@ -3,9 +3,9 @@ package com.yieldengine.controller;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yieldengine.dto.request.CreateTimeSlotRequest;
-import com.yieldengine.record.security.RoleGrant;
-import com.yieldengine.record.security.SessionPrincipal;
-import com.yieldengine.security.SessionStorePort;
+import com.yieldengine.record.auth.LoginRequest;
+import com.yieldengine.record.auth.RegisterRequest;
+import com.yieldengine.service.AuthService;
 import com.yieldengine.service.InventoryService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,7 +18,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Executors;
@@ -36,7 +35,7 @@ class CourtUnitSelectionIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired InventoryService inventory;
-    @Autowired SessionStorePort sessions;
+    @Autowired AuthService auth;
 
     @Test
     void aSelectedCourtIsExclusiveAndRetryUsesTheExactAssignment() throws Exception {
@@ -102,10 +101,11 @@ class CourtUnitSelectionIntegrationTest {
     }
 
     private Actor actor() {
-        Instant now = Instant.now();
-        UUID id = UUID.randomUUID();
-        var principal = new SessionPrincipal(id, "court-choice-test", List.of(new RoleGrant("USER", "PLATFORM", null)), now, now.plusSeconds(120));
-        return new Actor(id, "Bearer " + sessions.createSession(principal, Duration.ofMinutes(2)));
+        String username = "court_choice_" + UUID.randomUUID().toString().substring(0, 12);
+        String password = "CourtChoiceTest2026!";
+        auth.register(new RegisterRequest(username, username + "@example.test", password, "Court", "Choice", null));
+        var session = auth.login(new LoginRequest(username, password));
+        return new Actor(session.userId(), "Bearer " + session.accessToken());
     }
 
     private Map<String, Object> quote(Actor actor, Instant start, UUID unit) throws Exception {
