@@ -30,12 +30,29 @@ const markingsBySport: Record<string, Mark[]> = {
     box(34, 0, 32, 21), box(34, 79, 32, 21),
     circle(38, 15, 24, 12), circle(38, 73, 24, 12),
   ],
+  BASKETBALL_3X3: [
+    box(32, 0, 36, 36),
+    circle(20, 0, 60, 58),
+    circle(42, 4, 16, 12),
+  ],
 };
 
-export function CourtMarkings({ sportCode, landscape }: { sportCode?: string; landscape: boolean }) {
+export function CourtMarkings({
+  sportCode,
+  courtType,
+  landscape,
+}: {
+  sportCode?: string;
+  courtType?: string | null;
+  landscape: boolean;
+}) {
+  const activeMarks =
+    (courtType && markingsBySport[courtType.toUpperCase()]) ||
+    markingsBySport[sportCode ?? ''] ||
+    [];
   return (
     <span className="court-drawing-markings" aria-hidden="true" data-sport={sportCode}>
-      {(markingsBySport[sportCode ?? ''] ?? []).map((mark, index) => {
+      {activeMarks.map((mark, index) => {
         const [left, top, width, height] = landscape
           ? [mark.y, mark.x, mark.height, mark.width]
           : [mark.x, mark.y, mark.width, mark.height];

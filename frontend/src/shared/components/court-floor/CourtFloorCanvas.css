@@ -1,0 +1,400 @@
+.court-drawing {
+  --drawing-light: #e7f3ed;
+  color: var(--drawing-light);
+  background: radial-gradient(circle at 50% 0%, #193830 0%, #0d201c 65%, #091614 100%);
+  border: 1px solid #2b4a42;
+  border-radius: 1.35rem;
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 16px 36px rgba(9, 25, 21, 0.16);
+}
+
+.court-drawing-viewport {
+  --drawing-fit-height: min(440px, max(160px, calc(54vh - 5.5rem)));
+  background:
+    radial-gradient(ellipse at 50% 18%, rgba(44, 117, 94, 0.24), transparent 62%),
+    radial-gradient(ellipse at 50% 85%, rgba(12, 34, 29, 0.9), #091714 100%);
+  scrollbar-color: #77978a #132823;
+}
+
+.court-drawing-viewport[data-zoomed="true"] {
+  overscroll-behavior: contain;
+}
+
+@media (min-width: 640px) {
+  .court-drawing-viewport {
+    --drawing-fit-height: min(520px, max(180px, calc(64vh - 6.5rem)));
+  }
+}
+
+.court-drawing--compact .court-drawing-viewport {
+  --drawing-fit-height: min(350px, max(150px, 42vh));
+}
+
+@media (min-width: 640px) {
+  .court-drawing--compact .court-drawing-viewport {
+    --drawing-fit-height: min(380px, max(170px, 46vh));
+  }
+}
+
+/* 3D Perspective Stage */
+.court-drawing-stage {
+  perspective: 1350px;
+  perspective-origin: 50% 24%;
+}
+
+.court-drawing-3d-wrapper {
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.court-drawing-stage[data-view="3d"] .court-drawing-3d-wrapper {
+  transform: rotateX(34deg) translateY(-10px) scale(0.93);
+}
+
+.court-drawing-stage[data-view="iso"] .court-drawing-3d-wrapper {
+  transform: rotateX(40deg) rotateZ(-14deg) translateY(-12px) scale(0.84);
+}
+
+.court-drawing-stage[data-view="2d"] .court-drawing-3d-wrapper {
+  transform: rotateX(0deg) rotateZ(0deg) translateY(0) scale(1);
+}
+
+/* Physical 3D floor podium slab */
+.court-drawing-board {
+  isolation: isolate;
+  position: relative;
+  transform-style: preserve-3d;
+  border-radius: 0.65rem;
+  outline: 1.5px solid rgba(154, 206, 184, 0.55);
+  background-color: #17352d;
+  background-image:
+    linear-gradient(to right, rgba(186, 222, 205, 0.11) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(186, 222, 205, 0.11) 1px, transparent 1px),
+    linear-gradient(to right, rgba(186, 222, 205, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(186, 222, 205, 0.04) 1px, transparent 1px);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+  transition: box-shadow 0.45s ease;
+}
+
+.court-drawing-stage[data-view="3d"] .court-drawing-board,
+.court-drawing-stage[data-view="iso"] .court-drawing-board {
+  box-shadow:
+    0 6px 0 #112822,
+    0 12px 0 #0b1c18,
+    0 16px 0 #071310,
+    0 32px 54px rgba(0, 0, 0, 0.62);
+}
+
+/* Zone depth guides across the 3D arena floor */
+.court-zone-band {
+  position: absolute;
+  inset-inline: 0;
+  pointer-events: none;
+  border-bottom: 1px dashed rgba(186, 232, 210, 0.16);
+}
+
+.court-zone-tag {
+  position: absolute;
+  left: -0.65rem;
+  top: 50%;
+  transform: translate(-100%, -50%);
+  padding: 0.14rem 0.48rem;
+  border-radius: 999px;
+  background: rgba(9, 25, 21, 0.85);
+  border: 1px solid rgba(154, 206, 184, 0.32);
+  color: rgba(214, 241, 227, 0.88);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+@media (max-width: 640px) {
+  .court-zone-tag {
+    display: none;
+  }
+}
+
+.court-corridor-guide {
+  position: absolute;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  border: 1px dashed rgba(231, 247, 212, 0.26);
+  background: rgba(231, 247, 212, 0.06);
+  border-radius: 6px;
+  color: rgba(231, 247, 212, 0.75);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: center;
+  padding: 0.25rem;
+}
+
+.court-landmark-tile {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1px dashed rgba(231, 247, 212, 0.55);
+  background: rgba(14, 48, 39, 0.78);
+  color: #e7f7d4;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  padding: 0.2rem 0.35rem;
+  backdrop-filter: blur(2px);
+}
+
+.court-landmark-tile[data-kind="CANTEEN"],
+.court-landmark-tile[data-kind="VIP_LOUNGE"] {
+  border-color: rgba(251, 191, 36, 0.65);
+  background: rgba(120, 53, 15, 0.62);
+  color: #fef3c7;
+}
+
+.court-landmark-tile[data-kind="PARKING"],
+.court-landmark-tile[data-kind="LOCKER"] {
+  border-color: rgba(125, 211, 252, 0.6);
+  background: rgba(12, 74, 110, 0.62);
+  color: #e0f2fe;
+}
+
+.court-landmark-tile[data-kind="CORRIDOR"] {
+  border-color: rgba(203, 213, 225, 0.42);
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(241, 245, 249, 0.85);
+}
+
+.court-landmark-tile[data-kind="OBSTACLE"] {
+  border-color: rgba(248, 113, 113, 0.72);
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(127, 29, 29, 0.55),
+    rgba(127, 29, 29, 0.55) 7px,
+    rgba(69, 10, 10, 0.68) 7px,
+    rgba(69, 10, 10, 0.68) 14px
+  );
+  color: #fecaca;
+}
+
+.court-drawing-tile[data-tier="VIP"] {
+  box-shadow: 0 0 0 1.5px rgba(251, 191, 36, 0.75), 0 4px 12px rgba(4, 18, 14, 0.5);
+}
+
+.court-drawing-tile[data-invalid="true"] {
+  --court-color: #fb7185;
+  box-shadow: 0 0 0 2px #fb7185, 0 0 0 5px rgba(244, 63, 94, 0.32) !important;
+}
+
+/* Individual 3D court tile */
+.court-drawing-tile {
+  --court-color: #6dc79e;
+  --court-surface: #256850;
+  --court-line: #e4f7ea;
+  --court-caption: #0d2b23;
+  --court-ink: #f4fcf7;
+  --court-rim: #164435;
+  transform-style: preserve-3d;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, transparent 55%), var(--court-surface);
+  border: 1.5px solid var(--court-color);
+  border-radius: 6px;
+  box-shadow: 0 3px 8px rgba(4, 18, 14, 0.45);
+  color: var(--court-ink);
+  container-type: size;
+  pointer-events: auto;
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.26s ease, filter 0.2s ease, opacity 0.2s ease;
+}
+
+.court-drawing-stage[data-view="3d"] .court-drawing-tile,
+.court-drawing-stage[data-view="iso"] .court-drawing-tile {
+  transform: translateZ(6px);
+  box-shadow:
+    0 4px 0 var(--court-rim),
+    0 10px 18px rgba(4, 16, 13, 0.56);
+}
+
+.court-drawing-stage[data-view="3d"] .court-drawing-tile:hover,
+.court-drawing-stage[data-view="iso"] .court-drawing-tile:hover {
+  transform: translateZ(13px);
+}
+
+/* Authentic sport court surface tints for available courts */
+.court-drawing-board[data-sport="PICKLEBALL"] .court-drawing-tile[data-state="AVAILABLE"],
+.court-drawing-board[data-sport="TENNIS"] .court-drawing-tile[data-state="AVAILABLE"] {
+  --court-surface: #1e5b8c;
+  --court-color: #79bee8;
+  --court-rim: #123a5c;
+  --court-caption: #0f324f;
+}
+
+.court-drawing-board[data-sport="FOOTBALL"] .court-drawing-tile[data-state="AVAILABLE"] {
+  --court-surface: #1f6b3c;
+  --court-color: #7cd49b;
+  --court-rim: #134426;
+}
+
+.court-drawing-board[data-sport="BASKETBALL"] .court-drawing-tile[data-state="AVAILABLE"] {
+  --court-surface: #8f582b;
+  --court-color: #e6b37d;
+  --court-rim: #5c3718;
+  --court-caption: #472810;
+}
+
+.court-drawing-tile[data-state="RENTED"] {
+  --court-color: #7ee3cf;
+  --court-surface: #11756b;
+  --court-line: #d4fff3;
+  --court-caption: #083831;
+  --court-rim: #0a4942;
+}
+
+.court-drawing-tile[data-state="AWAITING_CHECK_IN"] {
+  --court-color: #f3c173;
+  --court-surface: #946624;
+  --court-line: #fff3d6;
+  --court-caption: #563910;
+  --court-rim: #5e3f14;
+}
+
+.court-drawing-tile[data-state="PAYMENT_HOLD"] {
+  --court-color: #8cc8e6;
+  --court-surface: #2e5982;
+  --court-line: #dcf1ff;
+  --court-caption: #163757;
+  --court-rim: #1b3a59;
+}
+
+.court-drawing-tile[data-state="UNAVAILABLE"] {
+  --court-color: #a3adaf;
+  --court-surface: #4a565a;
+  --court-line: #e2e7e8;
+  --court-caption: #2c383d;
+  --court-rim: #2a3235;
+  background-image: repeating-linear-gradient(135deg, #ffffff00 0 7px, #ffffff0c 7px 8px);
+}
+
+.court-drawing-tile[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px #ecfff4, 0 0 0 6px rgba(132, 235, 198, 0.42), 0 12px 24px rgba(4, 22, 17, 0.72) !important;
+}
+
+.court-drawing-stage[data-view="3d"] .court-drawing-tile[aria-pressed="true"],
+.court-drawing-stage[data-view="iso"] .court-drawing-tile[aria-pressed="true"] {
+  transform: translateZ(16px);
+}
+
+.court-drawing-markings {
+  position: absolute;
+  inset: 10% 11%;
+  border: 1.2px solid var(--court-line);
+  color: var(--court-line);
+  pointer-events: none;
+  opacity: 0.78;
+}
+
+.court-drawing-mark {
+  position: absolute;
+  border: 0 solid currentColor;
+  box-sizing: border-box;
+}
+
+.court-drawing-mark--box,
+.court-drawing-mark--circle { border-width: 1px; }
+.court-drawing-mark--circle { border-radius: 50%; }
+.court-drawing-mark--net { border-style: dashed; }
+.court-drawing-mark--zone { background: rgba(10, 28, 22, 0.28); }
+
+/* 3D floating code standee pill */
+.court-drawing-code {
+  position: absolute;
+  top: min(8%, 0.42rem);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 0.5rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0.14rem 0.42rem;
+  border-radius: 999px;
+  background: rgba(7, 23, 19, 0.92);
+  border: 1px solid rgba(231, 247, 212, 0.45);
+  color: #e7f7d4;
+  font-size: clamp(0.46rem, 10.5cqw, 0.68rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+  pointer-events: none;
+  z-index: 3;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+
+.court-drawing-stage[data-view="3d"] .court-drawing-code,
+.court-drawing-stage[data-view="iso"] .court-drawing-code {
+  transform: translateX(-50%) translateZ(14px) rotateX(-20deg);
+}
+
+.court-drawing-caption {
+  position: absolute;
+  inset-inline: min(7%, 0.5rem);
+  bottom: min(9%, 0.55rem);
+  padding: 0.28rem 0.24rem;
+  background: var(--court-caption);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 0.4rem;
+  text-align: center;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+
+.court-drawing-stage[data-view="3d"] .court-drawing-caption,
+.court-drawing-stage[data-view="iso"] .court-drawing-caption {
+  transform: translateZ(10px) rotateX(-14deg);
+}
+
+.court-drawing-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+  font-size: clamp(0.5rem, 12.5cqw, 0.84rem);
+  line-height: 1.12;
+}
+
+.court-drawing-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.22rem;
+  margin-top: 0.18rem;
+  font-size: clamp(0.48rem, 10.5cqw, 0.68rem);
+  font-weight: 600;
+  line-height: 1.12;
+}
+
+.court-drawing-status::before {
+  content: "";
+  width: 0.32rem;
+  height: 0.32rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--court-color);
+}
+
+@container (max-width: 48px) {
+  .court-drawing-status::before { display: none; }
+  .court-drawing-caption { padding-inline: 0.1rem; }
+}
+
+@container (max-height: 58px) {
+  .court-drawing-code { top: 2px; padding-block: 1px; }
+  .court-drawing-caption { bottom: 2px; padding-block: 2px; }
+  .court-drawing-status { margin-top: 1px; }
+  .court-drawing-name { -webkit-line-clamp: 1; }
+}
