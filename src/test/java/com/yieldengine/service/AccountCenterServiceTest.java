@@ -202,6 +202,17 @@ class AccountCenterServiceTest {
     }
 
     @Test
+    void skipsLegacyBookingNotificationsWithoutAnAccount() {
+        UUID missingUser = UUID.randomUUID();
+        when(userRepository.findById(missingUser)).thenReturn(Optional.empty());
+
+        notificationService.recordNotification(missingUser, "TICKET_QR", "Vé sân", "Nội dung",
+                UUID.randomUUID(), "BOOKINGS", false);
+
+        verify(notificationRepository, never()).save(any());
+    }
+
+    @Test
     @DisplayName("Operational notifications respect user preference while security alerts always persist")
     void notificationPreferenceGatesOperationalAlerts() {
         user.setInAppNotificationsEnabled(false);
