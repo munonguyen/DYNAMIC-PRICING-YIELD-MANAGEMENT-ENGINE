@@ -156,6 +156,7 @@ export const CourtFloorPlanView: React.FC<CourtFloorPlanViewProps> = ({
           <View style={styles.insightBox}>
             <Text style={styles.insightTitle}>{selected.unit.unitNumber} · {selected.placement.label}</Text>
             <Text style={styles.insightLine}>
+              {selected.placement.modelCode && modelTags[selected.placement.modelCode] ? `${modelTags[selected.placement.modelCode]} · ` : ''}
               {selected.placement.widthCm / 100} × {selected.placement.lengthCm / 100} m · Góc {selected.placement.rotationDeg}°
             </Text>
           </View>
@@ -290,6 +291,47 @@ export const CourtFloorPlanView: React.FC<CourtFloorPlanViewProps> = ({
   );
 };
 
+const modelTags: Record<string, string> = {
+  PICKLEBALL_STD: 'PB chuẩn', PICKLEBALL_VIP: 'PB VIP', PICKLEBALL_COMPACT: 'PB gọn',
+  BADMINTON_BWF: 'BWF đôi', BADMINTON_VIP: 'BWF Pro',
+  TENNIS_ITF: 'ITF đôi', TENNIS_COMPACT: 'Tennis gọn',
+  FOOTBALL_5V5: '5v5', FOOTBALL_7V7: '7v7', FOOTBALL_FUTSAL: 'Futsal', FOOTBALL_11V11: '11v11',
+  BASKETBALL_5V5: '5v5 toàn sân', BASKETBALL_3X3: '3x3 nửa sân',
+  CUSTOM_STD: 'Tiêu chuẩn', CUSTOM_VIP: 'VIP', CUSTOM_MINI: 'Sân gọn',
+};
+
+type SurfaceMark = readonly [number, number, number, number, ('line' | 'area' | 'round')?];
+const centerLine: SurfaceMark = [0, 50, 100, 0, 'line'];
+const fullCourt: SurfaceMark[] = [centerLine, [37, 43, 26, 14, 'round']];
+const modelMarks: Record<string, SurfaceMark[]> = {
+  PICKLEBALL: [centerLine, [0, 34, 100, 32, 'area'], [50, 0, 0, 34, 'line'], [50, 66, 0, 34, 'line']],
+  BADMINTON: [centerLine, [8, 0, 84, 100], [0, 7, 100, 86], [0, 35, 100, 30]],
+  TENNIS: [centerLine, [12, 0, 76, 100], [12, 23, 76, 54], [50, 23, 0, 54, 'line']],
+  FOOTBALL: [...fullCourt, [20, 0, 60, 16], [20, 84, 60, 16], [36, 0, 28, 6], [36, 94, 28, 6]],
+  FOOTBALL_5V5: [...fullCourt, [26, 0, 48, 15], [26, 85, 48, 15]],
+  FOOTBALL_FUTSAL: [...fullCourt, [21, 0, 58, 23, 'round'], [21, 77, 58, 23, 'round']],
+  BASKETBALL: [...fullCourt, [32, 0, 36, 21], [32, 79, 36, 21], [38, 14, 24, 13, 'round'], [38, 73, 24, 13, 'round']],
+  BASKETBALL_3X3: [[31, 0, 38, 36], [20, 0, 60, 55, 'round'], [42, 4, 16, 12, 'round']],
+};
+
+function VenueSportLines({ sport, model, landscape }: { sport: string; model?: string | null; landscape: boolean }) {
+  const marks = (model && modelMarks[model]) || modelMarks[sport] || [];
+  const pct = (value: number): `${number}%` => `${value}%`;
+  return (
+    <View pointerEvents="none" style={styles.masterCourtLine}>
+      {marks.map(([x, y, w, h, kind], index) => {
+        const [left, top, width, height] = landscape ? [y, x, h, w] : [x, y, w, h];
+        return <View key={index} style={{
+          position: 'absolute', left: pct(left), top: pct(top), width: pct(width), height: pct(height),
+          borderColor: '#759487', borderWidth: kind === 'line' ? 0 : 1,
+          borderLeftWidth: width === 0 ? 1 : undefined, borderTopWidth: height === 0 ? 1 : undefined,
+          borderRadius: kind === 'round' ? 40 : 0, backgroundColor: kind === 'area' ? '#71948225' : undefined,
+        }} />;
+      })}
+    </View>
+  );
+}
+
 function MasterVenueBoard({ master, courts, selectedId, onSelect }: {
   master: VenueMasterFloor;
   courts: Map<string, BookingCourtAvailability['courts'][number]>;
@@ -325,20 +367,21 @@ function MasterVenueBoard({ master, courts, selectedId, onSelect }: {
           const court = courts.get(unit.id);
           const disabled = court?.status !== 'AVAILABLE';
           const selected = selectedId === unit.id;
+          const tag = placement.modelCode ? modelTags[placement.modelCode] : undefined;
           const status = court?.status === 'AVAILABLE' ? 'Trống' : court?.status === 'TAKEN' ? 'Đã giữ hoặc đặt'
             : court ? 'Tạm khóa' : 'Cụm khác';
           const backgroundColor = !court ? '#E5EBE8' : court.status === 'TAKEN' ? '#F4DFB5'
             : court.status === 'UNAVAILABLE' ? '#E5EBE8' : courtColors[unit.sportCode] ?? '#CFE6DB';
           return (
             <Pressable key={unit.id} accessibilityRole="button"
-              accessibilityLabel={`${unit.unitNumber} · ${placement.label} · ${unit.sportName} · ${status}`}
+              accessibilityLabel={`${unit.unitNumber} · ${placement.label} · ${unit.sportName}${tag ? ` · ${tag}` : ''} · ${status}`}
               accessibilityState={{ disabled, selected }} disabled={disabled}
               onPress={() => onSelect(selected ? null : unit)}
               style={[styles.masterCourt, position(placement), { backgroundColor,
                 borderColor: selected ? '#195740' : '#759487',
                 borderWidth: selected ? 2 : 1, transform: [{ rotate: `${placement.rotationDeg}deg` }],
               }]}>
-              <View pointerEvents="none" style={styles.masterCourtLine} />
+              <VenueSportLines sport={unit.sportCode} model={placement.modelCode} landscape={placement.widthCm > placement.lengthCm} />
               <Text numberOfLines={1} style={[styles.masterCourtLabel, { transform: [{ rotate: `${-placement.rotationDeg}deg` }] }]}>
                 {unit.unitNumber}
               </Text>
