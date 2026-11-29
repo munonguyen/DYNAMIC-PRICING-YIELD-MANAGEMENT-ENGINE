@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -59,7 +59,9 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
   onBack,
 }) => {
   const [providers, setProviders] = useState<CheckoutProvider[]>([]);
-  const [selectedProvider, setSelectedProvider] = useState<CheckoutProvider>('VIETQR_NAPAS');
+  const [selectedProvider, setSelectedProvider] = useState<CheckoutProvider | null>(null);
+  const [providerState, setProviderState] = useState<'LOADING' | 'READY' | 'ERROR'>('LOADING');
+  const [providerRevision, setProviderRevision] = useState(0);
   const [paymentMode, setPaymentMode] = useState<'DEPOSIT' | 'FULL'>('DEPOSIT');
   const [customerName, setCustomerName] = useState(session?.fullName ?? '');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -70,8 +72,9 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
   const [bookingNote, setBookingNote] = useState('');
 
   const [paymentStatus, setPaymentStatus] = useState<BookingPaymentStatus | null>(null);
-  const [momoQrPayload, setMomoQrPayload] = useState<string | null>(null);
-  const [momoDeeplink, setMomoDeeplink] = useState<string | null>(null);
+  const [momoSession, setMomoSession] = useState<{ reservationId: string; qr: string | null; link: string | null } | null>(null);
+  const [statusUncertain, setStatusUncertain] = useState(false);
+  const paymentRequest = useRef({ epoch: 0, active: false });
   const [ticket, setTicket] = useState<MyTicketRecord | null>(null);
   const [cancelResult, setCancelResult] = useState<CancelBookingResult | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -86,32 +89,50 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
   }, [session]);
 
   useEffect(() => {
-    void mobileApiClient
-      .getCheckoutProviders()
-      .then((list) => {
+    let active = true;
+    setProviderState('LOADING');
+    void mobileApiClient.getCheckoutProviders()
+      .then(list => {
+        if (!active) return;
         setProviders(list);
-        if (list.length > 0 && !list.includes(selectedProvider)) {
-          setSelectedProvider(list[0]);
-        }
+        setSelectedProvider(current => current && list.includes(current) ? current : list[0] ?? null);
+        setProviderState('READY');
       })
-      .catch(() => {});
-  }, [selectedProvider]);
+      .catch(() => {
+        if (!active) return;
+        setProviders([]);
+        setSelectedProvider(null);
+        setProviderState('ERROR');
+      });
+    return () => { active = false; };
+  }, [providerRevision]);
 
   useEffect(() => {
     if (!holdResult || !session) return;
     let active = true;
+    let pending = false;
+    let loadedTicket = false;
     const poll = async () => {
+      if (pending || paymentRequest.current.active) return;
+      const epoch = paymentRequest.current.epoch;
+      pending = true;
       try {
         const status = await mobileApiClient.getBookingPaymentStatus(holdResult.reservationId);
-        if (!active) return;
+        if (!active || epoch !== paymentRequest.current.epoch) return;
         setPaymentStatus(status);
-        if (status.paymentStatus === 'VERIFIED' || status.paymentStatus === 'NO_DEPOSIT') {
-          const rows = await mobileApiClient.getMyTickets(0, 10);
+        setStatusUncertain(false);
+        if (!loadedTicket && (status.paymentStatus === 'VERIFIED' || status.paymentStatus === 'NO_DEPOSIT')) {
+          const rows = await mobileApiClient.getMyTickets(0, 1, holdResult.reservationId);
           const found = rows.find((t) => t.reservationId === holdResult.reservationId) ?? null;
-          if (active && found) setTicket(found);
+          if (active && found) {
+            setTicket(found);
+            loadedTicket = true;
+          }
         }
       } catch {
-        // retry on next tick
+        // Keep the last known status and retry on the next tick.
+      } finally {
+        pending = false;
       }
     };
     void poll();
@@ -125,20 +146,27 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
   const effectivePrice = holdResult?.lockedPrice ?? quote?.currentPrice ?? listing.basePrice;
   const depositAmount =
     holdResult?.depositAmount ?? Math.floor((effectivePrice * listing.depositPercent) / 100);
-  const payableAmount =
-    listing.depositPercent <= 0
-      ? 0
-      : paymentMode === 'FULL'
-        ? effectivePrice
-        : depositAmount;
+  const payableAmount = depositAmount <= 0 ? 0 : paymentMode === 'FULL' ? effectivePrice : depositAmount;
+  const currentPayment = paymentStatus?.reservationId === holdResult?.reservationId ? paymentStatus : null;
+  const holdExpired = Boolean(holdResult?.holdExpiresAt && Date.parse(holdResult.holdExpiresAt) <= Date.now());
+  const canConfigure = !holdExpired && !statusUncertain && currentPayment?.reservationStatus === 'HELD'
+    && (currentPayment.paymentStatus === 'NOT_STARTED' || currentPayment.paymentStatus === 'FAILED');
+  const canCreatePayment = canConfigure && providerState === 'READY'
+    && selectedProvider !== null && providers.includes(selectedProvider) && payableAmount > 0;
+  const awaitingGateway = !holdExpired && currentPayment?.reservationStatus === 'HELD'
+    && currentPayment.paymentStatus === 'PENDING';
+  const pendingQr = awaitingGateway ? currentPayment?.paymentQr : null;
+  const pendingMoMo = awaitingGateway && currentPayment?.provider === 'MOMO_WALLET'
+    && momoSession?.reservationId === holdResult?.reservationId ? momoSession : null;
+  const canHold = quote?.groupId === listing.groupId && Date.parse(quote.expiresAt) > Date.now();
 
   const handleHoldSlot = async () => {
     if (!session) {
       onOpenLogin();
       return;
     }
-    if (!quote) {
-      setError('Báo giá khóa sân chưa sẵn sàng. Hãy quay lại chọn khung giờ.');
+    if (!quote || !canHold) {
+      setError('Báo giá không còn hiệu lực. Hãy quay lại chọn khung giờ.');
       return;
     }
     setBusy('HOLD');
@@ -163,12 +191,15 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
   };
 
   const handleCreatePayment = async () => {
-    if (!holdResult) return;
+    if (!holdResult || !canCreatePayment || !selectedProvider || busy || paymentRequest.current.active) return;
     if (!customerName.trim() || !customerPhone.trim()) {
       setError('Vui lòng nhập họ tên và số điện thoại liên hệ.');
       return;
     }
+    paymentRequest.current.active = true;
+    paymentRequest.current.epoch += 1;
     setBusy('PAY');
+    setStatusUncertain(true);
     setError(null);
     setNotice(null);
     try {
@@ -188,8 +219,8 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
         setNotice('Đã tạo mã chuyển khoản VietQR. Hãy quét QR hoặc chuyển khoản đúng nội dung.');
       } else if (selectedProvider === 'MOMO_WALLET') {
         const momo = await mobileApiClient.createMoMoPayment(payload);
-        setMomoQrPayload(momo.qrCodeUrl || momo.payUrl || null);
-        setMomoDeeplink(momo.deeplink || momo.payUrl || null);
+        setMomoSession({ reservationId: holdResult.reservationId,
+          qr: momo.qrCodeUrl || null, link: momo.deeplink || momo.payUrl || null });
         setNotice('Đã tạo phiên thanh toán MoMo. Mở ứng dụng MoMo hoặc quét QR để xác nhận.');
       } else {
         const vnpay = await mobileApiClient.createVnPayPayment(payload);
@@ -198,12 +229,19 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
           setNotice('Đã mở cổng VNPAY. Sau khi hoàn tất, hệ thống tự động cập nhật vé.');
         }
       }
-      const status = await mobileApiClient.getBookingPaymentStatus(holdResult.reservationId);
-      setPaymentStatus(status);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Chưa khởi tạo được thanh toán.');
     } finally {
-      setBusy(null);
+      try {
+        const status = await mobileApiClient.getBookingPaymentStatus(holdResult.reservationId);
+        setPaymentStatus(status);
+        setStatusUncertain(false);
+      } catch {
+        // Keep the action locked until polling can verify the current state.
+      } finally {
+        paymentRequest.current.active = false;
+        setBusy(null);
+      }
     }
   };
 
@@ -231,7 +269,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
       const res = await mobileApiClient.cancelBooking(holdResult.reservationId);
       setCancelResult(res);
       setNotice(
-        `Đã hủy đơn. Hoàn ${formatVnd(res.refundAmount)} (${res.appliedRefundPercent}%).`
+        `Đã hủy đơn. Mức hoàn theo chính sách ${formatVnd(res.refundAmount)} (${res.appliedRefundPercent}%).`
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Chưa hủy được đơn.');
@@ -240,11 +278,8 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
     }
   };
 
-  const qrString =
-    paymentStatus?.paymentQr?.payload || momoQrPayload || null;
-  const isConfirmed =
-    paymentStatus?.paymentStatus === 'VERIFIED' ||
-    paymentStatus?.paymentStatus === 'NO_DEPOSIT';
+  const qrString = pendingQr?.payload || pendingMoMo?.qr || null;
+  const isConfirmed = currentPayment?.paymentStatus === 'VERIFIED' || currentPayment?.paymentStatus === 'NO_DEPOSIT';
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -289,18 +324,19 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
             <Text style={styles.mutedText}>
               Hệ thống sẽ giữ đúng {selectedUnit ? `sân ${selectedUnit.unitNumber}` : 'sân trống tốt nhất'} trong 10 phút với mức giá {formatVnd(effectivePrice)}.
             </Text>
+            {!canHold && <Text style={styles.mutedText}>Hãy quay lại chọn khung giờ để lấy báo giá còn hiệu lực.</Text>}
             <PrimaryButton
               label={busy === 'HOLD' ? 'Đang khóa sân…' : 'Xác nhận Giữ sân ngay'}
               onPress={() => void handleHoldSlot()}
               variant="coral"
-              disabled={busy !== null}
+              disabled={busy !== null || !canHold}
             />
           </View>
         ) : cancelResult ? (
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Đơn đã được hủy</Text>
             <Text style={styles.mutedText}>
-              Trạng thái: {cancelResult.status} • Hoàn lại: {formatVnd(cancelResult.refundAmount)} •
+              Mức hoàn theo chính sách: {formatVnd(cancelResult.refundAmount)} •
               Phí giữ lại: {formatVnd(cancelResult.forfeitedAmount)}
             </Text>
             <PrimaryButton label="Xem Lịch & Vé của tôi" onPress={onOpenScheduleTickets} variant="forest" />
@@ -328,8 +364,8 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
             ) : null}
 
             <Text style={styles.mutedText}>
-              Đã thu online: {formatVnd(paymentStatus?.paidAmount ?? 0)} • Còn thanh toán tại sân:{' '}
-              {formatVnd(paymentStatus?.remainingAtVenue ?? 0)}
+              Đã thu online: {formatVnd(currentPayment?.paidAmount ?? 0)} • Còn lại:{' '}
+              {formatVnd(currentPayment?.remainingAtVenue ?? 0)}
             </Text>
 
             <View style={styles.btnRow}>
@@ -364,16 +400,18 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
             <View style={styles.card}>
               <Text style={styles.cardTitle}>Bước 2: Hình thức thanh toán</Text>
 
-              {listing.depositPercent > 0 ? (
+              {depositAmount > 0 ? (
                 <View style={styles.chipsRow}>
                   <PillChip
                     label={`Đặt cọc ${listing.depositPercent}% (${formatVnd(depositAmount)})`}
                     active={paymentMode === 'DEPOSIT'}
+                    disabled={!canConfigure || busy !== null}
                     onPress={() => setPaymentMode('DEPOSIT')}
                   />
                   <PillChip
                     label={`Trả đủ 100% (${formatVnd(effectivePrice)})`}
                     active={paymentMode === 'FULL'}
+                    disabled={!canConfigure || busy !== null}
                     onPress={() => setPaymentMode('FULL')}
                   />
                 </View>
@@ -381,19 +419,34 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
                 <Text style={styles.mutedText}>Ca này không yêu cầu đặt cọc online.</Text>
               )}
 
-              <View style={styles.chipsRow}>
-                {(providers.length > 0
-                  ? providers
-                  : (['VIETQR_NAPAS', 'MOMO_WALLET', 'VNPAY_ESCROW'] as CheckoutProvider[])
-                ).map((prov) => (
-                  <PillChip
-                    key={prov}
-                    label={PROVIDER_LABELS[prov] || prov}
-                    active={selectedProvider === prov}
-                    onPress={() => setSelectedProvider(prov)}
-                  />
-                ))}
-              </View>
+              {providerState === 'READY' && providers.length > 0 ? (
+                <View style={styles.chipsRow}>
+                  {providers.map(prov => (
+                    <PillChip key={prov} label={PROVIDER_LABELS[prov]} active={selectedProvider === prov}
+                      disabled={!canConfigure || busy !== null} onPress={() => setSelectedProvider(prov)} />
+                  ))}
+                </View>
+              ) : (
+                <View>
+                  <Text style={styles.mutedText}>
+                    {providerState === 'LOADING' ? 'Đang tải phương thức thanh toán…'
+                      : providerState === 'ERROR' ? 'Chưa tải được phương thức thanh toán.'
+                      : 'Hiện chưa có phương thức thanh toán online khả dụng.'}
+                  </Text>
+                  {providerState !== 'LOADING' && (
+                    <PrimaryButton label="Tải lại phương thức" onPress={() => setProviderRevision(value => value + 1)}
+                      variant="outline" compact />
+                  )}
+                </View>
+              )}
+              {holdExpired && <Text style={styles.mutedText}>Lượt giữ sân đã hết hạn. Hãy quay lại chọn ca.</Text>}
+              {!holdExpired && !canConfigure && (
+                <Text style={styles.mutedText}>
+                  {statusUncertain || !currentPayment ? 'Đang kiểm tra trạng thái đơn với máy chủ…'
+                    : awaitingGateway ? 'Đang chờ cổng thanh toán xác nhận giao dịch.'
+                    : 'Trạng thái đơn hiện tại không cho phép tạo giao dịch mới.'}
+                </Text>
+              )}
 
               <Text style={styles.label}>Họ và tên người nhận sân *</Text>
               <TextInput
@@ -460,12 +513,12 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
                 }
                 onPress={() => void handleCreatePayment()}
                 variant="coral"
-                disabled={busy !== null}
+                disabled={busy !== null || !canCreatePayment}
               />
             </View>
 
             {/* Step 3: Active QR & Polling */}
-            {qrString || paymentStatus?.paymentQr?.transfer || momoDeeplink ? (
+            {qrString || pendingQr?.transfer || pendingMoMo?.link ? (
               <View style={styles.card}>
                 <View style={styles.pollHeader}>
                   <Text style={styles.cardTitle}>Quét QR thanh toán</Text>
@@ -476,35 +529,41 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
                   <QrMatrixView
                     value={qrString}
                     size={208}
-                    caption={`Số tiền: ${formatVnd(paymentStatus?.requestedAmount ?? payableAmount)}`}
+                    caption={`Số tiền: ${formatVnd(currentPayment?.requestedAmount ?? payableAmount)}`}
                   />
                 ) : null}
 
-                {paymentStatus?.paymentQr?.transfer ? (
+                {pendingQr?.transfer ? (
                   <View style={styles.transferBox}>
                     <Text style={styles.transferLine}>
-                      Ngân hàng: {paymentStatus.paymentQr.transfer.bankName} ({paymentStatus.paymentQr.transfer.bankCode})
+                      Ngân hàng: {pendingQr.transfer.bankName} ({pendingQr.transfer.bankCode})
                     </Text>
                     <Text style={styles.transferLine}>
-                      STK: {paymentStatus.paymentQr.transfer.bankAccount} • {paymentStatus.paymentQr.transfer.accountName}
+                      STK: {pendingQr.transfer.virtualAccount || pendingQr.transfer.bankAccount} • {pendingQr.transfer.accountName}
                     </Text>
                     <Text style={styles.transferLine}>
-                      Nội dung CK: {paymentStatus.paymentQr.transfer.content}
+                      Nội dung CK: {pendingQr.transfer.content}
                     </Text>
                   </View>
                 ) : null}
+                {pendingQr?.sandbox ? (
+                  <Text style={styles.mutedText}>Mã thử nghiệm. Không chuyển tiền thật.</Text>
+                ) : null}
 
-                {momoDeeplink ? (
+                {pendingMoMo?.link ? (
                   <PrimaryButton
                     label="Mở ứng dụng MoMo"
-                    onPress={() => void Linking.openURL(momoDeeplink)}
+                    onPress={() => {
+                      const link = pendingMoMo.link;
+                      if (link) void Linking.openURL(link).catch(() => setError('Chưa mở được ứng dụng MoMo.'));
+                    }}
                     variant="ink"
                     compact
                   />
                 ) : null}
 
                 <Text style={styles.mutedText}>
-                  Trạng thái cổng: {paymentStatus?.paymentStatus ?? 'PENDING'} (tự động kiểm tra mỗi 3 giây).
+                  Trạng thái cổng: {currentPayment?.paymentStatus ?? 'PENDING'} (tự động kiểm tra mỗi 3 giây).
                 </Text>
               </View>
             ) : null}
