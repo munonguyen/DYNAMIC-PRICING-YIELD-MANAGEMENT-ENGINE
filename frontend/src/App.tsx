@@ -1,19 +1,7 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
-import {
-  Award,
-  BarChart3,
-  Bell,
-  Building2,
-  CalendarDays,
-  Coffee,
-  Compass,
-  Home,
-  Settings,
-  Wallet,
-  Zap,
-} from 'lucide-react';
 import type {
+  AccountTabId,
   AppPageId,
   AuthSession,
   CancelBookingResult,
@@ -28,59 +16,62 @@ import type {
   SportTypeItem,
   VenueAnnouncement,
   VenueProviderInfo,
-} from './types/marketplace';
+} from '@shared/types/marketplace';
 import {
   applyGalleryMediaToListing,
   marketplaceApi,
   readSavedAuthSession,
   saveAuthSessionToStorage,
-} from './api/marketplaceApi';
-import { INITIAL_ANNOUNCEMENTS, VENUE_LOCATIONS } from './data/announcementsData';
-import { INITIAL_NEWS_ARTICLES } from './data/newsAndRankingsData';
+} from '@shared/api/marketplaceApi';
+import { INITIAL_ANNOUNCEMENTS, VENUE_LOCATIONS } from '@shared/data/announcementsData';
+import { INITIAL_NEWS_ARTICLES } from '@shared/data/newsAndRankingsData';
 import {
   hydrateListingsWithLessorServices,
   savePersistedLessorServicesForGroup,
-} from './data/courtServicesData';
-import {
-  FairwayHeader,
-  PAGE_NAV_ITEMS,
-  type AdminHeaderTabId,
-} from './components/FairwayHeader';
-import type { LessorPortalTabId } from './components/LessorPartnerPortal';
-import { FloatingChatWidget } from './components/FloatingChatWidget';
-import { HomePage } from './pages/HomePage';
-import { EXPO_EASE, ScrollReveal } from './components/motionPrimitives';
-import { ArenaPulseLogo } from './components/ArenaPulseLogo';
+} from '@shared/data/courtServicesData';
+import { PAGE_NAV_ITEMS, type AdminHeaderTabId } from '@web/layouts/FairwayHeader';
+import { WebAppShell } from '@web/layouts/WebAppShell';
+import { MobileAppShell } from '@mobile/layouts/MobileAppShell';
+import type { LessorPortalTabId } from '@web/roles/lessor/components/LessorPartnerPortal';
+import { FloatingChatWidget } from '@shared/components/chat/FloatingChatWidget';
+import { HomePage } from '@web/roles/user/pages/HomePage';
+import { EXPO_EASE } from '@shared/components/ui/motionPrimitives';
+import type { SystemNotice, SystemNoticeKind } from '@shared/components/ui/SystemToast';
+import { ApiRequestError } from '@shared/utils/systemMessages';
+import i18n from '@shared/i18n';
 
 const CourtsPage = lazy(() =>
-  import('./pages/CourtsPage').then((m) => ({ default: m.CourtsPage }))
+  import('@web/roles/user/pages/CourtsPage').then((m) => ({ default: m.CourtsPage }))
 );
 const LessorShopPage = lazy(() =>
-  import('./pages/LessorShopPage').then((m) => ({ default: m.LessorShopPage }))
+  import('@web/roles/user/pages/LessorShopPage').then((m) => ({ default: m.LessorShopPage }))
 );
 const AnnouncementsRoutePage = lazy(() =>
-  import('./pages/AnnouncementsRoutePage').then((m) => ({ default: m.AnnouncementsRoutePage }))
+  import('@web/roles/user/pages/AnnouncementsRoutePage').then((m) => ({ default: m.AnnouncementsRoutePage }))
 );
 const NewsPage = lazy(() =>
-  import('./pages/NewsPage').then((m) => ({ default: m.NewsPage }))
+  import('@web/roles/user/pages/NewsPage').then((m) => ({ default: m.NewsPage }))
 );
 const RankingsPage = lazy(() =>
-  import('./pages/RankingsPage').then((m) => ({ default: m.RankingsPage }))
+  import('@web/roles/user/pages/RankingsPage').then((m) => ({ default: m.RankingsPage }))
 );
 const CustomerSchedulePage = lazy(() =>
-  import('./pages/CustomerSchedulePage').then((m) => ({ default: m.CustomerSchedulePage }))
+  import('@web/roles/user/pages/CustomerSchedulePage').then((m) => ({ default: m.CustomerSchedulePage }))
 );
 const CheckoutPage = lazy(() =>
-  import('./pages/CheckoutPage').then((m) => ({ default: m.CheckoutPage }))
+  import('@web/roles/user/pages/CheckoutPage').then((m) => ({ default: m.CheckoutPage }))
 );
 const PricingPage = lazy(() =>
-  import('./pages/PricingPage').then((m) => ({ default: m.PricingPage }))
+  import('@web/roles/lessor/pages/PricingPage').then((m) => ({ default: m.PricingPage }))
 );
 const GovernancePage = lazy(() =>
-  import('./pages/GovernancePage').then((m) => ({ default: m.GovernancePage }))
+  import('@web/roles/auth/GovernancePage').then((m) => ({ default: m.GovernancePage }))
 );
 const LoginPage = lazy(() =>
-  import('./components/LoginPage').then((m) => ({ default: m.LoginPage }))
+  import('@web/roles/auth/LoginPage').then((m) => ({ default: m.LoginPage }))
+);
+const AccountCenterPage = lazy(() =>
+  import('@web/roles/user/pages/AccountCenterPage').then((m) => ({ default: m.AccountCenterPage }))
 );
 
 const ROLE_PORTAL_PATH: Partial<Record<RoleCode, string>> = {
@@ -92,6 +83,7 @@ const ROLE_PORTAL_PATH: Partial<Record<RoleCode, string>> = {
 
 function resolvePageFromPath(pathname: string): AppPageId {
   if (pathname === '/login') return 'login';
+  if (pathname === '/account') return 'account';
   if (Object.values(ROLE_PORTAL_PATH).includes(pathname)) return 'governance';
   if (pathname === '/lessors' || pathname.startsWith('/lessor/')) return 'lessors';
   const found = PAGE_NAV_ITEMS.find((p) => p.path === pathname);
@@ -113,7 +105,19 @@ export function App() {
 
   const [sports, setSports] = useState<SportTypeItem[]>([]);
   const [listings, setListings] = useState<PublishedListing[]>([]);
-  const [operationNotice, setOperationNotice] = useState<string | null>(null);
+  const [operationNotice, setOperationNotice] = useState<SystemNotice | null>(null);
+
+  const notify = useCallback((kind: SystemNoticeKind, message: string, title?: string) => {
+    setOperationNotice({ id: `${Date.now()}-${Math.random()}`, kind, title, message });
+  }, []);
+
+  useEffect(() => {
+    if (!operationNotice) return;
+    const timer = window.setTimeout(() => {
+      setOperationNotice(null);
+    }, 6500);
+    return () => window.clearTimeout(timer);
+  }, [operationNotice]);
 
   const publicListings = useMemo(
     () => listings.filter((l) => l.published !== false),
@@ -182,6 +186,7 @@ export function App() {
   >({});
   const [lessorTab, setLessorTab] = useState<LessorPortalTabId>('OVERVIEW');
   const [adminTab, setAdminTab] = useState<AdminHeaderTabId>('OPERATIONS');
+  const [accountTab, setAccountTab] = useState<AccountTabId>('PAYMENTS');
 
   const navigateTo = useCallback(
     (page: AppPageId, portalRole: RoleCode = activeRole) => {
@@ -191,13 +196,15 @@ export function App() {
       const targetPath =
         page === 'login'
           ? '/login'
-          : page === 'lessors'
-            ? selectedProviderId
-              ? `/lessor/${encodeURIComponent(selectedProviderId)}`
-              : '/lessors'
-            : page === 'governance' && ROLE_PORTAL_PATH[portalRole]
-              ? ROLE_PORTAL_PATH[portalRole]!
-              : (PAGE_NAV_ITEMS.find((p) => p.id === page) ?? PAGE_NAV_ITEMS[0]).path;
+          : page === 'account'
+            ? '/account'
+            : page === 'lessors'
+              ? selectedProviderId
+                ? `/lessor/${encodeURIComponent(selectedProviderId)}`
+                : '/lessors'
+              : page === 'governance' && ROLE_PORTAL_PATH[portalRole]
+                ? ROLE_PORTAL_PATH[portalRole]!
+                : (PAGE_NAV_ITEMS.find((p) => p.id === page) ?? PAGE_NAV_ITEMS[0]).path;
       if (window.location.pathname !== targetPath) {
         window.history.pushState({}, '', targetPath);
       }
@@ -218,6 +225,10 @@ export function App() {
 
   useEffect(() => {
     const path = window.location.pathname;
+    if (path === '/account' && !session) {
+      navigateTo('login');
+      return;
+    }
     if (!path.startsWith('/portal/')) return;
     if (!session || !session.roles.some((grant) => grant.roleCode === activeRole)) {
       navigateTo('login');
@@ -249,7 +260,7 @@ export function App() {
       setOperationNotice(null);
     } catch (error) {
       if (currentQuoteRequest.current === requestId) {
-        setOperationNotice(error instanceof Error ? error.message : 'Chưa tải được giá sân.');
+        notify('error', error instanceof Error ? error.message : i18n.t('notices.quoteFailed'), i18n.t('notices.quoteFailedTitle'));
       }
     } finally {
       if (currentQuoteRequest.current === requestId) setQuoteLoading(false);
@@ -275,10 +286,41 @@ export function App() {
       const suggested = current.find(item => item.published !== false && item.upcomingSlots.length > 0);
       if (active && suggested && !activeListing) void selectSlotAndQuote(suggested, suggested.upcomingSlots[0].slotStart);
     }).catch(error => {
-      if (active) setOperationNotice(error.message);
+      if (active) {
+        notify(
+          'error',
+          error instanceof Error ? error.message : i18n.t('notices.catalogueFailed'),
+          i18n.t('notices.catalogueFailedTitle')
+        );
+      }
     });
     return () => { active = false; };
-  }, [refreshListings, selectSlotAndQuote]);
+  }, [refreshListings, selectSlotAndQuote, notify]);
+
+  useEffect(() => {
+    const onLanguageChanged = () => {
+      void refreshListings().catch(() => {});
+    };
+    i18n.on('languageChanged', onLanguageChanged);
+    return () => {
+      i18n.off('languageChanged', onLanguageChanged);
+    };
+  }, [refreshListings]);
+
+  useEffect(() => {
+    marketplaceApi.setUnauthorizedHandler(() => {
+      marketplaceApi.setAccessToken(null);
+      saveAuthSessionToStorage(null, 'USER');
+      setSession(null);
+      setActiveRole('USER');
+      notify(
+        'warning',
+        i18n.t('notices.sessionExpiredMessage'),
+        i18n.t('notices.sessionExpiredTitle')
+      );
+    });
+    return () => marketplaceApi.setUnauthorizedHandler(null);
+  }, [notify]);
 
   useEffect(() => {
     if (!session?.accessToken) return;
@@ -288,15 +330,28 @@ export function App() {
       setSession(current => current?.userId === profile.id ? { ...current, roles: profile.roles } : null);
       setActiveRole(current => current === 'USER' || profile.roles.some(grant => grant.roleCode === current)
         ? current : profile.roles[0]?.roleCode ?? 'USER');
-    }).catch(() => {
+    }).catch((err) => {
       if (!active) return;
-      marketplaceApi.setAccessToken(null);
-      saveAuthSessionToStorage(null, 'USER');
-      setSession(null);
-      setActiveRole('USER');
+      if (err instanceof ApiRequestError && (err.status === 401 || err.status === 403)) {
+        marketplaceApi.setAccessToken(null);
+        saveAuthSessionToStorage(null, 'USER');
+        setSession(null);
+        setActiveRole('USER');
+        notify(
+          'warning',
+          i18n.t('notices.bootExpiredMessage'),
+          i18n.t('notices.sessionExpiredTitle')
+        );
+      } else {
+        notify(
+          'warning',
+          err instanceof Error ? err.message : i18n.t('notices.authCheckFailedMessage'),
+          i18n.t('notices.authCheckFailedTitle')
+        );
+      }
     });
     return () => { active = false; };
-  }, [session?.accessToken]);
+  }, [session?.accessToken, notify]);
 
   const shouldTickCountdown =
     (currentPage === 'checkout' || Boolean(holdResult)) &&
@@ -365,11 +420,10 @@ export function App() {
     }
   };
 
-  const handleAddSportDemo = (code: string, name: string) => {
+  const handleCreateSportType = async (code: string, name: string) => {
+    const created = await marketplaceApi.createSportTypeStrict(code, name);
     setSports((prev) =>
-      prev.some((s) => s.code === code)
-        ? prev
-        : [...prev, { id: prev.length + 10, code, name, status: 'ACTIVE' }]
+      prev.some((s) => s.code === created.code) ? prev : [...prev, created]
     );
   };
 
@@ -417,9 +471,9 @@ export function App() {
   const runVenueWrite = async (write: () => Promise<unknown>, success: string) => {
     try {
       await write();
-      setOperationNotice(success);
+      notify('success', success);
     } catch (error) {
-      setOperationNotice(error instanceof Error ? error.message : 'Chưa ghi được dữ liệu.');
+      notify('error', error instanceof Error ? error.message : i18n.t('notices.venueWriteFailed'), i18n.t('notices.venueWriteFailedTitle'));
       throw error;
     }
   };
@@ -534,7 +588,7 @@ export function App() {
   const handleUpdateProviderProfile = (
     _providerId: string, _patch: Partial<Pick<VenueProviderInfo, 'shopSlogan' | 'voucherLabel' | 'responseTimeLabel'>>
   ) => {
-    setOperationNotice('Hệ thống chưa hỗ trợ lưu nội dung quảng bá gian hàng.');
+    notify('info', i18n.t('notices.promoSaveUnsupported'));
   };
 
   const handleLogoutSession = () => {
@@ -543,6 +597,7 @@ export function App() {
     saveAuthSessionToStorage(null, 'USER');
     setSession(null);
     setActiveRole('USER');
+    notify('info', i18n.t('notices.logoutSuccess'));
   };
 
   const handleUploadCourtPhoto = async (
@@ -604,41 +659,32 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-screen flex flex-col bg-white text-[#0F172A]">
-      {currentPage !== 'login' && (
-        <FairwayHeader
+        <WebAppShell
           currentPage={currentPage}
-          onNavigate={navigateTo}
+          session={session}
           activeRole={activeRole}
+          lessorTab={lessorTab}
+          adminTab={adminTab}
+          operationNotice={operationNotice}
+          onDismissNotice={() => setOperationNotice(null)}
+          onNavigate={navigateTo}
           onSelectRole={(role) => {
             setActiveRole(role);
             saveAuthSessionToStorage(session, role);
           }}
-          session={session}
           onOpenAuthModal={() => navigateTo('login')}
           onLogout={handleLogoutSession}
-          lessorTab={lessorTab}
           onSelectLessorTab={setLessorTab}
-          adminTab={adminTab}
           onSelectAdminTab={setAdminTab}
           onOpenPublicShop={handleOpenLessorShop}
           onOpenChatDrawer={() => setChatOpen(true)}
-        />
-      )}
-
-      <main className="flex-1">
-        <Suspense
-          fallback={
-            <div className="mx-auto max-w-[1400px] px-8 py-32 text-center text-sm text-neutral-400">
-              Đang tải trang…
-            </div>
-          }
+          onOpenAccountCenter={(tab) => {
+            if (tab) setAccountTab(tab);
+            navigateTo('account');
+          }}
+          unreadPublicCount={announcements.filter((a) => !readAnnouncementIds.includes(a.id)).length}
+          publicAnnouncements={announcements}
         >
-          {operationNotice && (
-            <div className="fixed bottom-5 left-5 right-5 z-[80] flex items-center justify-between gap-3 rounded-xl border border-neutral-300 bg-white p-3 text-sm shadow-lg sm:right-auto" role="status">
-              {operationNotice}
-              <button type="button" onClick={() => setOperationNotice(null)} aria-label="Đóng thông báo">×</button>
-            </div>
-          )}
           <AnimatePresence
             mode="wait"
             onExitComplete={() => {
@@ -767,6 +813,13 @@ export function App() {
                   activeRole={activeRole}
                   session={session}
                   onNavigate={navigateTo}
+                  onSelectLessorTab={setLessorTab}
+                  onSelectAdminTab={setAdminTab}
+                  onOpenAccountCenter={(tab) => {
+                    if (tab) setAccountTab(tab);
+                    navigateTo('account');
+                  }}
+                  onOpenChatDrawer={() => setChatOpen(true)}
                   onPublishAnnouncement={handlePublishAnnouncement}
                   onBrowseVenueCourts={handleBrowseVenueCourts}
                 />
@@ -893,7 +946,7 @@ export function App() {
                     saveAuthSessionToStorage(session, r);
                   }}
                   sports={sports}
-                  onAddSportDemo={handleAddSportDemo}
+                  onAddSportDemo={handleCreateSportType}
                   staffChatEnabled={listings.find((listing) => listing.tenantId === tenantId)?.staffChatEnabled ?? false}
                   onToggleStaffChat={() => {
                     if (!tenantId) return;
@@ -912,6 +965,7 @@ export function App() {
                     setSession(auth);
                     setActiveRole(role);
                     saveAuthSessionToStorage(auth, role);
+                    notify('success', i18n.t('notices.welcomeMessage', { name: auth.fullName || auth.username }), i18n.t('notices.welcomeTitle'));
                   }}
                   onLogout={handleLogoutSession}
                   onOpenInternalLogin={() => navigateTo('login')}
@@ -930,6 +984,32 @@ export function App() {
                   onUpdateProviderProfile={handleUpdateProviderProfile}
                   onUploadCourtPhoto={handleUploadCourtPhoto}
                   onPreviewCourt={(listing) => handleSelectCourtFromExternal(listing)}
+                />
+              </motion.div>
+            )}
+
+            {currentPage === 'account' && session && (
+              <motion.div
+                key="page-account"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.34, ease: EXPO_EASE }}
+              >
+                <AccountCenterPage
+                  session={session}
+                  initialTab={accountTab}
+                  onSelectTab={setAccountTab}
+                  onSessionUpdated={(patch) => {
+                    const next = { ...session, ...patch };
+                    setSession(next);
+                    if (patch.accessToken) {
+                      marketplaceApi.setAccessToken(patch.accessToken);
+                    }
+                    saveAuthSessionToStorage(next, activeRole);
+                  }}
+                  onLogout={handleLogoutSession}
+                  onBackToCourts={() => navigateTo('courts')}
                 />
               </motion.div>
             )}
@@ -954,11 +1034,9 @@ export function App() {
                     setSession(auth);
                     setActiveRole(resolvedRole);
                     saveAuthSessionToStorage(auth, resolvedRole);
-                    // Automatically direct Lessor / Staff / Admin into Partner & Governance Portal
-                    if (
-                      resolvedRole !== 'USER' &&
-                      (returnPageAfterLogin === 'home' || returnPageAfterLogin === 'login')
-                    ) {
+                    notify('success', i18n.t('notices.welcomeMessage', { name: auth.fullName || auth.username }), i18n.t('notices.welcomeTitle'));
+                    // Automatically direct Lessor / Staff / Accountant / Admin into their Main Command Portal
+                    if (resolvedRole !== 'USER' && returnPageAfterLogin !== 'checkout') {
                       navigateTo('governance', resolvedRole);
                     } else {
                       navigateTo(returnPageAfterLogin, resolvedRole);
@@ -971,172 +1049,24 @@ export function App() {
               </motion.div>
             )}
           </AnimatePresence>
-        </Suspense>
-      </main>
+        </WebAppShell>
 
-      {currentPage !== 'login' && (
-        <footer className="border-t border-neutral-200/80 bg-white pt-9 pb-24 md:pb-9">
-          <ScrollReveal
-            yOffset={14}
-            className="mx-auto flex max-w-[1400px] flex-col items-start justify-between gap-4 px-4 sm:px-8 md:flex-row md:items-center md:pr-24"
-          >
-            <button
-              type="button"
-              onClick={() => navigateTo('home')}
-              className="flex flex-wrap items-center gap-3 text-left text-[#0F172A] rounded-lg focus:outline-none"
-            >
-              <ArenaPulseLogo variant="dark" size="sm" />
-              <span className="text-xs text-neutral-400">
-                • Nền tảng Cho Thuê Sân Thể Thao Đa Môn &amp; Định Giá Động
-              </span>
-            </button>
-
-            <div className="flex flex-wrap items-center gap-5 text-xs font-medium text-neutral-500">
-              {PAGE_NAV_ITEMS.filter(
-                (p) =>
-                  p.id !== 'pricing' ||
-                  Boolean(session && (activeRole === 'MANAGER' || activeRole === 'ADMIN'))
-              ).map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => navigateTo(p.id)}
-                  className={`hover:text-[#0F172A] ${
-                    currentPage === p.id ? 'font-semibold text-[#16422C]' : ''
-                  }`}
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
-          </ScrollReveal>
-        </footer>
-      )}
-
-      {/* Responsive Native-Style Mobile Bottom Tab Bar (< md viewports) */}
-      {currentPage !== 'login' && (
-        <nav
-          aria-label="Thanh điều hướng nhanh trên di động"
-          className={`fixed inset-x-0 bottom-0 z-40 grid border-t border-neutral-200/90 bg-white/95 px-1 py-1.5 backdrop-blur-lg md:hidden
-            ${session && activeRole !== 'USER' ? 'grid-cols-5' : 'grid-cols-6'}`}
-        >
-          {Boolean(session && activeRole !== 'USER')
-            ? [
-                {
-                  key: 'm-overview',
-                  label: 'Biểu đồ',
-                  icon: <BarChart3 className="h-3.5 w-3.5" />,
-                  active: currentPage === 'governance' && (activeRole === 'MANAGER' ? lessorTab === 'OVERVIEW' : adminTab === 'OPERATIONS'),
-                  onClick: () => {
-                    if (activeRole === 'MANAGER' || activeRole === 'STAFF') setLessorTab('OVERVIEW');
-                    else setAdminTab('OPERATIONS');
-                    navigateTo('governance');
-                  },
-                },
-                {
-                  key: 'm-courts',
-                  label: activeRole === 'ADMIN' ? 'Cho thuê' : 'Cụm sân',
-                  icon: <Building2 className="h-3.5 w-3.5" />,
-                  active: currentPage === 'governance' && (activeRole === 'MANAGER' ? lessorTab === 'COURTS_INVENTORY' : adminTab === 'LESSOR_INSPECTOR'),
-                  onClick: () => {
-                    if (activeRole === 'MANAGER' || activeRole === 'STAFF') setLessorTab('COURTS_INVENTORY');
-                    else setAdminTab('LESSOR_INSPECTOR');
-                    navigateTo('governance');
-                  },
-                },
-                {
-                  key: 'm-addons',
-                  label: activeRole === 'ADMIN' ? 'Duyệt KYC' : 'Dịch vụ',
-                  icon: <Coffee className="h-3.5 w-3.5" />,
-                  active: currentPage === 'governance' && (activeRole === 'MANAGER' ? lessorTab === 'ADDON_PRODUCTS' : adminTab === 'ADMIN_KYC'),
-                  onClick: () => {
-                    if (activeRole === 'MANAGER') setLessorTab('ADDON_PRODUCTS');
-                    else setAdminTab('ADMIN_KYC');
-                    navigateTo('governance');
-                  },
-                },
-                {
-                  key: 'm-pricing',
-                  label: 'Định giá',
-                  icon: <Zap className="h-3.5 w-3.5" />,
-                  active: currentPage === 'pricing',
-                  onClick: () => navigateTo('pricing'),
-                },
-                {
-                  key: 'm-wallet',
-                  label: 'Ví tiền',
-                  icon: <Wallet className="h-3.5 w-3.5" />,
-                  active: currentPage === 'governance' && (activeRole === 'MANAGER' ? lessorTab === 'ESCROW_WALLET' : adminTab === 'FINANCE_LEDGER'),
-                  onClick: () => {
-                    if (activeRole === 'MANAGER') setLessorTab('ESCROW_WALLET');
-                    else setAdminTab('FINANCE_LEDGER');
-                    navigateTo('governance');
-                  },
-                },
-              ].map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={tab.onClick}
-                  className="flex flex-col items-center justify-center gap-0.5 py-1 text-center"
-                >
-                  <span
-                    className={`flex h-6 w-10 items-center justify-center rounded-full text-xs transition-colors ${
-                      tab.active ? 'bg-[#16422C] text-[#E7F7D4]' : 'text-neutral-500'
-                    }`}
-                  >
-                    {tab.icon}
-                  </span>
-                  <span
-                    className={`text-[10px] font-semibold leading-none ${
-                      tab.active ? 'text-[#16422C]' : 'text-neutral-500'
-                    }`}
-                  >
-                    {tab.label}
-                  </span>
-                </button>
-              ))
-            : [
-                { id: 'home' as AppPageId, label: 'Trang chủ', icon: <Home className="h-3.5 w-3.5" /> },
-                { id: 'courts' as AppPageId, label: 'Thuê sân', icon: <Compass className="h-3.5 w-3.5" /> },
-                { id: 'schedule' as AppPageId, label: 'Lịch của tôi', icon: <CalendarDays className="h-3.5 w-3.5" /> },
-                { id: 'announcements' as AppPageId, label: 'Thông báo', icon: <Bell className="h-3.5 w-3.5" /> },
-                { id: 'rankings' as AppPageId, label: 'Xếp hạng', icon: <Award className="h-3.5 w-3.5" /> },
-                { id: 'governance' as AppPageId, label: 'Chủ sân', icon: <Settings className="h-3.5 w-3.5" /> },
-              ].map((tab) => {
-                const active = currentPage === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => navigateTo(tab.id)}
-                    aria-current={active ? 'page' : undefined}
-                    className="flex flex-col items-center justify-center gap-0.5 py-1 text-center"
-                  >
-                    <span
-                      className={`flex h-6 w-10 items-center justify-center rounded-full text-sm transition-colors ${
-                        active ? 'bg-[#16422C] text-[#E7F7D4]' : 'text-neutral-500'
-                      }`}
-                    >
-                      {tab.icon}
-                    </span>
-                    <span
-                      className={`text-[10px] font-semibold leading-none ${
-                        active ? 'text-[#16422C]' : 'text-neutral-500'
-                      }`}
-                    >
-                      {tab.label}
-                    </span>
-                  </button>
-                );
-              })}
-        </nav>
-      )}
+        <MobileAppShell
+          currentPage={currentPage}
+          session={session}
+          activeRole={activeRole}
+          lessorTab={lessorTab}
+          adminTab={adminTab}
+          onSelectLessorTab={setLessorTab}
+          onSelectAdminTab={setAdminTab}
+          onNavigate={navigateTo}
+        />
 
       {currentPage !== 'login' && (
         <FloatingChatWidget
           open={chatOpen}
           aboveMobileNavigation={currentPage === 'schedule'}
+          hideTrigger={currentPage === 'governance' && (activeRole === 'STAFF' || activeRole === 'MANAGER')}
           onToggleOpen={setChatOpen}
           activeProviderId={activeChatProviderId}
           onSelectProviderId={setActiveChatProviderId}
