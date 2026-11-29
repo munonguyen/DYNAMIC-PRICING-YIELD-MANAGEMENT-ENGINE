@@ -187,7 +187,10 @@ public class ElasticsearchGatewayService {
     }
 
     private String baseUrl() {
-        String raw = properties.getUris() != null ? properties.getUris().trim() : "http://localhost:9200";
+        String raw = properties.getUris() != null ? properties.getUris().trim() : "";
+        if (raw.isEmpty()) {
+            throw new IllegalStateException("Missing elasticsearch.uris configuration");
+        }
         return raw.endsWith("/") ? raw.substring(0, raw.length() - 1) : raw;
     }
 }

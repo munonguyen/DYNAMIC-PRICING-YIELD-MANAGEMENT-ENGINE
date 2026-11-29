@@ -286,7 +286,7 @@ public class FinanceLedgerService {
                 .currency("VND")
                 .description(description)
                 .build();
-        journal = ledgerJournalRepository.save(journal);
+        journal = ledgerJournalRepository.saveAndFlush(journal);
 
         UUID journalId = journal.getId();
         List<LedgerEntry> entries = legs.stream()
@@ -303,7 +303,7 @@ public class FinanceLedgerService {
                         .currency("VND")
                         .build())
                 .toList();
-        ledgerEntryRepository.saveAll(entries);
+        ledgerEntryRepository.saveAllAndFlush(entries);
         return journal;
     }
 
@@ -322,24 +322,36 @@ public class FinanceLedgerService {
         Instant f = TimeAndRangeUtils.resolveFromTimeOrEpoch(from);
         Instant t = TimeAndRangeUtils.resolveToTimeOrNowBuffer(to);
 
-        long gatewayDebits = ledgerEntryRepository.sumAmountByAccountAndDirection(tenantId, "GATEWAY_CLEARING", "DEBIT", f, t);
-        long gatewayRefundCredits = ledgerEntryRepository.sumAmountByAccountAndDirection(tenantId, "GATEWAY_CLEARING", "CREDIT", f, t);
-        long escrowCredits = ledgerEntryRepository.sumAmountByAccountAndDirection(tenantId, "PLATFORM_ESCROW_LIABILITY", "CREDIT", f, t);
-        long escrowDebits = ledgerEntryRepository.sumAmountByAccountAndDirection(tenantId, "PLATFORM_ESCROW_LIABILITY", "DEBIT", f, t);
-        long commissionCredits = ledgerEntryRepository.sumAmountByAccountAndDirection(tenantId, "PLATFORM_COMMISSION_REVENUE", "CREDIT", f, t);
-        long venuePayableCredits = ledgerEntryRepository.sumAmountByAccountAndDirection(tenantId, "VENUE_PAYABLE", "CREDIT", f, t);
+        Map<String, Long> totals = new java.util.HashMap<>();
+        for (Object[] row : ledgerEntryRepository.aggregateAmountsByAccountAndDirection(tenantId, f, t)) {
+            String acc = String.valueOf(row[0]);
+            String dir = String.valueOf(row[1]);
+            long amt = ((Number) row[2]).longValue();
+            totals.put(acc + ":" + dir, amt);
+        }
 
-        long refundPayableDebits = ledgerEntryRepository.sumAmountByAccountAndDirection(tenantId, "CUSTOMER_REFUND_PAYABLE", "DEBIT", f, t);
-        long refundPayableCredits = ledgerEntryRepository.sumAmountByAccountAndDirection(tenantId, "CUSTOMER_REFUND_PAYABLE", "CREDIT", f, t);
-        long totalAllDebits = gatewayDebits + escrowDebits + refundPayableDebits;
-        long totalAllCredits = gatewayRefundCredits + escrowCredits + commissionCredits + venuePayableCredits + refundPayableCredits;
+        long gatewayDebits = totals.getOrDefault("GATEWAY_CLEARING:DEBIT", 0L);
+        long gatewayRefundCredits = totals.getOrDefault("GATEWAY_CLEARING:CREDIT", 0L);
+        long escrowCredits = totals.getOrDefault("PLATFORM_ESCROW_LIABILITY:CREDIT", 0L);
+        long escrowDebits = totals.getOrDefault("PLATFORM_ESCROW_LIABILITY:DEBIT", 0L);
+        long commissionCredits = totals.getOrDefault("PLATFORM_COMMISSION_REVENUE:CREDIT", 0L);
+        long commissionDebits = totals.getOrDefault("PLATFORM_COMMISSION_REVENUE:DEBIT", 0L);
+        long venuePayableCredits = totals.getOrDefault("VENUE_PAYABLE:CREDIT", 0L);
+        long venuePayableDebits = totals.getOrDefault("VENUE_PAYABLE:DEBIT", 0L);
+        long forfeitedRevenueCredits = totals.getOrDefault("FORFEITED_DEPOSIT_REVENUE:CREDIT", 0L);
+        long forfeitedRevenueDebits = totals.getOrDefault("FORFEITED_DEPOSIT_REVENUE:DEBIT", 0L);
+        long refundPayableDebits = totals.getOrDefault("CUSTOMER_REFUND_PAYABLE:DEBIT", 0L);
+        long refundPayableCredits = totals.getOrDefault("CUSTOMER_REFUND_PAYABLE:CREDIT", 0L);
+
+        long totalAllDebits = gatewayDebits + escrowDebits + refundPayableDebits
+                + venuePayableDebits + commissionDebits + forfeitedRevenueDebits;
+        long totalAllCredits = gatewayRefundCredits + escrowCredits + commissionCredits
+                + venuePayableCredits + refundPayableCredits + forfeitedRevenueCredits;
+
         long pendingRefunds = ledgerEntryRepository.sumAmountByAccountAndDirection(tenantId, "CUSTOMER_REFUND_PAYABLE", "CREDIT", Instant.EPOCH, t)
                 - ledgerEntryRepository.sumAmountByAccountAndDirection(tenantId, "CUSTOMER_REFUND_PAYABLE", "DEBIT", Instant.EPOCH, t);
 
-        long forfeitedDeposits = ledgerEntryRepository.findEntriesFiltered(tenantId, f, t, Pageable.unpaged()).stream()
-                .filter(e -> "FORFEITED_DEPOSIT".equals(e.getEntryType()) && "CREDIT".equals(e.getDirection()))
-                .mapToLong(LedgerEntry::getAmount)
-                .sum();
+        long forfeitedDeposits = ledgerEntryRepository.sumForfeitedDepositCredits(tenantId, f, t);
 
         return new ReconciliationReportResponse(
                 tenantId,

@@ -34,13 +34,16 @@ public class CustomerTicketReadService {
                 ORDER BY r.slot_start DESC, r.id DESC
                 LIMIT :size OFFSET :offset
             )
-            SELECT r.*, b.contact_email, u.unit_number, g.name AS group_name, t.name AS venue_name,
+            SELECT r.*, b.contact_email, COALESCE(b.need_vat_invoice, false) AS need_vat_invoice,
+                   COALESCE(vi.invoice_number, '') AS vat_invoice_number,
+                   u.unit_number, g.name AS group_name, t.name AS venue_name,
                    t.address AS venue_address, g.slot_minutes, g.noshow_grace_minutes,
                    COALESCE(NULLIF(BTRIM(g.checkin_mode), ''), t.checkin_mode, 'QR_STAFF') AS checkin_mode,
                    amounts.paid, amounts.escrow, attempt.provider, attempt.provider_ref,
                    CASE WHEN attempt.status = 'SUCCESS' THEN attempt.gateway_verified_at END AS paid_at
             FROM reservation_page r
             LEFT JOIN bookings b ON b.id = r.booking_id
+            LEFT JOIN vat_invoices vi ON vi.booking_id = r.booking_id AND vi.status = 'ISSUED'
             LEFT JOIN units u ON u.id = r.unit_id
             LEFT JOIN resource_groups g ON g.id = r.group_id
             LEFT JOIN tenants t ON t.id = g.tenant_id
@@ -120,7 +123,8 @@ public class CustomerTicketReadService {
                 fallback(row.getString("venue_address"), ""), fallback(row.getString("group_name"), "Cụm sân thể thao"),
                 fallback(row.getString("unit_number"), "SAN_01"), start, end, status, price, deposit, paid,
                 Math.max(0, price - paid), row.getString("contact_email"), qrJti, token, expires, mode, pin,
-                row.getString("provider"), row.getString("provider_ref"), paidAt == null ? null : paidAt.toInstant());
+                row.getString("provider"), row.getString("provider_ref"), paidAt == null ? null : paidAt.toInstant(),
+                row.getBoolean("need_vat_invoice"), fallback(row.getString("vat_invoice_number"), ""));
     }
 
     private String fallback(String value, String fallback) {

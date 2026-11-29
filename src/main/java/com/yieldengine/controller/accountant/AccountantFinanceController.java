@@ -5,13 +5,18 @@ import com.yieldengine.entity.CommissionRule;
 import com.yieldengine.entity.LedgerEntry;
 import com.yieldengine.enums.RoleCode;
 import com.yieldengine.record.finance.CreateCommissionRuleRequest;
+import com.yieldengine.record.finance.IssueVatInvoiceRequest;
+import com.yieldengine.record.finance.PartnerPayoutReceiptResponse;
+import com.yieldengine.record.finance.PlatformRevenueReportResponse;
 import com.yieldengine.record.finance.ReconciliationReportResponse;
+import com.yieldengine.record.finance.RecordPartnerPayoutRequest;
 import com.yieldengine.record.security.SessionPrincipal;
 import com.yieldengine.record.vnpay.VnPayQueryDrRequest;
 import com.yieldengine.record.vnpay.VnPayQueryDrResponse;
 import com.yieldengine.record.vnpay.VnPayRefundRequest;
 import com.yieldengine.record.vnpay.VnPayRefundResponse;
 import com.yieldengine.security.RbacGuard;
+import com.yieldengine.service.AccountantRevenueService;
 import com.yieldengine.service.FinanceLedgerService;
 import com.yieldengine.service.VietQrTransferService;
 import com.yieldengine.service.VnPayPaymentService;
@@ -32,9 +37,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
-@Tag(name = "[ROLE: ACCOUNTANT / ADMIN] Double-Entry Ledger, Commission & Refunds", description = "Commission rules, append-only ledger reconciliation, VietQR review & VNPAY QueryDR/Refund tools")
+@Tag(name = "[ROLE: ACCOUNTANT / ADMIN] Platform Revenue Engine, Partner Settlement & Double-Entry Ledger", description = "System revenue calculation, partner payout settlement, VAT invoice issuance, commission rules, ledger & gateway reconciliation")
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor
@@ -43,9 +49,47 @@ public class AccountantFinanceController {
     private static final int MAX_PAGE_SIZE = 200;
 
     private final FinanceLedgerService financeLedgerService;
+    private final AccountantRevenueService accountantRevenueService;
     private final VietQrTransferService vietQrTransferService;
     private final VnPayPaymentService vnPayPaymentService;
     private final RbacGuard rbacGuard;
+
+    @Operation(summary = "[ACCOUNTANT / ADMIN] Comprehensive platform revenue, VAT & partner settlement report")
+    @GetMapping("/finance/revenue-report")
+    public ResponseEntity<PlatformRevenueReportResponse> getPlatformRevenueReport(
+            @RequestParam(required = false) UUID tenantId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to
+    ) {
+        rbacGuard.requirePlatformRole(SystemConstant.ROLE_ACCOUNTANT, SystemConstant.ROLE_ADMIN);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(accountantRevenueService.buildRevenueReport(tenantId, from, to));
+    }
+
+    @Operation(summary = "[ACCOUNTANT / ADMIN] Record partner settlement payout onto append-only double-entry ledger")
+    @PostMapping("/finance/settlements/payout")
+    public ResponseEntity<PartnerPayoutReceiptResponse> recordPartnerPayout(
+            @Valid @RequestBody RecordPartnerPayoutRequest request
+    ) {
+        SessionPrincipal actor = rbacGuard.requirePlatformRole(
+                SystemConstant.ROLE_ACCOUNTANT, SystemConstant.ROLE_ADMIN
+        );
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(accountantRevenueService.recordPartnerPayout(request, actor));
+    }
+
+    @Operation(summary = "[ACCOUNTANT / ADMIN] Issue & record VAT e-invoice for a customer booking")
+    @PostMapping("/finance/vat-invoices/{bookingId}/issue")
+    public ResponseEntity<Map<String, Object>> issueVatInvoice(
+            @PathVariable UUID bookingId,
+            @Valid @RequestBody IssueVatInvoiceRequest request
+    ) {
+        SessionPrincipal actor = rbacGuard.requirePlatformRole(
+                SystemConstant.ROLE_ACCOUNTANT, SystemConstant.ROLE_ADMIN
+        );
+        return ResponseEntity.ok(accountantRevenueService.issueVatInvoice(bookingId, request, actor));
+    }
 
     @Operation(summary = "[ACCOUNTANT / ADMIN] Create non-overlapping commission rule (UC-19)")
     @PostMapping("/finance/commission-rules")

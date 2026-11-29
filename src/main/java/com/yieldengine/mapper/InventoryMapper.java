@@ -45,6 +45,8 @@ public interface InventoryMapper {
     @Mapping(target = "checkinMode", source = "request.checkinMode", qualifiedByName = "checkinMode", defaultValue = "QR_STAFF")
     @Mapping(target = "status", constant = "ACTIVE")
     @Mapping(target = "id", ignore = true)
+    @Mapping(target = "addOnServices", ignore = true)
+    @Mapping(target = "translations", ignore = true)
     @Mapping(target = "version", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)

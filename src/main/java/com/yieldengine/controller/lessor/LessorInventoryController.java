@@ -6,7 +6,10 @@ import com.yieldengine.dto.request.ResourceGroupRequest;
 import com.yieldengine.entity.ResourceGroup;
 import com.yieldengine.entity.TimeSlot;
 import com.yieldengine.record.marketplace.PublishedListingResponse;
+import com.yieldengine.record.marketplace.AddCourtUnitsRequest;
+import com.yieldengine.record.marketplace.PhysicalUnitDto;
 import com.yieldengine.record.marketplace.UpdateCourtGroupRequest;
+import com.yieldengine.record.marketplace.UpdateCourtUnitRequest;
 import com.yieldengine.security.RbacGuard;
 import com.yieldengine.service.CourtFloorPlanService;
 import com.yieldengine.service.InventoryService;
@@ -69,6 +72,35 @@ public class LessorInventoryController {
         requireGroupManager(id);
         inventoryService.updateGroup(id, request);
         return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "[MANAGER] List physical court units belonging to a group")
+    @GetMapping("/groups/{id}/units")
+    public List<PhysicalUnitDto> listGroupUnits(@PathVariable UUID id) {
+        requireGroupManager(id);
+        return inventoryService.listGroupUnits(id);
+    }
+
+    @Operation(summary = "[MANAGER] Add new physical court units to a group and sync future open slots")
+    @PostMapping("/groups/{id}/units")
+    public ResponseEntity<List<PhysicalUnitDto>> addGroupUnits(
+            @PathVariable UUID id,
+            @Valid @RequestBody AddCourtUnitsRequest request
+    ) {
+        requireGroupManager(id);
+        return ResponseEntity.status(HttpStatus.CREATED).body(inventoryService.addGroupUnits(id, request));
+    }
+
+    @Operation(summary = "[MANAGER] Rename a physical court unit or toggle ACTIVE / MAINTENANCE / RETIRED")
+    @PatchMapping("/units/{unitId}")
+    public PhysicalUnitDto updateGroupUnit(
+            @PathVariable UUID unitId,
+            @Valid @RequestBody UpdateCourtUnitRequest request
+    ) {
+        rbacGuard.requireAuthenticated();
+        UUID tenantId = inventoryService.getUnitTenantId(unitId);
+        rbacGuard.requireTenantRoleOrAdmin(tenantId, SystemConstant.ROLE_MANAGER);
+        return inventoryService.updateGroupUnit(unitId, request);
     }
 
     @Operation(summary = "[MANAGER / PUBLIC] Get court group details by ID")

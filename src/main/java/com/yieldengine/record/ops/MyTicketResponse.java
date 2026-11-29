@@ -2,6 +2,7 @@ package com.yieldengine.record.ops;
 
 import java.time.Instant;
 import java.util.UUID;
+
 public record MyTicketResponse(
         UUID reservationId,
         String venueName,
@@ -23,6 +24,8 @@ public record MyTicketResponse(
         String checkinPinCode,
         String paymentProvider,
         String providerReference,
-        Instant paidAt
+        Instant paidAt,
+        boolean needVatInvoice,
+        String vatInvoiceNumber
 ) {
 }

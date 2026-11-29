@@ -51,6 +51,24 @@ public class User extends BaseEntity {
     @Column(name = "email_verified_at")
     private Instant emailVerifiedAt;
 
+    @Column(name = "phone_verified_at")
+    private Instant phoneVerifiedAt;
+
+    @Column(name = "email_ticket_enabled", nullable = false)
+    @Builder.Default
+    private boolean emailTicketEnabled = true;
+
+    @Column(name = "email_receipt_enabled", nullable = false)
+    @Builder.Default
+    private boolean emailReceiptEnabled = true;
+
+    @Column(name = "in_app_notifications_enabled", nullable = false)
+    @Builder.Default
+    private boolean inAppNotificationsEnabled = true;
+
+    @Column(name = "default_checkin_note", length = 255)
+    private String defaultCheckinNote;
+
     @Column(name = "last_login_at")
     private Instant lastLoginAt;
 
