@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { BookingCourtAvailability, CourtFloorUnit } from '@/types/domain';
+import type { BookingCourtAvailability, CourtFloorUnit, VenueMasterFloor } from '@/types/domain';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '@/theme';
 
 interface CourtFloorPlanViewProps {
@@ -23,6 +23,7 @@ export const CourtFloorPlanView: React.FC<CourtFloorPlanViewProps> = ({
   onSelectUnit,
 }) => {
   const [boardWidth, setBoardWidth] = useState(300);
+  const [showGroupOnly, setShowGroupOnly] = useState(false);
 
   if (loading) {
     return (
@@ -113,6 +114,58 @@ export const CourtFloorPlanView: React.FC<CourtFloorPlanViewProps> = ({
     </View>
   ) : null;
 
+  const master = availability.masterFloor;
+  const quickPick = (
+    <View style={styles.chipsWrap}>
+      {availability.courts.map((court) => {
+        const disabled = court.status !== 'AVAILABLE';
+        const selected = selectedUnitId === court.id;
+        return (
+          <Pressable key={court.id} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled, selected }}
+            onPress={() => onSelectUnit(selected ? null : court)}
+            style={[styles.unitChip, disabled && styles.unitChipDisabled, selected && styles.unitChipSelected]}>
+            <Text style={[styles.unitChipText, disabled && styles.unitChipTextDisabled, selected && styles.unitChipTextSelected]}>
+              {court.unitNumber}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+  const mapToggle = (groupOnly: boolean) => master ? (
+    <Pressable accessibilityRole="button" style={styles.unitChip} onPress={() => setShowGroupOnly(groupOnly)}>
+      <Text style={styles.unitChipText}>{groupOnly ? 'Xem sơ đồ cụm sân' : 'Xem sơ đồ tổng'}</Text>
+    </Pressable>
+  ) : null;
+
+  if (master && !showGroupOnly) {
+    const selected = master.courts.find(({ unit }) => unit.id === selectedUnitId);
+    return (
+      <View style={styles.box}>
+        <Text style={styles.legendTitle}>{master.title}</Text>
+        <Text style={styles.hint}>{master.widthCm / 100} × {master.lengthCm / 100} m · Sân màu xám thuộc cụm khác.</Text>
+        {mapToggle(true)}
+        <MasterVenueBoard master={master} courts={courtById} selectedId={selectedUnitId} onSelect={onSelectUnit} />
+        <View style={styles.legendTags}>
+          <Text style={styles.tagOk}>■ Trống</Text>
+          <Text style={styles.tagTaken}>■ Đã giữ/đặt</Text>
+          <Text style={styles.tagMaint}>■ Tạm khóa</Text>
+        </View>
+        {quickPick}
+        {selected && selectedCourt && (
+          <View style={styles.insightBox}>
+            <Text style={styles.insightTitle}>{selected.unit.unitNumber} · {selected.placement.label}</Text>
+            <Text style={styles.insightLine}>
+              {selected.placement.widthCm / 100} × {selected.placement.lengthCm / 100} m · Góc {selected.placement.rotationDeg}°
+            </Text>
+          </View>
+        )}
+        {selectedUnitId && !selected && <Text style={styles.hint}>Sân đã chọn chưa được bố trí trên sơ đồ tổng.</Text>}
+        {selectedUnitId && <Pressable onPress={() => onSelectUnit(null)}><Text style={styles.clearText}>Bỏ chọn</Text></Pressable>}
+      </View>
+    );
+  }
+
   if (layout && layout.placements.length > 0 && layout.widthCm > 0 && layout.lengthCm > 0) {
     const scale = Math.min(boardWidth / layout.widthCm, 280 / layout.lengthCm);
     const canvasW = Math.round(layout.widthCm * scale);
@@ -129,6 +182,7 @@ export const CourtFloorPlanView: React.FC<CourtFloorPlanViewProps> = ({
           ) : null}
         </View>
 
+        {mapToggle(false)}
         {modelHeader}
 
         <View
@@ -219,6 +273,7 @@ export const CourtFloorPlanView: React.FC<CourtFloorPlanViewProps> = ({
           {landmarks.length > 0 ? <Text style={styles.tagLm}>□ Khu vực tiện ích</Text> : null}
         </View>
 
+        {quickPick}
         {selectedInsight}
       </View>
     );
@@ -227,39 +282,73 @@ export const CourtFloorPlanView: React.FC<CourtFloorPlanViewProps> = ({
   return (
     <View style={styles.box}>
       <Text style={styles.legendTitle}>Chọn sân vật lý còn trống ({availability.courts.length} sân)</Text>
+      {mapToggle(false)}
       {modelHeader}
-      <View style={styles.chipsWrap}>
-        {availability.courts.map((c) => {
-          const disabled = c.status !== 'AVAILABLE';
-          const selected = selectedUnitId === c.id;
+      {quickPick}
+      {selectedInsight}
+    </View>
+  );
+};
+
+function MasterVenueBoard({ master, courts, selectedId, onSelect }: {
+  master: VenueMasterFloor;
+  courts: Map<string, BookingCourtAvailability['courts'][number]>;
+  selectedId: string | null;
+  onSelect: (unit: CourtFloorUnit | null) => void;
+}) {
+  const [availableWidth, setAvailableWidth] = useState(300);
+  const scale = Math.min(availableWidth / master.widthCm, 380 / master.lengthCm);
+  const courtColors: Record<string, string> = {
+    PICKLEBALL: '#BFE3C9', BADMINTON: '#C8E0EF', FOOTBALL: '#E7DCF0', TENNIS: '#F0DCC0', BASKETBALL: '#F3DCC8',
+  };
+  const position = (rect: { xCm: number; yCm: number; widthCm: number; lengthCm: number }) => ({
+    left: rect.xCm * scale, top: rect.yCm * scale, width: rect.widthCm * scale, height: rect.lengthCm * scale,
+  });
+
+  return (
+    <View style={styles.boardMeasure} onLayout={event => {
+      const width = event.nativeEvent.layout.width;
+      if (width > 0) setAvailableWidth(width);
+    }}>
+      <View style={[styles.canvas, {
+        width: master.widthCm * scale, height: master.lengthCm * scale,
+        backgroundColor: '#F6FAF6', borderColor: '#A9BEB3',
+      }]}>
+        {master.landmarks.map(landmark => (
+          <View key={landmark.id} style={[styles.landmarkRect, position(landmark), {
+            backgroundColor: '#DCEFE4', borderColor: '#749284',
+          }]}>
+            <Text numberOfLines={1} style={[styles.landmarkText, { color: '#244D3D' }]}>{landmark.label}</Text>
+          </View>
+        ))}
+        {master.courts.map(({ placement, unit }) => {
+          const court = courts.get(unit.id);
+          const disabled = court?.status !== 'AVAILABLE';
+          const selected = selectedId === unit.id;
+          const status = court?.status === 'AVAILABLE' ? 'Trống' : court?.status === 'TAKEN' ? 'Đã giữ hoặc đặt'
+            : court ? 'Tạm khóa' : 'Cụm khác';
+          const backgroundColor = !court ? '#E5EBE8' : court.status === 'TAKEN' ? '#F4DFB5'
+            : court.status === 'UNAVAILABLE' ? '#E5EBE8' : courtColors[unit.sportCode] ?? '#CFE6DB';
           return (
-            <Pressable
-              key={c.id}
-              disabled={disabled}
-              onPress={() => onSelectUnit(selected ? null : { id: c.id, unitNumber: c.unitNumber })}
-              style={[
-                styles.unitChip,
-                disabled && styles.unitChipDisabled,
-                selected && styles.unitChipSelected,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.unitChipText,
-                  disabled && styles.unitChipTextDisabled,
-                  selected && styles.unitChipTextSelected,
-                ]}
-              >
-                {c.unitNumber}
+            <Pressable key={unit.id} accessibilityRole="button"
+              accessibilityLabel={`${unit.unitNumber} · ${placement.label} · ${unit.sportName} · ${status}`}
+              accessibilityState={{ disabled, selected }} disabled={disabled}
+              onPress={() => onSelect(selected ? null : unit)}
+              style={[styles.masterCourt, position(placement), { backgroundColor,
+                borderColor: selected ? '#195740' : '#759487',
+                borderWidth: selected ? 2 : 1, transform: [{ rotate: `${placement.rotationDeg}deg` }],
+              }]}>
+              <View pointerEvents="none" style={styles.masterCourtLine} />
+              <Text numberOfLines={1} style={[styles.masterCourtLabel, { transform: [{ rotate: `${-placement.rotationDeg}deg` }] }]}>
+                {unit.unitNumber}
               </Text>
             </Pressable>
           );
         })}
       </View>
-      {selectedInsight}
     </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
   box: {
@@ -308,6 +397,9 @@ const styles = StyleSheet.create({
     position: 'relative',
     overflow: 'hidden',
   },
+  masterCourt: { position: 'absolute', borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
+  masterCourtLine: { position: 'absolute', top: '10%', bottom: '10%', left: '9%', right: '9%', borderWidth: 1, borderColor: '#719482' },
+  masterCourtLabel: { fontSize: 9, fontWeight: '700', color: '#173D31', backgroundColor: '#FFFFFF', paddingHorizontal: 2, borderRadius: 3 },
   landmarkRect: {
     position: 'absolute',
     borderWidth: 1,
