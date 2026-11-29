@@ -6,68 +6,94 @@ import com.yieldengine.repository.OutboxEventRepository;
 import com.yieldengine.repository.TimeSlotRepository;
 import com.yieldengine.service.PricingEngineService;
 import com.yieldengine.service.QrTicketEmailService;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Transactional Outbox Relay Worker polling with FOR UPDATE SKIP LOCKED (NFR-12, BR-PRC-05).
- */
+/** Claims and records one outbox delivery per transaction. */
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class OutboxRelayScheduler {
+    private static final int MAX_ATTEMPTS = 6;
 
-    private final OutboxEventRepository outboxEventRepository;
-    private final TimeSlotRepository timeSlotRepository;
-    private final PricingEngineService pricingEngineService;
-    private final QrTicketEmailService qrTicketEmailService;
+    private final OutboxEventRepository outbox;
+    private final TimeSlotRepository timeSlots;
+    private final PricingEngineService pricing;
+    private final QrTicketEmailService tickets;
+    private final TransactionTemplate claim;
+    private final TransactionTemplate delivery;
+
+    public OutboxRelayScheduler(OutboxEventRepository outbox, TimeSlotRepository timeSlots, PricingEngineService pricing,
+                                QrTicketEmailService tickets, PlatformTransactionManager transactions) {
+        this.outbox = outbox;
+        this.timeSlots = timeSlots;
+        this.pricing = pricing;
+        this.tickets = tickets;
+        this.claim = new TransactionTemplate(transactions);
+        this.claim.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.delivery = new TransactionTemplate(transactions);
+        this.delivery.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    }
 
     @Scheduled(fixedDelayString = "${pricing.outbox.poll-ms:5000}")
-    @Transactional
     public int relayPendingEvents() {
-        List<OutboxEvent> pending = outboxEventRepository.findPendingEventsForRelay();
-        if (pending.isEmpty()) {
-            return 0;
-        }
-
-        Instant now = Instant.now();
         int processed = 0;
-        for (OutboxEvent event : pending) {
+        for (Long id : outbox.findReadyEventIds()) {
             try {
-                if ("SLOT_OCCUPANCY_CHANGED".equals(event.getEventType())) {
-                    Map<String, Object> payload = event.getPayload();
-                    UUID groupId = UUID.fromString(String.valueOf(payload.get("groupId")));
-                    Instant slotStart = Instant.parse(String.valueOf(payload.get("slotStart")));
-                    timeSlotRepository.findById(new SlotId(groupId, slotStart))
-                            .ifPresent(pricingEngineService::recalculateAndSnapshot);
-                } else if ("BOOKING_QR_EMAIL_REQUESTED".equals(event.getEventType())) {
-                    Map<String, Object> payload = event.getPayload();
-                    UUID reservationId = UUID.fromString(String.valueOf(payload.get("reservationId")));
-                    String recipientEmail = payload.get("recipientEmail") != null
-                            ? String.valueOf(payload.get("recipientEmail")) : null;
-                    String recipientName = payload.get("recipientName") != null
-                            ? String.valueOf(payload.get("recipientName")) : null;
-                    qrTicketEmailService.sendQrTicketEmailForReservation(reservationId, recipientEmail, recipientName);
-                }
-                event.setPublishedAt(now);
-                event.setAttempts(event.getAttempts() + 1);
-                processed++;
-            } catch (Exception ex) {
-                event.setAttempts(event.getAttempts() + 1);
-                log.warn("Failed processing outbox event id={} (attempt={}): {}",
-                        event.getId(), event.getAttempts(), ex.getMessage());
+                if (Boolean.TRUE.equals(claim.execute(transaction -> outbox.lockReadyEvent(id)
+                        .map(this::deliver).orElse(false)))) processed++;
+            } catch (RuntimeException error) {
+                log.warn("Outbox claim failed eventId={} cause={}", id, error.getClass().getSimpleName());
             }
         }
-        outboxEventRepository.saveAll(pending);
         return processed;
     }
-}
 
+    private boolean deliver(OutboxEvent event) {
+        int attempts = event.getAttempts() + 1;
+        event.setAttempts(attempts);
+        try {
+            // A delivery failure must roll back its work without discarding the locked event's retry state.
+            delivery.executeWithoutResult(transaction -> dispatch(event));
+            event.setPublishedAt(Instant.now());
+            event.setLastErrorCode(null);
+            return true;
+        } catch (RuntimeException error) {
+            Instant now = Instant.now();
+            String errorCode = error.getClass().getSimpleName();
+            event.setLastErrorCode(errorCode);
+            if (attempts >= MAX_ATTEMPTS) event.setFailedAt(now);
+            else event.setNextAttemptAt(now.plusSeconds(5L << (attempts - 1)));
+            log.warn("Outbox delivery failed eventId={} type={} attempt={} terminal={} cause={}",
+                    event.getId(), event.getEventType(), attempts, attempts >= MAX_ATTEMPTS, errorCode);
+            return false;
+        }
+    }
+
+    private void dispatch(OutboxEvent event) {
+        Map<String, Object> payload = event.getPayload();
+        switch (event.getEventType()) {
+            case "SLOT_OCCUPANCY_CHANGED" -> {
+                UUID groupId = UUID.fromString(String.valueOf(payload.get("groupId")));
+                Instant slotStart = Instant.parse(String.valueOf(payload.get("slotStart")));
+                timeSlots.findById(new SlotId(groupId, slotStart)).ifPresent(pricing::recalculateAndSnapshot);
+            }
+            case "BOOKING_QR_EMAIL_REQUESTED" -> {
+                UUID reservationId = UUID.fromString(String.valueOf(payload.get("reservationId")));
+                var result = tickets.sendQrTicketEmailForReservation(reservationId,
+                        (String) payload.get("recipientEmail"), (String) payload.get("recipientName"));
+                if (!result.sentOverSmtp()) throw new TicketEmailNotDeliveredException();
+            }
+            default -> throw new IllegalArgumentException("Unknown outbox event type.");
+        }
+    }
+
+    private static final class TicketEmailNotDeliveredException extends IllegalStateException {}
+}
