@@ -1,5 +1,6 @@
 package com.yieldengine.service;
 
+import com.yieldengine.record.ops.ConversationSummaryResponse;
 import com.yieldengine.record.ops.OpenConversationRequest;
 import com.yieldengine.record.ops.SendMessageRequest;
 import com.yieldengine.entity.*;
@@ -16,9 +17,11 @@ import com.yieldengine.utils.CommonTextAndPageUtils;
 import com.yieldengine.validate.AuthAndRbacValidator;
 import com.yieldengine.validate.BookingAndOpsValidator;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Collections;
@@ -37,6 +40,8 @@ public class ChatService {
     private final RbacGuard rbacGuard;
     private final AuthAndRbacValidator authValidator;
     private final BookingAndOpsValidator bookingValidator;
+    private final ChatSocketNotifier chatSocketNotifier;
+    private final JdbcTemplate jdbcTemplate;
 
     @Transactional
     public Conversation openOrGetConversation(OpenConversationRequest request) {
@@ -74,6 +79,7 @@ public class ChatService {
         conv.setLastMessageAt(now);
         conversationRepository.save(conv);
         markRead(conv.getId(), actor.userId(), now);
+        chatSocketNotifier.emitNewMessage(conv, msg);
 
         return msg;
     }
@@ -106,6 +112,68 @@ public class ChatService {
             return conversationRepository.findByTenantIdOrderByLastMessageAtDesc(venueTenantId, pagination);
         }
         return conversationRepository.findByUserIdOrderByLastMessageAtDesc(actor.userId(), pagination);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ConversationSummaryResponse> listConversationSummaries(UUID venueTenantId, int page, int size) {
+        SessionPrincipal actor = rbacGuard.requireAuthenticated();
+        var pagination = CommonTextAndPageUtils.boundedPageable(page, size, 100);
+        if (venueTenantId != null) {
+            bookingValidator.validateVenueConversationListAccess(actor, venueTenantId);
+        }
+        String scopeClause = venueTenantId != null ? "WHERE c.tenant_id = ?" : "WHERE c.user_id = ?";
+        UUID scopeId = venueTenantId != null ? venueTenantId : actor.userId();
+
+        String sql = """
+            SELECT c.id, c.tenant_id, t.name AS venue_name, c.user_id, c.booking_id, c.status, c.last_message_at,
+                   COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.username, 'Khách đặt sân') AS customer_name,
+                   COALESCE(u.phone, '') AS customer_phone,
+                   lm.body AS last_message_body,
+                   lm.sender_role AS last_sender_role,
+                   COALESCE((
+                       SELECT COUNT(*)
+                       FROM messages m
+                       LEFT JOIN conversation_reads cr ON cr.conversation_id = m.conversation_id AND cr.user_id = ?
+                       WHERE m.conversation_id = c.id
+                         AND m.sender_user_id <> ?
+                         AND (cr.last_read_at IS NULL OR m.created_at > cr.last_read_at)
+                   ), 0) AS unread_count
+            FROM conversations c
+            JOIN tenants t ON t.id = c.tenant_id
+            JOIN users u ON u.id = c.user_id
+            LEFT JOIN LATERAL (
+                SELECT m2.body, m2.sender_role
+                FROM messages m2
+                WHERE m2.conversation_id = c.id
+                ORDER BY m2.created_at DESC, m2.id DESC
+                LIMIT 1
+            ) lm ON true
+            %s
+            ORDER BY COALESCE(c.last_message_at, c.created_at) DESC
+            LIMIT ? OFFSET ?
+            """.formatted(scopeClause);
+
+        return jdbcTemplate.query(sql, (rs, idx) -> {
+            String rawPhone = rs.getString("customer_phone");
+            String digits = rawPhone == null ? "" : rawPhone.replaceAll("\\s+", "");
+            String phoneLast4 = digits.length() >= 4 ? digits.substring(digits.length() - 4) : "";
+            String bookingStr = rs.getString("booking_id");
+            Timestamp lastTs = rs.getTimestamp("last_message_at");
+            return new ConversationSummaryResponse(
+                    UUID.fromString(rs.getString("id")),
+                    UUID.fromString(rs.getString("tenant_id")),
+                    rs.getString("venue_name"),
+                    UUID.fromString(rs.getString("user_id")),
+                    rs.getString("customer_name"),
+                    phoneLast4,
+                    bookingStr != null ? UUID.fromString(bookingStr) : null,
+                    rs.getString("status"),
+                    lastTs != null ? lastTs.toInstant() : null,
+                    rs.getString("last_message_body"),
+                    rs.getString("last_sender_role"),
+                    rs.getLong("unread_count")
+            );
+        }, actor.userId(), actor.userId(), scopeId, pagination.getPageSize(), pagination.getOffset());
     }
 
     private Conversation loadConversation(UUID conversationId) {
