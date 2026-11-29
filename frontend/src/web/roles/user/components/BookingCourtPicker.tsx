@@ -393,7 +393,10 @@ export function BookingCourtPicker({
               <div className="space-y-1.5 rounded-xl border border-[#C7DCCD] bg-white p-3 text-xs text-[#36574A]">
                 <p className="font-bold text-[#15473B]">{selectedCourt.unitNumber} · {selection?.label}</p>
                 {selectedMasterPlacement
-                  ? <p>{selectedMasterPlacement.widthCm / 100} × {selectedMasterPlacement.lengthCm / 100} m · Góc {selectedMasterPlacement.rotationDeg}°</p>
+                  ? <>
+                    <p>{findCourtSubtypeSpec(listing.sportCode, selectedMasterPlacement.modelCode).name}</p>
+                    <p>{selectedMasterPlacement.widthCm / 100} × {selectedMasterPlacement.lengthCm / 100} m · Góc {selectedMasterPlacement.rotationDeg}°</p>
+                  </>
                   : <p>Sân này chưa được bố trí trên sơ đồ tổng.</p>}
               </div>
             ) : selectedCourt && selectedLocation ? (

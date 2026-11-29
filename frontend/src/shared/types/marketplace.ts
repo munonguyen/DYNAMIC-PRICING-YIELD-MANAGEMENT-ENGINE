@@ -1364,6 +1364,7 @@ export interface VenueFloorPlacement extends VenueFloorRect {
   unitId: string;
   label: string;
   rotationDeg: number;
+  modelCode?: string | null;
 }
 
 export type VenueFloorLandmarkType = 'ENTRANCE' | 'RECEPTION' | 'CORRIDOR' | 'OBSTACLE';
@@ -1374,13 +1375,15 @@ export interface VenueFloorLandmark extends VenueFloorRect {
   label: string;
 }
 
-export interface VenueFloorUnit extends CourtFloorUnit {
+export interface VenueFloorGroup {
   groupId: string;
   groupName: string;
   sportCode: string;
   sportName: string;
   publicVisible: boolean;
 }
+
+export interface VenueFloorUnit extends CourtFloorUnit, VenueFloorGroup {}
 
 export interface VenueFloorCourt {
   placement: VenueFloorPlacement;
@@ -1407,6 +1410,7 @@ export interface VenueMasterFloor extends VenueFloorBase {
 export interface VenueFloorEditorData {
   layout: VenueMasterFloor | null;
   units: VenueFloorUnit[];
+  groups: VenueFloorGroup[];
 }
 
 export interface VenueFloorSave {
