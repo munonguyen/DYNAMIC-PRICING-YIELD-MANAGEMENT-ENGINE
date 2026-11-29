@@ -832,33 +832,33 @@ export interface NewsArticleItem {
   ctaTargetPage?: AppPageId;
 }
 
-export interface TopUserRankItem {
-  rank: number;
-  userId: string;
-  fullName: string;
-  handle: string;
-  city: string;
-  favoriteSport: string;
-  tierLabel: 'Diamond' | 'Platinum' | 'Gold';
-  totalHoursPlayed: number;
-  confirmedBookings: number;
-  onTimeCheckInRate: number;
-  points: number;
+export type RankingPeriod = 'WEEK' | 'MONTH' | 'ALL_TIME';
+
+export interface RankingPlayer {
+  name: string;
+  bookings: number;
+  checkIns: number;
+  minutes: number;
 }
 
-export interface TopLessorRankItem {
-  rank: number;
-  locationId: string;
-  venueName: string;
-  ownerEntity: string;
-  city: string;
-  rating: number;
-  occupancyPct: number;
-  completedSessions: number;
-  escrowVolumeLabel: string;
-  badges: string[];
-  coverImageUrl: string;
+export interface RankingVenue {
+  venueId: string;
+  name: string;
+  bookings: number;
+  checkIns: number;
+  groupIds: string[];
 }
+
+export interface PublicRankings {
+  period: RankingPeriod;
+  since: string;
+  until: string;
+  players: RankingPlayer[];
+  venues: RankingVenue[];
+}
+
+export type CourtRatingSummaries = Record<string, { avgRating: number; totalCount: number }>;
+
 
 export interface ChatAttachedCourtCard {
   groupId: string;

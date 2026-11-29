@@ -835,8 +835,6 @@ export function App() {
                 transition={{ duration: 0.34, ease: EXPO_EASE }}
               >
                 <RankingsPage
-                  session={session}
-                  onNavigate={navigateTo}
                   onBrowseVenueCourts={(venueName) => {
                     const matched = listings.find((l) => l.venueName === venueName);
                     if (matched?.provider) {

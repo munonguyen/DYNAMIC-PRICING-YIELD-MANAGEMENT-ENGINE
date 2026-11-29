@@ -246,3 +246,11 @@ Khi go-live, dùng cấu hình và khóa riêng cho `LIVE` trên môi trường 
 - [Sinh mã VietQR động](https://api.vietqr.vn/vi/api-vietqr-callback/goi-api-generate-vietqr-code)
 - [API Test Callback](https://api.vietqr.vn/vi/api-vietqr-callback/goi-api-test-callback)
 - [API nhận giao dịch VietQR](https://api.vietqr.vn/vi/api-vietqr-callback/api-transaction-sync)
+
+## Chat qua Socket.IO
+
+Chạy gateway bằng `npm ci --prefix realtime` và `node realtime/chat-socket-server.mjs`. Gateway dùng `CHAT_BACKEND_BASE` để xác thực phiên và quyền đọc hội thoại. Backend phát sự kiện sau khi lưu tin, qua địa chỉ `ARENAPULSE_CHAT_SOCKET_URL`. Dùng cùng một giá trị `ARENAPULSE_CHAT_SOCKET_SECRET` ở backend và gateway.
+
+Chuyển tiếp `/socket.io/` tới gateway với hỗ trợ WebSocket và HTTP polling. Khi chat đang mở, trình duyệt đồng bộ lịch sử định kỳ và khi cửa sổ được mở lại. Log backend ghi `messageId`, `conversationId` và mã kết quả phát sự kiện để đối chiếu với hội thoại.
+
+Các migration V31 và V32 lưu bài biên tập và lập chỉ mục cho thống kê xếp hạng. Bảng xếp hạng cơ sở dùng điểm trung bình có trọng số khi API công khai `GET /api/v1/listings/rating-summaries` cung cấp số lượt đánh giá.

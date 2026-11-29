@@ -1,5 +1,8 @@
 import type {
   NewsArticleItem,
+  PublicRankings,
+  RankingPeriod,
+  CourtRatingSummaries,
   PublishNewsArticle,
   AccountNotificationFeed,
   AccountNotificationItem,
@@ -332,6 +335,14 @@ class MarketplaceApiClient {
       groupId: listing.groupId, slotStart: quote.slotStart, userId, priceLockToken: quote.priceLockToken, idempotencyKey, unitId,
     });
     return { hold, live: true, idempotencyKey };
+  }
+
+  getPublicRankings(period: RankingPeriod, signal?: AbortSignal): Promise<PublicRankings> {
+    return this.checkoutRequest(`/rankings?${new URLSearchParams({ period })}`, undefined, signal);
+  }
+
+  getCourtRatingSummaries(signal?: AbortSignal): Promise<CourtRatingSummaries> {
+    return this.checkoutRequest('/listings/rating-summaries', undefined, signal);
   }
 
   listNews(signal?: AbortSignal): Promise<NewsArticleItem[]> {
