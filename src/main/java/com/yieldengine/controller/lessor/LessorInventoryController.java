@@ -103,10 +103,11 @@ public class LessorInventoryController {
     @PostMapping("/groups/{id}/units")
     public ResponseEntity<List<PhysicalUnitDto>> addGroupUnits(
             @PathVariable UUID id,
+            @RequestParam(defaultValue = "false") boolean createdOnly,
             @Valid @RequestBody AddCourtUnitsRequest request
     ) {
         requireGroupManager(id);
-        return ResponseEntity.status(HttpStatus.CREATED).body(inventoryService.addGroupUnits(id, request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(inventoryService.addGroupUnits(id, request, createdOnly));
     }
 
     @Operation(summary = "[MANAGER] Rename a physical court unit or toggle ACTIVE / MAINTENANCE / RETIRED")

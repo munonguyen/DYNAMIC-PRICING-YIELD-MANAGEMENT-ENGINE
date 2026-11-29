@@ -45,6 +45,7 @@ public class InventoryService {
     private final InventoryAndPolicyValidator inventoryValidator;
     private final AuthAndRbacValidator authValidator;
     private final CourtMediaStorageService courtMediaStorageService;
+    private final VenueMasterFloorService venueMasterFloors;
 
     @Autowired(required = false)
     private DynamicTranslationService translationService;
@@ -220,6 +221,7 @@ public class InventoryService {
 
     @Transactional
     public ResourceGroup updatePublishStatus(UUID groupId, boolean publish) {
+        lockUnitGroup(groupId);
         ResourceGroup group = getResourceGroup(groupId);
         if (publish) {
             inventoryValidator.validateGroupPublishable(groupId, Instant.now());
@@ -352,7 +354,8 @@ public class InventoryService {
     }
 
     @Transactional
-    public List<PhysicalUnitDto> addGroupUnits(UUID groupId, AddCourtUnitsRequest request) {
+    public List<PhysicalUnitDto> addGroupUnits(UUID groupId, AddCourtUnitsRequest request, boolean createdOnly) {
+        lockUnitGroup(groupId);
         ResourceGroup group = getResourceGroup(groupId);
         List<Unit> existing = unitRepository.findByResourceGroupId(groupId);
         Map<String, Unit> existingByCode = new HashMap<>();
@@ -384,7 +387,7 @@ public class InventoryService {
                         .build());
             }
         }
-        unitRepository.saveAll(toSave);
+        List<Unit> saved = unitRepository.saveAll(toSave);
         syncFutureSlotCapacity(groupId);
 
         auditLogService.record(
@@ -396,15 +399,20 @@ public class InventoryService {
                 groupId.toString(),
                 Map.of("addedCodes", requestedCodes)
         );
-        return listGroupUnits(groupId);
+        return createdOnly ? saved.stream().map(InventoryService::toPhysicalUnitDto).toList() : listGroupUnits(groupId);
     }
 
     @Transactional
     public PhysicalUnitDto updateGroupUnit(UUID unitId, UpdateCourtUnitRequest request) {
-        Unit unit = unitRepository.findById(unitId)
+        UUID groupId = catalogueJdbc.query("""
+                SELECT group_id FROM units WHERE id = :unitId
+                """, Map.of("unitId", unitId), (rs, row) -> rs.getObject("group_id", UUID.class))
+                .stream().findFirst().orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sân vật lý: " + unitId));
+        lockUnitGroup(groupId);
+        Unit unit = unitRepository.lockForManagement(unitId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sân vật lý: " + unitId));
         ResourceGroup group = unit.getResourceGroup();
-        UUID groupId = group.getId();
+        boolean retiring = !"RETIRED".equals(unit.getStatus()) && "RETIRED".equals(request.status());
         List<Unit> allUnits = unitRepository.findByResourceGroupId(groupId);
 
         if (request.unitNumber() != null) {
@@ -418,22 +426,26 @@ public class InventoryService {
         if (request.status() != null && !request.status().equalsIgnoreCase(unit.getStatus())) {
             String nextStatus = request.status().toUpperCase(Locale.ROOT);
             if ("MAINTENANCE".equals(nextStatus) || "RETIRED".equals(nextStatus)) {
-                Integer busyCount = catalogueJdbc.queryForObject("""
-                        SELECT COUNT(*) FROM unit_time_locks
-                        WHERE unit_id = :unitId
-                          AND kind IN ('HOLD', 'BOOKING')
-                          AND upper(period) > NOW()
-                          AND (kind <> 'HOLD' OR expires_at IS NULL OR expires_at > NOW())
-                        """, Map.of("unitId", unitId), Integer.class);
-                inventoryValidator.validateUnitDeactivationSafe(unit, allUnits, busyCount);
+                boolean occupied = Boolean.TRUE.equals(catalogueJdbc.queryForObject("""
+                        SELECT EXISTS (
+                            SELECT 1 FROM unit_time_locks
+                            WHERE unit_id = :unitId AND tenant_id = :tenantId
+                              AND kind IN ('HOLD', 'BOOKING')
+                              AND period && tstzrange(NOW(), NULL, '[)')
+                              AND (kind <> 'HOLD' OR expires_at IS NULL OR expires_at > NOW())
+                        )
+                        """, Map.of("unitId", unitId, "tenantId", unit.getTenantId()), Boolean.class));
+                inventoryValidator.validateUnitDeactivationSafe(unit, allUnits, occupied,
+                        "PUBLISHED".equals(group.getPublishStatus()));
             }
             unit.setStatus(nextStatus);
         }
 
         Unit saved = unitRepository.save(unit);
         syncFutureSlotCapacity(groupId);
-        if ("RETIRED".equalsIgnoreCase(saved.getStatus())) {
+        if (retiring) {
             pruneRetiredUnitFromFloorPlan(groupId, unitId);
+            venueMasterFloors.removeRetiredCourt(group.getTenant().getId(), unitId);
         }
         auditLogService.record(
                 null,
@@ -452,6 +464,13 @@ public class InventoryService {
         return unitRepository.findById(unitId)
                 .map(Unit::getTenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sân vật lý: " + unitId));
+    }
+
+    private void lockUnitGroup(UUID groupId) {
+        if (catalogueJdbc.query("SELECT id FROM resource_groups WHERE id = :id FOR NO KEY UPDATE",
+                Map.of("id", groupId), (rs, row) -> rs.getObject(1, UUID.class)).isEmpty()) {
+            throw new ResourceNotFoundException("Không tìm thấy cụm sân.");
+        }
     }
 
     private void syncFutureSlotCapacity(UUID groupId) {
