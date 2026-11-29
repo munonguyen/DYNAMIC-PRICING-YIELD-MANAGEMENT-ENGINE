@@ -1,12 +1,15 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import type { RoleCode, VenueAnnouncement } from '@/types/domain';
+import { useTranslation } from 'react-i18next';
+import type { AccountNotificationItem, RoleCode, VenueAnnouncement } from '@/types/domain';
 import {
   SEED_ARTICLES,
   SEED_PERSONAL_INBOX,
   SEED_TOP_LESSORS,
   SEED_TOP_USERS,
 } from '@/data/seedData';
+import { mobileApiClient } from '@/services/apiClient';
+import { formatDateTimeVi } from '@/utils/formatters';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '@/theme';
 import { PillChip } from '@/components/common/PillChip';
 import { PrimaryButton } from '@/components/common/PrimaryButton';
@@ -28,6 +31,8 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({
   onPublishAnnouncement,
   onOpenLessorShop,
 }) => {
+  const { t, i18n } = useTranslation();
+  const isEnglish = (i18n.resolvedLanguage || i18n.language || 'vi').toLowerCase().startsWith('en');
   const [subTab, setSubTab] = useState<CommunityTab>('ANNOUNCEMENTS');
   const [selectedAnnouncementId, setSelectedAnnouncementId] = useState<string>(
     announcements[0]?.id ?? ''
@@ -35,6 +40,18 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({
   const [newTitle, setNewTitle] = useState('');
   const [newSummary, setNewSummary] = useState('');
   const [rankingGroup, setRankingGroup] = useState<'USERS' | 'LESSORS'>('USERS');
+  const [liveInbox, setLiveInbox] = useState<AccountNotificationItem[] | null>(null);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setLiveInbox(null);
+      return;
+    }
+    void mobileApiClient
+      .getAccountNotifications(false, 0, 5)
+      .then((feed) => setLiveInbox(feed.items))
+      .catch(() => setLiveInbox(null));
+  }, [isAuthenticated, isEnglish]);
 
   const isAdmin = isAuthenticated && activeRole === 'ADMIN';
   const activeAnnouncement =
@@ -43,14 +60,14 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({
   const handlePublish = () => {
     if (!isAdmin || !newTitle.trim() || !newSummary.trim()) return;
     onPublishAnnouncement({
-      venueName: 'Toàn hệ thống ArenaPulse',
-      city: 'Toàn quốc',
+      venueName: t('community.systemVenue'),
+      city: t('community.nationwide'),
       audience: 'ALL_USERS',
       category: 'SYSTEM_UPDATE',
       severity: 'IMPORTANT',
       title: newTitle.trim(),
       summary: newSummary.trim(),
-      effectiveWindow: 'Áp dụng ngay hôm nay',
+      effectiveWindow: t('community.effectiveNow'),
     });
     setNewTitle('');
     setNewSummary('');
@@ -61,17 +78,17 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({
       {/* Sub-navigation bar */}
       <View style={styles.subNav}>
         <PillChip
-          label="Thông báo"
+          label={t('community.tabAnnouncements')}
           active={subTab === 'ANNOUNCEMENTS'}
           onPress={() => setSubTab('ANNOUNCEMENTS')}
         />
         <PillChip
-          label="Bài viết"
+          label={t('community.tabNews')}
           active={subTab === 'NEWS'}
           onPress={() => setSubTab('NEWS')}
         />
         <PillChip
-          label="Xếp hạng"
+          label={t('community.tabRankings')}
           active={subTab === 'RANKINGS'}
           onPress={() => setSubTab('RANKINGS')}
         />
@@ -82,8 +99,18 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({
           <View style={styles.stack}>
             {/* Personal User Inbox Card */}
             <View style={styles.inboxCard}>
-              <Text style={styles.inboxHeading}>Thông báo cá nhân của bạn</Text>
-              {SEED_PERSONAL_INBOX.map((item) => (
+              <Text style={styles.inboxHeading}>
+                {liveInbox ? t('community.inboxLive') : t('community.inboxSeed')}
+              </Text>
+              {(liveInbox
+                ? liveInbox.map((n) => ({
+                    id: n.id,
+                    title: n.title,
+                    body: n.body,
+                    timestampLabel: formatDateTimeVi(n.createdAt),
+                  }))
+                : SEED_PERSONAL_INBOX
+              ).map((item) => (
                 <View key={item.id} style={styles.inboxRow}>
                   <Text style={styles.inboxTitle}>{item.title}</Text>
                   <Text style={styles.inboxBody}>{item.body}</Text>
@@ -101,7 +128,7 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({
                 <Text style={styles.readerTitle}>{activeAnnouncement.title}</Text>
                 <Text style={styles.readerBody}>{activeAnnouncement.summary}</Text>
                 <Text style={styles.readerWindow}>
-                  Hiệu lực: {activeAnnouncement.effectiveWindow}
+                  {t('community.effectivePrefix')}: {activeAnnouncement.effectiveWindow}
                 </Text>
               </View>
             ) : null}
@@ -127,21 +154,21 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({
             {/* ADMIN-Only Publish Box */}
             {isAdmin ? (
               <View style={styles.adminBox}>
-                <Text style={styles.adminTitle}>Phát hành Thông báo Hệ thống (ADMIN)</Text>
+                <Text style={styles.adminTitle}>{t('community.adminBoxTitle')}</Text>
                 <TextInput
                   value={newTitle}
                   onChangeText={setNewTitle}
-                  placeholder="Tiêu đề thông báo..."
+                  placeholder={t('community.titlePlaceholder')}
                   style={styles.input}
                 />
                 <TextInput
                   value={newSummary}
                   onChangeText={setNewSummary}
-                  placeholder="Nội dung chi tiết..."
+                  placeholder={t('community.bodyPlaceholder')}
                   multiline
                   style={[styles.input, { minHeight: 68 }]}
                 />
-                <PrimaryButton label="Đăng thông báo toàn sàn" onPress={handlePublish} />
+                <PrimaryButton label={t('community.publishBtn')} onPress={handlePublish} />
               </View>
             ) : null}
           </View>
@@ -152,7 +179,7 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({
             {SEED_ARTICLES.map((art) => (
               <View key={art.id} style={styles.articleCard}>
                 <Text style={styles.articleTag}>
-                  {art.categoryLabel} • {art.readMinutes} phút đọc
+                  {art.categoryLabel} • {t('community.minutesRead', { min: art.readMinutes })}
                 </Text>
                 <Text style={styles.articleTitle}>{art.title}</Text>
                 <Text style={styles.articleSapo}>{art.sapo}</Text>
@@ -170,12 +197,12 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({
           <View style={styles.stack}>
             <View style={styles.rankSwitch}>
               <PillChip
-                label="Top Người Chơi"
+                label={t('community.topUsers')}
                 active={rankingGroup === 'USERS'}
                 onPress={() => setRankingGroup('USERS')}
               />
               <PillChip
-                label="Top Người Cho Thuê"
+                label={t('community.topLessors')}
                 active={rankingGroup === 'LESSORS'}
                 onPress={() => setRankingGroup('LESSORS')}
               />
@@ -190,10 +217,12 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({
                     <View style={{ flex: 1 }}>
                       <Text style={styles.rankName}>{u.fullName}</Text>
                       <Text style={styles.rankMeta}>
-                        {u.city} • {u.favoriteSport} • Check-in {u.onTimeCheckInRate}%
+                        {u.city} • {u.favoriteSport} • {t('community.checkinPct', { pct: u.onTimeCheckInRate })}
                       </Text>
                     </View>
-                    <Text style={styles.rankPoints}>{u.points.toLocaleString('vi-VN')} pts</Text>
+                    <Text style={styles.rankPoints}>
+                      {u.points.toLocaleString(isEnglish ? 'en-US' : 'vi-VN')} pts
+                    </Text>
                   </View>
                 ))
               : SEED_TOP_LESSORS.map((l) => (
@@ -208,10 +237,10 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({
                     <View style={{ flex: 1 }}>
                       <Text style={styles.rankName}>{l.venueName}</Text>
                       <Text style={styles.rankMeta}>
-                        {l.city} • ★ {l.rating} • Lấp đầy {l.occupancyPct}%
+                        {l.city} • ★ {l.rating} • {t('community.occupancyPct', { pct: l.occupancyPct })}
                       </Text>
                     </View>
-                    <Text style={styles.rankLink}>Gian hàng ›</Text>
+                    <Text style={styles.rankLink}>{t('community.shopLink')}</Text>
                   </Pressable>
                 ))}
           </View>

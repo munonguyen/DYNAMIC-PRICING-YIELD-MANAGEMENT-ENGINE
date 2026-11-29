@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -10,22 +11,29 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { PublishedListing, VenueProviderInfo } from '@/types/domain';
-import type { ProviderThread } from '@/hooks/useAppState';
-import { SEED_PROVIDERS } from '@/data/seedData';
+import type {
+  AuthSession,
+  PublishedListing,
+  RoleCode,
+  VenueConversationSummary,
+  VenueMessage,
+} from '@/types/domain';
+import { mobileApiClient } from '@/services/apiClient';
+import { useMobileChatSocket } from '@/services/chatSocket';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '@/theme';
-import { formatVnd, getInitials } from '@/utils/formatters';
+import { formatDateTimeVi, formatVnd, getInitials } from '@/utils/formatters';
 import { SafetyWarningBanner } from '@/components/chat/SafetyWarningBanner';
-import { CourtAttachmentCard } from '@/components/chat/CourtAttachmentCard';
 
 interface ChatScreenProps {
+  session: AuthSession | null;
+  activeRole: RoleCode;
+  activeTenantId: string | null;
   listings: PublishedListing[];
   activeProviderId: string;
-  threadsByProvider: Record<string, ProviderThread>;
   onSelectProviderId: (providerId: string) => void;
-  onSendMessage: (providerId: string, text: string, attachedCourt?: PublishedListing) => void;
   onOpenLessorShop: (providerId: string) => void;
   onSelectCourtFromChat: (listing: PublishedListing) => void;
+  onOpenLogin: () => void;
   onClose: () => void;
 }
 
@@ -36,46 +44,167 @@ const QUICK_CHIPS = [
 ];
 
 export const ChatScreen: React.FC<ChatScreenProps> = ({
+  session,
+  activeRole,
+  activeTenantId,
   listings,
   activeProviderId,
-  threadsByProvider,
   onSelectProviderId,
-  onSendMessage,
   onOpenLessorShop,
   onSelectCourtFromChat,
+  onOpenLogin,
   onClose,
 }) => {
-  const [viewMode, setViewMode] = useState<'LIST' | 'THREAD'>('THREAD');
-  const [searchQuery, setSearchQuery] = useState('');
+  const isStaffOrManager = activeRole === 'STAFF' || activeRole === 'MANAGER';
+  const [viewMode, setViewMode] = useState<'LIST' | 'THREAD'>(
+    isStaffOrManager ? 'LIST' : 'THREAD'
+  );
+  const [summaries, setSummaries] = useState<VenueConversationSummary[]>([]);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<VenueMessage[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [sending, setSending] = useState(false);
   const [draftText, setDraftText] = useState('');
   const [showCourtPicker, setShowCourtPicker] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const providers = useMemo<VenueProviderInfo[]>(() => Object.values(SEED_PROVIDERS), []);
-  const activeProvider =
-    providers.find((p) => p.providerId === activeProviderId) ?? providers[0];
-  const activeThread = threadsByProvider[activeProvider.providerId] ?? {
-    messages: [],
-    unreadCount: 0,
-    lastTimeLabel: 'Hôm nay',
-  };
+  const providers = useMemo(() => {
+    const map = new Map<string, { providerId: string; providerName: string }>();
+    listings.forEach((l) => {
+      if (l.provider && !map.has(l.provider.providerId)) {
+        map.set(l.provider.providerId, {
+          providerId: l.provider.providerId,
+          providerName: l.provider.providerName,
+        });
+      }
+    });
+    return Array.from(map.values());
+  }, [listings]);
 
-  const filteredProviders = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return providers.filter(
-      (p) => !q || p.providerName.toLowerCase().includes(q) || p.city.toLowerCase().includes(q)
-    );
-  }, [providers, searchQuery]);
-
-  const activeProviderCourts = useMemo(
-    () => listings.filter((l) => l.provider.providerId === activeProvider.providerId),
-    [listings, activeProvider.providerId]
+  const handleSocketMessage = useCallback(
+    (msg: VenueMessage) => {
+      if (!msg?.id?.id) return;
+      if (msg.conversationId && activeConversationId && msg.conversationId !== activeConversationId) {
+        return;
+      }
+      setMessages((prev) =>
+        prev.some((m) => m.id.id === msg.id.id) ? prev : [...prev, msg]
+      );
+    },
+    [activeConversationId]
   );
 
-  const submitDraft = () => {
-    if (!draftText.trim()) return;
-    onSendMessage(activeProvider.providerId, draftText);
-    setDraftText('');
+  const { connected: socketConnected, typingUser, emitTyping } = useMobileChatSocket(
+    session?.accessToken ?? null,
+    activeConversationId,
+    handleSocketMessage
+  );
+
+  const loadSummaries = useCallback(async () => {
+    if (!session) return;
+    try {
+      const list = await mobileApiClient.listConversationSummaries(
+        isStaffOrManager && activeTenantId ? activeTenantId : undefined
+      );
+      setSummaries(list);
+      if (isStaffOrManager && !activeConversationId && list.length > 0) {
+        setActiveConversationId(list[0].id);
+      }
+    } catch {
+      // ignore if endpoint returns empty
+    }
+  }, [session, isStaffOrManager, activeTenantId, activeConversationId]);
+
+  const openOrLoadThread = useCallback(
+    async (convId?: string, tenantId?: string) => {
+      if (!session) return;
+      setLoading(true);
+      setError(null);
+      try {
+        let targetId = convId;
+        if (!targetId && tenantId) {
+          const conv = await mobileApiClient.openConversation(tenantId);
+          targetId = conv.id;
+        }
+        if (!targetId) {
+          setMessages([]);
+          setLoading(false);
+          return;
+        }
+        setActiveConversationId(targetId);
+        const rows = await mobileApiClient.listMessages(targetId);
+        setMessages(rows);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Chưa tải được tin nhắn.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [session]
+  );
+
+  useEffect(() => {
+    void loadSummaries();
+  }, [loadSummaries]);
+
+  useEffect(() => {
+    if (!session) return;
+    if (!isStaffOrManager && activeProviderId) {
+      void openOrLoadThread(undefined, activeProviderId);
+    }
+  }, [session, isStaffOrManager, activeProviderId, openOrLoadThread]);
+
+  const sendText = async (text: string) => {
+    const clean = text.trim();
+    if (!clean || !activeConversationId || sending) return;
+    setSending(true);
+    setError(null);
+    emitTyping(false);
+    try {
+      const sent = await mobileApiClient.sendMessage(activeConversationId, clean);
+      setMessages((prev) =>
+        prev.some((m) => m.id.id === sent.id.id) ? prev : [...prev, sent]
+      );
+      setDraftText('');
+      void loadSummaries();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gửi tin nhắn thất bại.');
+    } finally {
+      setSending(false);
+    }
   };
+
+  const activeSummary = summaries.find((s) => s.id === activeConversationId);
+  const activeProviderName =
+    activeSummary?.venueName ||
+    providers.find((p) => p.providerId === activeProviderId)?.providerName ||
+    'Hỗ trợ ArenaPulse';
+  const activeProviderCourts = listings.filter((l) => l.tenantId === activeProviderId);
+
+  if (!session) {
+    return (
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+        <View style={styles.header}>
+          <Pressable onPress={onClose} style={styles.headerBtn}>
+            <Text style={styles.headerBtnText}>← Đóng</Text>
+          </Pressable>
+          <Text style={styles.headerTitle}>Tin nhắn trực tuyến</Text>
+          <View style={{ width: 64 }} />
+        </View>
+        <View style={styles.centerCardWrap}>
+          <View style={styles.loginPromptCard}>
+            <Text style={styles.loginTitle}>Đăng nhập để nhắn tin trực tiếp với chủ sân</Text>
+            <Text style={styles.loginSub}>
+              Tin nhắn được đồng bộ qua Socket.IO và lưu lịch sử tại cơ sở.
+            </Text>
+            <Pressable onPress={onOpenLogin} style={styles.loginBtn}>
+              <Text style={styles.loginBtnText}>Đăng nhập ngay</Text>
+            </Pressable>
+          </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
@@ -83,204 +212,191 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        {/* Top Bar */}
         <View style={styles.header}>
           <Pressable
             onPress={() => (viewMode === 'THREAD' ? setViewMode('LIST') : onClose())}
             style={styles.headerBtn}
           >
             <Text style={styles.headerBtnText}>
-              {viewMode === 'THREAD' ? '☰ Danh sách' : '← Đóng'}
+              {viewMode === 'THREAD' ? '☰ Hội thoại' : '← Đóng'}
             </Text>
           </Pressable>
 
           <View style={styles.headerCenter}>
             <Text style={styles.headerTitle} numberOfLines={1}>
-              {viewMode === 'LIST' ? 'Hội thoại Chủ sân' : activeProvider.providerName}
+              {viewMode === 'LIST'
+                ? `Hội thoại (${summaries.length})`
+                : isStaffOrManager
+                  ? activeSummary?.customerName || 'Khách đặt sân'
+                  : activeProviderName}
             </Text>
-            {viewMode === 'THREAD' ? (
-              <Text style={styles.headerSub}>{activeProvider.onlineStatusLabel}</Text>
-            ) : null}
+            <Text style={styles.headerSub}>
+              {socketConnected ? '● Realtime đang kết nối' : '○ Đồng bộ REST'}
+              {typingUser ? ` • ${typingUser} đang nhập…` : ''}
+            </Text>
           </View>
 
-          {viewMode === 'THREAD' ? (
+          {viewMode === 'THREAD' && !isStaffOrManager && activeProviderId ? (
             <Pressable
-              onPress={() => onOpenLessorShop(activeProvider.providerId)}
+              onPress={() => onOpenLessorShop(activeProviderId)}
               style={styles.shopBtn}
             >
               <Text style={styles.shopBtnText}>Gian hàng</Text>
             </Pressable>
           ) : (
-            <View style={{ width: 64 }} />
+            <Pressable onPress={onClose} style={styles.headerBtn}>
+              <Text style={styles.headerBtnText}>Đóng</Text>
+            </Pressable>
           )}
         </View>
 
         {viewMode === 'LIST' ? (
-          <View style={styles.flex}>
-            <View style={styles.searchWrap}>
-              <TextInput
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                placeholder="Tìm theo tên chủ sân..."
-                placeholderTextColor={COLORS.subtleText}
-                style={styles.searchInput}
-              />
-            </View>
-            <ScrollView contentContainerStyle={styles.threadList}>
-              {filteredProviders.map((prov) => {
-                const state = threadsByProvider[prov.providerId];
-                const lastMsg = state?.messages[state.messages.length - 1];
-                return (
-                  <Pressable
-                    key={prov.providerId}
-                    onPress={() => {
-                      onSelectProviderId(prov.providerId);
-                      setViewMode('THREAD');
-                    }}
-                    style={[
-                      styles.threadRow,
-                      prov.providerId === activeProvider.providerId && styles.threadSelected,
-                    ]}
-                  >
-                    <View style={styles.avatar}>
-                      <Text style={styles.avatarText}>{getInitials(prov.providerName)}</Text>
+          <ScrollView contentContainerStyle={styles.listContent}>
+            {summaries.length === 0 && !isStaffOrManager ? (
+              providers.map((p) => (
+                <Pressable
+                  key={p.providerId}
+                  onPress={() => {
+                    onSelectProviderId(p.providerId);
+                    setViewMode('THREAD');
+                    void openOrLoadThread(undefined, p.providerId);
+                  }}
+                  style={styles.threadRow}
+                >
+                  <View style={styles.avatar}>
+                    <Text style={styles.avatarText}>{getInitials(p.providerName)}</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.threadName}>{p.providerName}</Text>
+                    <Text style={styles.threadPreview}>Chạm để mở hội thoại với cơ sở</Text>
+                  </View>
+                </Pressable>
+              ))
+            ) : summaries.length === 0 ? (
+              <Text style={styles.emptyText}>Chưa có hội thoại nào.</Text>
+            ) : (
+              summaries.map((item) => (
+                <Pressable
+                  key={item.id}
+                  onPress={() => {
+                    onSelectProviderId(item.tenantId);
+                    setViewMode('THREAD');
+                    void openOrLoadThread(item.id);
+                  }}
+                  style={styles.threadRow}
+                >
+                  <View style={styles.avatar}>
+                    <Text style={styles.avatarText}>
+                      {getInitials(isStaffOrManager ? item.customerName : item.venueName)}
+                    </Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.threadName}>
+                      {isStaffOrManager ? item.customerName : item.venueName}
+                    </Text>
+                    <Text style={styles.threadPreview} numberOfLines={1}>
+                      {item.lastMessageBody || 'Chưa có tin nhắn'}
+                    </Text>
+                  </View>
+                  {item.unreadCount > 0 ? (
+                    <View style={styles.unreadPill}>
+                      <Text style={styles.unreadText}>{item.unreadCount}</Text>
                     </View>
-                    <View style={{ flex: 1 }}>
-                      <View style={styles.threadTop}>
-                        <Text style={styles.threadName} numberOfLines={1}>
-                          {prov.providerName}
-                        </Text>
-                        <Text style={styles.threadTime}>{state?.lastTimeLabel ?? 'Hôm nay'}</Text>
-                      </View>
-                      <View style={styles.threadBottom}>
-                        <Text style={styles.threadPreview} numberOfLines={1}>
-                          {lastMsg?.body ?? 'Bắt đầu nhắn tin...'}
-                        </Text>
-                        {(state?.unreadCount ?? 0) > 0 ? (
-                          <View style={styles.unreadPill}>
-                            <Text style={styles.unreadPillText}>{state?.unreadCount}</Text>
-                          </View>
-                        ) : null}
-                      </View>
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          </View>
+                  ) : null}
+                </Pressable>
+              ))
+            )}
+          </ScrollView>
         ) : (
           <View style={styles.flex}>
-            <ScrollView
-              style={styles.feed}
-              contentContainerStyle={styles.feedContent}
-              showsVerticalScrollIndicator={false}
-            >
-              <View style={styles.datePillWrap}>
-                <Text style={styles.datePill}>Ngày hôm nay</Text>
-              </View>
+            <SafetyWarningBanner />
+            {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
 
-              <SafetyWarningBanner />
-
-              {activeThread.messages.map((m) => {
-                const isSelf = m.senderRole === 'USER';
-                return (
-                  <View
-                    key={m.id}
-                    style={[styles.msgGroup, isSelf ? styles.alignEnd : styles.alignStart]}
-                  >
-                    <Text style={styles.msgMeta}>
-                      {m.senderName} • {m.createdAt}
-                    </Text>
+            <ScrollView contentContainerStyle={styles.messagesContent}>
+              {loading ? (
+                <ActivityIndicator color={COLORS.forest} />
+              ) : messages.length === 0 ? (
+                <Text style={styles.emptyText}>
+                  Chưa có tin nhắn. Hãy gửi câu hỏi cho cơ sở ngay bên dưới.
+                </Text>
+              ) : (
+                messages.map((msg) => {
+                  const isMine = msg.senderUserId === session.userId;
+                  return (
                     <View
+                      key={msg.id.id}
                       style={[
                         styles.bubble,
-                        isSelf ? styles.bubbleSelf : styles.bubblePartner,
+                        isMine ? styles.bubbleMine : styles.bubbleOther,
                       ]}
                     >
-                      {m.courtCard ? (
-                        <CourtAttachmentCard
-                          card={m.courtCard}
-                          isOwnBubble={isSelf}
-                          onPress={() => {
-                            const matched = listings.find(
-                              (l) => l.groupId === m.courtCard?.groupId
-                            );
-                            if (matched) onSelectCourtFromChat(matched);
-                          }}
-                        />
-                      ) : null}
-                      <Text style={[styles.bubbleText, isSelf && styles.bubbleTextSelf]}>
-                        {m.body}
+                      <Text style={[styles.bubbleRole, isMine && styles.bubbleRoleMine]}>
+                        {msg.senderRole} • {formatDateTimeVi(msg.id.createdAt)}
+                      </Text>
+                      <Text style={[styles.bubbleText, isMine && styles.bubbleTextMine]}>
+                        {msg.body}
                       </Text>
                     </View>
-                  </View>
-                );
-              })}
+                  );
+                })
+              )}
             </ScrollView>
 
-            {/* Court Picker Sheet */}
-            {showCourtPicker ? (
-              <View style={styles.pickerSheet}>
-                <Text style={styles.pickerHeading}>
-                  Gửi thẻ cụm sân thuộc {activeProvider.providerName}:
-                </Text>
-                {activeProviderCourts.map((court) => (
+            {showCourtPicker && activeProviderCourts.length > 0 ? (
+              <View style={styles.pickerBox}>
+                {activeProviderCourts.map((c) => (
                   <Pressable
-                    key={court.groupId}
+                    key={c.groupId}
                     onPress={() => {
-                      onSendMessage(
-                        activeProvider.providerId,
-                        `Hỏi thông tin đặt sân "${court.groupName}"`,
-                        court
-                      );
                       setShowCourtPicker(false);
+                      onSelectCourtFromChat(c);
                     }}
-                    style={styles.pickerRow}
+                    style={styles.pickerItem}
                   >
-                    <Text style={styles.pickerName} numberOfLines={1}>
-                      {court.groupName}
-                    </Text>
-                    <Text style={styles.pickerPrice}>Từ {formatVnd(court.minPrice)}</Text>
+                    <Text style={styles.pickerName}>{c.groupName}</Text>
+                    <Text style={styles.pickerPrice}>Từ {formatVnd(c.minPrice)}</Text>
                   </Pressable>
                 ))}
               </View>
             ) : null}
 
-            {/* Quick Prompt Chips */}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chipsBar}
-              style={styles.chipsScroll}
+              contentContainerStyle={styles.quickRow}
             >
               {QUICK_CHIPS.map((q) => (
-                <Pressable
-                  key={q}
-                  onPress={() => onSendMessage(activeProvider.providerId, q)}
-                  style={styles.quickChip}
-                >
-                  <Text style={styles.quickChipText}>{q}</Text>
+                <Pressable key={q} onPress={() => void sendText(q)} style={styles.quickChip}>
+                  <Text style={styles.quickText}>{q}</Text>
                 </Pressable>
               ))}
             </ScrollView>
 
-            {/* Bottom Composer */}
             <View style={styles.composer}>
-              <Pressable
-                onPress={() => setShowCourtPicker((v) => !v)}
-                style={styles.attachBtn}
-              >
-                <Text style={styles.attachBtnText}>🏟️</Text>
-              </Pressable>
+              {activeProviderCourts.length > 0 ? (
+                <Pressable
+                  onPress={() => setShowCourtPicker((v) => !v)}
+                  style={styles.attachBtn}
+                >
+                  <Text style={styles.attachText}>Sân</Text>
+                </Pressable>
+              ) : null}
               <TextInput
                 value={draftText}
-                onChangeText={setDraftText}
-                placeholder="Nhập nội dung tin nhắn..."
-                placeholderTextColor={COLORS.subtleText}
-                style={styles.composerInput}
+                onChangeText={(txt) => {
+                  setDraftText(txt);
+                  emitTyping(txt.trim().length > 0);
+                }}
+                placeholder="Nhập tin nhắn…"
+                style={styles.input}
+                onSubmitEditing={() => void sendText(draftText)}
               />
-              <Pressable onPress={submitDraft} style={styles.sendBtn}>
-                <Text style={styles.sendBtnText}>Gửi</Text>
+              <Pressable
+                onPress={() => void sendText(draftText)}
+                disabled={sending}
+                style={styles.sendBtn}
+              >
+                <Text style={styles.sendText}>{sending ? '…' : 'Gửi'}</Text>
               </Pressable>
             </View>
           </View>
@@ -291,175 +407,166 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
 };
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.white },
+  safe: { flex: 1, backgroundColor: COLORS.canvas },
   flex: { flex: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm + 2,
+    backgroundColor: COLORS.white,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.md,
     gap: SPACING.sm,
   },
-  headerBtn: {
-    paddingHorizontal: SPACING.sm + 2,
-    paddingVertical: 6,
-    borderRadius: RADII.sm,
-    backgroundColor: COLORS.surfaceSoft,
-  },
-  headerBtnText: { fontSize: 12, fontWeight: '700', color: COLORS.ink },
+  headerBtn: { paddingHorizontal: 8, paddingVertical: 4 },
+  headerBtnText: { fontSize: 12.5, fontWeight: '700', color: COLORS.ink },
   headerCenter: { flex: 1, alignItems: 'center' },
   headerTitle: { ...TYPOGRAPHY.cardTitle, color: COLORS.ink },
-  headerSub: { fontSize: 10.5, color: COLORS.success, fontWeight: '600' },
+  headerSub: { fontSize: 10.5, color: COLORS.muted },
   shopBtn: {
-    paddingHorizontal: SPACING.sm + 2,
-    paddingVertical: 6,
-    borderRadius: RADII.sm,
-    borderWidth: 1,
-    borderColor: COLORS.forest,
+    backgroundColor: COLORS.forestSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADII.pill,
   },
   shopBtnText: { fontSize: 11.5, fontWeight: '700', color: COLORS.forest },
-  searchWrap: { padding: SPACING.md, borderBottomWidth: 1, borderBottomColor: COLORS.borderLight },
-  searchInput: {
-    backgroundColor: COLORS.surfaceSoft,
-    borderRadius: RADII.md,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
-    fontSize: 13,
-    color: COLORS.ink,
+  centerCardWrap: { flex: 1, padding: SPACING.xl, justifyContent: 'center' },
+  loginPromptCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: RADII.xl,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.xl,
+    gap: SPACING.md,
+    alignItems: 'center',
   },
-  threadList: { paddingVertical: SPACING.xs },
+  loginTitle: { ...TYPOGRAPHY.sectionTitle, color: COLORS.ink, textAlign: 'center' },
+  loginSub: { fontSize: 12.5, color: COLORS.muted, textAlign: 'center' },
+  loginBtn: {
+    backgroundColor: COLORS.forest,
+    borderRadius: RADII.pill,
+    paddingHorizontal: SPACING.xl,
+    paddingVertical: SPACING.md,
+  },
+  loginBtnText: { color: COLORS.mint, fontWeight: '700', fontSize: 13 },
+  listContent: { padding: SPACING.md, gap: SPACING.sm },
   threadRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.md,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.borderLight,
+    backgroundColor: COLORS.white,
+    borderRadius: RADII.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.md,
   },
-  threadSelected: { backgroundColor: COLORS.forestSoft },
   avatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 40,
+    height: 40,
+    borderRadius: RADII.pill,
     backgroundColor: COLORS.forest,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { fontSize: 13, fontWeight: '800', color: COLORS.mint },
-  threadTop: { flexDirection: 'row', justifyContent: 'space-between', gap: SPACING.sm },
-  threadName: { fontSize: 13.5, fontWeight: '700', color: COLORS.ink, flex: 1 },
-  threadTime: { fontSize: 11, color: COLORS.subtleText },
-  threadBottom: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 3 },
-  threadPreview: { fontSize: 12, color: COLORS.muted, flex: 1 },
+  avatarText: { color: COLORS.mint, fontWeight: '800', fontSize: 13 },
+  threadName: { ...TYPOGRAPHY.cardTitle, color: COLORS.ink },
+  threadPreview: { fontSize: 12, color: COLORS.muted },
   unreadPill: {
     backgroundColor: COLORS.coral,
-    borderRadius: 9,
-    minWidth: 18,
-    height: 18,
+    borderRadius: RADII.pill,
+    minWidth: 22,
+    height: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 5,
+    paddingHorizontal: 6,
   },
-  unreadPillText: { fontSize: 10, fontWeight: '800', color: COLORS.white },
-  feed: { flex: 1, backgroundColor: COLORS.canvas },
-  feedContent: { padding: SPACING.md, gap: SPACING.md },
-  datePillWrap: { alignItems: 'center' },
-  datePill: {
-    fontSize: 10.5,
-    fontWeight: '600',
-    color: COLORS.muted,
-    backgroundColor: COLORS.border,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: RADII.pill,
+  unreadText: { color: COLORS.white, fontSize: 11, fontWeight: '800' },
+  messagesContent: { padding: SPACING.md, gap: SPACING.sm },
+  emptyText: { fontSize: 12.5, color: COLORS.muted, textAlign: 'center', padding: SPACING.xl },
+  errorBanner: {
+    backgroundColor: COLORS.dangerBg,
+    color: COLORS.danger,
+    padding: SPACING.sm,
+    fontSize: 12,
+    textAlign: 'center',
   },
-  msgGroup: { gap: 4 },
-  alignEnd: { alignItems: 'flex-end' },
-  alignStart: { alignItems: 'flex-start' },
-  msgMeta: { fontSize: 10, color: COLORS.subtleText },
-  bubble: { maxWidth: '84%', borderRadius: RADII.lg, padding: SPACING.md },
-  bubbleSelf: { backgroundColor: COLORS.forest, borderBottomRightRadius: 4 },
-  bubblePartner: {
+  bubble: {
+    maxWidth: '82%',
+    borderRadius: RADII.lg,
+    padding: SPACING.md,
+    gap: 4,
+  },
+  bubbleMine: { alignSelf: 'flex-end', backgroundColor: COLORS.forest },
+  bubbleOther: {
+    alignSelf: 'flex-start',
     backgroundColor: COLORS.white,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderBottomLeftRadius: 4,
   },
-  bubbleText: { fontSize: 13, lineHeight: 19, color: COLORS.ink },
-  bubbleTextSelf: { color: COLORS.white },
-  pickerSheet: {
+  bubbleRole: { fontSize: 10, color: COLORS.muted, fontWeight: '600' },
+  bubbleRoleMine: { color: 'rgba(255,255,255,0.72)' },
+  bubbleText: { fontSize: 13.5, color: COLORS.ink, lineHeight: 19 },
+  bubbleTextMine: { color: COLORS.white },
+  pickerBox: {
+    backgroundColor: COLORS.white,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
-    backgroundColor: COLORS.white,
     padding: SPACING.md,
-    gap: 6,
+    gap: SPACING.xs,
   },
-  pickerHeading: { fontSize: 11.5, fontWeight: '700', color: COLORS.muted },
-  pickerRow: {
+  pickerItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    padding: SPACING.sm,
-    borderRadius: RADII.sm,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  pickerName: { fontSize: 12, fontWeight: '600', color: COLORS.ink, flex: 1 },
-  pickerPrice: { fontSize: 12, fontWeight: '700', color: COLORS.forest },
-  chipsScroll: {
-    maxHeight: 46,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.borderLight,
-    backgroundColor: COLORS.white,
-  },
-  chipsBar: { paddingHorizontal: SPACING.md, alignItems: 'center', gap: SPACING.xs },
-  quickChip: {
-    borderRadius: RADII.pill,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingHorizontal: 10,
     paddingVertical: 6,
-    backgroundColor: COLORS.surfaceSoft,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.borderLight,
   },
-  quickChipText: { fontSize: 11, fontWeight: '600', color: COLORS.ink },
+  pickerName: { fontSize: 12.5, fontWeight: '600', color: COLORS.ink },
+  pickerPrice: { fontSize: 12, fontWeight: '700', color: COLORS.forest },
+  quickRow: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, gap: SPACING.sm, maxHeight: 42 },
+  quickChip: {
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADII.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  quickText: { fontSize: 11.5, fontWeight: '600', color: COLORS.ink },
   composer: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
-    padding: SPACING.md,
+    backgroundColor: COLORS.white,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
-    backgroundColor: COLORS.white,
-  },
-  attachBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: RADII.md,
-    backgroundColor: COLORS.surfaceSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  attachBtnText: { fontSize: 18 },
-  composerInput: {
-    flex: 1,
-    backgroundColor: COLORS.surfaceSoft,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADII.pill,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,
-    fontSize: 13,
-    color: COLORS.ink,
+  },
+  attachBtn: {
+    backgroundColor: COLORS.forestSoft,
+    borderRadius: RADII.md,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  attachText: { fontSize: 12, fontWeight: '700', color: COLORS.forest },
+  input: {
+    flex: 1,
+    backgroundColor: COLORS.surfaceSoft,
+    borderRadius: RADII.pill,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 8,
+    fontSize: 13.5,
   },
   sendBtn: {
     backgroundColor: COLORS.forest,
-    borderRadius: RADII.md,
+    borderRadius: RADII.pill,
     paddingHorizontal: SPACING.lg,
-    paddingVertical: 10,
+    paddingVertical: 9,
   },
-  sendBtnText: { fontSize: 13, fontWeight: '700', color: COLORS.mint },
+  sendText: { color: COLORS.mint, fontWeight: '700', fontSize: 13 },
 });
-

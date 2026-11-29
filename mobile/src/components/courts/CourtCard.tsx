@@ -88,7 +88,7 @@ export const CourtCard: React.FC<CourtCardProps> = ({
 
         <View style={styles.priceRow}>
           <Text style={styles.price}>{formatVnd(listing.minPrice)}</Text>
-          <Text style={styles.rating}>★ {listing.rating.toFixed(1)}</Text>
+          <Text style={styles.rating}>★ {(listing.rating ?? 4.9).toFixed(1)}</Text>
         </View>
       </View>
 

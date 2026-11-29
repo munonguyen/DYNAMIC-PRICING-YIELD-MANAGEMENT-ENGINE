@@ -30,7 +30,7 @@ export const LessorShopScreen: React.FC<LessorShopScreenProps> = ({
   const providers = useMemo<VenueProviderInfo[]>(() => {
     const map = new Map<string, VenueProviderInfo>();
     listings.forEach((l) => {
-      if (!map.has(l.provider.providerId)) {
+      if (l.provider && !map.has(l.provider.providerId)) {
         map.set(l.provider.providerId, l.provider);
       }
     });
@@ -41,8 +41,11 @@ export const LessorShopScreen: React.FC<LessorShopScreenProps> = ({
     providers.find((p) => p.providerId === selectedProviderId) ?? providers[0];
 
   const shopListings = useMemo(
-    () => listings.filter((l) => l.provider.providerId === activeProvider.providerId),
-    [listings, activeProvider.providerId]
+    () =>
+      activeProvider
+        ? listings.filter((l) => l.provider.providerId === activeProvider.providerId)
+        : [],
+    [listings, activeProvider]
   );
 
   const sportTabs = useMemo<ShopTabOption[]>(() => {
@@ -70,6 +73,16 @@ export const LessorShopScreen: React.FC<LessorShopScreenProps> = ({
     });
   }, [shopListings, activeTabId, searchQuery]);
 
+  if (!activeProvider) {
+    return (
+      <View style={[styles.container, { padding: SPACING.xl, justifyContent: 'center', alignItems: 'center' }]}>
+        <Text style={{ color: COLORS.muted, fontSize: 13 }}>
+          Chưa tải được thông tin gian hàng chủ sân từ máy chủ.
+        </Text>
+      </View>
+    );
+  }
+
   const isFollowed = followedProviderIds.includes(activeProvider.providerId);
 
   return (
@@ -78,14 +91,12 @@ export const LessorShopScreen: React.FC<LessorShopScreenProps> = ({
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      {/* Single-Lessor Profile Context Tag */}
       <View style={styles.profileRibbon}>
         <Text style={styles.profileRibbonText}>
           Hồ sơ Bên cho thuê • ✓ Đã thẩm định KYC
         </Text>
       </View>
 
-      {/* Shopee-Style Lessor Header Card */}
       <LessorProfileHeader
         provider={activeProvider}
         courtGroupsCount={shopListings.length}
@@ -94,7 +105,6 @@ export const LessorShopScreen: React.FC<LessorShopScreenProps> = ({
         onPressChat={() => onOpenChat(activeProvider.providerId, shopListings[0])}
       />
 
-      {/* Horizontal Category Tabs Bar */}
       <View style={styles.tabsWrapper}>
         <ShopTabsBar
           tabs={sportTabs}
@@ -115,32 +125,25 @@ export const LessorShopScreen: React.FC<LessorShopScreenProps> = ({
         ) : null}
       </View>
 
-      {/* Shop Content */}
       {activeTabId === 'POLICY' ? (
         <View style={styles.policyCard}>
-          <Text style={styles.policyTitle}>Hồ sơ Pháp lý &amp; Chính sách Ký quỹ</Text>
-          <Text style={styles.policyText}>• Pháp nhân: {activeProvider.legalEntityType}</Text>
-          <Text style={styles.policyText}>{activeProvider.platformGuarantee}</Text>
-          <View style={styles.refundBox}>
-            <Text style={styles.refundItem}>✓ Hủy ≥ 11h trước ca: Hoàn 100% cọc</Text>
-            <Text style={styles.refundItem}>✓ Hủy 4h – 11h: Hoàn 50% cọc</Text>
-            <Text style={styles.refundItem}>✓ Mưa bão / Lỗi sân: Hoàn 100% tức thì</Text>
-          </View>
+          <Text style={styles.policyTitle}>Chính sách Hoàn hủy &amp; Bảo lãnh</Text>
+          <Text style={styles.policyBody}>{activeProvider.platformGuarantee}</Text>
+          <Text style={styles.policyRule}>
+            • Hoàn tiền tự động theo bậc thời gian hủy trong chính sách cơ sở.
+          </Text>
+          <Text style={styles.policyRule}>
+            • Mưa bão / lỗi mặt sân do cơ sở: hoàn 100% khoản đã thu online.
+          </Text>
         </View>
       ) : (
-        <View style={styles.gridWrap}>
-          <Text style={styles.shelfHeading}>
-            {activeTabId === 'OVERVIEW'
-              ? 'GỢI Ý CHO BẠN TẠI GIAN HÀNG'
-              : 'DANH SÁCH CỤM SÂN CỦA CHỦ SÂN'}
-          </Text>
-
-          {filteredListings.map((listing) => (
+        <View style={styles.cardsStack}>
+          {filteredListings.map((item) => (
             <CourtCard
-              key={listing.groupId}
-              listing={listing}
+              key={item.groupId}
+              listing={item}
               onPressCourt={onOpenCourt}
-              onPressAskChat={(item) => onOpenChat(activeProvider.providerId, item)}
+              onPressAskChat={(court) => onOpenChat(activeProvider.providerId, court)}
             />
           ))}
         </View>
@@ -153,56 +156,41 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.canvas },
   content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: 32 },
   profileRibbon: {
-    alignSelf: 'flex-start',
     backgroundColor: COLORS.mint,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 5,
     borderRadius: RADII.pill,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 6,
+    alignSelf: 'flex-start',
   },
   profileRibbonText: { fontSize: 11, fontWeight: '700', color: COLORS.mintInk },
   tabsWrapper: {
+    backgroundColor: COLORS.white,
     borderRadius: RADII.lg,
-    overflow: 'hidden',
     borderWidth: 1,
     borderColor: COLORS.border,
-    backgroundColor: COLORS.white,
+    overflow: 'hidden',
   },
-  searchPad: { padding: SPACING.md, backgroundColor: COLORS.white },
+  searchPad: { padding: SPACING.md, borderTopWidth: 1, borderTopColor: COLORS.borderLight },
   searchInput: {
     backgroundColor: COLORS.surfaceSoft,
+    borderRadius: RADII.pill,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: RADII.pill,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,
-    fontSize: 12.5,
+    fontSize: 13,
     color: COLORS.ink,
   },
-  gridWrap: { gap: SPACING.md },
-  shelfHeading: {
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-    color: COLORS.muted,
-    marginTop: 2,
-  },
+  cardsStack: { gap: SPACING.md },
   policyCard: {
     backgroundColor: COLORS.white,
-    borderRadius: RADII.xl,
+    borderRadius: RADII.lg,
     borderWidth: 1,
     borderColor: COLORS.border,
     padding: SPACING.lg,
     gap: SPACING.sm,
   },
   policyTitle: { ...TYPOGRAPHY.sectionTitle, color: COLORS.ink },
-  policyText: { fontSize: 13, lineHeight: 19, color: COLORS.muted },
-  refundBox: {
-    backgroundColor: COLORS.forestSoft,
-    borderRadius: RADII.md,
-    padding: SPACING.md,
-    gap: 6,
-    marginTop: 4,
-  },
-  refundItem: { fontSize: 12.5, fontWeight: '600', color: COLORS.forest },
+  policyBody: { ...TYPOGRAPHY.body, color: COLORS.muted },
+  policyRule: { ...TYPOGRAPHY.body, color: COLORS.ink },
 });
-

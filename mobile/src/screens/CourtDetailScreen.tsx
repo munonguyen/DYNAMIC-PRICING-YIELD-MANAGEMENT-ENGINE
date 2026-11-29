@@ -1,17 +1,29 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { PriceQuote, PublishedListing } from '@/types/domain';
+import type {
+  BookingCourtAvailability,
+  CourtFloorUnit,
+  PriceQuote,
+  PublishedListing,
+} from '@/types/domain';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '@/theme';
 import { formatVnd, getInitials } from '@/utils/formatters';
 import { PrimaryButton } from '@/components/common/PrimaryButton';
 import { SlotPill } from '@/components/courts/SlotPill';
+import { CourtFloorPlanView } from '@/components/courts/CourtFloorPlanView';
 
 interface CourtDetailScreenProps {
   listing: PublishedListing;
   activeSlotStart: string;
   activeQuote: PriceQuote | null;
+  quoteLoading: boolean;
+  quoteError: string | null;
+  courtAvailability: BookingCourtAvailability | null;
+  availabilityLoading: boolean;
+  selectedUnit: CourtFloorUnit | null;
   countdownLabel: string;
+  onSelectUnit: (unit: CourtFloorUnit | null) => void;
   onSelectSlot: (listing: PublishedListing, slotStart: string) => void;
   onProceedToCheckout: () => void;
   onOpenLessorShop: (providerId: string) => void;
@@ -23,7 +35,13 @@ export const CourtDetailScreen: React.FC<CourtDetailScreenProps> = ({
   listing,
   activeSlotStart,
   activeQuote,
+  quoteLoading,
+  quoteError,
+  courtAvailability,
+  availabilityLoading,
+  selectedUnit,
   countdownLabel,
+  onSelectUnit,
   onSelectSlot,
   onProceedToCheckout,
   onOpenLessorShop,
@@ -32,10 +50,10 @@ export const CourtDetailScreen: React.FC<CourtDetailScreenProps> = ({
 }) => {
   const effectivePrice = activeQuote?.currentPrice ?? listing.basePrice;
   const depositAmount = Math.floor((effectivePrice * listing.depositPercent) / 100);
+  const canProceed = Boolean(activeQuote && !quoteLoading && !quoteError);
 
   return (
     <View style={styles.root}>
-      {/* Top Bar */}
       <SafeAreaView edges={['top']} style={styles.topSafe}>
         <View style={styles.topBar}>
           <Pressable onPress={onBack} style={styles.backBtn}>
@@ -55,10 +73,9 @@ export const CourtDetailScreen: React.FC<CourtDetailScreenProps> = ({
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* Dynamic Price Hero */}
         <View style={styles.priceHero}>
           <Text style={styles.sportPill}>
-            {listing.sportName} • {listing.slotMinutes} phút/ca
+            {listing.sportName} • {listing.slotMinutes} phút/ca • {listing.checkinMode}
           </Text>
           <Text style={styles.courtTitle}>{listing.groupName}</Text>
           <Text style={styles.address}>
@@ -68,33 +85,55 @@ export const CourtDetailScreen: React.FC<CourtDetailScreenProps> = ({
           <View style={styles.priceBox}>
             <View>
               <Text style={styles.priceLabel}>Giá động ca đang chọn</Text>
-              <Text style={styles.priceValue}>{formatVnd(effectivePrice)}</Text>
+              {quoteLoading ? (
+                <ActivityIndicator color={COLORS.mint} />
+              ) : (
+                <Text style={styles.priceValue}>{formatVnd(effectivePrice)}</Text>
+              )}
             </View>
             <View style={styles.lockBox}>
-              <Text style={styles.lockBadge}>Khóa giá {countdownLabel}</Text>
+              <Text style={styles.lockBadge}>
+                {activeQuote ? `Khóa giá ${countdownLabel}` : 'Chưa khóa giá'}
+              </Text>
               <Text style={styles.depositLine}>
                 Đặt cọc {listing.depositPercent}%: {formatVnd(depositAmount)}
               </Text>
             </View>
           </View>
+
+          {quoteError ? <Text style={styles.errorText}>{quoteError}</Text> : null}
         </View>
 
-        {/* Slot Matrix Picker */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Chọn khung giờ thi đấu</Text>
-          <View style={styles.slotsStack}>
-            {listing.upcomingSlots.map((slot) => (
-              <SlotPill
-                key={slot.slotStart}
-                slot={slot}
-                selected={slot.slotStart === activeSlotStart}
-                onPress={() => onSelectSlot(listing, slot.slotStart)}
-              />
-            ))}
-          </View>
+          <Text style={styles.sectionTitle}>1. Chọn khung giờ thi đấu</Text>
+          {listing.upcomingSlots.length === 0 ? (
+            <Text style={styles.emptySlots}>Cụm sân này chưa có ca mở bán tiếp theo.</Text>
+          ) : (
+            <View style={styles.slotsStack}>
+              {listing.upcomingSlots.map((slot) => (
+                <SlotPill
+                  key={slot.slotStart}
+                  slot={slot}
+                  selected={slot.slotStart === activeSlotStart}
+                  onPress={() => onSelectSlot(listing, slot.slotStart)}
+                />
+              ))}
+            </View>
+          )}
         </View>
 
-        {/* Shopee-Style Lessor Preview Strip */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>
+            2. Chọn vị trí sân trên mặt bằng {selectedUnit ? `(${selectedUnit.unitNumber})` : '(tùy chọn)'}
+          </Text>
+          <CourtFloorPlanView
+            availability={courtAvailability}
+            loading={availabilityLoading}
+            selectedUnitId={selectedUnit?.id ?? null}
+            onSelectUnit={onSelectUnit}
+          />
+        </View>
+
         <View style={styles.lessorCard}>
           <View style={styles.lessorHeader}>
             <View style={styles.avatar}>
@@ -106,8 +145,7 @@ export const CourtDetailScreen: React.FC<CourtDetailScreenProps> = ({
               <Text style={styles.lessorTag}>Bên cho thuê • ✓ KYC Pháp lý</Text>
               <Text style={styles.lessorName}>{listing.provider.providerName}</Text>
               <Text style={styles.lessorStats}>
-                {listing.provider.totalManagedCourts} sân • Phản hồi{' '}
-                {listing.provider.responseRatePct}%
+                {listing.provider.totalManagedCourts} sân • Phản hồi {listing.provider.responseRatePct}%
               </Text>
             </View>
           </View>
@@ -123,37 +161,35 @@ export const CourtDetailScreen: React.FC<CourtDetailScreenProps> = ({
             </View>
             <View style={{ flex: 1 }}>
               <PrimaryButton
-                label="Xem Gian Hàng →"
+                label="Xem Gian Hàng ›"
                 onPress={() => onOpenLessorShop(listing.provider.providerId)}
-                variant="ink"
+                variant="forest"
                 compact
               />
             </View>
           </View>
         </View>
-
-        {/* Technical Specs & Escrow Policy */}
-        <View style={styles.specsCard}>
-          <Text style={styles.sectionTitle}>Thông số mặt sân &amp; Chính sách</Text>
-          <Text style={styles.specLine}>• Mặt sân: {listing.surface}</Text>
-          <Text style={styles.specLine}>• Chiếu sáng: {listing.lighting}</Text>
-          <Text style={styles.specLine}>• Tiện ích: {listing.amenities.join(', ')}</Text>
-          <Text style={styles.guaranteeNote}>{listing.provider.platformGuarantee}</Text>
-        </View>
       </ScrollView>
 
-      {/* Sticky Bottom Checkout CTA Bar (Thumb-friendly) */}
-      <SafeAreaView edges={['bottom']} style={styles.bottomSafe}>
-        <View style={styles.bottomBar}>
-          <View>
-            <Text style={styles.bottomLabel}>Tiền cọc giữ sân</Text>
-            <Text style={styles.bottomAmount}>{formatVnd(depositAmount)}</Text>
-          </View>
+      <SafeAreaView edges={['bottom']} style={styles.bottomBar}>
+        <View style={styles.bottomRow}>
           <View style={{ flex: 1 }}>
+            <Text style={styles.bottomLabel}>
+              {selectedUnit ? `Sân ${selectedUnit.unitNumber} • ` : ''}
+              {listing.depositPercent > 0
+                ? `Cọc giữ chỗ (${listing.depositPercent}%)`
+                : 'Không yêu cầu cọc online'}
+            </Text>
+            <Text style={styles.bottomPrice}>
+              {listing.depositPercent > 0 ? formatVnd(depositAmount) : formatVnd(effectivePrice)}
+            </Text>
+          </View>
+          <View style={{ flex: 1.2 }}>
             <PrimaryButton
-              label="Giữ Ca & Đặt Cọc →"
+              label="Giữ sân & Thanh toán →"
               onPress={onProceedToCheckout}
-              variant="forest"
+              variant="coral"
+              disabled={!canProceed}
             />
           </View>
         </View>
@@ -171,55 +207,54 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.md,
-    gap: SPACING.sm,
   },
-  backBtn: { paddingVertical: 4, paddingRight: 8 },
+  backBtn: { paddingVertical: 4 },
   backText: { fontSize: 13, fontWeight: '700', color: COLORS.ink },
-  topTitle: { ...TYPOGRAPHY.sectionTitle, color: COLORS.ink, flex: 1, textAlign: 'center' },
+  topTitle: { ...TYPOGRAPHY.sectionTitle, color: COLORS.ink },
   chatTag: {
     backgroundColor: COLORS.forestSoft,
-    borderRadius: RADII.pill,
     paddingHorizontal: 10,
     paddingVertical: 5,
+    borderRadius: RADII.pill,
   },
-  chatTagText: { fontSize: 11.5, fontWeight: '700', color: COLORS.forest },
+  chatTagText: { fontSize: 12, fontWeight: '700', color: COLORS.forest },
   scroll: { flex: 1 },
-  content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: 24 },
+  content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: 32 },
   priceHero: {
-    backgroundColor: COLORS.white,
-    borderRadius: RADII.xl,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.lg,
-    gap: 6,
+    backgroundColor: COLORS.forestDark,
+    borderRadius: RADII.xxl,
+    padding: SPACING.xl,
+    gap: SPACING.sm,
   },
-  sportPill: { fontSize: 11.5, fontWeight: '700', color: COLORS.forest },
-  courtTitle: { ...TYPOGRAPHY.screenTitle, color: COLORS.ink },
-  address: { fontSize: 12, color: COLORS.muted },
+  sportPill: { fontSize: 11, fontWeight: '700', color: COLORS.mint },
+  courtTitle: { ...TYPOGRAPHY.heroTitle, color: COLORS.white },
+  address: { fontSize: 12, color: 'rgba(255,255,255,0.78)' },
   priceBox: {
-    marginTop: 8,
-    backgroundColor: COLORS.forestSoft,
+    marginTop: SPACING.sm,
+    backgroundColor: 'rgba(255,255,255,0.09)',
     borderRadius: RADII.lg,
     padding: SPACING.md,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  priceLabel: { fontSize: 11, color: COLORS.muted },
-  priceValue: { fontSize: 22, fontWeight: '800', color: COLORS.forest },
+  priceLabel: { fontSize: 11, color: 'rgba(255,255,255,0.75)' },
+  priceValue: { fontSize: 20, fontWeight: '800', color: COLORS.mint },
   lockBox: { alignItems: 'flex-end', gap: 4 },
   lockBadge: {
-    backgroundColor: COLORS.white,
-    paddingHorizontal: 9,
+    fontSize: 11,
+    fontWeight: '800',
+    color: COLORS.forestDark,
+    backgroundColor: COLORS.mint,
+    paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: RADII.pill,
-    fontSize: 11,
-    fontWeight: '700',
-    color: COLORS.mintInk,
   },
-  depositLine: { fontSize: 11.5, fontWeight: '700', color: COLORS.ink },
+  depositLine: { fontSize: 11, color: 'rgba(255,255,255,0.85)', fontWeight: '600' },
+  errorText: { fontSize: 12, color: '#FCA5A5', fontWeight: '600' },
   section: { gap: SPACING.sm },
   sectionTitle: { ...TYPOGRAPHY.sectionTitle, color: COLORS.ink },
+  emptySlots: { fontSize: 13, color: COLORS.muted },
   slotsStack: { gap: SPACING.sm },
   lessorCard: {
     backgroundColor: COLORS.white,
@@ -231,49 +266,27 @@ const styles = StyleSheet.create({
   },
   lessorHeader: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   avatar: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
+    width: 44,
+    height: 44,
+    borderRadius: RADII.pill,
     backgroundColor: COLORS.forest,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { fontSize: 15, fontWeight: '800', color: COLORS.mint },
+  avatarText: { color: COLORS.mint, fontWeight: '800', fontSize: 15 },
   lessorTag: { fontSize: 10.5, fontWeight: '700', color: COLORS.forest },
-  lessorName: { fontSize: 15, fontWeight: '700', color: COLORS.ink },
-  lessorStats: { fontSize: 11.5, color: COLORS.muted },
+  lessorName: { ...TYPOGRAPHY.sectionTitle, color: COLORS.ink },
+  lessorStats: { fontSize: 12, color: COLORS.muted },
   lessorBtns: { flexDirection: 'row', gap: SPACING.sm },
-  specsCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: RADII.xl,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.lg,
-    gap: 6,
-  },
-  specLine: { fontSize: 12.5, color: COLORS.ink, lineHeight: 19 },
-  guaranteeNote: {
-    marginTop: 6,
-    fontSize: 12,
-    lineHeight: 18,
-    color: COLORS.sky,
-    backgroundColor: COLORS.skySoft,
-    padding: SPACING.md,
-    borderRadius: RADII.md,
-  },
-  bottomSafe: {
+  bottomBar: {
     backgroundColor: COLORS.white,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
-  },
-  bottomBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
     paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.md,
+    paddingTop: SPACING.md,
+    paddingBottom: SPACING.sm,
   },
+  bottomRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   bottomLabel: { fontSize: 11, color: COLORS.muted },
-  bottomAmount: { fontSize: 16, fontWeight: '800', color: COLORS.coral },
+  bottomPrice: { fontSize: 17, fontWeight: '800', color: COLORS.forest },
 });
-
