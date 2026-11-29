@@ -1,5 +1,6 @@
 package com.yieldengine.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yieldengine.dto.PricingAuditDto;
 import com.yieldengine.dto.response.PriceQuoteResponse;
@@ -44,12 +45,16 @@ public class PricingEngineService {
         TimeSlot timeSlot = timeSlotRepository.findById(slotId)
                 .orElseThrow(() -> new ResourceNotFoundException("TimeSlot not found for group: " + groupId + " at: " + slotStart));
 
-        return computeQuote(timeSlot, userId, Instant.now());
+        ResourceGroup group = resourceGroupRepository.findById(groupId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cụm sân."));
+        Instant now = Instant.now();
+        InventoryService.requireOpenForBooking(group, timeSlot, now);
+        var ruleSet = yieldRuleSetRepository.findActiveRuleSetForTime(groupId, slotStart);
+        return computeQuote(timeSlot, userId, now, calculatePrice(timeSlot, group, ruleSet, now));
     }
 
-    public PriceQuoteResponse computeQuote(TimeSlot timeSlot, String userId, Instant calculationTime) {
-        PricingAuditDto audit = calculatePrice(timeSlot, calculationTime);
-
+    private PriceQuoteResponse computeQuote(TimeSlot timeSlot, String userId, Instant calculationTime,
+                                            PricingAuditDto audit) {
         UUID tokenJti = UUID.randomUUID();
         Instant expiresAt = calculationTime.plus(Duration.ofMinutes(10));
         String kid = getActivePriceKeyId();
@@ -78,18 +83,14 @@ public class PricingEngineService {
                 .build();
     }
 
-    public PricingAuditDto calculatePrice(TimeSlot timeSlot, Instant calculationTime) {
-        ResourceGroup group = resourceGroupRepository.findById(timeSlot.getGroupId())
-                .orElseThrow(() -> new ResourceNotFoundException("ResourceGroup not found: " + timeSlot.getGroupId()));
-
+    private PricingAuditDto calculatePrice(TimeSlot timeSlot, ResourceGroup group,
+                                            Optional<YieldRuleSet> activeRuleSet, Instant calculationTime) {
         Long basePrice = group.getBasePrice();
         Long minPrice = group.getMinPrice();
         Long maxPrice = group.getMaxPrice();
 
         BigDecimal occupancyPct = calculateOccupancyPercentage(timeSlot.getGroupId(), timeSlot.getSlotStart(), timeSlot.getTotalCapacity());
         BigDecimal leadHours = calculateLeadTimeHours(timeSlot.getSlotStart(), calculationTime);
-
-        Optional<YieldRuleSet> activeRuleSet = yieldRuleSetRepository.findActiveRuleSetForTime(group.getId(), timeSlot.getSlotStart());
 
         ZoneId groupZone = TimeAndRangeUtils.resolveZoneId(group.getTimezone());
         BigDecimal timeMultiplier = calculateTimeMultiplier(activeRuleSet, timeSlot.getSlotStart(), groupZone);
@@ -118,44 +119,21 @@ public class PricingEngineService {
     }
 
     @Transactional
-    public PriceQuoteResponse recalculateAndSnapshot(TimeSlot timeSlot) {
+    public void recalculateAndSnapshot(TimeSlot timeSlot) {
         Instant now = Instant.now();
-        PricingAuditDto audit = calculatePrice(timeSlot, now);
-        SlotId slotId = timeSlot.getId();
+        var ruleSet = yieldRuleSetRepository.findActiveRuleSetForTime(timeSlot.getGroupId(), timeSlot.getSlotStart());
+        if (ruleSet.isEmpty()) return;
 
-        Optional<YieldRuleSet> ruleSetOpt = yieldRuleSetRepository.findActiveRuleSetForTime(timeSlot.getGroupId(), timeSlot.getSlotStart());
-        if (ruleSetOpt.isPresent()) {
-            YieldRuleSet ruleSet = ruleSetOpt.get();
-            long nextSeq = System.currentTimeMillis();
-            try {
-                if (!slotPriceCurrentRepository.existsById(slotId)) {
-                    SlotPriceCurrent initialCurrent = SlotPriceCurrent.builder()
-                            .id(slotId)
-                            .tenantId(timeSlot.getTenantId())
-                            .currentPrice(audit.getClampedPrice())
-                            .ruleSet(ruleSet)
-                            .appliedFactors(audit.toMap())
-                            .priceSeq(nextSeq)
-                            .computedAt(now)
-                            .build();
-                    slotPriceCurrentRepository.save(initialCurrent);
-                } else {
-                    String appliedFactorsJson = objectMapper.writeValueAsString(audit.toMap());
-                    slotPriceCurrentRepository.updatePriceIfSequenceHigher(
-                            timeSlot.getGroupId(),
-                            timeSlot.getSlotStart(),
-                            audit.getClampedPrice(),
-                            ruleSet.getId(),
-                            appliedFactorsJson,
-                            nextSeq
-                    );
-                }
-            } catch (Exception e) {
-                log.warn("Failed to update slot_price_current: {}", e.getMessage());
-            }
+        var group = resourceGroupRepository.findById(timeSlot.getGroupId())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cụm sân."));
+        PricingAuditDto audit = calculatePrice(timeSlot, group, ruleSet, now);
+        try {
+            slotPriceCurrentRepository.savePriceIfSequenceHigher(
+                    timeSlot.getGroupId(), timeSlot.getSlotStart(), timeSlot.getTenantId(), audit.getClampedPrice(),
+                    ruleSet.get().getId(), objectMapper.writeValueAsString(audit.toMap()), now.toEpochMilli());
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Không mã hóa được dữ liệu giá của ca sân.", e);
         }
-
-        return computeQuote(timeSlot, "SYSTEM", now);
     }
 
     public BigDecimal calculateOccupancyPercentage(UUID groupId, Instant slotStart, int totalCapacity) {

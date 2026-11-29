@@ -66,7 +66,7 @@ public class CourtFloorPlanService {
         SlotId slotId = new SlotId(groupId, slotStart);
         var slot = timeSlots.findById(slotId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ca sân."));
-        boolean available = "OPEN".equals(slot.getStatus()) && slotStart.isAfter(DbClockUtils.now(jdbc))
+        boolean available = InventoryService.isOpenForBooking(group, slot, DbClockUtils.now(jdbc))
                 && slotInventory.findById(slotId).filter(counts ->
                         counts.getHeldCount() + counts.getConfirmedCount() < counts.getTotalCapacity()).isPresent();
         var courts = units.findAvailability(groupId, slotStart, slot.getSlotEnd()).stream()

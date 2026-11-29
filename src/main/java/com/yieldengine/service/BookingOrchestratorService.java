@@ -85,6 +85,9 @@ public class BookingOrchestratorService {
         );
 
         if (idemKey != null) {
+            // Serialize retries for this key before either request can allocate a unit or consume the quote.
+            jdbcTemplate.query("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))",
+                    rs -> null, tenantId + ":" + idemKey);
             Optional<IdempotencyKey> existingIdem = idempotencyKeyRepository.findById(new IdempotencyKeyId(tenantId, idemKey));
             if (existingIdem.isPresent()) {
                 bookingValidator.validateIdempotencyPayloadMatch(existingIdem.get().getRequestHash(), requestHash);
@@ -100,10 +103,7 @@ public class BookingOrchestratorService {
                 .orElseThrow(() -> new ResourceNotFoundException("TimeSlot not found for group: " + request.getGroupId()));
 
         Instant now = DbClockUtils.now(jdbcTemplate);
-        if (requestedUnit != null && (!InventoryService.isPublishedForBooking(group)
-                || !"OPEN".equals(timeSlot.getStatus()) || !request.getSlotStart().isAfter(now))) {
-            throw new SlotUnavailableException("Khung giờ này đã đóng. Vui lòng chọn ca khác.");
-        }
+        InventoryService.requireOpenForBooking(group, timeSlot, now);
         Unit unit = requestedUnit == null
                 ? unitRepository.findAndLockFirstAvailableUnit(group.getId(), request.getSlotStart(), timeSlot.getSlotEnd())
                     .orElseThrow(() -> new SlotUnavailableException("Khung giờ này đã hết sân."))

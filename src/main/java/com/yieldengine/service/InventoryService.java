@@ -6,6 +6,7 @@ import com.yieldengine.dto.request.ResourceGroupRequest;
 import com.yieldengine.entity.*;
 import com.yieldengine.exception.BusinessConflictException;
 import com.yieldengine.exception.ResourceNotFoundException;
+import com.yieldengine.exception.SlotUnavailableException;
 import com.yieldengine.i18n.DynamicTranslationService;
 import com.yieldengine.mapper.InventoryMapper;
 import com.yieldengine.repository.*;
@@ -562,6 +563,16 @@ public class InventoryService {
     static boolean isPublishedForBooking(ResourceGroup group) {
         return "PUBLISHED".equals(group.getPublishStatus()) && "ACTIVE".equals(group.getStatus())
                 && group.getDeletedAt() == null && "ACTIVE".equals(group.getTenant().getStatus());
+    }
+
+    static boolean isOpenForBooking(ResourceGroup group, TimeSlot slot, Instant now) {
+        return isPublishedForBooking(group) && "OPEN".equals(slot.getStatus()) && slot.getSlotStart().isAfter(now);
+    }
+
+    static void requireOpenForBooking(ResourceGroup group, TimeSlot slot, Instant now) {
+        if (!isOpenForBooking(group, slot, now)) {
+            throw new SlotUnavailableException("Khung giờ này đã đóng. Vui lòng chọn ca khác.");
+        }
     }
 
     @Transactional
