@@ -1,28 +1,41 @@
 package com.yieldengine.validate;
 
-import com.yieldengine.record.marketplace.PolicyTierDto;
 import com.yieldengine.dto.request.CreateTimeSlotRequest;
 import com.yieldengine.dto.request.ResourceGroupRequest;
 import com.yieldengine.entity.CancellationPolicy;
+import com.yieldengine.entity.ResourceGroup;
+import com.yieldengine.entity.Unit;
 import com.yieldengine.exception.BusinessConflictException;
+import com.yieldengine.i18n.Messages;
+import com.yieldengine.record.marketplace.AddCourtUnitsRequest;
+import com.yieldengine.record.marketplace.CourtAddOn;
+import com.yieldengine.record.marketplace.PolicyTierDto;
+import com.yieldengine.record.marketplace.UpdateCourtGroupRequest;
 import com.yieldengine.repository.SportTypeRepository;
 import com.yieldengine.repository.UnitRepository;
 import com.yieldengine.repository.YieldRuleSetRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * Validator for Catalogue, Court Groups, Publishing pre-conditions, and Cancellation Policies (UC-04..10).
+ * Validator for Catalogue, Court Groups, Physical Units, Publishing pre-conditions, and Cancellation Policies (UC-04..10).
  */
 @Component
 @RequiredArgsConstructor
 public class InventoryAndPolicyValidator {
+
+    public static final int MAX_UNITS_PER_GROUP = 60;
+    public static final int MAX_UNITS_BATCH_ADD = 40;
+    public static final int MAX_SCHEDULE_RANGE_DAYS = 31;
 
     private final SportTypeRepository sportTypeRepository;
     private final UnitRepository unitRepository;
@@ -30,44 +43,44 @@ public class InventoryAndPolicyValidator {
 
     public void validateUniqueSportCode(String normalizedCode) {
         if (sportTypeRepository.findByCode(normalizedCode).isPresent()) {
-            throw new BusinessConflictException("Sport type code already exists: " + normalizedCode);
+            throw new BusinessConflictException("SPORT_CODE_EXISTS", Messages.get("inventory.sport_code_exists", normalizedCode));
         }
     }
 
     public void validatePolicyTiers(List<PolicyTierDto> tiers) {
         if (tiers == null || tiers.isEmpty()) {
-            throw new IllegalArgumentException("At least one cancellation policy tier is required");
+            throw new IllegalArgumentException(Messages.get("inventory.policy_tier_empty"));
         }
         Set<Integer> seenHours = new HashSet<>();
         for (PolicyTierDto tier : tiers) {
             if (tier.minHoursBefore() < 0) {
-                throw new IllegalArgumentException("minHoursBefore must be non-negative");
+                throw new IllegalArgumentException(Messages.get("inventory.policy_hours_negative"));
             }
             if (tier.refundPercent() < 0 || tier.refundPercent() > 100) {
-                throw new IllegalArgumentException("refundPercent must be between 0 and 100");
+                throw new IllegalArgumentException(Messages.get("inventory.policy_tier_invalid_percent"));
             }
             if (!seenHours.add(tier.minHoursBefore())) {
-                throw new IllegalArgumentException("Duplicate minHoursBefore tier: " + tier.minHoursBefore());
+                throw new IllegalArgumentException(Messages.get("inventory.policy_hours_duplicate", tier.minHoursBefore()));
             }
         }
     }
 
     public void validateResourceGroupRequest(ResourceGroupRequest request, CancellationPolicy resolvedPolicy) {
         if (request.getMinPrice() > request.getBasePrice() || request.getBasePrice() > request.getMaxPrice()) {
-            throw new IllegalArgumentException("Price bounds invariant violated: minPrice <= basePrice <= maxPrice");
+            throw new IllegalArgumentException(Messages.get("inventory.price_bounds_invalid"));
         }
         short depositPct = request.getDepositPercent() != null ? request.getDepositPercent() : 0;
         if (depositPct < 0 || depositPct > 100) {
-            throw new IllegalArgumentException("depositPercent must be between 0 and 100");
+            throw new IllegalArgumentException(Messages.get("inventory.deposit_percent_invalid"));
         }
         if (depositPct > 0 && resolvedPolicy == null) {
-            throw new IllegalArgumentException("cancellationPolicyId is required when depositPercent > 0");
+            throw new IllegalArgumentException(Messages.get("inventory.deposit_requires_policy"));
         }
     }
 
     public void validateTimeSlotRequest(CreateTimeSlotRequest request) {
         if (!request.getSlotEnd().isAfter(request.getSlotStart())) {
-            throw new IllegalArgumentException("slotEnd must be strictly after slotStart");
+            throw new IllegalArgumentException(Messages.get("inventory.slot_time_invalid"));
         }
     }
 
@@ -76,11 +89,116 @@ public class InventoryAndPolicyValidator {
                 .filter(u -> "ACTIVE".equals(u.getStatus()))
                 .count();
         if (activeCourts == 0) {
-            throw new BusinessConflictException("Cannot publish court group without at least one ACTIVE court");
+            throw new BusinessConflictException("PUBLISH_NEEDS_ACTIVE_UNITS", Messages.get("inventory.publish_needs_active_units"));
         }
         if (yieldRuleSetRepository.findActiveRuleSetForTime(groupId, checkTime).isEmpty()) {
-            throw new BusinessConflictException("Cannot publish court group without an ACTIVE pricing rule set");
+            throw new BusinessConflictException("PUBLISH_NEEDS_YIELD_RULE", Messages.get("inventory.publish_needs_yield_rule"));
+        }
+    }
+
+    public void validateScheduleDateWindow(Instant start, Instant end) {
+        if (start == null || end == null || !end.isAfter(start)
+                || Duration.between(start, end).compareTo(Duration.ofDays(MAX_SCHEDULE_RANGE_DAYS)) > 0) {
+            throw new IllegalArgumentException(Messages.get("inventory.date_window_invalid"));
+        }
+    }
+
+    public void validateGroupUpdate(ResourceGroup group, UpdateCourtGroupRequest request, long min, long base, long max) {
+        if (min > base || base > max) {
+            throw new IllegalArgumentException(Messages.get("inventory.price_bounds_invalid"));
+        }
+        if (request.depositPercent() != null && request.depositPercent() > 0 && group.getCancellationPolicy() == null) {
+            throw new IllegalArgumentException(Messages.get("inventory.deposit_requires_policy"));
+        }
+        if (request.addOnServices() != null) {
+            long uniqueIds = request.addOnServices().stream().map(CourtAddOn::id).distinct().count();
+            if (uniqueIds != request.addOnServices().size()) {
+                throw new IllegalArgumentException(Messages.get("inventory.addon_duplicate_id"));
+            }
+        }
+    }
+
+    public List<String> validateAndResolveNewUnitCodes(
+            AddCourtUnitsRequest request,
+            long currentNonRetiredCount,
+            Set<String> takenUpperCodes
+    ) {
+        List<String> requestedCodes;
+        if (request.unitNumbers() != null && !request.unitNumbers().isEmpty()) {
+            requestedCodes = new ArrayList<>(request.unitNumbers().size());
+            Set<String> seen = new HashSet<>();
+            for (String raw : request.unitNumbers()) {
+                String code = normalizeAndValidateUnitCode(raw);
+                if (!seen.add(code.toUpperCase(Locale.ROOT))) {
+                    throw new IllegalArgumentException(Messages.get("inventory.unit_batch_duplicate", code));
+                }
+                requestedCodes.add(code);
+            }
+        } else {
+            int count = request.count() != null ? request.count() : 1;
+            if (count < 1 || count > MAX_UNITS_BATCH_ADD) {
+                throw new IllegalArgumentException(Messages.get("inventory.unit_batch_range"));
+            }
+            String rawPrefix = request.prefix() != null && !request.prefix().isBlank()
+                    ? request.prefix().trim().toUpperCase(Locale.ROOT).replaceAll("\\s+", "_")
+                    : "SAN_";
+            if (rawPrefix.length() > 12) {
+                throw new IllegalArgumentException(Messages.get("inventory.unit_prefix_too_long"));
+            }
+            requestedCodes = new ArrayList<>(count);
+            int seq = 1;
+            while (requestedCodes.size() < count) {
+                String candidate = String.format("%s%02d", rawPrefix, seq++);
+                if (!takenUpperCodes.contains(candidate.toUpperCase(Locale.ROOT))) {
+                    requestedCodes.add(candidate);
+                }
+            }
+        }
+
+        if (currentNonRetiredCount + requestedCodes.size() > MAX_UNITS_PER_GROUP) {
+            throw new IllegalArgumentException(Messages.get("inventory.unit_max_limit", MAX_UNITS_PER_GROUP));
+        }
+        return requestedCodes;
+    }
+
+    public String normalizeAndValidateUnitCode(String raw) {
+        if (raw == null || raw.isBlank()) {
+            throw new IllegalArgumentException(Messages.get("inventory.unit_code_blank"));
+        }
+        String normalized = raw.trim().toUpperCase(Locale.ROOT).replaceAll("\\s+", "_");
+        if (normalized.length() > 20) {
+            throw new IllegalArgumentException(Messages.get("inventory.unit_code_too_long"));
+        }
+        return normalized;
+    }
+
+    public void validateUnitCodeAvailableForAdd(Unit existingMatch, String code) {
+        if (existingMatch != null && !"RETIRED".equalsIgnoreCase(existingMatch.getStatus())) {
+            throw new BusinessConflictException("UNIT_CODE_EXISTS", Messages.get("inventory.unit_code_exists", code));
+        }
+    }
+
+    public void validateUnitCodeRenameUnique(UUID unitId, String nextCode, List<Unit> allUnits) {
+        boolean collision = allUnits.stream()
+                .anyMatch(other -> !other.getId().equals(unitId)
+                        && other.getUnitNumber().equalsIgnoreCase(nextCode));
+        if (collision) {
+            throw new BusinessConflictException("UNIT_CODE_EXISTS", Messages.get("inventory.unit_code_exists", nextCode));
+        }
+    }
+
+    public void validateUnitDeactivationSafe(Unit unit, List<Unit> allUnits, Integer activeBookingsOrHolds) {
+        if (activeBookingsOrHolds != null && activeBookingsOrHolds > 0) {
+            throw new BusinessConflictException(
+                    "UNIT_HAS_ACTIVE_ORDERS",
+                    Messages.get("inventory.unit_busy_active_orders", unit.getUnitNumber())
+            );
+        }
+        long remainingActive = allUnits.stream()
+                .filter(other -> !other.getId().equals(unit.getId()) && "ACTIVE".equalsIgnoreCase(other.getStatus()))
+                .count();
+        if (remainingActive < 1) {
+            throw new BusinessConflictException("UNIT_LAST_ACTIVE", Messages.get("inventory.unit_last_active_guard"));
         }
     }
 }
-
