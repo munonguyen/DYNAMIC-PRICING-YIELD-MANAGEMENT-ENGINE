@@ -1,0 +1,73 @@
+{
+  "verifiedAt": "2026-11-30T21:12:19.223962+07:00",
+  "method": "Read-only unauthenticated HTTPS GET; no booking, OTP or payment mutation",
+  "checks": [
+    {
+      "path": "/",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "server": "AmazonS3",
+      "cache": "RefreshHit from cloudfront",
+      "sha256": "e88f0bc3e9f3f2fe8d7c488fd28412d6a84e7d07b9f241f0f6df02905126f283",
+      "matchesLocalDist": true,
+      "matchesLatestReleaseManifest": true
+    },
+    {
+      "path": "/api/v1/payments/providers",
+      "status": 200,
+      "contentType": "application/json",
+      "server": "nginx/1.24.0 (Ubuntu)",
+      "cache": "Miss from cloudfront",
+      "providers": [
+        "VIETQR_NAPAS",
+        "MOMO_WALLET"
+      ]
+    },
+    {
+      "path": "/api/v1/search/courts",
+      "status": 200,
+      "contentType": "application/json",
+      "server": "nginx/1.24.0 (Ubuntu)",
+      "cache": "Miss from cloudfront",
+      "responseKeys": [
+        "dataSource",
+        "queryLatencyMs",
+        "totalHits",
+        "hits"
+      ],
+      "dataSource": "POSTGRESQL_DB"
+    },
+    {
+      "path": "/api/v1/account/checkout-contact",
+      "status": 401,
+      "contentType": "application/json"
+    },
+    {
+      "path": "/assets/index-DZXFqbla.js",
+      "status": 200,
+      "contentType": "text/javascript",
+      "server": "AmazonS3",
+      "cache": "Miss from cloudfront",
+      "sha256": "ecb16c68f2370a63a1e0c55e9ade767c24cfc5a9fde25d469d897ddf3c31eb85",
+      "matchesLocalDist": true
+    },
+    {
+      "path": "/assets/index-BjDTzI-a.css",
+      "status": 200,
+      "contentType": "text/css",
+      "server": "AmazonS3",
+      "cache": "Hit from cloudfront",
+      "sha256": "9f7116687b91e19ce3afac6d56b473021d1858e0e5adedae420acc6f4e78d669",
+      "matchesLocalDist": true
+    },
+    {
+      "path": "/assets/CheckoutPage-CDoTToqB.js",
+      "status": 200,
+      "contentType": "text/javascript",
+      "server": "AmazonS3",
+      "cache": "Miss from cloudfront",
+      "sha256": "73b18b064fe184d9ffccb78d09e35aeb2aa75fcea06a1304c1bf6503e3b32223",
+      "matchesLocalDist": true
+    }
+  ]
+}

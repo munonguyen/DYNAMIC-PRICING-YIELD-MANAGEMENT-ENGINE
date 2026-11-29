@@ -1,0 +1,88 @@
+{
+  "verifiedAt": "2026-12-01T00:15:52.683573+07:00",
+  "method": "Read-only unauthenticated HTTPS GET; no booking, OTP, callback or payment writes",
+  "comparisonRelease": "arena-phone-input-20261130-214126",
+  "checks": [
+    {
+      "path": "/",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "server": "AmazonS3",
+      "cloudfrontCache": "RefreshHit from cloudfront",
+      "sha256": "4d6861f613c2bb822f6c5a8b9ced552729f048d28fa18563e7f62b6330a5a06b",
+      "matchesPhoneInputRelease": true,
+      "matchesCurrentLocalDist": false
+    },
+    {
+      "path": "/api/v1/payments/providers",
+      "status": 200,
+      "contentType": "application/json",
+      "server": "nginx/1.24.0 (Ubuntu)",
+      "cloudfrontCache": "Miss from cloudfront",
+      "sha256": "e8f405371da4cd0ec17f17db6a25036d551f60d2ba202dc8960a4933c3f7241d",
+      "providers": [
+        "VIETQR_NAPAS",
+        "MOMO_WALLET"
+      ]
+    },
+    {
+      "path": "/api/v1/search/courts",
+      "status": 200,
+      "contentType": "application/json",
+      "server": "nginx/1.24.0 (Ubuntu)",
+      "cloudfrontCache": "Miss from cloudfront",
+      "sha256": "1d5c4f80525961cae6cab8a999aa7bd182f9645f6098f46e4846312732130da7",
+      "dataSource": "POSTGRESQL_DB",
+      "totalHits": 5
+    },
+    {
+      "path": "/api/v1/account/checkout-contact",
+      "status": 401,
+      "contentType": "application/json",
+      "server": "nginx/1.24.0 (Ubuntu)",
+      "cloudfrontCache": "Error from cloudfront",
+      "sha256": "a06f8f8d492a7cd487bf0cab92fa22962c23eaa4b921be35541d3d258993fdf7"
+    },
+    {
+      "path": "/assets/CheckoutPage-CQS41HwX.js",
+      "status": 200,
+      "contentType": "text/javascript",
+      "server": "AmazonS3",
+      "cloudfrontCache": "Miss from cloudfront",
+      "sha256": "63c900566f67d41d125cbc232990bcf2cb99cad8ac4d1e82885ac3d5ed20d4a7",
+      "matchesPhoneInputRelease": true
+    },
+    {
+      "path": "/assets/contactDetails-DCdE_6ca.js",
+      "status": 200,
+      "contentType": "text/javascript",
+      "server": "AmazonS3",
+      "cloudfrontCache": "Hit from cloudfront",
+      "sha256": "a9091afd029e9561b2f1be6b22efefe30e2ab7b9c7e655435ba6cec7da5b3e55",
+      "matchesPhoneInputRelease": true
+    },
+    {
+      "path": "/assets/index-C8L51wwP.css",
+      "status": 200,
+      "contentType": "text/css",
+      "server": "AmazonS3",
+      "cloudfrontCache": "Miss from cloudfront",
+      "sha256": "a2eea2efdeb3b3b33f58c2382b24be6f116f57ea41f1723691a79c5d5caa95d6",
+      "matchesPhoneInputRelease": true,
+      "matchesCurrentLocalDist": true
+    },
+    {
+      "path": "/assets/index-CdsqnxK2.js",
+      "status": 200,
+      "contentType": "text/javascript",
+      "server": "AmazonS3",
+      "cloudfrontCache": "Hit from cloudfront",
+      "sha256": "02c5fc80528c7e84255f4e9d89848267f50411407b748dc13b06239be10b5bae",
+      "matchesPhoneInputRelease": true
+    }
+  ],
+  "limitations": [
+    "No SSH/AWS readback of backend JAR, Flyway or SMTP/gateway runtime settings",
+    "Local dist hashes describe existing build artifacts, not proof all current source changes are deployed"
+  ]
+}

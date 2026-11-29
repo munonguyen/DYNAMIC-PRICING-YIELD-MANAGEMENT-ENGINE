@@ -1,0 +1,178 @@
+{
+  "httpChecks": [
+    {
+      "expectedHttp": 201,
+      "path": "/api/v1/payments/vietqr/create",
+      "test": "simultaneousScansWriteOneCheckinReceiptAndJournal",
+      "actualHttp": 201,
+      "result": "PASS",
+      "counterAmount": "not-supplied"
+    },
+    {
+      "expectedHttp": 200,
+      "path": "/api/v1/payments/vietqr/api/token_generate",
+      "test": "simultaneousScansWriteOneCheckinReceiptAndJournal",
+      "actualHttp": 200,
+      "result": "PASS",
+      "counterAmount": "not-supplied"
+    },
+    {
+      "expectedHttp": 201,
+      "path": "/api/v1/payments/vietqr/create",
+      "test": "pendingBalanceAndLateCreditCannotDoubleCollectWithCash",
+      "actualHttp": 201,
+      "result": "PASS",
+      "counterAmount": "not-supplied"
+    },
+    {
+      "expectedHttp": 200,
+      "path": "/api/v1/payments/vietqr/api/token_generate",
+      "test": "pendingBalanceAndLateCreditCannotDoubleCollectWithCash",
+      "actualHttp": 200,
+      "result": "PASS",
+      "counterAmount": "not-supplied"
+    },
+    {
+      "expectedHttp": 200,
+      "path": "/api/v1/payments/vietqr/balance/9107d62d-b5c0-41f3-80d5-7f1064d3dbdd",
+      "test": "pendingBalanceAndLateCreditCannotDoubleCollectWithCash",
+      "actualHttp": 200,
+      "result": "PASS",
+      "counterAmount": "not-supplied"
+    },
+    {
+      "expectedHttp": 409,
+      "path": "/api/v1/checkins/scan",
+      "test": "pendingBalanceAndLateCreditCannotDoubleCollectWithCash",
+      "actualHttp": 409,
+      "result": "PASS",
+      "counterAmount": "180000"
+    },
+    {
+      "expectedHttp": 200,
+      "path": "/api/v1/checkins/scan",
+      "test": "pendingBalanceAndLateCreditCannotDoubleCollectWithCash",
+      "actualHttp": 200,
+      "result": "PASS",
+      "counterAmount": "180000"
+    },
+    {
+      "expectedHttp": 200,
+      "path": "/api/v1/payments/vietqr/api/token_generate",
+      "test": "pendingBalanceAndLateCreditCannotDoubleCollectWithCash",
+      "actualHttp": 200,
+      "result": "PASS",
+      "counterAmount": "not-supplied"
+    },
+    {
+      "expectedHttp": 204,
+      "path": "/api/v1/bookings/d77b9b76-e5df-47d8-ba44-5a7b33c841eb/confirm-at-venue",
+      "test": "zeroDepositAndFrozenPolicyAreEnforced",
+      "actualHttp": 204,
+      "result": "PASS",
+      "counterAmount": "not-supplied"
+    },
+    {
+      "expectedHttp": 409,
+      "path": "/api/v1/checkins/scan",
+      "test": "zeroDepositAndFrozenPolicyAreEnforced",
+      "actualHttp": 409,
+      "result": "PASS",
+      "counterAmount": "not-supplied"
+    },
+    {
+      "expectedHttp": 200,
+      "path": "/api/v1/checkins/scan",
+      "test": "zeroDepositAndFrozenPolicyAreEnforced",
+      "actualHttp": 200,
+      "result": "PASS",
+      "counterAmount": "300000"
+    },
+    {
+      "expectedHttp": 201,
+      "path": "/api/v1/payments/vietqr/create",
+      "test": "zeroDepositAndFrozenPolicyAreEnforced",
+      "actualHttp": 201,
+      "result": "PASS",
+      "counterAmount": "not-supplied"
+    },
+    {
+      "expectedHttp": 200,
+      "path": "/api/v1/payments/vietqr/api/token_generate",
+      "test": "zeroDepositAndFrozenPolicyAreEnforced",
+      "actualHttp": 200,
+      "result": "PASS",
+      "counterAmount": "not-supplied"
+    },
+    {
+      "expectedHttp": 200,
+      "path": "/api/v1/checkins/scan",
+      "test": "zeroDepositAndFrozenPolicyAreEnforced",
+      "actualHttp": 200,
+      "result": "PASS",
+      "counterAmount": "180000"
+    }
+  ],
+  "completedRentals": [
+    {
+      "commission": 30000,
+      "counter": 180000,
+      "result": "PASS",
+      "lockedPrice": 300000,
+      "case": "CONCURRENT_SCANS",
+      "online": 120000,
+      "reservationId": "aeaebfa0-f6d0-46c1-a4a5-c178f3f0b8cb",
+      "ownerNet": 90000
+    },
+    {
+      "commission": 30000,
+      "counter": 300000,
+      "result": "PASS",
+      "lockedPrice": 300000,
+      "case": "ZERO_DEPOSIT_COUNTER",
+      "online": 0,
+      "reservationId": "d77b9b76-e5df-47d8-ba44-5a7b33c841eb",
+      "ownerNet": -30000
+    },
+    {
+      "commission": 30000,
+      "counter": 180000,
+      "result": "PASS",
+      "lockedPrice": 300000,
+      "case": "FROZEN_PRICE_AND_POLICY",
+      "online": 120000,
+      "reservationId": "7587426a-015a-4c59-917d-dd9a9adbd898",
+      "ownerNet": 90000
+    },
+    {
+      "commission": 30000,
+      "counter": 0,
+      "result": "PASS",
+      "lockedPrice": 300000,
+      "case": "BROWSER_full",
+      "online": 300000,
+      "reservationId": "315a0ea4-b8cd-43e2-b57c-1fc233d36b6d",
+      "ownerNet": 270000
+    },
+    {
+      "commission": 30000,
+      "counter": 300000,
+      "result": "PASS",
+      "lockedPrice": 300000,
+      "case": "BROWSER_direct",
+      "online": 0,
+      "reservationId": "d83a4625-32d5-4226-b02c-06fc8b749f1f",
+      "ownerNet": -30000
+    },
+    {
+      "commission": 30000,
+      "counter": 0,
+      "result": "PASS",
+      "lockedPrice": 300000,
+      "case": "BROWSER_onlineBalance",
+      "online": 300000,
+      "reservationId": "41bc423c-02e9-4b9c-9db3-7c78f2db6c19",
+      "ownerNet": 270000
+    }
+  ]
+}

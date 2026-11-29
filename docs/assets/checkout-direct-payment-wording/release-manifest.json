@@ -1,0 +1,168 @@
+{
+  "releaseId": "arena-direct-payment-wording-20261130-212357",
+  "scope": "Frontend only: show the locked rental price in direct-payment conditions; no backend or accounting changes",
+  "startedAt": "2026-11-30T21:23:57.152284+07:00",
+  "bucket": "arenapulse-online-fe-592229131176",
+  "cloudfront": "E1CBOJA74ST4DL",
+  "validation": {
+    "typescriptAndViteBuild": "PASS",
+    "renderedPrices": [
+      260000,
+      300000
+    ],
+    "oldZeroOnlineWordingAbsent": true
+  },
+  "phase": "VERIFIED",
+  "assetsUploaded": [
+    {
+      "key": "assets/AccountCenterPage-C0YIq28U.js",
+      "sha256": "90a14f6b50aa4796d51ea381dccb446ea38f056a0b72711e62053befcd8c9e47"
+    },
+    {
+      "key": "assets/AnnouncementsRoutePage-BDUMVNha.js",
+      "sha256": "21c7368f19035f6c28f92dca0b658904d9dbac143313c4fa489b6e9852a728f9"
+    },
+    {
+      "key": "assets/BookingCourtPicker-wgD8I8fc.js",
+      "sha256": "44d042428fa5cd29c35438e15d956a32db568add28ad71874b59296e1152b55f"
+    },
+    {
+      "key": "assets/CheckoutPage-Ka_IzDgH.js",
+      "sha256": "a0ca4c511a6f4145c2d773f8927ddc3f0d86da80702761452cf43c7a2e25bd46"
+    },
+    {
+      "key": "assets/CommunityHubPage-CoWoSt3I.js",
+      "sha256": "c2c3a07cf35c44f377906366535f2bb441f7de10af74c81adce44b4d35ab2253"
+    },
+    {
+      "key": "assets/CourtShopeeReviewSection-B22kG26n.js",
+      "sha256": "b1e3b7d631bc274af25d0264b17bea5a8848aae15c77aa1c4521b13e1c810a7c"
+    },
+    {
+      "key": "assets/CourtsPage-5RMH9SaH.js",
+      "sha256": "8fc6c7b7332793809e99539830ca52b88f58b890d6e815c5430b91ae2902ee56"
+    },
+    {
+      "key": "assets/CustomerSchedulePage-Bz2YwAd9.js",
+      "sha256": "ce273ba419eda1c93dee549c053656c2e9a3d6b82a19f10d4423d04ab0cb58f5"
+    },
+    {
+      "key": "assets/GovernancePage-C0ijSEQz.js",
+      "sha256": "802681fa551ed88d4f1d408609cda4fefaccabd0ecafc845ae132439a9543863"
+    },
+    {
+      "key": "assets/LessorShopPage-ZgRVS9qc.js",
+      "sha256": "0bceb02902413fde8ca1e9b4e3dfbde35a3fa486bc5bf92f8087fe5b7d11542d"
+    },
+    {
+      "key": "assets/LoginPage-C4cXtrdl.js",
+      "sha256": "a72a7179b057dd22ef4937c2cf4b4975e61ce60b721be7ec614e91250f2c8607"
+    },
+    {
+      "key": "assets/NewsPage-DWtUiVkd.js",
+      "sha256": "d5436c6763382a7c706c89dec119b54609ecb3ea9f5a68f1167f365b1840026d"
+    },
+    {
+      "key": "assets/PricingPage-D3S_oiNG.js",
+      "sha256": "d8e37fe0de532af786a82d584a1d3f5243af40f6a51b75fd317b131bcad004f1"
+    },
+    {
+      "key": "assets/RankingsPage-DXrwRnlE.js",
+      "sha256": "009766ff9b9abe84c89377d49ba38db52bdefe0abdc9f5a4deb93ab580675fe9"
+    },
+    {
+      "key": "assets/VenueFloorMap-CNA1ICzy.js",
+      "sha256": "09e700d8074b4311b18b4539a6a2172af45f04f3f470d6a377e99f5ae5ee1208"
+    },
+    {
+      "key": "assets/arrow-up-right-CGt6aB5c.js",
+      "sha256": "5bfbba3296215d65324f5ec9f926773c384b99a510f9d0160216cbb98b289e6e"
+    },
+    {
+      "key": "assets/calendar-clock-Cs2-3U4i.js",
+      "sha256": "a620555948559ed6ca59ea38a3bc5972887ddf2924a799638c26ca5111d58173"
+    },
+    {
+      "key": "assets/chevron-right-DQd_PjXt.js",
+      "sha256": "7de511c97365396139ba7cddb30c70e63c10617c20416b7d172165097321b2da"
+    },
+    {
+      "key": "assets/clock-BCQKSCrV.js",
+      "sha256": "d71c532f630b7a526cf52f66557b9493e11d753a9bfb4637bc9bfda845d92be8"
+    },
+    {
+      "key": "assets/contactDetails-DtNdzmFV.js",
+      "sha256": "45e177e94e73a07d5055b4c50fa5105cdb41222b91e37c587a5d0ece072aa9cb"
+    },
+    {
+      "key": "assets/index-BKyRqtM2.js",
+      "sha256": "8785813a8204d27a8854fe9a663eb51e2ccdb9ca6f6f00fe0b7f24348af3cc8f"
+    },
+    {
+      "key": "assets/lock-BUUhcd2P.js",
+      "sha256": "66a85ac43a92b1af9733939bd8a213703017882c753c29145467d5f5b5fa1844"
+    },
+    {
+      "key": "assets/map-pin-g96btlxf.js",
+      "sha256": "44be3f327100ab44f51cf975171d95ed6d254f905245e8a6d6691c8386efea29"
+    },
+    {
+      "key": "assets/phone-tOgCb_BP.js",
+      "sha256": "d4baad0d0b225c635d426667d5136fe57dd19e9359058e2f54510609a37aa0cc"
+    },
+    {
+      "key": "assets/star-CncEfd9d.js",
+      "sha256": "04ac78b9716a6f938d9d54c846b43cffcbfc0830eb4df9bc2fa05d4b3444455b"
+    },
+    {
+      "key": "assets/sun-C2DgK2jM.js",
+      "sha256": "ece23155d64b842a71a47fba663bf8fa063b1a6158adbb5c65b1edbce33ffceb"
+    },
+    {
+      "key": "assets/thumbs-up-9j5Ka_Zr.js",
+      "sha256": "681c1c65360a74ac1c0cb4a951c66b7b56b1ce0edda25fcaedd6f4794e4f7e10"
+    },
+    {
+      "key": "assets/trophy-CBHQG24M.js",
+      "sha256": "a6dced8f4b72760e32e6512845343d0bd6718ec19118e832e8bde5c5b3ca9493"
+    },
+    {
+      "key": "assets/useCommunitySocket-CEN4mXRq.js",
+      "sha256": "56e2d69e7e320565539426281a5a577d394658829539b8ec643e2c03a630ede1"
+    }
+  ],
+  "previousIndexSha256": "e88f0bc3e9f3f2fe8d7c488fd28412d6a84e7d07b9f241f0f6df02905126f283",
+  "rollbackIndexPath": "/tmp/arena-direct-payment-wording-20261130-212357/index.previous.html",
+  "indexSha256": "6ccf8c37d7d3671858e528e8addd5269f673398c203810fc7aa20ff8df2fa31d",
+  "publicAssetsVerified": [
+    {
+      "path": "/assets/index-BKyRqtM2.js",
+      "http": 200,
+      "contentType": "text/javascript",
+      "sha256": "8785813a8204d27a8854fe9a663eb51e2ccdb9ca6f6f00fe0b7f24348af3cc8f"
+    },
+    {
+      "path": "/assets/index-BjDTzI-a.css",
+      "http": 200,
+      "contentType": "text/css",
+      "sha256": "9f7116687b91e19ce3afac6d56b473021d1858e0e5adedae420acc6f4e78d669"
+    },
+    {
+      "path": "/assets/CheckoutPage-Ka_IzDgH.js",
+      "http": 200,
+      "contentType": "text/javascript",
+      "sha256": "a0ca4c511a6f4145c2d773f8927ddc3f0d86da80702761452cf43c7a2e25bd46"
+    }
+  ],
+  "publishedAt": "2026-11-30T21:24:19.371201+07:00",
+  "invalidationId": "I79P8CO54Q13ICY9IQIE9R96BP",
+  "invalidationStatus": "Completed",
+  "publicHtmlStatus": 200,
+  "publicIndexSha256": "6ccf8c37d7d3671858e528e8addd5269f673398c203810fc7aa20ff8df2fa31d",
+  "publicHtmlMatchesBuild": true,
+  "publicCheckoutMatchesBuild": true,
+  "publicCheckoutHasNewWording": true,
+  "verifiedAt": "2026-11-30T21:25:05.572006+07:00",
+  "entryAsset": "/assets/index-BKyRqtM2.js",
+  "checkoutAsset": "/assets/CheckoutPage-Ka_IzDgH.js"
+}

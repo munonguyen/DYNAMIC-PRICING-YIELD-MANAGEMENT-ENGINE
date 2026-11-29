@@ -1,0 +1,23 @@
+{
+  "surface": "isolated real React component; mocked APIs",
+  "cases": [
+    {
+      "price": 260000,
+      "cardAmount": 260000,
+      "summaryAmount": 260000,
+      "onlinePaymentCalls": 0,
+      "paidLabelOnlyAfterStaffConfirmation": true,
+      "result": "PASS"
+    },
+    {
+      "price": 300000,
+      "cardAmount": 300000,
+      "summaryAmount": 300000,
+      "onlinePaymentCalls": 0,
+      "paidLabelOnlyAfterStaffConfirmation": true,
+      "result": "PASS"
+    }
+  ],
+  "mobileOverflow": false,
+  "runtimeExceptions": []
+}

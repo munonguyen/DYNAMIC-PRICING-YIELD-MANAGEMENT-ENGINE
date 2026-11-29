@@ -1,0 +1,54 @@
+{
+  "references": [
+    {
+      "file": "src/main/java/com/yieldengine/repository/custom/AccountantRevenueRepositoryCustomImpl.java",
+      "line": 148,
+      "anchor": "COALESCE(SUM(CASE WHEN p.status = 'SUCCESS'"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/repository/custom/AccountantRevenueRepositoryCustomImpl.java",
+      "line": 148,
+      "anchor": "COALESCE(SUM(CASE WHEN p.status = 'SUCCESS'"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/repository/custom/AccountantRevenueRepositoryCustomImpl.java",
+      "line": 23,
+      "anchor": "WHERE le.account_code = 'VENUE_PAYABLE' AND le.direction = 'DEBIT'"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/builder/RevenueReportAccumulator.java",
+      "line": 131,
+      "anchor": "long effectiveRefunded = Math.max"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/AccountantRevenueService.java",
+      "line": 338,
+      "anchor": "long commissionAmt = MoneyMathUtils.halfUpPercentageCapped"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/builder/AnalyticsDashboardAccumulator.java",
+      "line": 140,
+      "anchor": ".withdrawableBalance(Math.max"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/repository/custom/SearchAndAnalyticsRepositoryCustomImpl.java",
+      "line": 79,
+      "anchor": "WHERE r.group_id = si.group_id AND r.slot_start = si.slot_start"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/repository/custom/SearchAndAnalyticsRepositoryCustomImpl.java",
+      "line": 40,
+      "anchor": "SELECT (array_agg(provider ORDER BY gateway_verified_at DESC))[1] AS provider"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/repository/custom/AdminGovernanceRepositoryCustomImpl.java",
+      "line": 38,
+      "anchor": "COALESCE((SELECT SUM(r.locked_price)"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/builder/RevenueReportAccumulator.java",
+      "line": 90,
+      "anchor": "if (orderRows.size() < 250)"
+    }
+  ]
+}

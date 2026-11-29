@@ -1,0 +1,186 @@
+{
+  "checks" : [ {
+    "expected" : 30000,
+    "id" : "ACC-05",
+    "actual" : 30000,
+    "metric" : "VAT invoice commission vs locked price 300000 at 10%",
+    "role" : "ACCOUNTANT",
+    "result" : "PASS"
+  }, {
+    "expected" : 300000,
+    "id" : "STAFF-03",
+    "actual" : 300000,
+    "metric" : "total receipts includes online and recorded cash exactly once",
+    "role" : "STAFF",
+    "result" : "PASS"
+  }, {
+    "expected" : 0,
+    "id" : "AGG-01",
+    "actual" : 0,
+    "metric" : "analytics withdrawable vs authoritative available during 24h hold",
+    "role" : "MANAGER/ADMIN",
+    "result" : "PASS"
+  }, {
+    "expected" : 65,
+    "id" : "MOD-01",
+    "actual" : 65,
+    "metric" : "pending count includes rows beyond first 60",
+    "role" : "MODERATOR",
+    "result" : "PASS"
+  }, {
+    "expected" : 170000,
+    "id" : "FIX-04",
+    "actual" : 170000,
+    "metric" : "mature carried balance net of pending withdrawal",
+    "role" : "MANAGER/ADMIN",
+    "result" : "PASS"
+  }, {
+    "expected" : 260,
+    "id" : "ACC-06",
+    "actual" : 260,
+    "metric" : "order detail rows available for CSV with 260 confirmed orders",
+    "role" : "ACCOUNTANT",
+    "result" : "PASS"
+  }, {
+    "expected" : 0,
+    "id" : "ACC-04",
+    "actual" : 0,
+    "metric" : "totalCustomerRefunded before verified refund",
+    "role" : "ACCOUNTANT",
+    "result" : "PASS"
+  }, {
+    "expected" : 2,
+    "id" : "AGG-02",
+    "actual" : 2,
+    "metric" : "booked slot-units for a two-hour rental",
+    "role" : "MANAGER/ADMIN",
+    "result" : "PASS"
+  }, {
+    "expected" : 18,
+    "id" : "RBAC-01",
+    "actual" : 18,
+    "metric" : "platform-role HTTP status checks",
+    "role" : "ALL",
+    "result" : "PASS"
+  }, {
+    "expected" : {
+      "VietQR Napas 247" : 90000,
+      "Ví MoMo" : 210000
+    },
+    "id" : "FIX-05",
+    "actual" : {
+      "Ví MoMo" : 210000,
+      "VietQR Napas 247" : 90000
+    },
+    "metric" : "provider volumes remain exact",
+    "role" : "MANAGER",
+    "result" : "PASS"
+  }, {
+    "expected" : "AUDIT-FIRST",
+    "id" : "FIX-08",
+    "actual" : "AUDIT-FIRST",
+    "metric" : "issued invoice number remains immutable",
+    "role" : "ACCOUNTANT",
+    "result" : "PASS"
+  }, {
+    "expected" : 0,
+    "id" : "ACC-01",
+    "actual" : 0,
+    "metric" : "onlineEscrowCollected without gateway proof",
+    "role" : "ACCOUNTANT",
+    "result" : "PASS"
+  }, {
+    "expected" : 80000,
+    "id" : "STAFF-01",
+    "actual" : 80000,
+    "metric" : "verified online receipts net of verified refunds",
+    "role" : "STAFF",
+    "result" : "PASS"
+  }, {
+    "expected" : 300000,
+    "id" : "FIX-07",
+    "actual" : 300000,
+    "metric" : "one booking payment allocated once across reservations",
+    "role" : "MANAGER/ADMIN",
+    "result" : "PASS"
+  }, {
+    "expected" : 0,
+    "id" : "ACC-03",
+    "actual" : 0,
+    "metric" : "totalPartnerDisbursed with commission debt and no payout",
+    "role" : "ACCOUNTANT",
+    "result" : "PASS"
+  }, {
+    "expected" : 8,
+    "id" : "RBAC-02",
+    "actual" : 8,
+    "metric" : "tenant-isolation HTTP status checks",
+    "role" : "MANAGER/STAFF",
+    "result" : "PASS"
+  }, {
+    "expected" : 30000,
+    "id" : "FIX-01",
+    "actual" : 30000,
+    "metric" : "actual payout journal still included",
+    "role" : "ACCOUNTANT",
+    "result" : "PASS"
+  }, {
+    "expected" : 300000,
+    "id" : "ACC-02",
+    "actual" : 300000,
+    "metric" : "onlineEscrowCollected after full payment",
+    "role" : "ACCOUNTANT",
+    "result" : "PASS"
+  }, {
+    "expected" : true,
+    "id" : "LEDGER-01",
+    "actual" : true,
+    "metric" : "balanced journal reconciliation",
+    "role" : "ACCOUNTANT",
+    "result" : "PASS"
+  }, {
+    "expected" : 50000,
+    "id" : "STAFF-02",
+    "actual" : 50000,
+    "metric" : "today receipts around Vietnamese midnight",
+    "role" : "STAFF",
+    "result" : "PASS"
+  }, {
+    "expected" : 30000,
+    "id" : "FIX-06",
+    "actual" : 30000,
+    "metric" : "issued invoice commission remains frozen on retry",
+    "role" : "ACCOUNTANT",
+    "result" : "PASS"
+  }, {
+    "expected" : 0,
+    "id" : "ADM-01",
+    "actual" : 0,
+    "metric" : "tenant grossRevenueVnd with only an unpaid HELD reservation",
+    "role" : "ADMIN",
+    "result" : "PASS"
+  }, {
+    "expected" : 240000,
+    "id" : "FIX-03",
+    "actual" : 240000,
+    "metric" : "cash commission debt offsets partner payable",
+    "role" : "ACCOUNTANT",
+    "result" : "PASS"
+  }, {
+    "expected" : 30000,
+    "id" : "FIX-02",
+    "actual" : 30000,
+    "metric" : "verified partial refund is counted as paid, not entire entitlement",
+    "role" : "ACCOUNTANT",
+    "result" : "PASS"
+  }, {
+    "expected" : 2,
+    "id" : "AGG-03",
+    "actual" : 2,
+    "metric" : "distinct channels for VietQR deposit plus MoMo balance",
+    "role" : "MANAGER",
+    "result" : "PASS"
+  } ],
+  "surface" : "Isolated PostgreSQL with real repositories/services and MockMvc; expected failures expose current implementation discrepancies",
+  "executedAt" : "2026-11-30T16:02:18.716629Z"
+}

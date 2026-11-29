@@ -1,0 +1,148 @@
+{
+  "releaseId": "arena-direct-price-release-20261130-210532",
+  "publishedAt": "2026-11-30T21:07:39.935074+07:00",
+  "scope": "Frontend direct-payment price display only; backend and collected amounts unchanged",
+  "bucket": "arenapulse-online-fe-592229131176",
+  "cloudfront": "E1CBOJA74ST4DL",
+  "previousIndexSha256": "3685c18f3e4b13afe40c147b4127231375247e0640cd39401c01db6fc6733860",
+  "indexSha256": "e88f0bc3e9f3f2fe8d7c488fd28412d6a84e7d07b9f241f0f6df02905126f283",
+  "assetsUploaded": [
+    {
+      "key": "assets/trophy-DokQxSaO.js",
+      "sha256": "210f1024238a6b8190f84285a352e236045c0552543dbb87c9c77ed0cbb2797f"
+    },
+    {
+      "key": "assets/calendar-clock-5TZKykkW.js",
+      "sha256": "ec91fa21482fcbbe2631c9ee3ee74837d3ef073e1a6e6db998409b833aa6a173"
+    },
+    {
+      "key": "assets/CheckoutPage-CDoTToqB.js",
+      "sha256": "73b18b064fe184d9ffccb78d09e35aeb2aa75fcea06a1304c1bf6503e3b32223"
+    },
+    {
+      "key": "assets/CommunityHubPage-BJX3z1FE.js",
+      "sha256": "d7e4e9a15db8721f315afb76d56e232ca7405a955efd9c23461e20b67077bc3d"
+    },
+    {
+      "key": "assets/index-DZXFqbla.js",
+      "sha256": "ecb16c68f2370a63a1e0c55e9ade767c24cfc5a9fde25d469d897ddf3c31eb85"
+    },
+    {
+      "key": "assets/AnnouncementsRoutePage-CxJ5zGLM.js",
+      "sha256": "7f90f0498f94490a9ddd617fdba6604e273afc76572538dd9a1431bc1f50dd54"
+    },
+    {
+      "key": "assets/CourtsPage-BfGec4a0.js",
+      "sha256": "4d9ebc9cbffab298f69dfc9aafaa75ff2787886e4cb4a2aaa99c31203056aea4"
+    },
+    {
+      "key": "assets/CustomerSchedulePage-N3dHYm5j.js",
+      "sha256": "f2963c8fd69fd53c942a447ab4c2f5a7dd64a5d51e7cd24db4a2bbfae2591e6a"
+    },
+    {
+      "key": "assets/phone-BclU04Ik.js",
+      "sha256": "38754466d0ab0d387a9693f994eeb8ef33f475d8568afe837a76397cdef10e6e"
+    },
+    {
+      "key": "assets/BookingCourtPicker-BCuTliDn.js",
+      "sha256": "b97c785fb10c0f78cfa7c35f32b3354463722e069c600a76a7caa5cb5a71dfa2"
+    },
+    {
+      "key": "assets/PricingPage-ByNytV2x.js",
+      "sha256": "13528197bca611ad37c98e4ac613ab1bd05fd21c8748e71ffc61462cb4695048"
+    },
+    {
+      "key": "assets/chevron-right-UtVq0sv2.js",
+      "sha256": "3ebeada9f127e34f974a73d2a9626b7de1eaa370346b5f1450b84afd1d341f9c"
+    },
+    {
+      "key": "assets/star-BGUtejqa.js",
+      "sha256": "84038eca348522de46f813213ffdd6309000ce0fee58bf0fedb95d190fe23350"
+    },
+    {
+      "key": "assets/VenueFloorMap-BANr44Sv.js",
+      "sha256": "ad7475bcdb18bef18e3bc7196b76fd6c357f1ef94d90766779c5b04a70643d52"
+    },
+    {
+      "key": "assets/useCommunitySocket-Bjh4OmS0.js",
+      "sha256": "b6aa0b4d83bcc7c56af771b451fe44d8b01a12d5221221433f93e35b3bbe3c5f"
+    },
+    {
+      "key": "assets/RankingsPage-BCT4dL8d.js",
+      "sha256": "82d48050a069a8aa45dcbe6e6f386c4aad173091f433953597ee35b79b2193ba"
+    },
+    {
+      "key": "assets/AccountCenterPage-bz7eNDbu.js",
+      "sha256": "ccc76fcd092deacdc9da48efacae5c89b6b3badb9ef0e9104fa20a9e954f6520"
+    },
+    {
+      "key": "assets/map-pin-Ci9Yrzvb.js",
+      "sha256": "e27da02a2199752a074913b7240bb8e9f3a0769a259af1ca63eccde68cd54e40"
+    },
+    {
+      "key": "assets/NewsPage-C12Kp3J1.js",
+      "sha256": "3d8d637cd4a3fb9aee769e0977ebd136c6252d6befa956ef66ce71a9ecd4d00f"
+    },
+    {
+      "key": "assets/CourtShopeeReviewSection-DZWGRFdf.js",
+      "sha256": "15c56dc6fa9eb07d0bdb7653c0d7ccce1ebc4ebf9c45c3937f1f834a63b5b91b"
+    },
+    {
+      "key": "assets/sun-CqWiDgJP.js",
+      "sha256": "12b6f8fab64fb06624447949b2ec272060ce3ffc87fd95a5924546e8eee47539"
+    },
+    {
+      "key": "assets/LoginPage-BdwT2yHb.js",
+      "sha256": "05d6b7db0dcef7271425c412c6a6ce7455b266035180de53c4053870b749b9f3"
+    },
+    {
+      "key": "assets/contactDetails-TeEhcgCR.js",
+      "sha256": "bf77d7cbbf42f4340b421d9049c87df6b851e05a920ae4960f63d57aa2ba8d86"
+    },
+    {
+      "key": "assets/GovernancePage-B1tfvzj0.js",
+      "sha256": "b02dd7e8c1ae20dfa3e62bdb293ac4a1bf32f1c44f26899d945536a8e3a0b260"
+    },
+    {
+      "key": "assets/lock-D-GCC6am.js",
+      "sha256": "16923ffbd0883e89f02b49ec25fe46af9c17be270056ceedba8af2c825924ed0"
+    },
+    {
+      "key": "assets/LessorShopPage-w4zKAnhd.js",
+      "sha256": "9a44c05bcc0c075ee989c82a9d69ab148443b7dc0e8f4398006c29c05e4e8388"
+    },
+    {
+      "key": "assets/thumbs-up-GfEmPaGJ.js",
+      "sha256": "edf25955ff16d7b5d2405e1754e77f5a2d50a3f7def6e080f245bcae551d8872"
+    },
+    {
+      "key": "assets/clock-DEPSsLEr.js",
+      "sha256": "0b740a535a276bdf87ec67baaf94007c7b1d01e03128c77594dc2a5903d177fc"
+    },
+    {
+      "key": "assets/arrow-up-right-DdUq2k09.js",
+      "sha256": "a04d70f4b76b994cf0b75318e7544b035b27c2dd511792f573cab6ab12390c25"
+    }
+  ],
+  "invalidationId": "I4DQTEMAXUNS5E6XVR5AZNMLL5",
+  "invalidationStatus": "Completed",
+  "rollbackIndexPath": "/tmp/arena-direct-price-release-20261130-210532/index.previous.html",
+  "publicAssetsVerified": [
+    {
+      "path": "/assets/index-DZXFqbla.js",
+      "sha256": "ecb16c68f2370a63a1e0c55e9ade767c24cfc5a9fde25d469d897ddf3c31eb85",
+      "http": 200
+    },
+    {
+      "path": "/assets/index-BjDTzI-a.css",
+      "sha256": "9f7116687b91e19ce3afac6d56b473021d1858e0e5adedae420acc6f4e78d669",
+      "http": 200
+    },
+    {
+      "path": "/assets/CheckoutPage-CDoTToqB.js",
+      "sha256": "73b18b064fe184d9ffccb78d09e35aeb2aa75fcea06a1304c1bf6503e3b32223",
+      "http": 200
+    }
+  ],
+  "publicHtmlMatchesBuild": true
+}

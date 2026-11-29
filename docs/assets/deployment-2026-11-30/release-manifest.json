@@ -1,0 +1,248 @@
+{
+  "bucket": "arenapulse-online-fe-592229131176",
+  "cloudfront": "E1CBOJA74ST4DL",
+  "mutableKeysBackedUp": [
+    "index.html",
+    "videos/login-ambient.mp4",
+    "videos/hero-multisport.mp4",
+    "videos/login-ambient.webm",
+    "videos/hero-multisport.webm"
+  ],
+  "previousBackendSha256": "3a168b6cc1133f0a0eac4edd3823dd0e3088f544ec6418d1e7f1e4b3fb9d0f52",
+  "backendSha256": "74a76693159e5546d9534c9c5f08a2bfc5ffd18c87f2be7da8880f7fb6c16cb1",
+  "backendBytes": 75482813,
+  "frontendIndexSha256": "3685c18f3e4b13afe40c147b4127231375247e0640cd39401c01db6fc6733860",
+  "releaseId": "20261130-204412",
+  "remoteReleaseDir": "/opt/arenapulse/releases/20261130-204412",
+  "confirmedMutableChanges": [
+    "index.html"
+  ],
+  "multipartContentUnchanged": [
+    "videos/login-ambient.mp4",
+    "videos/hero-multisport.mp4",
+    "videos/login-ambient.webm",
+    "videos/hero-multisport.webm"
+  ],
+  "assetsUploaded": [
+    {
+      "key": "assets/index-BjDTzI-a.css",
+      "sha256": "9f7116687b91e19ce3afac6d56b473021d1858e0e5adedae420acc6f4e78d669",
+      "bytes": 177539
+    },
+    {
+      "key": "assets/phone-CbTQ2JBz.js",
+      "sha256": "7bda90ddc6cc1e46347bafd4a3f08f75b18010e17af9137b5acba2f0d64132e5",
+      "bytes": 1194
+    },
+    {
+      "key": "assets/PricingPage-CLGgK0nD.js",
+      "sha256": "16b35923d000c595a3e52c478d2a239639018e1024b6a65298b4c6aa83cdf041",
+      "bytes": 20868
+    },
+    {
+      "key": "assets/LessorShopPage-Do8EIzAi.js",
+      "sha256": "a4ce041a011c63a032c6237aeb08f5e55cb76d15f6fb0979f3df56deadb5bfb8",
+      "bytes": 22720
+    },
+    {
+      "key": "assets/LoginPage-Dz3Wligh.js",
+      "sha256": "08dcdfd6a7ad500eebf6841e7aabce131e966c2e10784f6de58b6efee51d424c",
+      "bytes": 12582
+    },
+    {
+      "key": "assets/calendar-clock-Dc0pKZYZ.js",
+      "sha256": "b4879768eaa6d02b2fc5f6cb37c22e930bd8dd0ee8da512dbcdba0f9bdc9d8e1",
+      "bytes": 555
+    },
+    {
+      "key": "assets/index-4ihUOD7c.js",
+      "sha256": "094c4b5f78148036282114c870e1d579ba0156cbbfd4029e4e77faa4950e188d",
+      "bytes": 748628
+    },
+    {
+      "key": "assets/BookingCourtPicker-BztPVPlQ.js",
+      "sha256": "249f0e316493deb36dcf52453d9eb4df504f67b521b6aebf5909aaf3d18ee545",
+      "bytes": 13934
+    },
+    {
+      "key": "assets/contactDetails-X7qjQlMh.js",
+      "sha256": "783ee473ef7c653896d4eb00ea01de6bc031aeb03ac9ede9c3a4d433c368a53b",
+      "bytes": 193810
+    },
+    {
+      "key": "assets/chevron-right-B_PfM5v7.js",
+      "sha256": "2c7dabe0294c57de15061e17d13f890b960554909fbc5a670e440fec2264d9e7",
+      "bytes": 555
+    },
+    {
+      "key": "assets/CheckoutPage-AL4rbP27.js",
+      "sha256": "55fb67d668c50d177b87b0f3c81de73173494d608465613bcc045cd068b4b653",
+      "bytes": 56197
+    },
+    {
+      "key": "assets/star-CYtFClew.js",
+      "sha256": "45e20225b5d9db71ca812bed0c107371efa354d1ee099cc31446d3183932a431",
+      "bytes": 1420
+    },
+    {
+      "key": "assets/lock-1kts6zJZ.js",
+      "sha256": "e3cd6d53b06716244c911bc22877fd1dee0e4c9cea11edf8a61cc027bb84f2ee",
+      "bytes": 379
+    },
+    {
+      "key": "assets/CustomerSchedulePage-DmmuulP9.js",
+      "sha256": "dcf288c277aeee5a3e768a1a119a43efe56c478b5846bc6f46ab1f527acc8ff3",
+      "bytes": 19289
+    },
+    {
+      "key": "assets/GovernancePage-BEMhjHFN.js",
+      "sha256": "36ad1cb0bc55c7add49b560d407b989b2735e2d996fae19bc6f123183f9204d0",
+      "bytes": 822674
+    },
+    {
+      "key": "assets/AnnouncementsRoutePage-C7_-_MTx.js",
+      "sha256": "0e2645d2ae80bcd1465893211281865d5005cb3ea615d35eb414e6d81c5795d0",
+      "bytes": 81443
+    },
+    {
+      "key": "assets/thumbs-up-BHmQp3p3.js",
+      "sha256": "28a5c6d7d95bbba1af914ff3c379faa9f960eab4ca26078010c2e0c75d051e65",
+      "bytes": 960
+    },
+    {
+      "key": "assets/VenueFloorMap-Ue8UACGi.js",
+      "sha256": "61169d41ac970417325cdbc268ad5b101e093d06721f3aaa39eae52148ec53f1",
+      "bytes": 53496
+    },
+    {
+      "key": "assets/sun-D2Nyi5I2.js",
+      "sha256": "193c29113e846b2249a6f84d24ab4cc46b36fb918c88c502166042a0db874a52",
+      "bytes": 1277
+    },
+    {
+      "key": "assets/NewsPage-BTMapYH_.js",
+      "sha256": "03930619e01405c53694b51ed19e4efa1632ba81ce57e8947cd368d00899d1ef",
+      "bytes": 19703
+    },
+    {
+      "key": "assets/trophy-5TTow1hs.js",
+      "sha256": "b7267138fe95ccf75c54d99203b13d8bf44d85c9db4447bddee4eee4cc609e6f",
+      "bytes": 638
+    },
+    {
+      "key": "assets/AccountCenterPage-BxSVNLiQ.js",
+      "sha256": "dcd5fde597d7cef2f9d3ac6e2add11499204dcd733b1e505231571a9dcf73e4e",
+      "bytes": 44620
+    },
+    {
+      "key": "assets/RankingsPage-BfpJl6O5.js",
+      "sha256": "bc522bf016b7ade2082ae0680bef5dffb5e901f6a420f88c9869d3b18fd99cda",
+      "bytes": 6828
+    },
+    {
+      "key": "assets/arrow-up-right-GLMObeXn.js",
+      "sha256": "caa2d3d2e62fc57a6d20f40863493403fd954ac21afe3806739feab0fd086c85",
+      "bytes": 338
+    },
+    {
+      "key": "assets/useCommunitySocket-DEN7FHv9.js",
+      "sha256": "f8675a944ef60b655d24c8cee6a3ceb9c3ea78c64d84290e4a3b779b45e53b08",
+      "bytes": 3094
+    },
+    {
+      "key": "assets/CommunityHubPage-D1dSga-B.js",
+      "sha256": "f3828ffd64565b1051025d4c9977af1316ed6ed0d30eaa86c4fdac79f2d74a16",
+      "bytes": 47812
+    },
+    {
+      "key": "assets/CourtsPage-sPJTUzZJ.js",
+      "sha256": "b96f826ee3f52c779e641f3f28123fa2b787b5dae0331d74c47260d10a8e7db3",
+      "bytes": 72604
+    },
+    {
+      "key": "assets/map-pin-DKY83yeB.js",
+      "sha256": "c7850683394c1785ce09037ac2f6c6d0efc12d90f4e55afa2cd9417631985952",
+      "bytes": 431
+    },
+    {
+      "key": "assets/clock-Bg-qNOfc.js",
+      "sha256": "420fe9f23e2ef795c845f64aff7fdc4ccc1c99999b309cd88c2a9e37ea35959c",
+      "bytes": 356
+    },
+    {
+      "key": "assets/CourtShopeeReviewSection-CXwL--dy.js",
+      "sha256": "16c1a66ca9565e59ca73b8f16caad66c6b9f07582444e4b2ca151f0c6886ce37",
+      "bytes": 22007
+    }
+  ],
+  "invalidationId": "IC074KEKPHR0AEG8PQWCB2XZSM",
+  "invalidationStatus": "Completed",
+  "indexPublished": true,
+  "verifiedAssets": [
+    {
+      "path": "/assets/index-4ihUOD7c.js",
+      "sha256": "094c4b5f78148036282114c870e1d579ba0156cbbfd4029e4e77faa4950e188d",
+      "contentType": "text/javascript",
+      "http": 200
+    },
+    {
+      "path": "/assets/index-BjDTzI-a.css",
+      "sha256": "9f7116687b91e19ce3afac6d56b473021d1858e0e5adedae420acc6f4e78d669",
+      "contentType": "text/css",
+      "http": 200
+    },
+    {
+      "path": "/assets/CheckoutPage-AL4rbP27.js",
+      "sha256": "55fb67d668c50d177b87b0f3c81de73173494d608465613bcc045cd068b4b653",
+      "contentType": "text/javascript",
+      "http": 200
+    }
+  ],
+  "publicIndexSha256": "3685c18f3e4b13afe40c147b4127231375247e0640cd39401c01db6fc6733860",
+  "publicProviders": [
+    "VIETQR_NAPAS",
+    "MOMO_WALLET"
+  ],
+  "backendResult": {
+    "backendSha256": "74a76693159e5546d9534c9c5f08a2bfc5ffd18c87f2be7da8880f7fb6c16cb1",
+    "previousBackendSha256": "3a168b6cc1133f0a0eac4edd3823dd0e3088f544ec6418d1e7f1e4b3fb9d0f52",
+    "dbBefore": "39",
+    "backupDirectory": "/opt/arenapulse/releases/20261130-204412/backup",
+    "dbAfter": "45",
+    "apiSearchHttp": 200,
+    "checkoutContactHttp": 401,
+    "rollback": false
+  },
+  "backendHealthBefore": 503,
+  "backendHealthAfter": 503,
+  "otpEmailConfigured": false,
+  "otpSmsConfigured": false,
+  "paymentsSandbox": true,
+  "sourceBaseCommit": "a2882374821cabca05062c0918e2b1ed805e61f4",
+  "verifiedAt": "2026-11-30T20:59:21.772559+07:00",
+  "browserSmoke": {
+    "url": "https://arenapulse.online/",
+    "title": "ArenaPulse.vn \u2014 N\u1ec1n T\u1ea3ng Cho Thu\u00ea S\u00e2n Th\u1ec3 Thao \u0110a M\u00f4n & \u0110\u1ecbnh Gi\u00e1 \u0110\u1ed9ng",
+    "uncaughtExceptions": [],
+    "mobileWidth": {
+      "scroll": 390,
+      "viewport": 390
+    },
+    "desktopRendered": true,
+    "mobileRendered": true
+  },
+  "gatewayConfigObservation": {
+    "VIETQR_MODE": "SANDBOX",
+    "MOMO_SANDBOX_HOST": "127.0.0.1",
+    "VIETQR_SANDBOX_BASE_URL": {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "port": 18121
+    },
+    "MOMO_ENDPOINT": {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "port": 18122
+    }
+  }
+}

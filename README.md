@@ -6,6 +6,8 @@ Hệ thống tối ưu hóa doanh thu cho các tài sản có tính chất hết
 
 [Mở danh mục nhánh theo trạng thái, hệ thống và chức năng](docs/feature-branches.md).
 
+[Hiện trạng deploy ArenaPulse và ghi nhớ thanh toán ngày 30/11/2026](docs/arena-current-system-2026-11-30.md) · [Luồng thanh toán, hoa hồng và quyết toán](docs/rental-payment-workflow.md).
+
 ---
 
 ## 1. Chuẩn Tham Chiếu Quốc Tế
@@ -152,7 +154,7 @@ Checkout hỗ trợ QR VietQR và QR MoMo khi từng cổng đã được cấu 
 | --- | --- |
 | VNPay QR, thẻ nội địa, thẻ quốc tế | API tạo URL cổng bằng `VNPAYQR`, `VNBANK`, `INTCARD`. Checkout trực tiếp dùng QR VietQR hoặc QR MoMo. VNPay chỉ xác nhận thu tiền qua IPN hợp lệ. |
 | VietQR chuyển khoản trực tiếp | VietQR.vn sinh mã động theo đơn và gửi biến động số dư đã xác thực. Giao dịch lệch chuyển sang đối soát. |
-| Thanh toán tại sân | Với ca không yêu cầu cọc, hệ thống xác nhận đặt sân, ghi nhận đã thu online bằng 0 và hiển thị tiền phải trả tại sân. Check-in ghi nhận việc nhận sân. Chưa có bước ghi nhận nhân viên đã thu tiền tại quầy. |
+| Thanh toán tại sân | Với ca đủ điều kiện không cọc hoặc khách chọn trả tại sân theo chính sách, hệ thống xác nhận lịch và giữ số đã thu online bằng 0. Khi check-in, staff phải xác nhận đúng tiền còn thiếu; V44 lưu biên nhận cùng nhân viên thực hiện. Hoa hồng đơn mới tính trên giá thuê và tỷ lệ đã khóa. |
 | Hủy đơn có tiền đã xác minh | Tính khoản hoàn theo chính sách. Tiền chờ hoàn nằm ở tài khoản công nợ khách hàng. Với VNPay, API hoàn của kế toán cần khớp khoản đó và xác minh kết quả từ cổng trước khi chuyển sang đã hoàn. |
 
 Phản hồi VNPay đang xử lý, mất kết nối hoặc thiếu chữ ký hợp lệ vẫn ở trạng thái chờ đối soát. Hệ thống giữ mã yêu cầu hoàn và chặn việc gửi trùng. Tác vụ tự động đối soát các yêu cầu này và hoàn tiền qua MoMo chưa được tích hợp. Báo cáo **Hoàn tiền đã xác minh** chỉ tính các bút toán có bằng chứng hoàn hợp lệ. Dữ liệu đã hạch toán trước đây thiếu xác nhận cần được rà soát riêng.

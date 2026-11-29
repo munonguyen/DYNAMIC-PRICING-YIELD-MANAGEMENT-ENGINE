@@ -1,0 +1,31 @@
+{
+  "checkedAt": "2026-11-30T21:46:54.815703+07:00",
+  "releaseId": "arena-phone-input-20261130-214126",
+  "publishedAt": "2026-11-30T21:41:49.212273+07:00",
+  "bucket": "arenapulse-online-fe-592229131176",
+  "s3IndexLastModified": "2026-11-30T14:41:50+00:00",
+  "cloudfrontInvalidation": "Completed",
+  "checks": [
+    {
+      "path": "/",
+      "http": 200,
+      "sha256": "4d6861f613c2bb822f6c5a8b9ced552729f048d28fa18563e7f62b6330a5a06b",
+      "matchesLocalBuild": true,
+      "matchesRelease": true
+    },
+    {
+      "path": "/assets/index-CdsqnxK2.js",
+      "http": 200,
+      "sha256": "02c5fc80528c7e84255f4e9d89848267f50411407b748dc13b06239be10b5bae",
+      "matchesLocalBuild": true,
+      "matchesRelease": null
+    },
+    {
+      "path": "/assets/contactDetails-DCdE_6ca.js",
+      "http": 200,
+      "sha256": "a9091afd029e9561b2f1be6b22efefe30e2ab7b9c7e655435ba6cec7da5b3e55",
+      "matchesLocalBuild": true,
+      "matchesRelease": null
+    }
+  ]
+}

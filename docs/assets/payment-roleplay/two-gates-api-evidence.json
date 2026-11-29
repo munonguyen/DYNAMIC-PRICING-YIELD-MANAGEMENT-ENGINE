@@ -1,0 +1,83 @@
+{
+  "httpChecks" : [ {
+    "result" : "PASS",
+    "actualHttp" : 201,
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "path" : "/api/v1/payments/vietqr/create",
+    "expectedHttp" : 201,
+    "counterAmount" : "not-supplied"
+  }, {
+    "result" : "PASS",
+    "actualHttp" : 200,
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "path" : "/api/v1/payments/vietqr/api/token_generate",
+    "expectedHttp" : 200,
+    "counterAmount" : "not-supplied"
+  }, {
+    "result" : "PASS",
+    "actualHttp" : 400,
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "path" : "/api/v1/checkins/scan",
+    "expectedHttp" : 400,
+    "counterAmount" : "180000"
+  }, {
+    "result" : "PASS",
+    "actualHttp" : 409,
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "path" : "/api/v1/checkins/scan",
+    "expectedHttp" : 409,
+    "counterAmount" : "not-supplied"
+  }, {
+    "result" : "PASS",
+    "actualHttp" : 409,
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "path" : "/api/v1/checkins/scan",
+    "expectedHttp" : 409,
+    "counterAmount" : "179999"
+  }, {
+    "result" : "PASS",
+    "actualHttp" : 409,
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "path" : "/api/v1/checkins/scan",
+    "expectedHttp" : 409,
+    "counterAmount" : "180001"
+  }, {
+    "result" : "PASS",
+    "actualHttp" : 400,
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "path" : "/api/v1/checkins/scan",
+    "expectedHttp" : 400,
+    "counterAmount" : "180000"
+  }, {
+    "result" : "PASS",
+    "actualHttp" : 403,
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "path" : "/api/v1/checkins/scan",
+    "expectedHttp" : 403,
+    "counterAmount" : "180000"
+  }, {
+    "result" : "PASS",
+    "actualHttp" : 200,
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "path" : "/api/v1/checkins/scan",
+    "expectedHttp" : 200,
+    "counterAmount" : "180000"
+  }, {
+    "result" : "PASS",
+    "actualHttp" : 409,
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "path" : "/api/v1/checkins/scan",
+    "expectedHttp" : 409,
+    "counterAmount" : "180000"
+  } ],
+  "completedRentals" : [ {
+    "case" : "DEPOSIT_40_COUNTER",
+    "lockedPrice" : 300000,
+    "result" : "PASS",
+    "counter" : 180000,
+    "commission" : 30000,
+    "ownerNet" : 90000,
+    "reservationId" : "103b3c92-4fb4-43c6-a5a5-b3f472b2b28f",
+    "online" : 120000
+  } ]
+}

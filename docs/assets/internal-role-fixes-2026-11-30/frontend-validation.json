@@ -1,0 +1,46 @@
+{
+  "surface": "Isolated actual React component; mocked API boundaries; no live financial writes",
+  "cases": [
+    {
+      "case": "venue-complete-list",
+      "rows": 260,
+      "pages": [
+        {
+          "page": 0,
+          "size": 100
+        },
+        {
+          "page": 1,
+          "size": 100
+        },
+        {
+          "page": 2,
+          "size": 100
+        }
+      ],
+      "result": "PASS"
+    },
+    {
+      "case": "venue-repeated-page-guard",
+      "result": "PASS"
+    },
+    {
+      "case": "accountant-pagination",
+      "firstPageRows": 50,
+      "lastPageRows": 10,
+      "lastPageFirstOrder": "QA-0251",
+      "result": "PASS"
+    },
+    {
+      "case": "accountant-full-csv",
+      "rows": 260,
+      "result": "PASS"
+    },
+    {
+      "case": "accountant-filter-page-reset-and-csv",
+      "rows": 1,
+      "result": "PASS"
+    }
+  ],
+  "runtimeExceptions": []
+}
