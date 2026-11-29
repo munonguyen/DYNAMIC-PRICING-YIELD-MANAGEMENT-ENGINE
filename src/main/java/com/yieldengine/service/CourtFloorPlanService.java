@@ -49,6 +49,7 @@ public class CourtFloorPlanService {
     private final TimeSlotRepository timeSlots;
     private final SlotInventoryRepository slotInventory;
     private final UnitRepository units;
+    private final VenueMasterFloorService masterFloors;
 
     @Autowired(required = false)
     private DynamicTranslationService translationService;
@@ -119,11 +120,11 @@ public class CourtFloorPlanService {
                     localizedLandmarks
             );
         }
-        return new BookingAvailability(layout, courts);
+        return new BookingAvailability(layout, courts, masterFloors.loadPublic(group.getTenant().getId(), groupId));
     }
 
     private static BookingStatus bookingStatus(UnitRepository.AvailabilityRow unit, boolean available) {
-        if (!"ACTIVE".equals(unit.getStatus())) return BookingStatus.UNAVAILABLE;
+        if (!"ACTIVE".equals(unit.getStatus()) || unit.getMaintenance()) return BookingStatus.UNAVAILABLE;
         if (unit.getOccupied()) return BookingStatus.TAKEN;
         return available ? BookingStatus.AVAILABLE : BookingStatus.UNAVAILABLE;
     }
@@ -278,7 +279,7 @@ public class CourtFloorPlanService {
     public record PhysicalCourt(UUID id, String unitNumber) {}
     public enum BookingStatus { AVAILABLE, TAKEN, UNAVAILABLE }
     public record BookingCourt(UUID id, String unitNumber, BookingStatus status) {}
-    public record BookingAvailability(Layout layout, List<BookingCourt> courts) {}
+    public record BookingAvailability(Layout layout, List<BookingCourt> courts, VenueMasterFloorService.Layout masterFloor) {}
     public record Editor(Layout layout, List<PhysicalCourt> units) {}
 
     public record VenueModelSpec(
