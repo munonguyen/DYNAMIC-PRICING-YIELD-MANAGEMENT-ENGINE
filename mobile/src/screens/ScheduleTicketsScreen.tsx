@@ -19,20 +19,12 @@ import { formatSlotWindow, formatVnd } from '@/utils/formatters';
 import { PrimaryButton } from '@/components/common/PrimaryButton';
 import { PillChip } from '@/components/common/PillChip';
 import { QrMatrixView } from '@/components/common/QrMatrixView';
+import { BalancePaymentPanel } from '@/components/booking/BalancePaymentPanel';
 
 interface ScheduleTicketsScreenProps {
   session: AuthSession | null;
   onOpenLogin: () => void;
   onBrowseCourts: () => void;
-}
-
-function currentMondayIso(): string {
-  const now = new Date();
-  const day = now.getDay();
-  const diff = day === 0 ? -6 : 1 - day;
-  const mon = new Date(now);
-  mon.setDate(now.getDate() + diff);
-  return mon.toISOString().slice(0, 10);
 }
 
 const STATUS_BADGE: Record<string, { label: string; bg: string; text: string }> = {
@@ -54,7 +46,7 @@ export const ScheduleTicketsScreen: React.FC<ScheduleTicketsScreenProps> = ({
   const [schedule, setSchedule] = useState<CustomerScheduleBooking[]>([]);
   const [loading, setLoading] = useState(false);
   const [expandedQrId, setExpandedQrId] = useState<string | null>(null);
-  const [balanceQr, setBalanceQr] = useState<Record<string, BookingPaymentStatus>>({});
+  const [balanceReservationId, setBalanceReservationId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -65,7 +57,7 @@ export const ScheduleTicketsScreen: React.FC<ScheduleTicketsScreenProps> = ({
     try {
       const [tks, sched] = await Promise.all([
         mobileApiClient.getMyTickets(0, 30),
-        mobileApiClient.getMySchedule(currentMondayIso()),
+        mobileApiClient.getMySchedule(),
       ]);
       setTickets(tks);
       setSchedule(sched.bookings || []);
@@ -86,7 +78,7 @@ export const ScheduleTicketsScreen: React.FC<ScheduleTicketsScreenProps> = ({
     try {
       const res = await mobileApiClient.cancelBooking(reservationId);
       setNotice(
-        `Đã hủy đơn ${reservationId.slice(0, 8)} • Hoàn lại ${formatVnd(res.refundAmount)} (${res.appliedRefundPercent}%).`
+        `Đã hủy đơn ${reservationId.slice(0, 8)} • Mức hoàn theo chính sách ${formatVnd(res.refundAmount)} (${res.appliedRefundPercent}%).`
       );
       await loadData();
     } catch (err) {
@@ -108,15 +100,11 @@ export const ScheduleTicketsScreen: React.FC<ScheduleTicketsScreenProps> = ({
     }
   };
 
-  const handleCreateBalanceQr = async (reservationId: string) => {
-    try {
-      const status = await mobileApiClient.createVietQrBalance(reservationId);
-      setBalanceQr((prev) => ({ ...prev, [reservationId]: status }));
-      setNotice('Đã tạo QR thanh toán số dư còn lại.');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không tạo được QR thanh toán số dư.');
-    }
-  };
+  const updateVerifiedBalance = useCallback((payment: BookingPaymentStatus) => {
+    setTickets((rows) => rows.map((row) => row.reservationId === payment.reservationId
+      ? { ...row, paidOnlineAmount: payment.paidAmount, remainingAtVenue: payment.remainingAtVenue }
+      : row));
+  }, []);
 
   if (!session) {
     return (
@@ -173,7 +161,7 @@ export const ScheduleTicketsScreen: React.FC<ScheduleTicketsScreenProps> = ({
             tickets.map((t) => {
               const badge = STATUS_BADGE[t.status] || STATUS_BADGE.HELD;
               const expanded = expandedQrId === t.reservationId;
-              const bal = balanceQr[t.reservationId];
+              const balanceOpen = balanceReservationId === t.reservationId;
               return (
                 <View key={t.reservationId} style={styles.card}>
                   <View style={styles.rowBetween}>
@@ -191,7 +179,7 @@ export const ScheduleTicketsScreen: React.FC<ScheduleTicketsScreenProps> = ({
                   <View style={styles.moneyGrid}>
                     <Text style={styles.moneyItem}>Tổng giá: {formatVnd(t.lockedPrice)}</Text>
                     <Text style={styles.moneyItem}>Đã trả: {formatVnd(t.paidOnlineAmount)}</Text>
-                    <Text style={styles.moneyItem}>Tại sân: {formatVnd(t.remainingAtVenue)}</Text>
+                    <Text style={styles.moneyItem}>Còn lại: {formatVnd(t.remainingAtVenue)}</Text>
                   </View>
 
                   {t.checkinPinCode ? (
@@ -222,12 +210,8 @@ export const ScheduleTicketsScreen: React.FC<ScheduleTicketsScreenProps> = ({
                     />
                   ) : null}
 
-                  {bal?.balancePayment?.qr?.payload ? (
-                    <QrMatrixView
-                      value={bal.balancePayment.qr.payload}
-                      size={172}
-                      caption={`VietQR trả nốt ${formatVnd(bal.balancePayment.amount)}`}
-                    />
+                  {balanceOpen && t.status === 'CONFIRMED' ? (
+                    <BalancePaymentPanel reservationId={t.reservationId} onVerified={updateVerifiedBalance} />
                   ) : null}
 
                   <View style={styles.actionsRow}>
@@ -242,11 +226,11 @@ export const ScheduleTicketsScreen: React.FC<ScheduleTicketsScreenProps> = ({
                       </View>
                     ) : null}
 
-                    {t.status === 'CONFIRMED' && t.remainingAtVenue > 0 ? (
+                    {t.status === 'CONFIRMED' && (t.remainingAtVenue > 0 || balanceOpen) ? (
                       <View style={{ flex: 1 }}>
                         <PrimaryButton
-                          label="Trả nốt QR"
-                          onPress={() => void handleCreateBalanceQr(t.reservationId)}
+                          label={balanceOpen ? 'Ẩn thanh toán' : 'Trả số dư'}
+                          onPress={() => setBalanceReservationId(balanceOpen ? null : t.reservationId)}
                           variant="forest"
                           compact
                         />

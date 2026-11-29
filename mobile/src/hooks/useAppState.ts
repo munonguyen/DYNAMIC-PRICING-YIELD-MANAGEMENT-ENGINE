@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   AuthSession,
   BookingCourtAvailability,
@@ -44,6 +44,7 @@ export function useAppState() {
   const [activeQuote, setActiveQuote] = useState<PriceQuote | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [quoteLoading, setQuoteLoading] = useState<boolean>(false);
+  const quoteRequest = useRef(0);
 
   const [courtAvailability, setCourtAvailability] = useState<BookingCourtAvailability | null>(null);
   const [availabilityLoading, setAvailabilityLoading] = useState<boolean>(false);
@@ -72,6 +73,7 @@ export function useAppState() {
   }, [systemNotice]);
 
   const countdown = useCountdown(600);
+  const resetQuoteCountdown = countdown.reset;
 
   const refreshCatalogue = useCallback(async () => {
     setCatalogueLoading(true);
@@ -192,8 +194,11 @@ export function useAppState() {
 
   const selectCourtSlot = useCallback(
     async (listing: PublishedListing, slotStart: string) => {
+      const request = ++quoteRequest.current;
       setActiveListing(listing);
       setActiveSlotStart(slotStart);
+      setActiveQuote(null);
+      setCourtAvailability(null);
       setSelectedUnit(null);
       setHoldResult(null);
       setQuoteError(null);
@@ -204,19 +209,23 @@ export function useAppState() {
           mobileApiClient.getDynamicPriceQuote(listing.groupId, slotStart),
           mobileApiClient.getCourtAvailability(listing.groupId, slotStart).catch(() => null),
         ]);
+        if (request !== quoteRequest.current) return;
         setActiveQuote(quote);
         setCourtAvailability(avail);
-        const ttlSec = Math.max(60, Math.ceil((Date.parse(quote.expiresAt) - Date.now()) / 1000));
-        countdown.reset(ttlSec);
+        const ttlSec = Math.ceil((Date.parse(quote.expiresAt) - Date.now()) / 1000);
+        resetQuoteCountdown(Number.isFinite(ttlSec) ? Math.max(0, ttlSec) : 0);
       } catch (error) {
-        setActiveQuote(null);
-        setQuoteError(error instanceof Error ? error.message : 'Chưa lấy được báo giá từ máy chủ.');
+        if (request === quoteRequest.current) {
+          setQuoteError(error instanceof Error ? error.message : 'Chưa lấy được báo giá từ máy chủ.');
+        }
       } finally {
-        setQuoteLoading(false);
-        setAvailabilityLoading(false);
+        if (request === quoteRequest.current) {
+          setQuoteLoading(false);
+          setAvailabilityLoading(false);
+        }
       }
     },
-    [countdown]
+    [resetQuoteCountdown]
   );
 
   const openCourtDetail = useCallback(
@@ -230,9 +239,15 @@ export function useAppState() {
       if (targetSlot) {
         void selectCourtSlot(listing, targetSlot);
       } else {
+        quoteRequest.current += 1;
         setActiveSlotStart('');
         setActiveQuote(null);
         setCourtAvailability(null);
+        setSelectedUnit(null);
+        setHoldResult(null);
+        setQuoteLoading(false);
+        setAvailabilityLoading(false);
+        setQuoteError(null);
       }
       setActiveModal('courtDetail');
     },
