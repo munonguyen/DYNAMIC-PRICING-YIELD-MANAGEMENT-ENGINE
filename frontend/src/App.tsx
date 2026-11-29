@@ -8,7 +8,6 @@ import type {
   CourtServiceOption,
   CourtUnitChoice,
   HoldSlotResult,
-  NewsArticleItem,
   PriceQuote,
   PublishedListing,
   RoleCode,
@@ -24,7 +23,6 @@ import {
   saveAuthSessionToStorage,
 } from '@shared/api/marketplaceApi';
 import { INITIAL_ANNOUNCEMENTS, VENUE_LOCATIONS } from '@shared/data/announcementsData';
-import { INITIAL_NEWS_ARTICLES } from '@shared/data/newsAndRankingsData';
 import {
   hydrateListingsWithLessorServices,
   savePersistedLessorServicesForGroup,
@@ -126,7 +124,6 @@ export function App() {
 
   const [selectedLocationId, setSelectedLocationId] = useState<string>('ALL');
   const [announcements, setAnnouncements] = useState<VenueAnnouncement[]>(INITIAL_ANNOUNCEMENTS);
-  const [articles, setArticles] = useState<NewsArticleItem[]>(INITIAL_NEWS_ARTICLES);
   const [readAnnouncementIds, setReadAnnouncementIds] = useState<string[]>([]);
 
   const [selectedSport, setSelectedSport] = useState<string>('ALL');
@@ -530,19 +527,6 @@ export function App() {
     setAnnouncements((prev) => [created, ...prev]);
   };
 
-  const handlePublishArticle = (
-    draft: Omit<NewsArticleItem, 'id' | 'slug' | 'publishedDate'>
-  ) => {
-    const id = `news-${Date.now()}`;
-    const created: NewsArticleItem = {
-      ...draft,
-      id,
-      slug: id,
-      publishedDate: new Date().toLocaleDateString('vi-VN'),
-    };
-    setArticles((prev) => [created, ...prev]);
-  };
-
   const handleBrowseVenueCourts = (venueName: string, sportCode?: string) => {
     const loc = VENUE_LOCATIONS.find((l) => l.venueName === venueName);
     setSelectedLocationId(loc ? loc.locationId : 'ALL');
@@ -835,11 +819,9 @@ export function App() {
                 transition={{ duration: 0.34, ease: EXPO_EASE }}
               >
                 <NewsPage
-                  articles={articles}
                   activeRole={activeRole}
                   session={session}
                   onNavigate={navigateTo}
-                  onPublishArticle={handlePublishArticle}
                 />
               </motion.div>
             )}

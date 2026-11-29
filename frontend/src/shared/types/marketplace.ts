@@ -797,6 +797,15 @@ export interface PersonalUserNotification {
 
 export type NewsCategory = 'YIELD_TECH' | 'COURT_GUIDE' | 'COMMUNITY' | 'FINANCE_LAW';
 
+export interface PublishNewsArticle {
+  category: NewsCategory;
+  title: string;
+  sapo: string;
+  heading: string;
+  body: string;
+  quote: string;
+}
+
 export interface NewsArticleSection {
   heading: string;
   paragraphs: string[];

@@ -1,4 +1,6 @@
 import type {
+  NewsArticleItem,
+  PublishNewsArticle,
   AccountNotificationFeed,
   AccountNotificationItem,
   AccountProfile,
@@ -330,6 +332,18 @@ class MarketplaceApiClient {
       groupId: listing.groupId, slotStart: quote.slotStart, userId, priceLockToken: quote.priceLockToken, idempotencyKey, unitId,
     });
     return { hold, live: true, idempotencyKey };
+  }
+
+  listNews(signal?: AbortSignal): Promise<NewsArticleItem[]> {
+    return this.checkoutRequest('/news', undefined, signal);
+  }
+
+  getNewsArticle(slug: string, signal?: AbortSignal): Promise<NewsArticleItem> {
+    return this.checkoutRequest(`/news/${encodeURIComponent(slug)}`, undefined, signal);
+  }
+
+  publishNewsArticle(draft: PublishNewsArticle): Promise<NewsArticleItem> {
+    return this.checkoutRequest('/news', draft);
   }
 
   getBookingCourtAvailability(groupId: string, slotStart: string, signal: AbortSignal): Promise<BookingCourtAvailability> {
