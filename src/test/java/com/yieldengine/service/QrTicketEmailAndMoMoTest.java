@@ -248,6 +248,9 @@ class QrTicketEmailAndMoMoTest {
                 .thenReturn(okResp);
 
         com.yieldengine.config.MoMoGatewayProperties liveProps = new com.yieldengine.config.MoMoGatewayProperties();
+        liveProps.setEndpoint("https://test-payment.momo.vn/v2/gateway/api/create");
+        liveProps.setSandboxHost("test-payment.momo.vn");
+        liveProps.setRedirectUrl("http://127.0.0.1:5174/checkout");
         liveProps.setPartnerCode("MOMO_TEST");
         liveProps.setIpnUrl("https://merchant.example.test/api/v1/payments/momo/ipn");
         liveProps.setAccessKey("ACCESS_TEST");

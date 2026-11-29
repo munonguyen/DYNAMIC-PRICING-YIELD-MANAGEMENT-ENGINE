@@ -14,13 +14,14 @@ import org.springframework.context.annotation.Configuration;
 @ConfigurationProperties(prefix = "momo.gateway")
 public class MoMoGatewayProperties {
 
-    private String endpoint = "https://test-payment.momo.vn/v2/gateway/api/create";
+    private String endpoint;
+    private String sandboxHost;
     private String partnerCode;
     private String partnerName = "ArenaPulse";
     private String storeId = "ArenaPulseStore";
     private String accessKey;
     private String secretKey;
-    private String redirectUrl = "http://127.0.0.1:5174/checkout";
+    private String redirectUrl;
     private String ipnUrl;
     private String lang = "vi";
     private String requestType = "captureWallet";

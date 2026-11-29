@@ -18,8 +18,8 @@ public class PricingProperties {
     @Getter
     @Setter
     public static class Token {
-        private String secretKey = "DefaultSecretKeyHMACSHA256SecretValueMustBe256BitsMinimum!";
-        private String qrSecretKey = "DefaultQrCheckInSecretKeyHMACSHA256DistinctPurpose256Bits!";
+        private String secretKey;
+        private String qrSecretKey;
         private int ttlMinutes = 10;
     }
 

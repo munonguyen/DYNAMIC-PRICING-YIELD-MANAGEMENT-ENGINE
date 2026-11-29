@@ -15,6 +15,7 @@ spring:
 pricing:
   token:
     secret-key: TestSecretKeyHMACSHA256SecretValueMustBe256BitsMinimumForTestingPurposeOnly!
+    qr-secret-key: TestQrSecretKeyHMACSHA256DistinctPurpose256BitsMinimumTestingOnly!
     ttl-minutes: 10
   hold:
     ttl-minutes: 10

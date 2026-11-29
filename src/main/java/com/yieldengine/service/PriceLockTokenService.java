@@ -163,8 +163,15 @@ public class PriceLockTokenService {
     }
 
     private String resolveSecret(TokenPurpose purpose) {
-        return purpose == TokenPurpose.QR_CHECKIN
+        String key = purpose == TokenPurpose.QR_CHECKIN
                 ? pricingProperties.getToken().getQrSecretKey()
                 : pricingProperties.getToken().getSecretKey();
+        if (key == null || key.isBlank()) {
+            String propertyName = purpose == TokenPurpose.QR_CHECKIN
+                    ? "pricing.token.qr-secret-key (QR_TOKEN_SECRET)"
+                    : "pricing.token.secret-key (PRICING_TOKEN_SECRET)";
+            throw new IllegalStateException("Missing required HMAC signing secret: " + propertyName);
+        }
+        return key;
     }
 }

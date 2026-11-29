@@ -45,4 +45,11 @@ mobile/node_modules/
 mobile/.expo/
 mobile/dist/
 
+### Local Secrets / Environment ###
+.env
+.env.local
+.env.*.local
 
+
+
+realtime/node_modules/

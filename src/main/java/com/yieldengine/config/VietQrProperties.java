@@ -17,7 +17,9 @@ public class VietQrProperties {
 
     private boolean enabled;
     private Mode mode = Mode.SANDBOX;
-    private String sandboxBaseUrl = "https://dev.vietqr.org";
+    private String sandboxBaseUrl;
+    private String liveBaseUrl;
+    private String allowedSandboxHost;
     private String merchantUsername;
     private String merchantPassword;
     private String callbackUsername;
@@ -38,15 +40,29 @@ public class VietQrProperties {
 
     public URI providerBase() {
         if (mode == Mode.LIVE) {
-            return URI.create("https://api.vietqr.org");
-        }
-        if ("https://dev.vietqr.org".equals(sandboxBaseUrl)) {
-            return URI.create(sandboxBaseUrl);
+            return parseHttpsUri(liveBaseUrl);
         }
         if (sandboxBaseUrl != null && sandboxBaseUrl.matches("http://127[.]0[.]0[.]1:[0-9]{1,5}")) {
             return URI.create(sandboxBaseUrl);
         }
+        URI sandbox = parseHttpsUri(sandboxBaseUrl);
+        if (sandbox != null && (allowedSandboxHost == null || allowedSandboxHost.isBlank()
+                || allowedSandboxHost.equalsIgnoreCase(sandbox.getHost()))) {
+            return sandbox;
+        }
         return null;
+    }
+
+    private URI parseHttpsUri(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            URI uri = URI.create(raw.trim());
+            return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null ? uri : null;
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
     }
 
     public boolean isSandbox() {
