@@ -5,9 +5,10 @@ import type { VenueMessage } from '@/types/domain';
 
 function resolveSocketUrl(): string {
   const configured = process.env.EXPO_PUBLIC_SOCKET_URL;
-  if (configured && configured.trim().length > 0) {
+  if (configured?.trim() && (__DEV__ || /^(wss|https):\/\//.test(configured.trim()))) {
     return configured.trim().replace(/\/$/, '');
   }
+  if (!__DEV__) return 'https://arenapulse.online';
   const host = Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1';
   return `http://${host}:18125`;
 }
