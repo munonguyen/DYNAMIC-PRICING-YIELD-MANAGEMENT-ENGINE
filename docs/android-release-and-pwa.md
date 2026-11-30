@@ -6,15 +6,15 @@ Bản triển khai này dựa trên `origin/main` ở `dc33d0e`, các bản sử
 
 | Cảnh báo | Kết quả làm trên mã nguồn | Xác minh còn lại |
 |---|---|---|
-| R8 release | Expo 58 bật `android.enableMinifyInReleaseBuilds=true` và `android.enableShrinkResourcesInReleaseBuilds=true`. Android Gradle dùng hai giá trị này trong release. | Guard tìm chuỗi `minifyEnabled true` nên vẫn có thể báo với Expo đọc từ Gradle properties. Kiểm tra AAB release, mapping và thao tác trên thiết bị. |
-| Quyền riêng tư | Thêm trang công khai `/privacy-policy.html`, liên kết trong app và web, trang `/delete-account.html` mở ngoài app. Web/mobile gửi yêu cầu thực và API ADMIN có hàng chờ để xử lý. | Chủ dự án cần công bố đơn vị vận hành, đầu mối liên hệ và thời hạn lưu theo thực tế. Quy trình thực thi xóa hoặc ẩn danh dữ liệu theo hồ sơ phải nghiệm thu. Backend hiện xác nhận tiếp nhận yêu cầu. |
-| Deep link | Bản Android mới dùng HTTPS App Links cho callback Google. Main manifest bỏ link scheme riêng. iOS và Android cũ còn dùng đường tương thích riêng. | Sinh và công bố `assetlinks.json` từ SHA-256 của khóa ký bản phát hành. Xác minh trên thiết bị Android và thử đăng nhập Google thật. |
-| Quyền overlay | Release manifest dùng `tools:node="remove"` để loại quyền overlay, đồng thời loại quyền đọc/ghi bộ nhớ legacy và tắt Android backup. | Guard dò cả manifest debug do Expo sinh và dòng lệnh gỡ quyền. Xác nhận merged manifest của APK/AAB release. |
-| Data Safety | Dòng bị scanner đánh dấu là plugin Gradle `com.facebook.react.settings`. Không có bằng chứng rằng dòng này thu analytics hoặc quảng cáo. Có bản đồ dữ liệu để khai theo chức năng thật. | Đọc dependency graph release, kiểm tra lưu lượng và điền biểu mẫu Play Console. Nếu có tích hợp analytics hoặc quảng cáo, khai theo binary thực. |
-| Tài khoản tổ chức | ArenaPulse bán quyền sử dụng sân vật lý. Bản native có luồng cho chủ sân và kế toán, gồm thông tin nhận chi trả. | Xác định với Play Console cách phân loại theo chức năng thực sự có trong bản gửi. Chuẩn bị Organization và D-U-N-S nếu Play yêu cầu đối với phạm vi phát hành. |
-| Closed testing | Có tài liệu cho cả Play và phân phối ngoài Play. Guard luôn hiện cảnh báo nhắc. | Với tài khoản Play cá nhân mới thuộc diện áp dụng, cần 12 tester opt-in liên tục 14 ngày và xin production access qua Console. |
+| R8 release | Plugin Expo sinh `minifyEnabled true` và `shrinkResources true` trong khối Gradle `release`. Guard đã bỏ cảnh báo. | Kiểm tra `mapping.txt` của bản gửi Play và chạy kiểm thử trên thiết bị. |
+| Quyền riêng tư | Bản build có `/privacy-policy.html` và `/delete-account.html`. Web/mobile gửi yêu cầu thực và API ADMIN có hàng chờ để xử lý. | Hai trang vẫn trả `403` trên production. Công bố đầu mối, thời hạn lưu và nghiệm thu quy trình xóa hoặc ẩn danh dữ liệu. |
+| Deep link | Gradle xác nhận manifest release chỉ xử lý callback HTTPS `/auth/google/mobile.html` có `autoVerify`. | Production đang trả `403` cho cả callback và `/.well-known/assetlinks.json`. Công bố hai file và dùng SHA-256 của chứng thư ký app để xác minh trên thiết bị. |
+| Quyền overlay | Plugin Expo bỏ khai báo overlay ở cả hai debug variant. Manifest hợp nhất release không có quyền overlay hay quyền bộ nhớ legacy. | Guard vẫn nhìn thấy chỉ thị `tools:node="remove"` dùng để chặn quyền nếu một thư viện thêm khai báo trong tương lai. Kiểm tra quyền trên artifact phát hành. |
+| Data Safety | Guard bắt plugin Gradle `com.facebook.react.settings`. Dependency graph release đã resolve có `react-android`, không có các SDK analytics/quảng cáo được liệt kê trong script kiểm tra. | Xác minh lưu lượng, cách xử lý dữ liệu trên backend, và biểu mẫu Data Safety trong Play Console. |
+| Tài khoản tổ chức | Guard bắt tên trường `maskedBankAccountNumber` của chủ sân. Đây là dữ liệu tài khoản nhận chi trả của chủ sân. | Xác định danh mục theo phạm vi app thật. Nếu Play yêu cầu Organization, hoàn tất xác minh tổ chức và D-U-N-S. |
+| Closed testing | Guard in cảnh báo này cho mọi dự án Android. | Với tài khoản Play cá nhân mới thuộc diện áp dụng, cần ít nhất 12 tester opt-in liên tục 14 ngày trước khi xin production access qua Console. |
 
-Expo được nâng từ 52 lên 58, đặt target và compile **API 36**, dùng icon ArenaPulse và bỏ khóa màn hình portrait để bắt đầu kiểm tra màn hình rộng. Native cần kiểm tra thiết bị thật, App Links, trang nhớ 16 KB, quy trình reviewer và mức thích ứng trên máy gập. Bản này giữ các vai trò native hiện có.
+Expo được nâng từ 52 lên 58, nhắm **API 36** và biên dịch với **SDK 37** theo yêu cầu của các thư viện Expo. Ứng dụng dùng icon ArenaPulse và bỏ khóa màn hình portrait. Native cần kiểm tra thiết bị thật, App Links, trang nhớ 16 KB, quy trình reviewer và mức thích ứng trên máy gập. Bản này giữ các vai trò native hiện có.
 
 ### Dữ liệu cần khai theo AAB thực
 
@@ -30,9 +30,27 @@ Expo được nâng từ 52 lên 58, đặt target và compile **API 36**, dùng
 
 ## Kết quả kiểm tra
 
-Lượt quét trước ghi 6 high và 1 medium. Sau thay đổi, báo cáo thô ghi 5 high và 1 medium. Bảng trên lưu bằng chứng để phân biệt kết quả do heuristic, cấu hình còn thiếu và yêu cầu cần Play Console. Bộ monitor trực tiếp đọc được 10 thông báo. Không ghi nhận trạng thái đạt trên Play cho tới khi có chứng cứ từ binary, thiết bị và Console.
+Lượt quét trước ghi 5 high và 1 medium. App Store Compliance Guard v2.5.5 (`ea03f4b`) hiện ghi **0 critical, 4 high và 1 medium**. Mục R8 đã hết trên báo cáo thô. Bảng trên ghi bằng chứng Gradle và các mục cần kiểm tra trên production hoặc Play Console.
 
-Kiểm thử trên PostgreSQL và Redis cô lập có 187 bài đạt, 2 bài bỏ qua. Web build, Expo prebuild, kiểm tra phiên bản dependency, TypeScript và xuất Android JS bundle đều đạt. Chromium 390 px kiểm tra manifest, icon, trang quyền riêng tư, trang gửi yêu cầu xóa và trang mất mạng. Cache PWA chỉ chứa trang mất mạng. Chưa chạy ký APK/AAB hoặc xác minh App Links trên thiết bị thật.
+Gradle build thành công APK và AAB release thử nghiệm `arm64-v8a` chưa ký, đồng thời sinh `mapping.txt`. APK báo target 36, không yêu cầu quyền overlay hoặc bộ nhớ legacy, và đạt `zipalign -c -P 16` cùng kiểm tra các phân đoạn ELF của 17 thư viện native. TypeScript và `expo install --check` đều đạt.
+
+Kiểm thử trước đó trên PostgreSQL và Redis cô lập có 187 bài đạt, 2 bài bỏ qua. Web build, Expo prebuild, kiểm tra dependency, TypeScript và xuất Android JS bundle đều đạt. Chromium 390 px kiểm tra manifest, icon, trang quyền riêng tư, trang gửi yêu cầu xóa và trang mất mạng. Cache PWA chỉ chứa trang mất mạng. Hạ tầng production vẫn cần công bố các trang của bản này, ký APK/AAB và kiểm thử trên thiết bị thật.
+
+Sau Expo prebuild, chạy Gradle bên dưới từ `mobile/android` để lưu bằng chứng. Dùng `:app:bundleRelease` theo quy trình phát hành nếu gửi AAB lên Play.
+
+```bash
+./gradlew --console=plain :app:dependencies --configuration releaseRuntimeClasspath > release-dependencies.txt
+./gradlew :app:processReleaseMainManifest :app:assembleRelease
+
+python3 ../../scripts/qa/verify-android-release.py \
+  --android-dir . \
+  --merged-manifest app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml \
+  --runtime-dependencies release-dependencies.txt \
+  --r8-mapping app/build/outputs/mapping/release/mapping.txt \
+  --certificate-sha256 "$ANDROID_CERT_SHA256"
+```
+
+`ANDROID_CERT_SHA256` là fingerprint công khai của chứng thư ký APK hoặc chứng thư App signing trong Play Console. Chạy cho từng chứng thư nếu phát hành qua nhiều kênh. Script kiểm tra cả URL công khai và trả mã thoát khác 0 khi thiếu bằng chứng hoặc khi kiểm tra thất bại. Khai báo Play Console và thiết bị vẫn cần xác minh riêng.
 
 ## Triển khai PWA trên tên miền hiện có
 
@@ -44,10 +62,10 @@ Triển khai backend và migration V47 trước hoặc cùng lúc nếu phát h�
 
 ## APK miễn phí khi cần app native
 
-1. Dùng Android SDK 36, build-tools phù hợp và JDK theo Expo/Android Gradle. Trong một checkout phát hành, chạy `npm ci` trong `mobile`, rồi `npx expo prebuild --platform android --clean` và `./gradlew :app:assembleRelease` từ `mobile/android`. Release dùng APK chưa ký, giữ khóa debug cho build debug.
+1. Cài Android SDK Platform 37.0, Build-Tools 37.0.0 và JDK 21. Trong một checkout phát hành, chạy `npm ci` trong `mobile`, rồi `npx expo prebuild --platform android --clean` và `./gradlew :app:assembleRelease` từ `mobile/android`. Release dùng APK chưa ký, giữ khóa debug cho build debug.
 2. Dùng khóa ký do dự án quản lý. Chạy `scripts/qa/sign-android-apk.sh <app-release-unsigned.apk> <ArenaPulse.apk>`. Script nhận đường dẫn build-tools, keystore, alias và hai mật khẩu qua biến môi trường, căn chỉnh trang ZIP 16 KB, ký và xác minh APK. Giữ mật khẩu trong kho bí mật. Kiểm tra tiếp căn chỉnh ELF của thư viện native bằng công cụ Android chính thức.
 3. Sau khi build frontend, đặt `ARENA_ANDROID_CERT_SHA256` từ chứng thư đã ký APK và chạy `node scripts/qa/create-android-assetlinks.mjs frontend/dist`. Nếu phát hành thêm qua Play App Signing, thêm fingerprint của khóa **app signing** dùng cho bản tải từ Play vào danh sách phân cách bằng dấu phẩy. Phục vụ `https://arenapulse.online/.well-known/assetlinks.json` với HTTP 200, JSON, không chuyển hướng. Sau đó chạy `adb shell pm verify-app-links --re-verify vn.arenapulse.app` và kiểm tra `adb shell pm get-app-links vn.arenapulse.app`, rồi thử callback Google.
-4. Đăng APK đã ký cùng SHA-256 và ghi chú phiên bản lên GitHub Releases để khách tải từ link chính thức. Duy trì package ID và khóa ký khi cập nhật. Khi cần một trang cửa hàng cho khách, nộp bản đã kiểm thử lên Uptodown. Bản này chưa có file APK/AAB phát hành.
+4. Đăng APK đã ký cùng SHA-256 và ghi chú phiên bản lên GitHub Releases để khách tải từ link chính thức. Duy trì package ID và khóa ký khi cập nhật. Khi cần một trang cửa hàng cho khách, nộp bản đã kiểm thử lên Uptodown.
 
 | Kênh | Dùng cho | Chi phí và công sức cài |
 |---|---|---|
