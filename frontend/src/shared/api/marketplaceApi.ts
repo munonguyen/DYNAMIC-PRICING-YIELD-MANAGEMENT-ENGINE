@@ -905,6 +905,20 @@ class MarketplaceApiClient {
     return session;
   }
 
+  googleSignInStatus(): Promise<{ enabled: boolean }> {
+    return this.checkoutRequest('/auth/google/status');
+  }
+
+  startGoogleSignIn(link: boolean): Promise<{ authorizationUrl: string; proof: string }> {
+    return this.checkoutRequest('/auth/google/start', { platform: 'WEB', link });
+  }
+
+  async completeGoogleSignIn(ticket: string, proof: string): Promise<AuthSession> {
+    const session = await this.checkoutRequest<AuthSession>('/auth/google/exchange', { ticket, proof });
+    this.setAccessToken(session.accessToken);
+    return session;
+  }
+
   logout(): Promise<void> {
     return this.checkoutRequest('/auth/logout', {}, undefined, 'POST');
   }

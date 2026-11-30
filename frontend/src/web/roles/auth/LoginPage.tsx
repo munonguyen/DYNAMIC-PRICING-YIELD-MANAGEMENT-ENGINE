@@ -35,6 +35,20 @@ function shouldSkipAutoVideo(): boolean {
   return conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g';
 }
 
+function GoogleLoginButton({ disabled, onClick, link }: {
+  disabled: boolean;
+  onClick: () => void;
+  link?: boolean;
+}) {
+  return (
+    <button type="button" disabled={disabled} onClick={onClick}
+      className="flex min-h-11 w-full items-center justify-center gap-3 rounded-full border border-[#747775] bg-white px-4 text-sm font-medium text-[#1f1f1f] hover:bg-neutral-50 disabled:opacity-50">
+      <img src="/images/google-g.svg" alt="" width="18" height="18" />
+      {link ? 'Liên kết Google' : 'Tiếp tục với Google'}
+    </button>
+  );
+}
+
 export const LoginPage: React.FC<LoginPageProps> = ({
   session,
   bookingPendingCourtName,
@@ -60,6 +74,49 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [alertError, setAlertError] = useState<DescribedError | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [googleNotice, setGoogleNotice] = useState('');
+  const [googleBusy, setGoogleBusy] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    void marketplaceApi.googleSignInStatus().then(result => {
+      if (mounted) setGoogleEnabled(result.enabled);
+    }).catch(() => {});
+    return () => { mounted = false; };
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.hash.slice(1));
+    const ticket = params.get('googleTicket');
+    if (!ticket && !params.has('googleError')) return;
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    const proof = window.sessionStorage.getItem('arenapulse.google-proof');
+    window.sessionStorage.removeItem('arenapulse.google-proof');
+    if (!ticket || !proof) {
+      setGoogleNotice('Phiên đăng nhập Google chưa hoàn tất. Vui lòng thử lại.');
+      return;
+    }
+    setGoogleBusy(true);
+    void marketplaceApi.completeGoogleSignIn(ticket, proof).then(auth => {
+      onAuthenticated(auth, 'USER');
+    }).catch(error => {
+      setGoogleNotice(error instanceof Error ? error.message : 'Chưa thể đăng nhập Google.');
+    }).finally(() => setGoogleBusy(false));
+  }, [onAuthenticated]);
+
+  async function startGoogle(link: boolean) {
+    setGoogleNotice('');
+    setGoogleBusy(true);
+    try {
+      const started = await marketplaceApi.startGoogleSignIn(link);
+      window.sessionStorage.setItem('arenapulse.google-proof', started.proof);
+      window.location.assign(started.authorizationUrl);
+    } catch (error) {
+      setGoogleNotice(error instanceof Error ? error.message : 'Chưa thể mở đăng nhập Google.');
+      setGoogleBusy(false);
+    }
+  }
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const switchAuthTab = (tab: 'LOGIN' | 'REGISTER') => {
@@ -267,6 +324,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 </div>
 
                 <div className="flex flex-col gap-2.5 pt-1">
+                  {googleEnabled && session.roles.length === 1 && session.roles[0]?.roleCode === 'USER' && (
+                    <GoogleLoginButton disabled={googleBusy} onClick={() => void startGoogle(true)} link />
+                  )}
+                  {googleNotice && <p role="alert" className="text-sm text-rose-700">{googleNotice}</p>}
                   {session.roles.some((r) => r.roleCode !== 'USER') && onOpenPartnerPortal && (
                     <button
                       type="button"
@@ -509,6 +570,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                         ? t('auth.submitLogin')
                         : t('auth.submitRegister')}
                   </ActionButton>
+                  {googleEnabled && <GoogleLoginButton disabled={submitting || googleBusy}
+                    onClick={() => void startGoogle(false)} />}
+                  {googleNotice && <p role="alert" className="text-sm text-rose-700">{googleNotice}</p>}
                 </form>
               </>
             )}
