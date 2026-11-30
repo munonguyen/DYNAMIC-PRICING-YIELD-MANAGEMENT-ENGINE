@@ -73,6 +73,14 @@ public class LessorVenueSettingsController {
         return ResponseEntity.ok(accountantRevenueService.getTenantEscrowWallet(id));
     }
 
+    private final com.yieldengine.service.CommissionDebtService debtService;
+
+    @PostMapping("/tenants/{id}/commission-debt/qr")
+    public com.yieldengine.service.CommissionDebtService.DebtQr debtQr(@PathVariable UUID id) {
+        rbacGuard.requireTenantRoleOrAdmin(id, SystemConstant.ROLE_MANAGER);
+        return debtService.issue(id);
+    }
+
     @Operation(summary = "[MANAGER] Submit payout settlement request to Platform Accountant")
     @PostMapping("/tenants/{id}/payout-requests")
     public ResponseEntity<PartnerEscrowWalletResponse.PayoutRequestReceipt> createPayoutRequest(

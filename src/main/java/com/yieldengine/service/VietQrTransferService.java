@@ -37,6 +37,7 @@ public class VietQrTransferService {
     private final VietQrBalanceService balances;
     private final ReservationRepository reservations;
     private final PaymentRepository payments;
+    private final CommissionDebtService debtService;
     private final TenantRepository tenants;
     private final VietQrBankTransferRepository bankTransfers;
 
@@ -141,6 +142,12 @@ public class VietQrTransferService {
         }
         if ("D".equals(direction)) {
             updateOutcome(eventId, null, "IGNORED", "OUTGOING_TRANSFER");
+            return eventId;
+        }
+
+        String debtResult = debtService.applyIfDebt(mode, order, account, content, amount, transactionTime);
+        if (debtResult != null) {
+            updateOutcome(eventId, null, debtResult, "APPLIED".equals(debtResult) ? null : "DEBT_TRANSFER_MISMATCH");
             return eventId;
         }
 
