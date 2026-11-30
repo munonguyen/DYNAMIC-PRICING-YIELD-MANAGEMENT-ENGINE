@@ -103,9 +103,9 @@ class GoogleSignInIntegrationTest {
         var internal = auth.register(new RegisterRequest("staff-" + suffix, email,
                 "FixtureOnlyPass123!", "Test", "Internal", null));
         jdbc.update("""
-                INSERT INTO user_roles (user_id, role_id, role_scope)
-                SELECT ?, id, 'PLATFORM' FROM roles WHERE code='ACCOUNTANT'
-                """, internal.id());
+                INSERT INTO user_roles (id, user_id, role_id, role_scope)
+                SELECT ?, ?, id, 'PLATFORM' FROM roles WHERE code='ACCOUNTANT'
+                """, UUID.randomUUID(), internal.id());
         String token = auth.login(new LoginRequest(internal.username(), "FixtureOnlyPass123!")).accessToken();
 
         var attempt = start("WEB", token, "internal-" + suffix, email);
