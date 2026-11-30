@@ -573,6 +573,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   {googleEnabled && <GoogleLoginButton disabled={submitting || googleBusy}
                     onClick={() => void startGoogle(false)} />}
                   {googleNotice && <p role="alert" className="text-sm text-rose-700">{googleNotice}</p>}
+                  <a href="/privacy-policy.html" className="self-start text-sm text-[#16422C] underline">Chính sách quyền riêng tư</a>
                 </form>
               </>
             )}

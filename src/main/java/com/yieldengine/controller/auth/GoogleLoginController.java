@@ -41,6 +41,10 @@ public class GoogleLoginController {
                     .header("Referrer-Policy", "no-referrer")
                     .location(UriComponentsBuilder.fromUri(oidc.callbackPage()).fragment(outcome).build().toUri()).build();
         }
+        String returnUrl = result.platform() == GoogleLoginService.Platform.ANDROID
+                ? UriComponentsBuilder.fromUri(oidc.callbackPage().resolve("/auth/google/mobile.html"))
+                    .fragment(outcome).build().toUriString()
+                : "arenapulse://oauth/google?" + outcome;
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .header("Referrer-Policy", "no-referrer")
                 .header("Content-Security-Policy", "default-src 'none'; base-uri 'none'; frame-ancestors 'none'")
@@ -49,9 +53,9 @@ public class GoogleLoginController {
                         <!doctype html><html lang="vi"><meta charset="utf-8">
                         <meta name="viewport" content="width=device-width,initial-scale=1">
                         <title>ArenaPulse</title><h1>ArenaPulse</h1>
-                        <p><a href="arenapulse://oauth/google?%s">Quay lại ứng dụng</a></p>
+                        <p><a href="%s">Quay lại ứng dụng</a></p>
                         </html>
-                        """.formatted(outcome));
+                        """.formatted(returnUrl));
     }
 
     @PostMapping("/exchange")

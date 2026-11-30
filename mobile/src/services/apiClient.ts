@@ -52,9 +52,10 @@ import type {
 
 function resolveDefaultApiBase(): string {
   const configured = process.env.EXPO_PUBLIC_API_BASE_URL;
-  if (configured && configured.trim().length > 0) {
+  if (configured?.trim() && (__DEV__ || configured.trim().startsWith('https://'))) {
     return configured.trim().replace(/\/$/, '');
   }
+  if (!__DEV__) return 'https://arenapulse.online/api/v1';
   const host = Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1';
   return `http://${host}:8085/api/v1`;
 }
@@ -211,12 +212,16 @@ class MobileApiClient {
   }
 
   // ==================== AUTH & PROFILE ====================
+  requestAccountDeletion(): Promise<{ id: string; requestedAt: string }> {
+    return this.request('/account/privacy/deletion-request', { body: {} });
+  }
+
   googleSignInStatus(): Promise<{ enabled: boolean }> {
     return this.request('/auth/google/status');
   }
 
   startGoogleSignIn(): Promise<{ authorizationUrl: string; proof: string }> {
-    return this.request('/auth/google/start', { body: { platform: 'MOBILE', link: false } });
+    return this.request('/auth/google/start', { body: { platform: Platform.OS === 'android' ? 'ANDROID' : 'MOBILE', link: false } });
   }
 
   async completeGoogleSignIn(ticket: string, proof: string): Promise<AuthSession> {

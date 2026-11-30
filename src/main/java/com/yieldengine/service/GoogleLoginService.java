@@ -34,7 +34,7 @@ public class GoogleLoginService {
     private final AuthService auth;
     private final UserRepository users;
 
-    public enum Platform { WEB, MOBILE }
+    public enum Platform { WEB, MOBILE, ANDROID }
     public record Start(@NotNull Platform platform, boolean link) {}
     public record Started(String authorizationUrl, String proof) {}
     public record Exchange(@NotNull @Pattern(regexp = TOKEN_PATTERN) String ticket,

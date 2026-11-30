@@ -117,6 +117,36 @@ class GoogleSignInIntegrationTest {
     }
 
     @Test
+    void androidCallbackUsesAnHttpsLinkAndKeepsTicketInFragment() throws Exception {
+        String suffix = UUID.randomUUID().toString();
+        var attempt = start("ANDROID", null, "android-" + suffix, suffix + "@gmail.com");
+        var response = mvc.perform(get(PATH + "/callback").param("code", attempt.state())
+                .param("state", attempt.state())).andReturn().getResponse();
+        assertEquals(200, response.getStatus());
+        var matcher = java.util.regex.Pattern.compile("https://arena.example.test/auth/google/mobile.html#googleTicket=([A-Za-z0-9_-]{43})")
+                .matcher(response.getContentAsString());
+        assertTrue(matcher.find());
+        assertEquals(200, exchange(matcher.group(1), attempt.proof(), null).getStatus());
+    }
+
+    @Test
+    void accountDeletionRequestRequiresSessionAndCannotSeeAdministratorQueue() throws Exception {
+        String path = "/api/v1/account/privacy/deletion-request";
+        assertEquals(401, mvc.perform(post(path)).andReturn().getResponse().getStatus());
+        String suffix = UUID.randomUUID().toString();
+        var owner = auth.register(new RegisterRequest("delete-" + suffix, suffix + "@gmail.com",
+                "FixtureOnlyPass123!", "Test", "Customer", null));
+        String token = "Bearer " + auth.login(new LoginRequest(owner.username(), "FixtureOnlyPass123!")).accessToken();
+        var first = mvc.perform(post(path).header("Authorization", token)).andReturn().getResponse();
+        var retry = mvc.perform(post(path).header("Authorization", token)).andReturn().getResponse();
+        assertEquals(202, first.getStatus());
+        assertEquals(202, retry.getStatus());
+        assertEquals(json.readTree(first.getContentAsByteArray()), json.readTree(retry.getContentAsByteArray()));
+        assertEquals(403, mvc.perform(get("/api/v1/admin/privacy/deletion-requests").header("Authorization", token))
+                .andReturn().getResponse().getStatus());
+    }
+
+    @Test
     void expiredStateCannotCreateATicketAndMissingConfigurationDisablesGoogle() throws Exception {
         var attempt = start("WEB", null, "expired", "expired@example.test");
         jdbc.update("UPDATE google_login_flows SET expires_at=now()-interval '1 second' WHERE state_hash=?",

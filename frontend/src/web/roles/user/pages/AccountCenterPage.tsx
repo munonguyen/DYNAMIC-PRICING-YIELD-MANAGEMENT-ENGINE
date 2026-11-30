@@ -454,6 +454,22 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
     }
   };
 
+  const [deletionOpen, setDeletionOpen] = useState(window.location.hash === '#privacy');
+  const [deletionBusy, setDeletionBusy] = useState(false);
+  const [deletionMessage, setDeletionMessage] = useState('');
+  async function requestDeletion() {
+    setDeletionBusy(true);
+    setDeletionMessage('');
+    try {
+      const receipt = await marketplaceApi.requestAccountDeletion();
+      setDeletionMessage(`Đã tiếp nhận yêu cầu xóa tài khoản. Mã yêu cầu ${receipt.id}.`);
+    } catch (error) {
+      setDeletionMessage(error instanceof Error ? error.message : 'Chưa gửi được yêu cầu. Vui lòng thử lại.');
+    } finally {
+      setDeletionBusy(false);
+    }
+  }
+
   return (
     <section className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10 py-6 sm:py-10 space-y-6">
       {/* Top Identity & Verification Banner */}
@@ -515,6 +531,21 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
             </button>
           </div>
         </div>
+
+        <details id="privacy" open={deletionOpen} onToggle={event => setDeletionOpen(event.currentTarget.open)}
+          className="mt-4 rounded-xl border border-neutral-200 px-4 py-3 text-sm">
+          <summary className="cursor-pointer font-semibold">Quyền riêng tư và xóa tài khoản</summary>
+          <p className="mt-2 text-neutral-600">Yêu cầu được gửi để xử lý dữ liệu thuộc tài khoản đang đăng nhập.
+            ArenaPulse có thể phải giữ chứng từ hoặc hồ sơ liên quan theo nghĩa vụ pháp lý.</p>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button type="button" onClick={() => void requestDeletion()} disabled={deletionBusy}
+              className="rounded-lg border border-rose-200 px-3 py-2 font-semibold text-rose-700 disabled:opacity-50">
+              Gửi yêu cầu xóa tài khoản
+            </button>
+            <a className="underline" href="/privacy-policy.html">Chính sách quyền riêng tư</a>
+          </div>
+          {deletionMessage && <p role="status" className="mt-2 break-words">{deletionMessage}</p>}
+        </details>
 
         {/* 5 Module Tab Bar */}
         <div className="mt-6 flex flex-wrap gap-2 border-t border-neutral-100 pt-5">

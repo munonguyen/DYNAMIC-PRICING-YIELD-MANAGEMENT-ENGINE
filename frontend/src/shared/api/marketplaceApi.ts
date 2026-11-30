@@ -905,6 +905,10 @@ class MarketplaceApiClient {
     return session;
   }
 
+  requestAccountDeletion(): Promise<{ id: string; requestedAt: string }> {
+    return this.checkoutRequest('/account/privacy/deletion-request', {});
+  }
+
   googleSignInStatus(): Promise<{ enabled: boolean }> {
     return this.checkoutRequest('/auth/google/status');
   }

@@ -62,7 +62,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated, onBac
 
   useEffect(() => {
     const listener = Linking.addEventListener('url', ({ url }) => {
-      const result = /^arenapulse:\/\/oauth\/google\?(?:googleTicket=([A-Za-z0-9_-]{43})|googleError=1)$/.exec(url);
+      const callbackPrefix = Platform.OS === 'android'
+        ? 'https://arenapulse.online/auth/google/mobile.html#'
+        : 'arenapulse://oauth/google?';
+      if (!url.startsWith(callbackPrefix)) return;
+      const result = /^(?:googleTicket=([A-Za-z0-9_-]{43})|googleError=1)$/.exec(url.slice(callbackPrefix.length));
       if (!result) return;
       const proof = googleProof.current;
       googleProof.current = null;
@@ -337,7 +341,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated, onBac
                 <Text style={styles.googleLabel}>Tiếp tục với Google</Text>
               </Pressable>
             )}
-
+            <Pressable accessibilityRole="link" style={styles.privacyLink}
+              onPress={() => void Linking.openURL('https://arenapulse.online/privacy-policy.html')}>
+              <Text style={styles.privacyLinkText}>Chính sách quyền riêng tư</Text>
+            </Pressable>
 
             {loading ? <ActivityIndicator color={COLORS.forest} /> : null}
           </View>
@@ -366,6 +373,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated, onBac
 };
 
 const styles = StyleSheet.create({
+  privacyLink: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' },
+  privacyLinkText: { color: COLORS.forest, textDecorationLine: 'underline' },
   googleButton: {
     minHeight: 46, borderWidth: 1, borderColor: '#747775', backgroundColor: '#ffffff',
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12,

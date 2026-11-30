@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Alert,
+  Linking,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -41,6 +43,24 @@ export const AccountCenterScreen: React.FC<AccountCenterScreenProps> = ({
   onSignOut,
   onNotificationsUpdated,
 }) => {
+  const [deletionBusy, setDeletionBusy] = useState(false);
+  function requestDeletion() {
+    Alert.alert('Yêu cầu xóa tài khoản', 'ArenaPulse sẽ tiếp nhận để xử lý dữ liệu thuộc tài khoản này.', [
+      { text: 'Quay lại', style: 'cancel' },
+      { text: 'Gửi yêu cầu', style: 'destructive', onPress: async () => {
+        setDeletionBusy(true);
+        try {
+          const receipt = await mobileApiClient.requestAccountDeletion();
+          Alert.alert('Đã tiếp nhận', `Mã yêu cầu ${receipt.id}`);
+        } catch (error) {
+          Alert.alert('Chưa gửi được yêu cầu', error instanceof Error ? error.message : 'Vui lòng thử lại.');
+        } finally {
+          setDeletionBusy(false);
+        }
+      } },
+    ]);
+  }
+
   const [subTab, setSubTab] = useState<'PROFILE' | 'NOTIFICATIONS' | 'SECURITY' | 'RBAC'>('PROFILE');
   const [profile, setProfile] = useState<AccountProfile | null>(null);
   const [notifications, setNotifications] = useState<AccountNotificationItem[]>([]);
@@ -243,6 +263,13 @@ export const AccountCenterScreen: React.FC<AccountCenterScreenProps> = ({
               <PrimaryButton label="Đăng xuất" onPress={() => void onSignOut()} variant="danger" compact />
             </View>
           </View>
+        </View>
+
+        <View style={{ gap: SPACING.sm }}>
+          <PrimaryButton label="Quyền riêng tư" variant="outline"
+            onPress={() => void Linking.openURL('https://arenapulse.online/privacy-policy.html')} />
+          <PrimaryButton label="Yêu cầu xóa tài khoản" variant="outline"
+            disabled={deletionBusy} onPress={requestDeletion} />
         </View>
 
         {notice ? (
