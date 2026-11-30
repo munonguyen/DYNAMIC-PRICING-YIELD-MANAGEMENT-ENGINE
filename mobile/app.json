@@ -11,7 +11,9 @@
       "bundleIdentifier": "vn.arenapulse.app"
     },
     "android": {
-      "package": "vn.arenapulse.app"
+      "package": "vn.arenapulse.app",
+      "allowBackup": false,
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"]
     },
     "plugins": [
       "expo-localization"
