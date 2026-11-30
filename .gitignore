@@ -33,6 +33,7 @@ target/
 
 ### Logs ###
 *.log
+/logs/
 
 ### Frontend ###
 frontend/node_modules/

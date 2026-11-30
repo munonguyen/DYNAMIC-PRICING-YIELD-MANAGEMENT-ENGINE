@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <springProperty name="directory" source="arenapulse.logs.directory" defaultValue="./logs"/>
+    <springProperty name="maxFileSize" source="arenapulse.logs.max-file-size" defaultValue="10MB"/>
+    <springProperty name="totalSizeCap" source="arenapulse.logs.total-size-cap" defaultValue="200MB"/>
+    <springProperty name="maxHistory" source="arenapulse.logs.max-history" defaultValue="14"/>
+
+    <appender name="LOCAL_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${directory}/backend.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${directory}/archive/backend.%d{yyyy-MM-dd,UTC}.%i.log.gz</fileNamePattern>
+            <maxFileSize>${maxFileSize}</maxFileSize>
+            <maxHistory>${maxHistory}</maxHistory>
+            <totalSizeCap>${totalSizeCap}</totalSizeCap>
+            <cleanHistoryOnStart>true</cleanHistoryOnStart>
+        </rollingPolicy>
+        <encoder>
+            <charset>UTF-8</charset>
+            <pattern>%d{ISO8601,UTC} %-5level %logger{48} - %replace(%msg){'[\r\n]+',' '}%nopex%n</pattern>
+        </encoder>
+    </appender>
+    <root level="INFO">
+        <appender-ref ref="LOCAL_FILE"/>
+    </root>
+</configuration>

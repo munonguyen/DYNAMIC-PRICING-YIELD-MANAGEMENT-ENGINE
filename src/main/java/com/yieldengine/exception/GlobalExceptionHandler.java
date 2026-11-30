@@ -17,6 +17,7 @@ import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.Instant;
@@ -51,37 +52,37 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AppException.class)
     public ResponseEntity<ErrorResponse> handleAppException(AppException ex, HttpServletRequest request) {
-        log.warn("Application exception: {} (status: {}, code: {})", ex.getMessage(), ex.getStatus(), ex.getErrorCode());
+        log.debug("Application exception on {} (status: {}, code: {})", route(request), ex.getStatus(), ex.getErrorCode());
         return buildResponse(ex.getStatus(), ex.getErrorCode(), ex.getMessage(), request, null);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleIllegalArgument(IllegalArgumentException ex, HttpServletRequest request) {
-        log.warn("Invalid argument on {}: {}", request.getRequestURI(), ex.getMessage());
+        log.debug("Invalid argument on {}", route(request));
         return buildResponse(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENT", ex.getMessage(), request, null);
     }
 
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<ErrorResponse> handleIllegalState(IllegalStateException ex, HttpServletRequest request) {
-        log.warn("Illegal state on {}: {}", request.getRequestURI(), ex.getMessage());
+        log.warn("Illegal state on {}", route(request));
         return buildResponse(HttpStatus.CONFLICT, "ILLEGAL_STATE", ex.getMessage(), request, null);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(DataIntegrityViolationException ex, HttpServletRequest request) {
-        log.warn("Database integrity/exclusion constraint triggered on {}: {}", request.getRequestURI(), ex.getMostSpecificCause().getMessage());
+        log.warn("Database integrity/exclusion constraint triggered on {}", route(request));
         return buildResponse(HttpStatus.CONFLICT, "DATA_CONFLICT", Messages.get("error.data_conflict"), request, null);
     }
 
     @ExceptionHandler(OptimisticLockingFailureException.class)
     public ResponseEntity<ErrorResponse> handleOptimisticLock(OptimisticLockingFailureException ex, HttpServletRequest request) {
-        log.warn("Optimistic locking conflict on path: {}", request.getRequestURI());
+        log.warn("Optimistic locking conflict on {}", route(request));
         return buildResponse(HttpStatus.CONFLICT, "OPTIMISTIC_LOCK", Messages.get("error.optimistic_lock"), request, null);
     }
 
     @ExceptionHandler(DataAccessException.class)
     public ResponseEntity<ErrorResponse> handleDataAccessException(DataAccessException ex, HttpServletRequest request) {
-        log.error("Database connectivity or query failure on {}: {}", request.getRequestURI(), ex.getMessage());
+        log.error("Database connectivity or query failure on {} ({})", route(request), ex.getClass().getSimpleName());
         return buildResponse(
                 HttpStatus.SERVICE_UNAVAILABLE,
                 "DB_UNAVAILABLE",
@@ -112,13 +113,20 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGenericException(Exception ex, HttpServletRequest request) {
-        log.error("Unhandled exception processing request: {}", request.getRequestURI(), ex);
+        var stack = ex.getStackTrace();
+        log.error("Unhandled exception on {} ({}, source={})", route(request), ex.getClass().getSimpleName(),
+                stack.length > 0 ? stack[0] : "unknown");
         boolean isRedis = ex.getMessage() != null && ex.getMessage().contains("Redis");
         String code = isRedis ? "REDIS_UNAVAILABLE" : "INTERNAL_ERROR";
         String detail = isRedis
                 ? Messages.get("error.redis_unavailable")
                 : Messages.get("error.internal");
         return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, code, detail, request, null);
+    }
+
+    private static String route(HttpServletRequest request) {
+        Object pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+        return pattern == null ? "(unmapped request)" : pattern.toString();
     }
 
     private static String localizeConstraintMessage(String raw) {

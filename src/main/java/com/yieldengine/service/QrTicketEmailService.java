@@ -123,10 +123,9 @@ public class QrTicketEmailService {
             }
 
             mailSender.send(mimeMessage);
-            log.info("Dispatched {} email to {} for unit {}",
-                    pinOnly ? "PIN pass" : "QR ticket", recipientEmail, unitNumber);
+            log.info("Dispatched {} email", pinOnly ? "PIN pass" : "QR ticket");
         } catch (Exception ex) {
-            log.error("Failed dispatching ticket email to {}: {}", recipientEmail, ex.getMessage(), ex);
+            log.error("Failed dispatching ticket email ({})", ex.getClass().getSimpleName());
             throw new IllegalStateException("Gửi email phiếu nhận sân thất bại: " + ex.getMessage(), ex);
         }
     }
