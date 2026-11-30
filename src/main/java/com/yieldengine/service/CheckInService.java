@@ -416,7 +416,9 @@ public class CheckInService {
             }
         }
         long dueAtCounter = Math.max(0, reservation.getLockedPrice() - ticketPassService.resolveTotalPaidAmount(reservation));
-        boolean needsReceipt = dueAtCounter > 0 && reservation.getPolicySnapshot().containsKey("rentalCommissionPct");
+        boolean needsReceipt = dueAtCounter > 0
+                && reservation.getPolicySnapshot() != null
+                && reservation.getPolicySnapshot().containsKey("rentalCommissionPct");
         if ((needsReceipt && counterAmount == null) || (counterAmount != null && counterAmount != dueAtCounter)) {
             throw new BusinessConflictException("Cần xác nhận đúng số tiền thực thu tại quầy: " + dueAtCounter + "đ.");
         }

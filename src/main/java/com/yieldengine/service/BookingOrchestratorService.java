@@ -780,8 +780,12 @@ public class BookingOrchestratorService {
         if ("CONFIRMED".equals(reservation.getStatus()) && Boolean.TRUE.equals(reservation.getPolicySnapshot().get("payAtVenue"))) return;
         ResourceGroup group = resourceGroupRepository.findById(reservation.getGroupId()).orElseThrow();
         Instant now = dbClockRepository.now();
-        if (!"DIRECT_OPTIONAL".equals(reservation.getPolicySnapshot().get("balancePaymentMode")) || !"HELD".equals(reservation.getStatus())
-                || !reservation.getHoldExpiresAt().isAfter(now) || !reservation.getSlotStart().isAfter(now)) {
+        if (reservation.getPolicySnapshot() == null
+                || !"DIRECT_OPTIONAL".equals(reservation.getPolicySnapshot().get("balancePaymentMode"))
+                || !"HELD".equals(reservation.getStatus())
+                || reservation.getHoldExpiresAt() == null
+                || !reservation.getHoldExpiresAt().isAfter(now)
+                || !reservation.getSlotStart().isAfter(now)) {
             throw new BusinessConflictException("Lượt giữ không còn đủ điều kiện thanh toán tại sân.");
         }
         Booking booking = bookingRepository.findById(reservation.getBookingId()).orElseThrow();
