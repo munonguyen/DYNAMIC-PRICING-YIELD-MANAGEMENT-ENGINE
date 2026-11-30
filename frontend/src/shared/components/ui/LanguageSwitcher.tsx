@@ -18,11 +18,13 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({
 
   const isDark = variant === 'dark';
 
+  const displayClass = /\bhidden\b/.test(className) ? '' : 'inline-flex';
+
   return (
     <div
       role="group"
       aria-label={t('common.languageLabel')}
-      className={`inline-flex items-center rounded-full border p-0.5 text-[11px] font-semibold ${
+      className={`${displayClass} items-center rounded-full border p-0.5 text-[11px] font-semibold ${
         isDark
           ? 'border-white/25 bg-white/10 text-white backdrop-blur-md'
           : 'border-neutral-200 bg-neutral-100/90 text-neutral-700'

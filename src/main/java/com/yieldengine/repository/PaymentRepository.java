@@ -26,6 +26,14 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
             """)
     Optional<Payment> findPendingVietQrBalance(@Param("bookingId") UUID bookingId);
 
+    @Query("""
+            SELECT p FROM Payment p
+            WHERE p.booking.id = :bookingId AND p.status = 'PENDING' AND p.paymentType = 'BALANCE'
+              AND p.checkoutQrExpiresAt IS NOT NULL
+            ORDER BY p.createdAt DESC, p.id DESC
+            """)
+    Optional<Payment> findFirstPendingBalance(@Param("bookingId") UUID bookingId);
+
     boolean existsByBookingIdAndProviderInAndStatus(UUID bookingId, List<String> providers, String status);
 
     @Query("SELECT COALESCE(SUM(p.amount), 0) FROM Payment p WHERE p.booking.id = :bookingId AND p.status = 'SUCCESS' AND p.paymentType <> 'REFUND' AND (p.gatewayVerifiedAt IS NOT NULL OR p.paymentType = 'BALANCE')")

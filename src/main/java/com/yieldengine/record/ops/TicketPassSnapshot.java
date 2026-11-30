@@ -1,11 +1,14 @@
 package com.yieldengine.record.ops;
 
+import lombok.Builder;
+
 import java.time.Instant;
 import java.util.UUID;
 
 /**
  * Immutable domain snapshot representing a customer's pass credentials and payment summary.
  */
+@Builder
 public record TicketPassSnapshot(
         UUID reservationId,
         UUID qrJti,

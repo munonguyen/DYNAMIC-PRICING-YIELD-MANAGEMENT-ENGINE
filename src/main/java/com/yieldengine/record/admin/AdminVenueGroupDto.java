@@ -1,7 +1,10 @@
 package com.yieldengine.record.admin;
 
+import lombok.Builder;
+
 import java.util.UUID;
 
+@Builder
 public record AdminVenueGroupDto(
         UUID groupId,
         UUID tenantId,

@@ -18,16 +18,17 @@ import com.yieldengine.exception.ResourceNotFoundException;
 import com.yieldengine.exception.SlotUnavailableException;
 import com.yieldengine.mapper.BookingMapper;
 import com.yieldengine.repository.*;
+import com.yieldengine.repository.custom.DbClockRepositoryCustom;
+import com.yieldengine.repository.custom.DbClockRepositoryCustomImpl;
 import com.yieldengine.security.AuthContext;
 import com.yieldengine.record.security.SessionPrincipal;
 import com.yieldengine.service.policy.CancellationRefundPolicyEvaluator;
 import com.yieldengine.utils.CommonTextAndPageUtils;
 import com.yieldengine.utils.CryptoHashUtils;
-import com.yieldengine.utils.DbClockUtils;
 import com.yieldengine.utils.TimeAndRangeUtils;
 import com.yieldengine.validate.BookingAndOpsValidator;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -43,7 +44,6 @@ import java.util.UUID;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class BookingOrchestratorService {
 
     private final ResourceGroupRepository resourceGroupRepository;
@@ -67,8 +67,96 @@ public class BookingOrchestratorService {
     private final BookingAndOpsValidator bookingValidator;
     private final BookingMapper bookingMapper;
     private final ApplicationEventPublisher eventPublisher;
-    private final JdbcTemplate jdbcTemplate;
+    private final DbClockRepositoryCustom dbClockRepository;
     private final ObjectMapper objectMapper;
+
+    @Autowired
+    public BookingOrchestratorService(
+            ResourceGroupRepository resourceGroupRepository,
+            TimeSlotRepository timeSlotRepository,
+            SlotInventoryRepository slotInventoryRepository,
+            UnitRepository unitRepository,
+            UnitTimeLockRepository unitTimeLockRepository,
+            BookingRepository bookingRepository,
+            ReservationRepository reservationRepository,
+            PaymentRepository paymentRepository,
+            VnPayTransactionRepository vnPayTransactionRepository,
+            ConsumedTokenRepository consumedTokenRepository,
+            IdempotencyKeyRepository idempotencyKeyRepository,
+            OutboxEventRepository outboxEventRepository,
+            PriceLockTokenService priceLockTokenService,
+            TicketPassService ticketPassService,
+            PricingEngineService pricingEngineService,
+            CancellationRefundPolicyEvaluator policyEvaluator,
+            FinanceLedgerService financeLedgerService,
+            AuditLogService auditLogService,
+            BookingAndOpsValidator bookingValidator,
+            BookingMapper bookingMapper,
+            ApplicationEventPublisher eventPublisher,
+            DbClockRepositoryCustom dbClockRepository,
+            ObjectMapper objectMapper
+    ) {
+        this.resourceGroupRepository = resourceGroupRepository;
+        this.timeSlotRepository = timeSlotRepository;
+        this.slotInventoryRepository = slotInventoryRepository;
+        this.unitRepository = unitRepository;
+        this.unitTimeLockRepository = unitTimeLockRepository;
+        this.bookingRepository = bookingRepository;
+        this.reservationRepository = reservationRepository;
+        this.paymentRepository = paymentRepository;
+        this.vnPayTransactionRepository = vnPayTransactionRepository;
+        this.consumedTokenRepository = consumedTokenRepository;
+        this.idempotencyKeyRepository = idempotencyKeyRepository;
+        this.outboxEventRepository = outboxEventRepository;
+        this.priceLockTokenService = priceLockTokenService;
+        this.ticketPassService = ticketPassService;
+        this.pricingEngineService = pricingEngineService;
+        this.policyEvaluator = policyEvaluator;
+        this.financeLedgerService = financeLedgerService;
+        this.auditLogService = auditLogService;
+        this.bookingValidator = bookingValidator;
+        this.bookingMapper = bookingMapper;
+        this.eventPublisher = eventPublisher;
+        this.dbClockRepository = dbClockRepository;
+        this.objectMapper = objectMapper;
+    }
+
+    BookingOrchestratorService(
+            ResourceGroupRepository resourceGroupRepository,
+            TimeSlotRepository timeSlotRepository,
+            SlotInventoryRepository slotInventoryRepository,
+            UnitRepository unitRepository,
+            UnitTimeLockRepository unitTimeLockRepository,
+            BookingRepository bookingRepository,
+            ReservationRepository reservationRepository,
+            PaymentRepository paymentRepository,
+            VnPayTransactionRepository vnPayTransactionRepository,
+            ConsumedTokenRepository consumedTokenRepository,
+            IdempotencyKeyRepository idempotencyKeyRepository,
+            OutboxEventRepository outboxEventRepository,
+            PriceLockTokenService priceLockTokenService,
+            TicketPassService ticketPassService,
+            PricingEngineService pricingEngineService,
+            CancellationRefundPolicyEvaluator policyEvaluator,
+            FinanceLedgerService financeLedgerService,
+            AuditLogService auditLogService,
+            BookingAndOpsValidator bookingValidator,
+            BookingMapper bookingMapper,
+            ApplicationEventPublisher eventPublisher,
+            JdbcTemplate jdbcTemplate,
+            ObjectMapper objectMapper
+    ) {
+        this(
+                resourceGroupRepository, timeSlotRepository, slotInventoryRepository,
+                unitRepository, unitTimeLockRepository, bookingRepository,
+                reservationRepository, paymentRepository, vnPayTransactionRepository,
+                consumedTokenRepository, idempotencyKeyRepository, outboxEventRepository,
+                priceLockTokenService, ticketPassService, pricingEngineService,
+                policyEvaluator, financeLedgerService, auditLogService,
+                bookingValidator, bookingMapper, eventPublisher,
+                new DbClockRepositoryCustomImpl(jdbcTemplate), objectMapper
+        );
+    }
 
     @Transactional
     public HoldSlotResponse holdSlot(HoldSlotRequest request, String headerIdempotencyKey) {
@@ -79,12 +167,16 @@ public class BookingOrchestratorService {
 
         String idemKey = CommonTextAndPageUtils.resolveFirstNonBlank(headerIdempotencyKey, request.getIdempotencyKey());
         UUID requestedUnit = request.getUnitId();
+        int durationSlots = request.resolvedDurationSlots();
         String requestHash = CryptoHashUtils.sha256Hex(
                 group.getId() + "|" + request.getSlotStart() + "|" + request.getUserId() + "|" + request.getPriceLockToken()
                 + (requestedUnit == null ? "" : "|" + requestedUnit)
+                + (durationSlots > 1 ? "|dur=" + durationSlots : "")
         );
 
         if (idemKey != null) {
+            // Serialize retries for this key before either request can allocate a unit or consume the quote.
+            reservationRepository.acquireIdempotencyAdvisoryLock(tenantId, idemKey);
             Optional<IdempotencyKey> existingIdem = idempotencyKeyRepository.findById(new IdempotencyKeyId(tenantId, idemKey));
             if (existingIdem.isPresent()) {
                 bookingValidator.validateIdempotencyPayloadMatch(existingIdem.get().getRequestHash(), requestHash);
@@ -95,20 +187,20 @@ public class BookingOrchestratorService {
         PriceLockTokenService.TokenPayload payload = priceLockTokenService.verifyAndExtract(request.getPriceLockToken());
         bookingValidator.validateTokenTargetAndReplay(payload, request);
 
-        SlotId slotId = new SlotId(request.getGroupId(), request.getSlotStart());
-        TimeSlot timeSlot = timeSlotRepository.findById(slotId)
-                .orElseThrow(() -> new ResourceNotFoundException("TimeSlot not found for group: " + request.getGroupId()));
+        Instant now = dbClockRepository.now();
+        TimeSlotSequenceHelper.validateAdvanceHorizon(group, request.getSlotStart(), now);
+        List<TimeSlot> consecutiveSlots = TimeSlotSequenceHelper.resolveConsecutiveSlots(
+                timeSlotRepository, group, request.getSlotStart(), durationSlots, true
+        );
+        TimeSlot firstSlot = consecutiveSlots.get(0);
+        Instant blockEnd = consecutiveSlots.get(consecutiveSlots.size() - 1).getSlotEnd();
 
-        Instant now = DbClockUtils.now(jdbcTemplate);
-        if (requestedUnit != null && (!InventoryService.isPublishedForBooking(group)
-                || !"OPEN".equals(timeSlot.getStatus()) || !request.getSlotStart().isAfter(now))) {
-            throw new SlotUnavailableException("Khung giờ này đã đóng. Vui lòng chọn ca khác.");
-        }
+        InventoryService.requireOpenForBooking(group, firstSlot, now);
         Unit unit = requestedUnit == null
-                ? unitRepository.findAndLockFirstAvailableUnit(group.getId(), request.getSlotStart(), timeSlot.getSlotEnd())
-                    .orElseThrow(() -> new SlotUnavailableException("Khung giờ này đã hết sân."))
-                : unitRepository.findAndLockAvailableUnit(group.getId(), requestedUnit, request.getSlotStart(), timeSlot.getSlotEnd())
-                    .orElseThrow(() -> new SlotUnavailableException("Sân bạn chọn vừa hết chỗ hoặc tạm ngừng. Vui lòng chọn sân khác."));
+                ? unitRepository.findAndLockFirstAvailableUnit(group.getId(), request.getSlotStart(), blockEnd)
+                    .orElseThrow(() -> new SlotUnavailableException("Khung giờ này đã hết sân trống suốt " + durationSlots + " ca."))
+                : unitRepository.findAndLockAvailableUnit(group.getId(), requestedUnit, request.getSlotStart(), blockEnd)
+                    .orElseThrow(() -> new SlotUnavailableException("Sân bạn chọn vừa hết chỗ hoặc không đủ " + durationSlots + " giờ liên tiếp. Vui lòng chọn sân khác."));
 
         unitTimeLockRepository.deleteExpiredHoldLocksForUnit(unit.getId());
 
@@ -142,7 +234,7 @@ public class BookingOrchestratorService {
                 .build();
         booking = bookingRepository.save(booking);
 
-        String periodRange = TimeAndRangeUtils.toHalfOpenTstzRange(request.getSlotStart(), timeSlot.getSlotEnd());
+        String periodRange = TimeAndRangeUtils.toHalfOpenTstzRange(request.getSlotStart(), blockEnd);
         UnitTimeLock lock = bookingMapper.toUnitTimeLock(
                 tenantId, unit, request.getSlotStart(), periodRange, lockKind, reservationId, holdExpiresAt
         );
@@ -161,6 +253,7 @@ public class BookingOrchestratorService {
                 holdExpiresAt,
                 confirmedAt,
                 qrJti,
+                blockEnd,
                 pricingAudit,
                 policySnapshot
         );
@@ -169,18 +262,19 @@ public class BookingOrchestratorService {
         ConsumedToken consumedToken = bookingMapper.toConsumedToken(payload, tenantId, resolvedUserUuid, reservationId);
         consumedTokenRepository.save(consumedToken);
 
-        int updated = zeroDepositInstantConfirm
-                ? slotInventoryRepository.incrementConfirmedCountIfAvailable(request.getGroupId(), request.getSlotStart())
-                : slotInventoryRepository.incrementHeldCountIfAvailable(request.getGroupId(), request.getSlotStart());
-        if (updated == 0) {
-            throw new SlotUnavailableException("Khung giờ này đã hết sân. Vui lòng chọn ca khác.");
+        for (TimeSlot coveredSlot : consecutiveSlots) {
+            int updated = zeroDepositInstantConfirm
+                    ? slotInventoryRepository.incrementConfirmedCountIfAvailable(request.getGroupId(), coveredSlot.getSlotStart())
+                    : slotInventoryRepository.incrementHeldCountIfAvailable(request.getGroupId(), coveredSlot.getSlotStart());
+            if (updated == 0) {
+                throw new SlotUnavailableException("Khung giờ này đã hết sân. Vui lòng chọn ca khác.");
+            }
+            emitOccupancyOutboxAndEvent(tenantId, request.getGroupId(), coveredSlot.getSlotStart(), reservationId, now);
         }
-
-        emitOccupancyOutboxAndEvent(tenantId, request.getGroupId(), request.getSlotStart(), reservationId, now);
 
         String qrToken = null;
         if (zeroDepositInstantConfirm) {
-            Instant qrExpiry = timeSlot.getSlotEnd().plus(Duration.ofMinutes(group.getNoshowGraceMinutes()));
+            Instant qrExpiry = blockEnd.plus(Duration.ofMinutes(group.getNoshowGraceMinutes()));
             qrToken = priceLockTokenService.generateQrToken(
                     pricingEngineService.getActiveQrKeyId(),
                     qrJti,
@@ -230,7 +324,7 @@ public class BookingOrchestratorService {
     public Reservation prepareGatewayPayment(UUID reservationId, UUID userId) {
         Reservation reservation = lockReservation(reservationId);
         requireOwner(reservation, userId);
-        Instant now = DbClockUtils.now(jdbcTemplate);
+        Instant now = dbClockRepository.now();
         if (!ReservationStatus.HELD.name().equals(reservation.getStatus())
                 || reservation.getHoldExpiresAt() == null || !reservation.getHoldExpiresAt().isAfter(now)
                 || !reservation.getSlotStart().isAfter(now)) {
@@ -248,6 +342,7 @@ public class BookingOrchestratorService {
     public void beginQrPayment(CreateQrPaymentRequest request, UUID userId, String provider, String orderId) {
         Reservation reservation = prepareGatewayPayment(request.reservationId(), userId);
         validateGatewayAmount(reservation, request.amount());
+        validateTenantPaymentPolicy(reservation, provider, request.amount());
         updateBookingContactDetails(request.reservationId(), request.customerName(), request.customerPhone(),
                 request.customerEmail(), request.needVatInvoice(), request.vatCompanyName(), request.vatTaxCode(),
                 request.bookingNote());
@@ -255,6 +350,37 @@ public class BookingOrchestratorService {
         paymentRepository.save(Payment.builder().tenant(booking.getTenant()).booking(booking)
                 .provider(provider).providerRef(orderId).amount(request.amount()).currency(booking.getCurrency())
                 .paymentType(resolvePaymentTypeForAmount(reservation, request.amount())).status("PENDING").build());
+    }
+
+    public void validateTenantPaymentPolicy(Reservation reservation, String provider, Long requestedAmount) {
+        if (reservation == null || reservation.getGroupId() == null) {
+            return;
+        }
+        ResourceGroup group = resourceGroupRepository.findById(reservation.getGroupId())
+                .orElseThrow(() -> new ResourceNotFoundException("ResourceGroup not found"));
+        List<String> accepted = group.getTenant().resolveAcceptedPaymentProviders();
+        if (!accepted.contains(provider)) {
+            throw new BusinessConflictException(
+                    "PAYMENT_PROVIDER_NOT_ENABLED",
+                    "Chủ sân chưa kích hoạt phương thức thanh toán " + provider + " cho cơ sở này."
+            );
+        }
+        if ("FULL_PREPAY".equals(group.getBalancePaymentMode())
+                && reservation.getLockedPrice() != null
+                && reservation.getLockedPrice() > 0
+                && requestedAmount != null
+                && requestedAmount < reservation.getLockedPrice()) {
+            throw new IllegalArgumentException(
+                    "Cụm sân áp dụng thanh toán 100% khi đặt qua ký quỹ Escrow (" + reservation.getLockedPrice() + "đ)."
+            );
+        }
+    }
+
+    public Instant resolveBalanceDeadline(Reservation reservation) {
+        ResourceGroup group = resourceGroupRepository.findById(reservation.getGroupId())
+                .orElseThrow(() -> new ResourceNotFoundException("ResourceGroup not found"));
+        int grace = group.getNoshowGraceMinutes() == null ? 15 : group.getNoshowGraceMinutes();
+        return reservation.getSlotStart().plus(java.time.Duration.ofMinutes(grace));
     }
 
     @Transactional
@@ -307,9 +433,12 @@ public class BookingOrchestratorService {
         ResourceGroup group = resourceGroupRepository.findById(reservation.getGroupId())
                 .orElseThrow(() -> new ResourceNotFoundException("ResourceGroup not found"));
         Booking booking = ensureBookingLinked(reservation, group);
-        Instant now = DbClockUtils.now(jdbcTemplate);
-        validateGatewayAmount(reservation, webhook.amount());
-        String paymentType = resolvePaymentTypeForAmount(reservation, webhook.amount());
+        Instant now = dbClockRepository.now();
+        boolean isBalancePayment = existing.isPresent() && "BALANCE".equals(existing.get().getPaymentType());
+        if (!isBalancePayment) {
+            validateGatewayAmount(reservation, webhook.amount());
+        }
+        String paymentType = isBalancePayment ? "BALANCE" : resolvePaymentTypeForAmount(reservation, webhook.amount());
         Payment payment = existing.orElseGet(() -> Payment.builder().tenant(group.getTenant()).booking(booking)
                 .provider(webhook.provider()).providerRef(webhook.providerRef()).amount(webhook.amount())
                 .currency(booking.getCurrency()).paymentType(paymentType).build());
@@ -331,6 +460,42 @@ public class BookingOrchestratorService {
             return reservation;
         }
 
+        if (isBalancePayment) {
+            int grace = group.getNoshowGraceMinutes() == null ? 15 : group.getNoshowGraceMinutes();
+            Instant balanceDeadline = reservation.getSlotStart().plus(java.time.Duration.ofMinutes(grace));
+            long remainingDue = Math.max(0L, reservation.getLockedPrice()
+                    - paymentRepository.sumSuccessfulPaidByBookingId(booking.getId()));
+            boolean balanceValid = ReservationStatus.CONFIRMED.name().equals(reservation.getStatus())
+                    && (payment.getCheckoutQrExpiresAt() == null || !now.isAfter(payment.getCheckoutQrExpiresAt()))
+                    && now.isBefore(balanceDeadline)
+                    && remainingDue == payment.getAmount();
+            payment.setStatus(balanceValid ? "SUCCESS" : "REVIEW_REQUIRED");
+            Payment savedBalance = paymentRepository.save(payment);
+            if (balanceValid) {
+                financeLedgerService.recordBalanceCollected(reservation, savedBalance);
+                eventPublisher.publishEvent(new AccountActivityNotificationEvent(
+                        reservation.getUserId(),
+                        "PAYMENT",
+                        "Đã thanh toán đủ phần còn lại qua Ký quỹ",
+                        "Đã ghi nhận " + savedBalance.getAmount() + "đ qua " + savedBalance.getProvider()
+                                + " (" + savedBalance.getProviderRef() + ") cho " + group.getName() + ".",
+                        reservation.getReservationId(),
+                        "BOOKINGS"
+                ));
+            } else {
+                eventPublisher.publishEvent(new AccountActivityNotificationEvent(
+                        reservation.getUserId(),
+                        "PAYMENT",
+                        "Khoản thanh toán phần còn lại đang chờ đối soát",
+                        "Giao dịch " + savedBalance.getProviderRef() + " (" + savedBalance.getAmount()
+                                + "đ) đã được ghi nhận và chuyển kế toán đối soát.",
+                        reservation.getReservationId(),
+                        "PAYMENTS"
+                ));
+            }
+            return reservation;
+        }
+
         ReservationStatus state = ReservationStatus.valueOf(reservation.getStatus());
         if (state == ReservationStatus.HELD && !reservation.getHoldExpiresAt().isAfter(now)) {
             reservation.setStatus(ReservationStatus.EXPIRED.name());
@@ -338,23 +503,26 @@ public class BookingOrchestratorService {
             unitTimeLockRepository.findByReservationId(reservation.getReservationId())
                     .filter(lock -> "HOLD".equals(lock.getKind())).ifPresent(unitTimeLockRepository::delete);
             unitTimeLockRepository.flush();
-            slotInventoryRepository.releaseHold(reservation.getGroupId(), reservation.getSlotStart());
-            emitOccupancyOutboxAndEvent(reservation.getTenantId(), reservation.getGroupId(),
-                    reservation.getSlotStart(), reservation.getReservationId(), now);
+            for (Instant slotStart : resolveCoveredSlotStarts(reservation, group)) {
+                slotInventoryRepository.releaseHold(reservation.getGroupId(), slotStart);
+                emitOccupancyOutboxAndEvent(reservation.getTenantId(), reservation.getGroupId(),
+                        slotStart, reservation.getReservationId(), now);
+            }
             state = ReservationStatus.EXPIRED;
         }
 
         boolean confirmed = false;
         if (state == ReservationStatus.HELD && reservation.getSlotStart().isAfter(now)) {
-            confirmActiveHold(reservation, booking, now);
+            confirmActiveHold(reservation, booking, group, now);
             confirmed = true;
         } else if (state == ReservationStatus.EXPIRED && reservation.getSlotStart().isAfter(now)) {
-            var slot = timeSlotRepository.findById(new SlotId(reservation.getGroupId(), reservation.getSlotStart()));
-            if (slot.isPresent() && tryRegrantExpiredHold(reservation, slot.get(), now)) {
+            if (tryRegrantExpiredHold(reservation, group, now)) {
                 booking.setStatus("CONFIRMED");
                 bookingRepository.save(booking);
-                emitOccupancyOutboxAndEvent(reservation.getTenantId(), reservation.getGroupId(),
-                        reservation.getSlotStart(), reservation.getReservationId(), now);
+                for (Instant slotStart : resolveCoveredSlotStarts(reservation, group)) {
+                    emitOccupancyOutboxAndEvent(reservation.getTenantId(), reservation.getGroupId(),
+                            slotStart, reservation.getReservationId(), now);
+                }
                 confirmed = true;
             }
         }
@@ -438,7 +606,7 @@ public class BookingOrchestratorService {
         ResourceGroup group = resourceGroupRepository.findById(reservation.getGroupId())
                 .orElseThrow(() -> new ResourceNotFoundException("ResourceGroup not found"));
 
-        Instant dbNow = DbClockUtils.now(jdbcTemplate);
+        Instant dbNow = dbClockRepository.now();
         long refundAmount = 0L;
         long forfeitedAmount = 0L;
         int appliedPercent = 0;
@@ -482,10 +650,15 @@ public class BookingOrchestratorService {
 
         unitTimeLockRepository.findByReservationId(reservationId).ifPresent(unitTimeLockRepository::delete);
 
-        if (currentStatus == ReservationStatus.HELD) {
-            slotInventoryRepository.releaseHold(reservation.getGroupId(), reservation.getSlotStart());
-        } else if (currentStatus == ReservationStatus.CONFIRMED) {
-            slotInventoryRepository.releaseConfirmed(reservation.getGroupId(), reservation.getSlotStart());
+        for (Instant slotStart : resolveCoveredSlotStarts(reservation, group)) {
+            if (currentStatus == ReservationStatus.HELD) {
+                slotInventoryRepository.releaseHold(reservation.getGroupId(), slotStart);
+            } else if (currentStatus == ReservationStatus.CONFIRMED) {
+                slotInventoryRepository.releaseConfirmed(reservation.getGroupId(), slotStart);
+            }
+            emitOccupancyOutboxAndEvent(
+                    reservation.getTenantId(), reservation.getGroupId(), slotStart, reservationId, dbNow
+            );
         }
 
         if (currentStatus == ReservationStatus.CONFIRMED && collectedOnlineAmount > 0) {
@@ -497,10 +670,6 @@ public class BookingOrchestratorService {
                     collectedOnlineAmount
             );
         }
-
-        emitOccupancyOutboxAndEvent(
-                reservation.getTenantId(), reservation.getGroupId(), reservation.getSlotStart(), reservationId, dbNow
-        );
 
         auditLogService.record(
                 actorId,
@@ -594,7 +763,7 @@ public class BookingOrchestratorService {
                 .build());
     }
 
-    private void confirmActiveHold(Reservation reservation, Booking booking, Instant now) {
+    private void confirmActiveHold(Reservation reservation, Booking booking, ResourceGroup group, Instant now) {
         ReservationStatus.valueOf(reservation.getStatus()).assertCanTransitionTo(ReservationStatus.CONFIRMED);
         reservation.setStatus(ReservationStatus.CONFIRMED.name());
         reservation.setConfirmedAt(now);
@@ -611,21 +780,29 @@ public class BookingOrchestratorService {
             unitTimeLockRepository.save(lock);
         });
 
-        slotInventoryRepository.confirmHold(reservation.getGroupId(), reservation.getSlotStart());
+        for (Instant slotStart : resolveCoveredSlotStarts(reservation, group)) {
+            slotInventoryRepository.confirmHold(reservation.getGroupId(), slotStart);
+        }
     }
 
-    private boolean tryRegrantExpiredHold(Reservation reservation, TimeSlot slot, Instant now) {
+    private boolean tryRegrantExpiredHold(Reservation reservation, ResourceGroup group, Instant now) {
         UUID unitId = reservation.getUnit().getId();
         unitTimeLockRepository.deleteExpiredHoldLocksForUnit(unitId);
-        String period = TimeAndRangeUtils.toHalfOpenTstzRange(reservation.getSlotStart(), slot.getSlotEnd());
+        List<Instant> covered = resolveCoveredSlotStarts(reservation, group);
+        int mins = group.getSlotMinutes() != null ? group.getSlotMinutes() : 60;
+        Instant blockEnd = TimeSlotSequenceHelper.effectiveSlotEnd(
+                reservation.getSlotStart(), reservation.getSlotEnd(), mins, reservation.resolvedDurationSlots()
+        );
+        String period = TimeAndRangeUtils.toHalfOpenTstzRange(reservation.getSlotStart(), blockEnd);
         UUID lockId = UUID.randomUUID();
         if (unitTimeLockRepository.insertBookingIfAvailable(lockId, reservation.getTenantId(), unitId,
                 reservation.getSlotStart(), period, reservation.getReservationId()) == 0) {
             return false;
         }
-        if (slotInventoryRepository.incrementConfirmedCountIfAvailable(reservation.getGroupId(), reservation.getSlotStart()) == 0) {
-            unitTimeLockRepository.deleteById(lockId);
-            return false;
+        for (Instant slotStart : covered) {
+            if (slotInventoryRepository.incrementConfirmedCountIfAvailable(reservation.getGroupId(), slotStart) == 0) {
+                throw new SlotUnavailableException("Khung giờ đã hết sân khi gia hạn vé.");
+            }
         }
         reservation.setStatus(ReservationStatus.CONFIRMED.name());
         reservation.setConfirmedAt(now);
@@ -633,6 +810,22 @@ public class BookingOrchestratorService {
         ticketPassService.attachSecurityCredentials(reservation);
         reservationRepository.save(reservation);
         return true;
+    }
+
+    private List<Instant> resolveCoveredSlotStarts(Reservation reservation, ResourceGroup group) {
+        if (reservation.resolvedDurationSlots() <= 1 && reservation.getSlotEnd() == null) {
+            return List.of(reservation.getSlotStart());
+        }
+        int mins = group != null && group.getSlotMinutes() != null ? group.getSlotMinutes() : 60;
+        Instant blockEnd = TimeSlotSequenceHelper.effectiveSlotEnd(
+                reservation.getSlotStart(), reservation.getSlotEnd(), mins, reservation.resolvedDurationSlots()
+        );
+        List<Instant> found = timeSlotRepository
+                .findSlotsInRange(reservation.getGroupId(), reservation.getSlotStart(), blockEnd)
+                .stream()
+                .map(TimeSlot::getSlotStart)
+                .toList();
+        return found.isEmpty() ? List.of(reservation.getSlotStart()) : found;
     }
 
     private void applyBookingContactFromWebhook(Booking booking, PaymentWebhookRequest webhook) {

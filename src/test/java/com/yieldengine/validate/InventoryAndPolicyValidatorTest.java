@@ -61,6 +61,13 @@ class InventoryAndPolicyValidatorTest {
         );
         assertEquals(List.of("VIP_02", "VIP_03"), codes);
 
+        List<String> normalizedPrefixCodes = validator.validateAndResolveNewUnitCodes(
+                new AddCourtUnitsRequest(1, "SAN", null),
+                2,
+                Set.of("SAN_01", "SAN_02")
+        );
+        assertEquals(List.of("SAN_03"), normalizedPrefixCodes);
+
         assertThrows(IllegalArgumentException.class, () ->
                 validator.validateAndResolveNewUnitCodes(new AddCourtUnitsRequest(5, null, null), 58, Set.of()));
 

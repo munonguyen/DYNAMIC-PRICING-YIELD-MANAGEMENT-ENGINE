@@ -1,11 +1,14 @@
 package com.yieldengine.record.account;
 
+import lombok.Builder;
+
 import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Personal user notification DTO backed by user_notifications table.
+ * Personal user notification DTO backed by MongoDB {@code user_notifications} or PostgreSQL fallback.
  */
+@Builder
 public record UserNotificationDto(
         UUID id,
         String category,
@@ -15,7 +18,11 @@ public record UserNotificationDto(
         String targetTab,
         boolean read,
         Instant readAt,
-        Instant createdAt
+        Instant createdAt,
+        String roleScope,
+        String priority,
+        String targetPage,
+        String entityType,
+        String entityId
 ) {
 }
-

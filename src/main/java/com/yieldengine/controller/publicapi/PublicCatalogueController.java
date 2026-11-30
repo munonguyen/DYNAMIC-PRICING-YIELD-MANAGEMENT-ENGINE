@@ -32,13 +32,24 @@ public class PublicCatalogueController {
     private final PricingEngineService pricingEngineService;
     private final CourtFloorPlanService floorPlans;
 
-    @Operation(summary = "[PUBLIC] Read court positions and availability for the selected slot")
+    @Operation(summary = "[PUBLIC] Read court positions and availability for the selected slot & duration")
     @GetMapping("/listings/{groupId}/court-availability")
     public ResponseEntity<CourtFloorPlanService.BookingAvailability> getCourtAvailability(
             @PathVariable UUID groupId,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant slotStart) {
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant slotStart,
+            @RequestParam(defaultValue = "1") int durationSlots) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(floorPlans.loadBookingAvailability(groupId, slotStart));
+                .body(floorPlans.loadBookingAvailability(groupId, slotStart, durationSlots));
+    }
+
+    @Operation(summary = "[PUBLIC] Browse date-scoped multi-hour available blocks within venue booking horizon")
+    @GetMapping("/listings/{groupId}/slots")
+    public ResponseEntity<List<com.yieldengine.record.marketplace.SlotListingQuoteDto>> getGroupSlotsForDate(
+            @PathVariable UUID groupId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) java.time.LocalDate date,
+            @RequestParam(defaultValue = "1") int durationSlots) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(inventoryService.browseGroupSlotsForDate(groupId, date, durationSlots));
     }
 
     @Operation(summary = "[PUBLIC] List active sport types (UC-04)")
@@ -75,12 +86,13 @@ public class PublicCatalogueController {
     @GetMapping("/pricing/quote")
     public ResponseEntity<PriceQuoteResponse> getPriceQuote(
             @RequestParam UUID groupId,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant slotStart
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant slotStart,
+            @RequestParam(defaultValue = "1") int durationSlots
     ) {
         inventoryService.getVisibleResourceGroup(groupId);
         String audience = AuthContext.current().map(actor -> actor.userId().toString()).orElse("ANONYMOUS");
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(pricingEngineService.getPriceQuote(groupId, slotStart, audience));
+                .body(pricingEngineService.getPriceQuote(groupId, slotStart, audience, durationSlots));
     }
 }
 

@@ -1,4 +1,4 @@
-export type RoleCode = 'USER' | 'MANAGER' | 'STAFF' | 'ACCOUNTANT' | 'ADMIN';
+export type RoleCode = 'USER' | 'MANAGER' | 'STAFF' | 'ACCOUNTANT' | 'ADMIN' | 'MODERATOR';
 
 export interface SportTypeItem {
   id: number;
@@ -46,7 +46,10 @@ export interface CourtSpecsInfo {
   surface: string;
   lighting: string;
   dimensions: string;
+  roofType?: string;
   amenities: string[];
+  highlights?: string[];
+  venueRules?: string;
 }
 
 export type CourtServiceCategory = 'DRINKS' | 'EQUIPMENT' | 'SUPPORT' | 'FACILITY';
@@ -86,6 +89,19 @@ export interface CourtMediaItem {
 
 export type CheckinVerificationMode = 'QR_STAFF' | 'PIN_COUNTER' | 'MANUAL';
 
+export interface ListingSlotSummary {
+  openSlotCount: number;
+  morningOpenCount: number;
+  afternoonOpenCount: number;
+  eveningOpenCount: number;
+  maxAvailableCourts: number;
+  lowestUpcomingPrice?: number | null;
+  nextSlotStart?: string | null;
+  nextSlotEnd?: string | null;
+  nextSlotAvailable: number;
+  nextSlotPrice?: number | null;
+}
+
 export interface PublishedListing {
   totalUnits?: number;
   staffChatEnabled?: boolean;
@@ -105,18 +121,26 @@ export interface PublishedListing {
   depositPercent: number;
   slotMinutes: number;
   checkinMode: CheckinVerificationMode;
+  balancePaymentMode?: BalancePaymentMode;
+  acceptedPaymentProviders?: CheckoutProvider[];
   imageUrl?: string;
   galleryImages?: string[];
   galleryCaptions?: string[];
   galleryMedia?: CourtMediaItem[];
   architecturalBadge?: string;
+  avgRating?: number;
   rating?: number;
   reviewCount?: number;
+  slotSummary?: ListingSlotSummary;
+  description?: string;
   provider?: VenueProviderInfo;
   specs?: CourtSpecsInfo;
   addOnServices?: CourtServiceOption[];
   published?: boolean;
   upcomingSlots: SlotListingQuote[];
+  maxAdvanceDays?: number;
+  allowNextMonthBooking?: boolean;
+  maxDurationHours?: number;
 }
 
 export interface PricingAudit {
@@ -135,6 +159,7 @@ export interface PriceQuote {
   groupId: string;
   slotStart: string;
   slotEnd: string;
+  durationSlots?: number;
   currentPrice: number;
   priceLockToken: string;
   tokenJti: string;
@@ -150,6 +175,8 @@ export interface HoldSlotResult {
   unitNumber: string;
   groupId: string;
   slotStart: string;
+  slotEnd?: string;
+  durationSlots?: number;
   userId: string;
   lockedPrice: number;
   depositAmount: number;
@@ -221,6 +248,8 @@ export type PaymentGatewayCode = 'VIETQR_NAPAS' | 'VNPAY_ESCROW' | 'MOMO_WALLET'
 
 export type CheckoutProvider = 'VNPAY_ESCROW' | 'MOMO_WALLET' | 'VIETQR_NAPAS';
 
+export type BalancePaymentMode = 'AT_VENUE' | 'ONLINE_OPTIONAL' | 'ONLINE_REQUIRED' | 'FULL_PREPAY';
+
 export interface VietQrBankTransfer {
   bankCode: string;
   bankName: string;
@@ -228,6 +257,12 @@ export interface VietQrBankTransfer {
   virtualAccount: string;
   accountName: string;
   content: string;
+  lessorBankVerified?: boolean;
+  transferMode?: 'DIRECT_TO_VERIFIED_LESSOR' | 'PLATFORM_ESCROW' | string;
+  lessorBankCode?: string;
+  lessorBankName?: string;
+  lessorBankAccount?: string;
+  lessorBankHolder?: string;
 }
 
 export interface VietQrReviewItem {
@@ -257,7 +292,11 @@ export interface BookingPaymentStatus {
     amount: number;
     reference: string | null;
     qr: BookingPaymentStatus['paymentQr'];
+    provider?: CheckoutProvider | null;
+    availableProviders?: CheckoutProvider[];
+    paymentUrl?: string | null;
   } | null;
+  paymentUrl?: string | null;
 }
 
 export interface MoMoPaymentSession {
@@ -526,6 +565,7 @@ export interface CourtFloorPlacement {
   positionNote?: string | null;
   courtType?: string | null;
   tier?: string | null;
+  rotationDeg?: number | null;
 }
 
 export interface CourtFloorDraft {
@@ -553,6 +593,17 @@ export interface PhysicalCourtUnit {
   unitNumber: string;
   status: 'ACTIVE' | 'MAINTENANCE' | 'RETIRED';
   createdAt?: string;
+}
+
+export interface UnitRetirementResult {
+  id: string;
+  groupId: string;
+  unitNumber: string;
+  status: string;
+  reassignedOrderCount: number;
+  reassignedToUnits: string[];
+  hardDeleted: boolean;
+  floorPlanVersion: number | null;
 }
 
 export interface CourtFloorEditorData {
@@ -668,6 +719,7 @@ export type AppPageId =
   | 'home'
   | 'courts'
   | 'lessors'
+  | 'community'
   | 'news'
   | 'announcements'
   | 'rankings'
@@ -712,7 +764,18 @@ export interface AccountVerificationChallenge {
 
 export interface AccountNotificationItem {
   id: string;
-  category: 'TICKET_QR' | 'PAYMENT' | 'HOLD_TIMER' | 'BOOKING_CANCEL' | 'SECURITY' | 'ACCOUNT_VERIFY' | string;
+  category:
+    | 'TICKET_QR'
+    | 'PAYMENT'
+    | 'HOLD_TIMER'
+    | 'BOOKING_CANCEL'
+    | 'SECURITY'
+    | 'ACCOUNT_VERIFY'
+    | 'CHAT_MESSAGE'
+    | 'COMMUNITY_REPLY'
+    | 'COMMUNITY_MOD'
+    | 'REVIEW_REPLY'
+    | string;
   title: string;
   body: string;
   reservationId?: string | null;
@@ -720,6 +783,11 @@ export interface AccountNotificationItem {
   read: boolean;
   readAt?: string | null;
   createdAt: string;
+  roleScope?: RoleCode | string;
+  priority?: 'URGENT' | 'ACTION' | 'SUCCESS' | 'INFO' | string;
+  targetPage?: AppPageId | null;
+  entityType?: string | null;
+  entityId?: string | null;
 }
 
 export interface AccountNotificationFeed {
@@ -762,13 +830,16 @@ export interface VenueLocationInfo {
 
 export interface VenueAnnouncement {
   id: string;
+  tenantId?: string | null;
   locationId: string; // 'ALL' for system-wide or specific locationId
   venueName: string;
   city: string;
   audience?: AnnouncementAudience;
+  targetRoles?: string[];
   category: AnnouncementCategory;
   severity: AnnouncementSeverity;
   pinned?: boolean;
+  read?: boolean;
   title: string;
   summary: string;
   articleContent?: string[];
@@ -785,6 +856,9 @@ export interface VenueAnnouncement {
   vipCode?: string;
   actionLabel?: string;
   actionTargetPage?: AppPageId;
+  activeFrom?: string;
+  expiresAt?: string | null;
+  createdAt?: string;
 }
 
 export interface PersonalUserNotification {
@@ -799,6 +873,15 @@ export interface PersonalUserNotification {
 }
 
 export type NewsCategory = 'YIELD_TECH' | 'COURT_GUIDE' | 'COMMUNITY' | 'FINANCE_LAW';
+
+export interface PublishNewsArticle {
+  category: NewsCategory;
+  title: string;
+  sapo: string;
+  heading: string;
+  body: string;
+  quote: string;
+}
 
 export interface NewsArticleSection {
   heading: string;
@@ -826,33 +909,32 @@ export interface NewsArticleItem {
   ctaTargetPage?: AppPageId;
 }
 
-export interface TopUserRankItem {
-  rank: number;
-  userId: string;
-  fullName: string;
-  handle: string;
-  city: string;
-  favoriteSport: string;
-  tierLabel: 'Diamond' | 'Platinum' | 'Gold';
-  totalHoursPlayed: number;
-  confirmedBookings: number;
-  onTimeCheckInRate: number;
-  points: number;
+export type RankingPeriod = 'WEEK' | 'MONTH' | 'ALL_TIME';
+
+export interface RankingPlayer {
+  name: string;
+  bookings: number;
+  checkIns: number;
+  minutes: number;
 }
 
-export interface TopLessorRankItem {
-  rank: number;
-  locationId: string;
-  venueName: string;
-  ownerEntity: string;
-  city: string;
-  rating: number;
-  occupancyPct: number;
-  completedSessions: number;
-  escrowVolumeLabel: string;
-  badges: string[];
-  coverImageUrl: string;
+export interface RankingVenue {
+  venueId: string;
+  name: string;
+  bookings: number;
+  checkIns: number;
+  groupIds: string[];
 }
+
+export interface PublicRankings {
+  period: RankingPeriod;
+  since: string;
+  until: string;
+  players: RankingPlayer[];
+  venues: RankingVenue[];
+}
+
+export type CourtRatingSummaries = Record<string, { avgRating: number; totalCount: number }>;
 
 export interface ChatAttachedCourtCard {
   groupId: string;
@@ -1214,6 +1296,57 @@ export interface PartnerPayoutRequestRow {
   bankAccountHolder: string;
 }
 
+export interface TenantBankKycRequestItem {
+  id: string;
+  requestCode: string;
+  tenantId: string;
+  tenantName: string;
+  submittedBy: string;
+  submittedByName: string;
+  bankCode: string;
+  bankName: string;
+  bankAccountNumber: string;
+  maskedBankAccountNumber: string;
+  bankAccountHolder: string;
+  branchName?: string | null;
+  maskedRepresentativeCccd: string;
+  representativeName: string;
+  taxCode?: string | null;
+  proofNote?: string | null;
+  holderMatchScore: number;
+  autoCheckFlags: string[];
+  status: 'PENDING_KYC_VERIFY' | 'APPROVED' | 'REJECTED' | string;
+  reviewNote?: string | null;
+  reviewedAt?: string | null;
+  createdAt: string;
+}
+
+export interface PersonalIdentityKycItem {
+  id: string;
+  submissionCode: string;
+  userId: string;
+  username: string;
+  fullName: string;
+  maskedCccdNumber: string;
+  dateOfBirth?: string | null;
+  gender?: string | null;
+  permanentAddress?: string | null;
+  verificationNote?: string | null;
+  riskFlags: string[];
+  status: 'PENDING_KYC_VERIFY' | 'VERIFIED' | 'REJECTED' | string;
+  reviewNote?: string | null;
+  verifiedAt?: string | null;
+  createdAt: string;
+}
+
+export interface ModerationKycOverview {
+  pendingBankKycCount: number;
+  pendingIdentityKycCount: number;
+  pendingPartnerAppCount: number;
+  bankKycRequests: TenantBankKycRequestItem[];
+  identityKycSubmissions: PersonalIdentityKycItem[];
+}
+
 export interface PartnerEscrowWallet {
   tenantId: string;
   tenantCode: string;
@@ -1221,8 +1354,14 @@ export interface PartnerEscrowWallet {
   legalEntityName: string;
   taxCode: string;
   bankCode: string;
+  bankName?: string;
   maskedBankAccountNumber: string;
+  bankAccountNumberRaw?: string;
   bankAccountHolder: string;
+  bankVerified?: boolean;
+  bankVerifiedAt?: string | null;
+  directTransferEnabled?: boolean;
+  acceptedPaymentProviders?: CheckoutProvider[];
   commissionRatePct: number;
   commissionBasis: string;
   completedOrders: number;
@@ -1237,6 +1376,7 @@ export interface PartnerEscrowWallet {
   pendingRequests: PartnerPayoutRequestRow[];
   settlementHistory: PartnerSettlementHistoryRow[];
   vatInvoices: VatInvoiceRecordRow[];
+  bankKycRequests?: TenantBankKycRequestItem[];
 }
 
 export interface PartnerSettlementHistoryRow {
@@ -1417,4 +1557,213 @@ export interface VenueFloorSave {
   version: number;
   action: 'DRAFT' | 'PUBLISH' | 'UNPUBLISH';
   plan: VenueFloorPlan;
+}
+
+// -----------------------------------------------------------------------------
+// Shopee-Style Court Product Reviews
+// -----------------------------------------------------------------------------
+export interface CourtRatingSummary {
+  groupId: string;
+  avgRating: number;
+  avgSurface: number;
+  avgLighting: number;
+  avgService: number;
+  totalCount: number;
+  star5Count: number;
+  star4Count: number;
+  star3Count: number;
+  star2Count: number;
+  star1Count: number;
+  withCommentCount: number;
+  withMediaCount: number;
+  withReplyCount: number;
+}
+
+export interface EligibleBookingForReview {
+  reservationId: string;
+  groupId: string;
+  groupName: string;
+  unitNumber: string;
+  slotStart: string;
+  status: string;
+  alreadyReviewed: boolean;
+  existingReviewId?: string | null;
+}
+
+export interface CourtReviewItem {
+  id: string;
+  reservationId: string | null;
+  groupId: string;
+  groupName: string;
+  unitNumber: string | null;
+  userId: string;
+  authorDisplayName: string;
+  anonymous: boolean;
+  overallRating: number;
+  surfaceRating: number;
+  lightingRating: number;
+  serviceRating: number;
+  quickTags: string[];
+  commentText: string;
+  mediaUrls: string[];
+  helpfulCount: number;
+  viewerHelpful: boolean;
+  lessorReply?: string | null;
+  lessorRepliedAt?: string | null;
+  status: 'VISIBLE' | 'REPORTED' | 'HIDDEN_BY_MOD' | string;
+  playedAt?: string | null;
+  createdAt: string;
+  editable: boolean;
+}
+
+export interface CourtReviewFeedResponse {
+  summary: CourtRatingSummary;
+  items: CourtReviewItem[];
+  nextCursor: string | null;
+  eligibleBookings: EligibleBookingForReview[];
+}
+
+export interface SubmitCourtReviewPayload {
+  reservationId: string;
+  overallRating: number;
+  surfaceRating?: number;
+  lightingRating?: number;
+  serviceRating?: number;
+  quickTags?: string[];
+  commentText?: string;
+  mediaUrls?: string[];
+  anonymous?: boolean;
+}
+
+// -----------------------------------------------------------------------------
+// Facebook-Style Community Hub & Trust/Safety Moderation
+// -----------------------------------------------------------------------------
+export type CommunityPostType =
+  | 'FIND_OPPONENT'
+  | 'FIND_COURT'
+  | 'RECRUIT_PLAYERS'
+  | 'EXPERIENCE_SHARE';
+
+export type CommunityReactionType =
+  | 'LIKE'
+  | 'LOVE'
+  | 'FIRE'
+  | 'HAHA'
+  | 'WOW'
+  | 'SAD'
+  | 'ANGRY';
+
+export interface UserCommunitySafety {
+  muted: boolean;
+  mutedUntil?: string | null;
+  muteReason?: string | null;
+  strikeCount: number;
+  approvedPostCount: number;
+}
+
+export interface CommunityPostItem {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorRole: RoleCode | string;
+  postType: CommunityPostType;
+  sportCode: string;
+  title?: string | null;
+  body: string;
+  districtArea?: string | null;
+  playTimeText?: string | null;
+  skillLevel?: string | null;
+  slotsNeeded: number;
+  slotsFilled: number;
+  matchOpen: boolean;
+  linkedGroupId?: string | null;
+  linkedGroupName?: string | null;
+  linkedGroupVenueName?: string | null;
+  mediaUrls: string[];
+  status: 'PENDING_MODERATION' | 'APPROVED' | 'REJECTED' | 'HIDDEN_BY_MOD' | string;
+  riskScore: number;
+  riskFlags: string[];
+  moderationNote?: string | null;
+  likeCount: number;
+  fireCount: number;
+  loveCount: number;
+  hahaCount?: number;
+  wowCount?: number;
+  sadCount?: number;
+  angryCount?: number;
+  commentCount: number;
+  reportCount: number;
+  viewerReaction?: CommunityReactionType | null;
+  publishedAt?: string | null;
+  createdAt: string;
+}
+
+export interface CommunityCommentItem {
+  id: string;
+  postId: string;
+  parentCommentId?: string | null;
+  authorId: string;
+  authorName: string;
+  authorRole: RoleCode | string;
+  body: string;
+  status: 'APPROVED' | 'PENDING_MODERATION' | 'REJECTED' | 'AUTO_HIDDEN' | string;
+  riskScore: number;
+  likeCount: number;
+  reportCount: number;
+  createdAt: string;
+}
+
+export interface CommunityFeedResponse {
+  items: CommunityPostItem[];
+  nextCursor: string | null;
+  viewerSafety?: UserCommunitySafety | null;
+}
+
+export interface CreateCommunityPostPayload {
+  postType: CommunityPostType;
+  sportCode: string;
+  title?: string;
+  body: string;
+  districtArea?: string;
+  playTimeText?: string;
+  skillLevel?: string;
+  slotsNeeded?: number;
+  slotsFilled?: number;
+  linkedGroupId?: string | null;
+  mediaUrls?: string[];
+}
+
+export interface ModerationReportItem {
+  id: string;
+  targetType: 'POST' | 'COMMENT' | 'REVIEW' | string;
+  targetId: string;
+  reporterId: string;
+  reporterName: string;
+  targetAuthorName?: string | null;
+  targetAuthorId?: string | null;
+  targetExcerpt?: string | null;
+  targetStatus?: string | null;
+  reasonCode: string;
+  details?: string | null;
+  status: 'OPEN' | 'RESOLVED_ACTIONED' | 'DISMISSED' | string;
+  createdAt: string;
+}
+
+export interface ModerationDashboardOverview {
+  pendingPostCount: number;
+  heldCommentCount: number;
+  openReportCount: number;
+  activeKeywordCount: number;
+  mutedUserCount: number;
+  pendingPosts: CommunityPostItem[];
+  flaggedComments: CommunityCommentItem[];
+  openReports: ModerationReportItem[];
+}
+
+export interface ToxicKeywordRuleItem {
+  id: string;
+  pattern: string;
+  category: 'PROFANITY' | 'HARASSMENT' | 'GAMBLING_SCAM' | 'SPAM_LINK' | 'HATE_SPEECH' | string;
+  severity: 'BLOCK_IMMEDIATE' | 'HOLD_FOR_REVIEW' | string;
+  active: boolean;
 }

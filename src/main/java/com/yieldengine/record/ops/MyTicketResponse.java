@@ -1,8 +1,11 @@
 package com.yieldengine.record.ops;
 
+import lombok.Builder;
+
 import java.time.Instant;
 import java.util.UUID;
 
+@Builder
 public record MyTicketResponse(
         UUID reservationId,
         String venueName,

@@ -595,8 +595,12 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
                           >
                             {listing.provider?.providerName ?? listing.venueName} →
                           </button>
-                          <span className="shrink-0 tabular-nums font-bold text-amber-600">
-                            ★ {(listing.rating ?? 4.9).toFixed(1)}
+                          <span
+                            className={`shrink-0 tabular-nums font-bold ${
+                              (listing.reviewCount ?? 0) > 0 ? 'text-amber-600' : 'text-neutral-500'
+                            }`}
+                          >
+                            ★ {(listing.avgRating ?? listing.rating ?? 0).toFixed(1)} ({listing.reviewCount ?? 0})
                           </span>
                         </div>
 

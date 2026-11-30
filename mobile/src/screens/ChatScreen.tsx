@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -62,6 +63,9 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
   const [summaries, setSummaries] = useState<VenueConversationSummary[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<VenueMessage[]>([]);
+  const activeConversationRef = useRef(activeConversationId);
+  activeConversationRef.current = activeConversationId;
+  const openRequest = useRef(0);
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [draftText, setDraftText] = useState('');
@@ -83,8 +87,8 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
 
   const handleSocketMessage = useCallback(
     (msg: VenueMessage) => {
-      if (!msg?.id?.id) return;
-      if (msg.conversationId && activeConversationId && msg.conversationId !== activeConversationId) {
+      if (!msg?.id?.id || !activeConversationId) return;
+      if (msg.conversationId !== activeConversationId) {
         return;
       }
       setMessages((prev) =>
@@ -118,6 +122,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
   const openOrLoadThread = useCallback(
     async (convId?: string, tenantId?: string) => {
       if (!session) return;
+      const request = ++openRequest.current;
       setLoading(true);
       setError(null);
       try {
@@ -126,18 +131,28 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
           const conv = await mobileApiClient.openConversation(tenantId);
           targetId = conv.id;
         }
+        if (request !== openRequest.current) return;
         if (!targetId) {
           setMessages([]);
-          setLoading(false);
           return;
         }
+        if (activeConversationRef.current !== targetId) setMessages([]);
+        activeConversationRef.current = targetId;
         setActiveConversationId(targetId);
         const rows = await mobileApiClient.listMessages(targetId);
-        setMessages(rows);
+        if (request === openRequest.current && activeConversationRef.current === targetId) {
+          const ids = new Set(rows.map((row) => row.id.id));
+          setMessages((previous) => [
+            ...rows,
+            ...previous.filter((row) => row.conversationId === targetId && !ids.has(row.id.id)),
+          ]);
+        }
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Chưa tải được tin nhắn.');
+        if (request === openRequest.current) {
+          setError(err instanceof Error ? err.message : 'Chưa tải được tin nhắn.');
+        }
       } finally {
-        setLoading(false);
+        if (request === openRequest.current) setLoading(false);
       }
     },
     [session]
@@ -153,6 +168,50 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
       void openOrLoadThread(undefined, activeProviderId);
     }
   }, [session, isStaffOrManager, activeProviderId, openOrLoadThread]);
+
+  useEffect(() => {
+    if (!session) return;
+    const visibleConversationId = viewMode === 'THREAD' ? activeConversationId : null;
+    let pending = false;
+    let disposed = false;
+    async function synchronize() {
+      if (AppState.currentState !== 'active' || pending) return;
+      pending = true;
+      try {
+        await Promise.all([
+          loadSummaries(),
+          visibleConversationId
+            ? mobileApiClient.listMessages(visibleConversationId).then((rows) => {
+                if (disposed || activeConversationRef.current !== visibleConversationId) return;
+                const ids = new Set(rows.map((row) => row.id.id));
+                setMessages((previous) =>
+                  [
+                    ...rows,
+                    ...previous.filter(
+                      (row) => row.conversationId === visibleConversationId && !ids.has(row.id.id)
+                    ),
+                  ].slice(-100)
+                );
+              })
+            : undefined,
+        ]);
+      } catch {
+        // The next poll or reconnect can recover missed messages.
+      } finally {
+        pending = false;
+      }
+    }
+    if (socketConnected) void synchronize();
+    const timer = setInterval(() => void synchronize(), visibleConversationId ? 5000 : 15000);
+    const appStateListener = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void synchronize();
+    });
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+      appStateListener.remove();
+    };
+  }, [activeConversationId, loadSummaries, session, socketConnected, viewMode]);
 
   const sendText = async (text: string) => {
     const clean = text.trim();

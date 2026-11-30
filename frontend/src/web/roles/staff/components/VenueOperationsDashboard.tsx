@@ -15,6 +15,7 @@ import { formatVnd, marketplaceApi } from '@shared/api/marketplaceApi';
 import { InlineAlertBanner } from '@shared/components/ui/SystemToast';
 import { describeSystemError } from '@shared/utils/systemMessages';
 import type {
+  CourtReviewItem,
   LessorBookingOrder,
   VenueCourtSnapshot,
   VenueOperationsSnapshot,
@@ -116,6 +117,18 @@ export function VenueOperationsDashboard({
   const [hoveredBandId, setHoveredBandId] = useState<string | null>(null);
   const [hoveredCourtStatus, setHoveredCourtStatus] = useState<string | null>(null);
   const [hoveredChannelId, setHoveredChannelId] = useState<string | null>(null);
+  const [recentReviews, setRecentReviews] = useState<CourtReviewItem[]>([]);
+
+  useEffect(() => {
+    const req = new AbortController();
+    void marketplaceApi
+      .listLessorReviews(tenantId, { limit: 3 }, req.signal)
+      .then((rows) => {
+        if (!req.signal.aborted) setRecentReviews(rows);
+      })
+      .catch(() => {});
+    return () => req.abort();
+  }, [tenantId, revision, reload]);
 
   useEffect(() => {
     const request = new AbortController();
@@ -781,6 +794,43 @@ export function VenueOperationsDashboard({
           </div>
         </ScrollReveal>
       </div>
+
+      {/* Compact Read-Only Recent Customer Feedback Widget for STAFF */}
+      {recentReviews.length > 0 && (
+        <ScrollReveal className="rounded-[24px] border border-[#DCEAE4] bg-white p-5 shadow-2xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#16422C]">
+                Phản hồi Khách sau Check-in (Chỉ xem · Nhắc vận hành quầy)
+              </h4>
+              <p className="text-[11px] text-neutral-500">
+                Nhân viên trực nắm nhanh góp ý về mặt sân, đèn, gửi xe để chuẩn bị đón lượt tiếp theo.
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            {recentReviews.map((rev) => (
+              <div
+                key={rev.id}
+                className="rounded-2xl border border-neutral-200/80 bg-[#F8FBF9] p-3.5 text-xs space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-[#0F172A] truncate">{rev.authorDisplayName}</span>
+                  <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700">
+                    {rev.overallRating} ★
+                  </span>
+                </div>
+                <div className="text-[10.5px] font-medium text-neutral-500">
+                  {rev.groupName} {rev.unitNumber ? `· ${rev.unitNumber}` : ''}
+                </div>
+                <p className="line-clamp-2 text-[11.5px] leading-relaxed text-neutral-700">
+                  {rev.commentText || 'Đánh giá nhanh bằng số sao'}
+                </p>
+              </div>
+            ))}
+          </div>
+        </ScrollReveal>
+      )}
     </section>
   );
 }

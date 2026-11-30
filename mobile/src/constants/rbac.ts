@@ -68,6 +68,17 @@ export const ROLE_MATRIX: Record<RoleCode, RoleCapabilityRule> = {
     canManageVenueKycAndLedger: true,
     canConfigureSurgeCeiling: true,
   },
+  MODERATOR: {
+    role: 'MODERATOR',
+    displayName: 'Kiểm duyệt Cộng đồng',
+    badgeColor: '#6D28D9',
+    canViewPublicMarketplace: true,
+    canAccessPricingStudio: false,
+    canOperateFrontDeskCheckIn: false,
+    canPublishSystemAnnouncements: false,
+    canManageVenueKycAndLedger: false,
+    canConfigureSurgeCeiling: false,
+  },
 };
 
 export function hasPricingAccess(role: RoleCode, isAuthenticated: boolean): boolean {

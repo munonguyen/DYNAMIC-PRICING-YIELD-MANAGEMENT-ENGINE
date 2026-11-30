@@ -12,12 +12,14 @@
       "MANAGER": "Người cho thuê",
       "STAFF": "Nhân viên sân",
       "ACCOUNTANT": "Kế toán doanh thu",
-      "ADMIN": "Super Admin"
+      "ADMIN": "Super Admin",
+      "MODERATOR": "Kiểm duyệt viên"
     }
   },
   "nav": {
     "home": "Trang chủ",
     "courts": "Thuê sân",
+    "community": "Cộng đồng",
     "news": "Bài viết",
     "announcements": "Thông báo",
     "rankings": "Xếp hạng",

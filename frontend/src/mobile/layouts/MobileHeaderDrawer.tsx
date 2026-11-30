@@ -2,6 +2,7 @@ import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { AppPageId, AuthSession } from '@shared/types/marketplace';
 import { ActionButton } from '@shared/components/ui/FairwayControls';
+import { LanguageSwitcher } from '@shared/components/ui/LanguageSwitcher';
 import { EXPO_EASE } from '@shared/components/ui/motionPrimitives';
 import type { PageNavItem } from '@web/layouts/FairwayHeader';
 
@@ -77,6 +78,26 @@ export const MobileHeaderDrawer: React.FC<MobileHeaderDrawerProps> = ({
                   </button>
                 );
               })}
+        </div>
+
+        {isInternalWorkspaceMode && (
+          <button
+            type="button"
+            onClick={() => onNavigate('community')}
+            className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-xs font-bold transition-colors ${
+              currentPage === 'community'
+                ? 'bg-[#16422C] text-white'
+                : 'border border-[#16422C]/25 bg-[#F4F8F4] text-[#16422C]'
+            }`}
+          >
+            <span>Cộng đồng Tìm đối &amp; Ghép sân</span>
+            <span>→</span>
+          </button>
+        )}
+
+        <div className="flex items-center justify-between gap-2 border-t border-neutral-100 pt-2 sm:hidden">
+          <span className="text-[11px] font-medium text-neutral-500">Ngôn ngữ</span>
+          <LanguageSwitcher />
         </div>
 
         {!session && (

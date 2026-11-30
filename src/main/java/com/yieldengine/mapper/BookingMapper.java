@@ -41,6 +41,8 @@ public interface BookingMapper {
     @Mapping(target = "unit", source = "unit")
     @Mapping(target = "status", source = "initialStatus")
     @Mapping(target = "lockedPrice", source = "payload.lockedPrice")
+    @Mapping(target = "durationSlots", expression = "java((short) request.resolvedDurationSlots())")
+    @Mapping(target = "slotEnd", source = "slotEnd")
     @Mapping(target = "depositAmount", source = "depositAmount")
     @Mapping(target = "refundAmount", constant = "0L")
     @Mapping(target = "forfeitedAmount", constant = "0L")
@@ -77,6 +79,7 @@ public interface BookingMapper {
             Instant holdExpiresAt,
             Instant confirmedAt,
             UUID qrJti,
+            Instant slotEnd,
             Map<String, Object> pricingAudit,
             Map<String, Object> policySnapshot
     );
@@ -107,6 +110,8 @@ public interface BookingMapper {
     @Mapping(target = "unitNumber", source = "reservation.unit.unitNumber")
     @Mapping(target = "groupId", source = "reservation.groupId")
     @Mapping(target = "slotStart", source = "reservation.id.slotStart")
+    @Mapping(target = "slotEnd", source = "reservation.slotEnd")
+    @Mapping(target = "durationSlots", expression = "java(reservation.resolvedDurationSlots())")
     @Mapping(target = "userId", source = "userId")
     @Mapping(target = "lockedPrice", source = "reservation.lockedPrice")
     @Mapping(target = "depositAmount", source = "reservation.depositAmount")

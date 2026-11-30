@@ -50,17 +50,13 @@ public class CourtFloorPlanValidator {
             if (!labels.add(court.label().toLowerCase(Locale.ROOT))) {
                 throw new IllegalArgumentException(Messages.get("floorplan.placement_label_duplicate"));
             }
-            if (court.xCm() + court.widthCm() > draft.widthCm() || court.yCm() + court.lengthCm() > draft.lengthCm()) {
+            VenueFloorGeometry.Rectangle rect = court.toGeometryRectangle();
+            if (!VenueFloorGeometry.inside(rect, draft.widthCm(), draft.lengthCm())) {
                 throw new IllegalArgumentException(Messages.get("floorplan.placement_out_of_bounds", court.label()));
             }
             for (int prior = 0; prior < index; prior++) {
                 CourtFloorPlanService.CourtPlacement other = placements.get(prior);
-                int courtRight = court.xCm() + court.widthCm();
-                int courtBottom = court.yCm() + court.lengthCm();
-                int otherRight = other.xCm() + other.widthCm();
-                int otherBottom = other.yCm() + other.lengthCm();
-                if (court.xCm() < otherRight && other.xCm() < courtRight
-                        && court.yCm() < otherBottom && other.yCm() < courtBottom) {
+                if (VenueFloorGeometry.overlaps(rect, other.toGeometryRectangle())) {
                     throw new IllegalArgumentException(
                             Messages.get("floorplan.placement_overlap", court.label(), other.label())
                     );

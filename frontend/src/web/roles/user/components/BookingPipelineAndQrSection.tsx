@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
-import { Lock } from 'lucide-react';
+import { Lock, ShieldCheck } from 'lucide-react';
 import type {
   AuthSession,
   BookingPaymentStatus,
@@ -176,12 +176,27 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
     return () => { active = false; };
   }, [ownerId, trackingKey]);
 
+  const balancePaymentMode = activeListing?.balancePaymentMode ?? 'AT_VENUE';
+  const requiresFullPrepay = balancePaymentMode === 'FULL_PREPAY';
+  const requiresOnlineBalanceBeforeCheckin = balancePaymentMode === 'ONLINE_REQUIRED';
+  const effectivePlanMode: PaymentPlanMode = requiresFullPrepay ? 'FULL_ONLINE' : planMode;
+
+  useEffect(() => {
+    if (requiresFullPrepay) {
+      setPlanMode('FULL_ONLINE');
+    }
+  }, [requiresFullPrepay]);
+
   useEffect(() => {
     setProviders(null);
     setProvidersError(false);
     if (!ownerId) return;
     const request = new AbortController();
-    marketplaceApi.getCheckoutProviders(request.signal).then(data => {
+    marketplaceApi.getCheckoutProviders(
+      request.signal,
+      activeListing?.tenantId,
+      activeListing?.groupId,
+    ).then(data => {
       if (!request.signal.aborted) setProviders(data);
     }).catch(() => {
       if (!request.signal.aborted) {
@@ -190,7 +205,7 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
       }
     });
     return () => request.abort();
-  }, [ownerId, providerRequest]);
+  }, [ownerId, providerRequest, activeListing?.tenantId, activeListing?.groupId]);
 
   useEffect(() => {
     if (trackingKey && matchingHold?.reservationId) {
@@ -318,7 +333,7 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
 
   const payableNow = issued && currentPayment
     ? currentPayment.paidAmount
-    : currentPayment?.requestedAmount ?? (planMode === 'FULL_ONLINE' ? lockedPrice : depositAmount);
+    : currentPayment?.requestedAmount ?? (effectivePlanMode === 'FULL_ONLINE' ? lockedPrice : depositAmount);
   const remainingAtVenue = issued && currentPayment ? currentPayment.remainingAtVenue : Math.max(0, lockedPrice - payableNow);
   const displaysFullPayment = payableNow > 0 && payableNow === lockedPrice;
   const canStartPayment = Boolean(matchingHold && selectedProvider && !isHoldExpired && !cancelResult
@@ -553,42 +568,63 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
           {/* LEFT 7 COLUMNS */}
           <div className="lg:col-span-7 space-y-6">
             {activeListing && activeQuote && !matchingHold && !trackedReservation && !issued && (
-              <BookingCourtPicker key={`${activeListing.groupId}:${activeQuote.slotStart}`} listing={activeListing}
-                slotStart={activeQuote.slotStart} controls={courtPicker} disabled={busyStep === 'HOLD'} />
+              <BookingCourtPicker
+                key={`${activeListing.groupId}:${activeQuote.slotStart}:${activeQuote.durationSlots ?? 1}`}
+                listing={activeListing}
+                slotStart={activeQuote.slotStart}
+                durationSlots={activeQuote.durationSlots ?? 1}
+                controls={courtPicker}
+                disabled={busyStep === 'HOLD'}
+              />
             )}
             {/* BLOCK 1: Choose Deposit Escrow vs Full Payment */}
             <ScrollReveal className="rounded-[26px] border border-neutral-200/90 bg-white p-6 sm:p-7 shadow-xs">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-base sm:text-lg font-semibold text-[#0F172A]">
                   1. Chọn mức thanh toán hôm nay
                 </h3>
-                {paymentLocked && <span className="text-xs text-neutral-600">Đã chốt mức thanh toán</span>}
+                <div className="flex flex-wrap items-center gap-2">
+                  {requiresFullPrepay && (
+                    <span className="rounded-full bg-[#E6F1F8] px-2.5 py-0.5 text-[11px] font-semibold text-[#0E4F7E]">
+                      Sân áp dụng thanh toán 100% qua Ký quỹ
+                    </span>
+                  )}
+                  {requiresOnlineBalanceBeforeCheckin && (
+                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
+                      Bắt buộc trả nốt phần còn lại online trước khi check-in
+                    </span>
+                  )}
+                  {paymentLocked && <span className="text-xs text-neutral-600">Đã chốt mức thanh toán</span>}
+                </div>
               </div>
 
               <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                 <button
                   type="button"
-                  disabled={paymentLocked}
+                  disabled={paymentLocked || requiresFullPrepay}
                   onClick={() => setPlanMode('DEPOSIT_ESCROW')}
                   className={`rounded-2xl p-4 text-left border transition-colors ${
                     !displaysFullPayment
                       ? 'border-[#16422C] bg-[#F4F8F4] ring-1 ring-[#16422C]'
                       : 'border-neutral-200 bg-white hover:border-neutral-300'
-                  } disabled:opacity-75 disabled:cursor-not-allowed`}
+                  } disabled:opacity-60 disabled:cursor-not-allowed`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-[#16422C]">
                       Đặt cọc giữ sân ({depositPct}%)
                     </span>
                     <span className="rounded-full bg-[#E7F7D4] px-2 py-0.5 text-[10px] font-semibold text-[#204E18]">
-                      Khuyên dùng
+                      {requiresFullPrepay ? 'Không áp dụng' : 'Khuyên dùng'}
                     </span>
                   </div>
                   <div className="mt-2 tabular-nums text-xl font-bold text-[#0F172A]">
                     {formatVnd(depositAmount)}
                   </div>
                   <p className="mt-1 text-xs text-neutral-500">
-                    Phần còn lại ({formatVnd(Math.max(0, grandTotal - depositAmount))}) thanh toán tại quầy khi check-in
+                    Phần còn lại ({formatVnd(Math.max(0, grandTotal - depositAmount))}){' '}
+                    {requiresOnlineBalanceBeforeCheckin
+                      ? 'bắt buộc tất toán online qua Ký quỹ trước khi check-in'
+                      : 'có thể trả online qua Ký quỹ hoặc thanh toán tại quầy khi check-in'}
                     {addOnsTotal > 0 ? ' (đã bao gồm dịch vụ đi kèm).' : '.'}
                   </p>
                 </button>
@@ -763,6 +799,46 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
                   </div>
                 </div>
               )}
+            </ScrollReveal>
+
+            {/* BLOCK 3B: Shopee-Style Escrow Guarantee Rules */}
+            <ScrollReveal delay={0.09} className="rounded-[26px] border border-[#16422C]/25 bg-[#F4F8F4] p-6 sm:p-7 shadow-xs space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-2 text-sm sm:text-base font-bold text-[#16422C]">
+                  <ShieldCheck className="h-5 w-5 shrink-0" />
+                  Quy luật Bảo lãnh Ký quỹ hai chiều (ArenaPulse Escrow)
+                </div>
+                <span className="rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-[#16422C] border border-[#16422C]/20">
+                  Chuẩn bảo vệ Shopee Guarantee
+                </span>
+              </div>
+              <p className="text-xs text-neutral-700 leading-relaxed">
+                Để bảo vệ an toàn dòng tiền tuyệt đối cho người chơi và chủ sân, mọi giao dịch online qua{' '}
+                <strong>VNPay / VietQR / MoMo</strong> đều vận hành theo 5 nguyên tắc bất biến dưới đây:
+              </p>
+              <ol className="space-y-2 text-xs text-neutral-700 leading-relaxed list-decimal pl-4">
+                <li>
+                  <strong>Hệ thống giữ tiền trung gian (Escrow):</strong> Tiền cọc hoặc thanh toán 100% của bạn{' '}
+                  <strong>không chuyển thẳng vào tài khoản cá nhân của chủ sân</strong>, mà được ArenaPulse tạm giữ an toàn tại tài khoản Ký quỹ trung gian.
+                </li>
+                <li>
+                  <strong>Chỉ giải ngân khi Check-in nhận sân thành công:</strong> Khi bạn quét mã QR / đọc mã PIN vào sân thành công{' '}
+                  {requiresOnlineBalanceBeforeCheckin
+                    ? '(cụm sân này yêu cầu tất toán đủ 100% online qua Ký quỹ trước khi check-in), '
+                    : '(phần còn lại trả online qua Ký quỹ hoặc trực tiếp tại quầy), '}
+                  hệ thống mới ghi nhận giải phóng tiền để Kế toán sàn giải ngân về tài khoản ngân hàng đã KYC của chủ sân.
+                </li>
+                <li>
+                  <strong>Chủ sân hủy / sự cố mặt sân:</strong> Hoàn <strong>100% toàn bộ số tiền đã thanh toán</strong> (bất kể thời điểm trước giờ chơi).
+                </li>
+                <li>
+                  <strong>Người chơi hủy trước giờ chơi:</strong> Tính khấu trừ theo chính sách đóng băng của ca (≥ 11h hoàn 100% cọc; 4h–&lt;11h hoàn 50% cọc; &lt; 4h khấu trừ phần cọc {depositPct}%). Nếu bạn đã trả 100%, <strong>phần tiền dư vượt mức cọc luôn được hoàn lại</strong>.
+                </li>
+                <li>
+                  <strong>Không đến sân quá 15 phút ân hạn (No-Show):</strong> Không có lượt check-in sau giờ bắt đầu ca + 15 phút ân hạn,{' '}
+                  <strong>phần tiền cọc ({depositPct}%)</strong> được quyền chuyển cho chủ sân bù giữ chỗ; nếu bạn đã trả 100% online, phần tiền vượt cọc vẫn được hoàn về bạn.
+                </li>
+              </ol>
             </ScrollReveal>
 
             {/* BLOCK 4: Frozen Cancellation Policy & Refund Calculator */}
@@ -1068,7 +1144,11 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
 
                 {canStartPayment && (
                   <ActionButton variant="forest" size="lg" fullWidth disabled={paymentBusy} onClick={validateAndSubmitPayment}>
-                    {paymentBusy ? 'Đang lấy mã QR…' : `Tạo mã QR · ${formatVnd(payableNow)}`}
+                    {paymentBusy
+                      ? 'Đang khởi tạo thanh toán…'
+                      : shownProvider === 'VNPAY_ESCROW'
+                        ? `Thanh toán qua VNPAY · ${formatVnd(payableNow)}`
+                        : `Tạo mã QR · ${formatVnd(payableNow)}`}
                   </ActionButton>
                 )}
                 {trackedReservation && !cancelResult && (

@@ -29,14 +29,22 @@ public class VietQrGatewayClient {
     }
 
     public IssuedQr createDynamicQr(String order, long amount) {
+        return createDynamicQr(order, amount, null, null, null);
+    }
+
+    public IssuedQr createDynamicQr(String order, long amount, String overrideBankCode, String overrideBankAccount, String overrideAccountName) {
+        String targetBankCode = overrideBankCode != null && !overrideBankCode.isBlank() ? overrideBankCode.trim() : properties.getBankCode();
+        String targetBankAccount = overrideBankAccount != null && !overrideBankAccount.isBlank() ? overrideBankAccount.trim() : properties.getBankAccount();
+        String targetAccountName = overrideAccountName != null && !overrideAccountName.isBlank() ? overrideAccountName.trim() : properties.getAccountName();
+
         String token = token();
         JsonNode result;
         try {
             result = http.post().uri(properties.providerBase().resolve("/vqr/api/qr/generate-customer"))
                     .headers(headers -> headers.setBearerAuth(token))
                     .body(Map.of("orderId", order, "amount", amount, "content", order, "qrType", 0, "transType", "C",
-                            "bankCode", properties.getBankCode(), "bankAccount", properties.getBankAccount(),
-                            "userBankName", properties.getAccountName()))
+                            "bankCode", targetBankCode, "bankAccount", targetBankAccount,
+                            "userBankName", targetAccountName))
                     .retrieve().body(JsonNode.class);
         } catch (RestClientResponseException ex) {
             if (ex.getStatusCode().value() == 400 || ex.getStatusCode().value() == 401 || ex.getStatusCode().value() == 403) {
@@ -51,16 +59,16 @@ public class VietQrGatewayClient {
         String virtualAccount = field(result, "vaAccount");
         if (!order.equals(field(result, "orderId"))
                 || !Long.toString(amount).equals(field(result, "amount"))
-                || !properties.getBankCode().equalsIgnoreCase(field(result, "bankCode"))
-                || !properties.getBankAccount().equals(field(result, "bankAccount"))
+                || !targetBankCode.equalsIgnoreCase(field(result, "bankCode"))
+                || !targetBankAccount.equals(field(result, "bankAccount"))
                 || !payload.startsWith("000201") || payload.getBytes(StandardCharsets.UTF_8).length > 1024
                 || payload.codePoints().anyMatch(Character::isISOControl)
                 || content.isBlank() || content.length() > 255 || content.codePoints().anyMatch(Character::isISOControl)
                 || (!virtualAccount.isEmpty() && !virtualAccount.matches("[A-Za-z0-9]{1,40}"))) {
             throw new AppException("Dữ liệu mã QR của VietQR chưa khớp đơn. Vui lòng kiểm tra lại trạng thái.", HttpStatus.BAD_GATEWAY);
         }
-        return new IssuedQr(payload, content, field(result, "bankName"), properties.getBankAccount(), virtualAccount,
-                properties.getAccountName(), properties.getBankCode());
+        return new IssuedQr(payload, content, field(result, "bankName"), targetBankAccount, virtualAccount,
+                targetAccountName, targetBankCode);
     }
 
     private String token() {

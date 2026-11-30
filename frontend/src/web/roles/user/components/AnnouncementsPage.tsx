@@ -12,7 +12,14 @@ import type {
   VenueAnnouncement,
   VenueLocationInfo,
 } from '@shared/types/marketplace';
-import { INITIAL_PERSONAL_NOTIFICATIONS } from '@shared/data/announcementsData';
+import {
+  formatSlotWindow,
+  marketplaceApi,
+} from '@shared/api/marketplaceApi';
+import {
+  emitNotificationsUpdated,
+  NOTIFICATIONS_UPDATED_EVENT,
+} from '@shared/hooks/useNotificationSocket';
 import {
   ANNOUNCEMENTS_EN,
   PERSONAL_NOTIFICATIONS_EN,
@@ -42,7 +49,7 @@ interface AnnouncementsPageProps {
   onSelectAdminTab?: (tab: AdminHeaderTabId) => void;
   onOpenAccountCenter?: (tab?: AccountTabId) => void;
   onOpenChatDrawer?: () => void;
-  onPublishAnnouncement: (ann: Omit<VenueAnnouncement, 'id' | 'publishedAt'>) => void;
+  onPublishAnnouncement: (ann: Omit<VenueAnnouncement, 'id' | 'publishedAt'>) => Promise<void> | void;
   onBrowseVenueCourts: (venueName: string, sportCode?: string) => void;
 }
 
@@ -57,18 +64,6 @@ const CATEGORY_LABELS: Record<AnnouncementCategory | 'ALL', string> = {
   ARTICLE: 'Tin tức',
   VIP_PERK: 'Thông báo mở rộng',
 };
-
-const PERSONAL_READ_STORAGE_KEY = 'arenapulse_personal_notif_read_v1';
-
-function loadPersonalReadIds(): string[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(PERSONAL_READ_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as string[]) : [];
-  } catch {
-    return [];
-  }
-}
 
 const STATUS_DOT: Record<
   VenueLocationInfo['operationalStatus'],
@@ -165,12 +160,59 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({
   const [copiedShare, setCopiedShare] = useState<boolean>(false);
   const [showCreateForm, setShowCreateForm] = useState<boolean>(false);
 
-  // Personal User Vertical Card State (Right Rail)
-  const [personalNotifications, setPersonalNotifications] = useState<PersonalUserNotification[]>(
-    INITIAL_PERSONAL_NOTIFICATIONS
-  );
-  const [personalReadIds, setPersonalReadIds] = useState<string[]>(() => loadPersonalReadIds());
+  // Personal User Vertical Card State (Right Rail) — live per-account MongoDB feed when signed in
+  const [personalNotifications, setPersonalNotifications] = useState<PersonalUserNotification[]>([]);
+  const [personalReadIds, setPersonalReadIds] = useState<string[]>([]);
   const [personalUnreadOnly, setPersonalUnreadOnly] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!session) {
+      setPersonalNotifications([]);
+      setPersonalReadIds([]);
+      return;
+    }
+    const controller = new AbortController();
+    const loadPersonal = async () => {
+      try {
+        const feed = await marketplaceApi.getAccountNotifications(false, 0, 25, controller.signal, activeRole);
+        if (controller.signal.aborted) return;
+        const mapped: PersonalUserNotification[] = feed.items.map((n) => ({
+          id: n.id,
+          kind:
+            n.category === 'PAYMENT' || n.category === 'BOOKING_CANCEL'
+              ? 'PAYMENT'
+              : n.category === 'SECURITY' || n.category === 'ACCOUNT_VERIFY'
+                ? 'SECURITY'
+                : n.category === 'HOLD_TIMER'
+                  ? 'HOLD_TIMER'
+                  : 'TICKET_QR',
+          title: n.title,
+          body: n.body,
+          timestampLabel: formatSlotWindow(n.createdAt),
+          isNew: !n.read,
+          actionLabel:
+            n.category === 'PAYMENT' || n.category === 'BOOKING_CANCEL'
+              ? t('notifications.center.labels.viewPaymentHistory')
+              : t('notifications.center.labels.openMyTickets'),
+          actionTargetPage: n.targetPage ?? (n.category === 'PAYMENT' ? 'account' : 'schedule'),
+        }));
+        setPersonalNotifications(mapped);
+        setPersonalReadIds(feed.items.filter((i) => i.read).map((i) => i.id));
+      } catch {
+        if (!controller.signal.aborted) {
+          setPersonalNotifications([]);
+          setPersonalReadIds([]);
+        }
+      }
+    };
+    void loadPersonal();
+    const onUpdated = () => void loadPersonal();
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, onUpdated);
+    return () => {
+      controller.abort();
+      window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, onUpdated);
+    };
+  }, [session, activeRole, isEnglish, t]);
 
   // Admin-only Broadcast Composer State
   const [publishTarget, setPublishTarget] = useState<'ALL_USERS' | 'PERSONAL_USER'>('ALL_USERS');
@@ -311,8 +353,8 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({
   );
 
   const systemUnreadCount = useMemo(
-    () => localizedAnnouncements.filter((a) => !readIds.includes(a.id)).length,
-    [localizedAnnouncements, readIds]
+    () => (session ? localizedAnnouncements.filter((a) => !readIds.includes(a.id)).length : 0),
+    [localizedAnnouncements, readIds, session]
   );
 
   const systemFeedItems = useMemo(() => {
@@ -360,54 +402,40 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({
   };
 
   const markPersonalRead = (id: string) => {
-    setPersonalReadIds((prev) => {
-      if (prev.includes(id)) return prev;
-      const next = [...prev, id];
-      try {
-        window.localStorage.setItem(PERSONAL_READ_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // Ignore storage error
-      }
-      return next;
-    });
+    setPersonalReadIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    if (session) {
+      void marketplaceApi
+        .markAccountNotificationRead(id)
+        .then(() => emitNotificationsUpdated())
+        .catch(() => {});
+    }
   };
 
   const markAllPersonalRead = () => {
     const allIds = personalNotifications.map((n) => n.id);
     setPersonalReadIds(allIds);
-    try {
-      window.localStorage.setItem(PERSONAL_READ_STORAGE_KEY, JSON.stringify(allIds));
-    } catch {
-      // Ignore storage error
+    if (session) {
+      void marketplaceApi
+        .markAllAccountNotificationsRead(activeRole)
+        .then(() => emitNotificationsUpdated())
+        .catch(() => {});
     }
   };
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isAdmin || !newTitle.trim() || !newSummary.trim()) {
       return;
     }
 
-    if (publishTarget === 'PERSONAL_USER') {
-      const createdPersonal: PersonalUserNotification = {
-        id: `pn-${Date.now()}`,
-        kind: newCat === 'ACCOUNT_PAYMENT' ? 'PAYMENT' : 'SCHEDULE_REMINDER',
-        title: newTitle.trim(),
-        body: newSummary.trim(),
-        timestampLabel: t('notifications.center.time.justNow'),
-        isNew: true,
-        actionLabel: t('notifications.center.labels.checkNow'),
-        actionTargetPage: newCat === 'ACCOUNT_PAYMENT' ? 'checkout' : 'courts',
-      };
-      setPersonalNotifications((prev) => [createdPersonal, ...prev]);
-      setPublishToast(t('announcements.toastPublishedPersonal'));
-    } else {
-      const foundLoc = localizedLocations.find((l) => l.locationId === newLocId);
-      onPublishAnnouncement({
+    const foundLoc = localizedLocations.find((l) => l.locationId === newLocId);
+    try {
+      await onPublishAnnouncement({
         locationId: newLocId,
         venueName: foundLoc ? foundLoc.venueName : t('announcements.composerLocAll'),
         city: foundLoc ? foundLoc.city : t('announcements.nationwide'),
         audience: 'ALL_USERS',
+        targetRoles: publishTarget === 'PERSONAL_USER' ? ['USER'] : ['ALL'],
         category: newCat,
         severity: newSev,
         pinned: newSev === 'IMPORTANT',
@@ -435,12 +463,13 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({
         effectiveWindow: newWindow.trim() || t('announcements.composerWindowFallback'),
       });
       setPublishToast(t('announcements.toastPublishedAll'));
+      setNewTitle('');
+      setNewSummary('');
+      setShowCreateForm(false);
+      window.setTimeout(() => setPublishToast(null), 3500);
+    } catch {
+      // Request errors surface via SystemToast / standard form stay-open
     }
-
-    setNewTitle('');
-    setNewSummary('');
-    setShowCreateForm(false);
-    window.setTimeout(() => setPublishToast(null), 3500);
   };
 
   const triggerFeedAction = (ann: VenueAnnouncement) => {
@@ -749,7 +778,7 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({
                   {t('announcements.centerBadge')}
                 </span>
 
-                {systemUnreadCount > 0 && (
+                {session && systemUnreadCount > 0 && (
                   <span className="rounded-full bg-[#0F172A] px-3 py-1 tabular-nums text-[11px] font-semibold text-white">
                     {t('announcements.unreadSystemCount', { count: systemUnreadCount })}
                   </span>
@@ -771,14 +800,16 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({
                 </ActionButton>
               )}
 
-              <ActionButton
-                variant="outline"
-                size="sm"
-                onClick={onMarkAllRead}
-                disabled={systemUnreadCount === 0}
-              >
-                {t('announcements.markAllSystemRead')}
-              </ActionButton>
+              {session && (
+                <ActionButton
+                  variant="outline"
+                  size="sm"
+                  onClick={onMarkAllRead}
+                  disabled={systemUnreadCount === 0}
+                >
+                  {t('announcements.markAllSystemRead')}
+                </ActionButton>
+              )}
 
               {isAdmin && (
                 <ActionButton
@@ -1114,7 +1145,7 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({
             <motion.div layout className="space-y-4">
               <AnimatePresence mode="popLayout">
                 {systemFeedItems.map((ann, idx) => {
-                  const isUnread = !readIds.includes(ann.id);
+                  const isUnread = Boolean(session) && !readIds.includes(ann.id);
                   const matchedLoc = localizedLocations.find((l) => l.locationId === ann.locationId);
                   const thumbUrl = matchedLoc?.imageUrl ?? '/images/sport-complex-aerial.jpg';
                   const accentBar =

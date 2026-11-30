@@ -33,6 +33,7 @@ import { AdminAccountManager } from './AdminAccountManager';
 import { AdminPartnerGovernance } from './AdminPartnerGovernance';
 import { AdminKycReviewPanel } from './AdminKycReviewPanel';
 import { VietQrReviewPanel } from '@web/roles/accountant/components/VietQrReviewPanel';
+import { ModeratorTrustCenter } from '@web/roles/moderator/ModeratorTrustCenter';
 import type { AdminHeaderTabId } from '@web/layouts/FairwayHeader';
 
 interface AdminExecutivePortalProps {
@@ -264,6 +265,7 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
       MANAGER: 0,
       ACCOUNTANT: 0,
       STAFF: 0,
+      MODERATOR: 0,
       USER: 0,
     };
     for (const acc of accounts) {
@@ -342,6 +344,12 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
       label: 'Sổ cái Kép & Đối soát Ký quỹ',
       subtitle: 'Tổng Nợ = Tổng Có • Hoa hồng 8–12%',
       badge: reconciliation?.doubleEntryBalanced ? 'Cân bằng' : undefined,
+    },
+    {
+      id: 'COMMUNITY_MODERATION',
+      label: 'Kiểm duyệt Cộng đồng & Anti-Toxic',
+      subtitle: 'Duyệt bài, Báo cáo vi phạm & Từ khóa',
+      adminOnly: true,
     },
   ];
 
@@ -879,6 +887,25 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
                   <VietQrReviewPanel />
                 </div>
               )}
+            </motion.div>
+          )}
+
+          {/* TAB 5: COMMUNITY TRUST & SAFETY MODERATION */}
+          {activeTab === 'COMMUNITY_MODERATION' && isAdmin && (
+            <motion.div
+              key="admin-moderation"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.24, ease: EXPO_EASE }}
+            >
+              <ModeratorTrustCenter
+                session={session}
+                embeddedInAdmin
+                kycQueue={kycQueue}
+                reviewingId={reviewingId}
+                onReviewPartnerApplication={onReviewApplication}
+              />
             </motion.div>
           )}
             </AnimatePresence>

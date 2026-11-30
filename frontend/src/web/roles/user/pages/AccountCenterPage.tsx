@@ -33,6 +33,7 @@ import type {
 import { formatSlotWindow, formatVnd, marketplaceApi } from '@shared/api/marketplaceApi';
 import { PaymentMethodLogo } from '@shared/components/ui/PaymentMethodLogo';
 import { ActionButton } from '@shared/components/ui/FairwayControls';
+import { PersonalIdentityKycCard } from '../components/PersonalIdentityKycCard';
 
 interface AccountCenterPageProps {
   session: AuthSession;
@@ -1228,6 +1229,10 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
               )}
             </div>
           </div>
+
+          <PersonalIdentityKycCard
+            defaultFullName={[firstName, lastName].filter(Boolean).join(' ') || session.fullName || ''}
+          />
         </div>
       )}
 

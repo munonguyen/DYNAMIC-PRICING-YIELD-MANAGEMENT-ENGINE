@@ -37,6 +37,7 @@ export function useMobileChatSocket(
     const socket = io(SOCKET_SERVER_URL, {
       auth: { token: accessToken },
       transports: ['websocket', 'polling'],
+      tryAllTransports: true,
       reconnectionAttempts: 5,
     });
     socketRef.current = socket;

@@ -202,7 +202,7 @@ export function CustomerSchedulePage({ userId, onLogin, onBrowse }: CustomerSche
 
         {activeBooking && selection && (
           <ScheduleBookingDetail key={`${activeBooking.reservationId}:${selection.showTicket}`} booking={activeBooking}
-            startWithTicket={selection.showTicket} onClose={() => setSelection(null)} />
+            startWithTicket={selection.showTicket} onBrowse={onBrowse} onClose={() => setSelection(null)} />
         )}
       </div>
     </div>
@@ -211,9 +211,10 @@ export function CustomerSchedulePage({ userId, onLogin, onBrowse }: CustomerSche
 
 const desktopQuery = '(min-width: 64rem)';
 
-function ScheduleBookingDetail({ booking, startWithTicket, onClose }: {
+function ScheduleBookingDetail({ booking, startWithTicket, onBrowse, onClose }: {
   booking: Booking;
   startWithTicket: boolean;
+  onBrowse: () => void;
   onClose: () => void;
 }) {
   const [showTicket, setShowTicket] = useState(startWithTicket);
@@ -293,6 +294,17 @@ function ScheduleBookingDetail({ booking, startWithTicket, onClose }: {
           <p className="text-xs text-amber-900">Giữ sân đến {time.format(new Date(booking.holdExpiresAt))}.</p>
         )}
       </div>
+
+      {booking.status === 'COMPLETED' && (
+        <div className="mt-4 rounded-xl border border-[#16422C]/20 bg-[#F4F8F4] p-3 text-xs flex flex-wrap items-center justify-between gap-2">
+          <span className="font-medium text-[#16422C]">
+            Ca chơi đã hoàn thành — Chia sẻ đánh giá Shopee 1–5★ của bạn!
+          </span>
+          <ActionButton variant="forest" size="sm" onClick={onBrowse}>
+            Đánh giá sân ngay
+          </ActionButton>
+        </div>
+      )}
 
       {canViewTicket && (
         <>

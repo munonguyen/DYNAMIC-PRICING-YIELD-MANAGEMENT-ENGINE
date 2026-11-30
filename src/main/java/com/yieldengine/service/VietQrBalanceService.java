@@ -1,6 +1,7 @@
 package com.yieldengine.service;
 
 import com.yieldengine.config.VietQrProperties;
+import com.yieldengine.config.VnPayProperties;
 import com.yieldengine.entity.Payment;
 import com.yieldengine.entity.Reservation;
 import com.yieldengine.exception.BusinessConflictException;
@@ -12,17 +13,20 @@ import com.yieldengine.repository.BookingRepository;
 import com.yieldengine.repository.PaymentRepository;
 import com.yieldengine.repository.ReservationRepository;
 import com.yieldengine.repository.ResourceGroupRepository;
-import com.yieldengine.utils.DbClockUtils;
+import com.yieldengine.repository.VietQrBankTransferRepository;
+import com.yieldengine.repository.custom.DbClockRepositoryCustom;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class VietQrBalanceService {
@@ -30,19 +34,31 @@ public class VietQrBalanceService {
     private static final String TYPE = "BALANCE";
 
     private final VietQrProperties properties;
+    private final VnPayProperties vnPayProperties;
     private final ReservationRepository reservations;
     private final BookingRepository bookings;
     private final ResourceGroupRepository groups;
     private final PaymentRepository payments;
+    private final VietQrBankTransferRepository bankTransfers;
     private final FinanceLedgerService ledger;
-    private final JdbcTemplate jdbc;
+    private final DbClockRepositoryCustom dbClockRepository;
 
     @Transactional
     public Attempt prepare(UUID reservationId, UUID owner, String order) {
+        return prepareForProvider(reservationId, owner, VietQrTransferService.PROVIDER, order);
+    }
+
+    @Transactional
+    public Attempt prepareForProvider(UUID reservationId, UUID owner, String provider, String order) {
         var reservation = reservations.lockByReservationId(reservationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt sân."));
         BookingOrchestratorService.requireOwner(reservation, owner);
-        Instant now = DbClockUtils.now(jdbc);
+        var group = groups.findById(reservation.getGroupId()).orElseThrow();
+        if (!group.getTenant().resolveAcceptedPaymentProviders().contains(provider)) {
+            throw new BusinessConflictException("PAYMENT_PROVIDER_NOT_ENABLED",
+                    "Chủ sân chưa bật phương thức thanh toán " + provider + " cho cơ sở này.");
+        }
+        Instant now = dbClockRepository.now();
         long remaining = amountDue(reservation);
         if (!canPay(reservation, remaining)) {
             throw new BusinessConflictException("Đơn này không còn khoản thanh toán online khả dụng.");
@@ -54,7 +70,11 @@ public class VietQrBalanceService {
         var current = pendingFor(reservation);
         if (current.isPresent()) {
             var payment = current.get();
-            if (needsReview(reservationId, payment) || payment.getCheckoutQrExpiresAt().isAfter(now)) {
+            if (needsReview(reservationId, payment)) {
+                return new Attempt(payment.getProviderRef(), payment.getAmount(), false);
+            }
+            if (provider.equals(payment.getProvider()) && payment.getCheckoutQrExpiresAt().isAfter(now)
+                    && payment.getAmount() == remaining) {
                 return new Attempt(payment.getProviderRef(), payment.getAmount(), false);
             }
             payment.setStatus("FAILED");
@@ -66,27 +86,64 @@ public class VietQrBalanceService {
         var booking = bookings.findById(reservation.getBookingId()).orElseThrow();
         Instant expiry = now.plus(QR_TTL).isBefore(deadline) ? now.plus(QR_TTL) : deadline;
         payments.save(Payment.builder().booking(booking).tenant(booking.getTenant())
-                .provider(VietQrTransferService.PROVIDER).providerRef(order).paymentType(TYPE)
+                .provider(provider).providerRef(order).paymentType(TYPE)
                 .amount(remaining).currency(booking.getCurrency()).status("PENDING").checkoutQrExpiresAt(expiry)
                 .build());
         return new Attempt(order, remaining, true);
     }
 
-    public BalancePayment status(Reservation reservation, long remaining) {
+    @Transactional
+    public void attachGatewayQr(UUID reservationId, String provider, String order, String qrPayload, boolean sandbox) {
+        var reservation = reservations.lockByReservationId(reservationId).orElseThrow();
+        payments.findByProviderAndProviderRef(provider, order)
+                .filter(p -> reservation.getBookingId() != null && reservation.getBookingId().equals(p.getBooking().getId()))
+                .filter(p -> TYPE.equals(p.getPaymentType()) && "PENDING".equals(p.getStatus()))
+                .ifPresent(p -> {
+                    p.setCheckoutQrPayload(qrPayload);
+                    p.setCheckoutQrSandbox(sandbox);
+                    payments.save(p);
+                });
+    }
+
+    @Transactional
+    public void markGatewayRejected(UUID reservationId, String provider, String order) {
+        var reservation = reservations.lockByReservationId(reservationId).orElseThrow();
+        payments.findByProviderAndProviderRef(provider, order)
+                .filter(p -> reservation.getBookingId() != null && reservation.getBookingId().equals(p.getBooking().getId()))
+                .filter(p -> TYPE.equals(p.getPaymentType()) && "PENDING".equals(p.getStatus()))
+                .ifPresent(p -> {
+                    p.setStatus("FAILED");
+                    payments.save(p);
+                });
+    }
+
+    @Transactional(readOnly = true)
+    public BalancePayment status(Reservation reservation, long remaining, List<String> availableProviders) {
         if (!"CONFIRMED".equals(reservation.getStatus()) || remaining <= 0) return null;
         var current = pendingFor(reservation);
         if (current.isPresent()) {
             var payment = current.get();
             if (needsReview(reservation.getReservationId(), payment)) {
-                return new BalancePayment(BalanceState.REVIEW_REQUIRED, payment.getAmount(), payment.getProviderRef(), null);
+                return new BalancePayment(BalanceState.REVIEW_REQUIRED, payment.getAmount(), payment.getProviderRef(),
+                        null, payment.getProvider(), availableProviders, null);
             }
-            if (payment.getCheckoutQrExpiresAt().isAfter(DbClockUtils.now(jdbc))) {
-                return new BalancePayment(BalanceState.PENDING, payment.getAmount(), payment.getProviderRef(), toQr(payment));
+            if (payment.getCheckoutQrExpiresAt().isAfter(dbClockRepository.now())) {
+                String url = "VNPAY_ESCROW".equals(payment.getProvider()) ? payment.getCheckoutQrPayload() : null;
+                return new BalancePayment(BalanceState.PENDING, payment.getAmount(), payment.getProviderRef(),
+                        toQr(payment), payment.getProvider(), availableProviders, url);
             }
         }
-        return properties.isConfigured() && canPay(reservation, remaining)
-                && deadline(reservation).isAfter(DbClockUtils.now(jdbc))
-                ? new BalancePayment(BalanceState.AVAILABLE, remaining, null, null) : null;
+        return canPay(reservation, remaining)
+                && !availableProviders.isEmpty()
+                && deadline(reservation).isAfter(dbClockRepository.now())
+                ? new BalancePayment(BalanceState.AVAILABLE, remaining, null, null, null, availableProviders, null)
+                : null;
+    }
+
+    @Transactional(readOnly = true)
+    public BalancePayment status(Reservation reservation, long remaining) {
+        var providers = properties.isConfigured() ? List.of(VietQrTransferService.PROVIDER) : List.<String>of();
+        return status(reservation, remaining, providers);
     }
 
     long commissionBasis(Reservation reservation, long collectedEscrow) {
@@ -109,7 +166,7 @@ public class VietQrBalanceService {
         if (amountDue(reservation) != payment.getAmount()) return "BALANCE_CHANGED";
 
         payment.setStatus("SUCCESS");
-        payment.setGatewayVerifiedAt(DbClockUtils.now(jdbc));
+        payment.setGatewayVerifiedAt(dbClockRepository.now());
         payment.setCheckoutQrPayload(null);
         payment.setCheckoutQrSandbox(null);
         payments.save(payment);
@@ -136,7 +193,7 @@ public class VietQrBalanceService {
 
     private Optional<Payment> pendingFor(Reservation reservation) {
         if (reservation.getBookingId() == null) return Optional.empty();
-        return payments.findPendingVietQrBalance(reservation.getBookingId());
+        return payments.findFirstPendingBalance(reservation.getBookingId());
     }
 
     static boolean isBalanceAttempt(Payment payment) {
@@ -144,22 +201,34 @@ public class VietQrBalanceService {
     }
 
     private boolean needsReview(UUID reservationId, Payment payment) {
+        if (!VietQrTransferService.PROVIDER.equals(payment.getProvider())) {
+            return false;
+        }
         var data = payment.getRawPayload();
         if (data == null) return false;
-        return Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS (
-                    SELECT 1 FROM vietqr_bank_transfers
-                    WHERE reservation_id = ? AND mode = ? AND status = 'REVIEW_REQUIRED'
-                      AND (order_code = ? OR content = ?)
-                )
-                """, Boolean.class, reservationId, VietQrTransferService.field(data, "mode"), payment.getProviderRef(), VietQrTransferService.field(data, "content")));
+        return bankTransfers.existsPendingReviewForOrderOrContent(
+                reservationId,
+                VietQrTransferService.field(data, "mode"),
+                payment.getProviderRef(),
+                VietQrTransferService.field(data, "content")
+        );
     }
 
     private PaymentQr toQr(Payment payment) {
-        var data = payment.getRawPayload();
-        if (payment.getCheckoutQrPayload() == null || data == null) return null;
+        if (payment.getCheckoutQrPayload() == null) return null;
+        if (VietQrTransferService.PROVIDER.equals(payment.getProvider())) {
+            var data = payment.getRawPayload();
+            if (data == null) return null;
+            return new PaymentQr(payment.getCheckoutQrPayload(), payment.getCheckoutQrExpiresAt(),
+                    Boolean.TRUE.equals(payment.getCheckoutQrSandbox()), VietQrTransferService.bankTransfer(data));
+        }
+        if ("VNPAY_ESCROW".equals(payment.getProvider())) {
+            boolean sandbox = vnPayProperties != null && vnPayProperties.getPayUrl() != null
+                    && vnPayProperties.getPayUrl().contains("sandbox");
+            return new PaymentQr(payment.getCheckoutQrPayload(), payment.getCheckoutQrExpiresAt(), sandbox, null);
+        }
         return new PaymentQr(payment.getCheckoutQrPayload(), payment.getCheckoutQrExpiresAt(),
-                Boolean.TRUE.equals(payment.getCheckoutQrSandbox()), VietQrTransferService.bankTransfer(data));
+                Boolean.TRUE.equals(payment.getCheckoutQrSandbox()), null);
     }
 
     public record Attempt(String order, long amount, boolean created) {}

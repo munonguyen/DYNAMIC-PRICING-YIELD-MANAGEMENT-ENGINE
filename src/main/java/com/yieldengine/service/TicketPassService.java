@@ -1,5 +1,6 @@
 package com.yieldengine.service;
 
+import com.yieldengine.builder.TicketAndCheckInBuilder;
 import com.yieldengine.record.ops.TicketPassSnapshot;
 import com.yieldengine.entity.Booking;
 import com.yieldengine.exception.BusinessConflictException;
@@ -9,6 +10,7 @@ import com.yieldengine.entity.Tenant;
 import com.yieldengine.repository.BookingRepository;
 import com.yieldengine.repository.PaymentRepository;
 import com.yieldengine.repository.ResourceGroupRepository;
+import com.yieldengine.utils.CommonTextAndPageUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -64,7 +66,9 @@ public class TicketPassService {
 
         int slotMinutes = group != null && group.getSlotMinutes() != null ? group.getSlotMinutes() : 60;
         int graceMinutes = group != null && group.getNoshowGraceMinutes() != null ? group.getNoshowGraceMinutes() : 15;
-        Instant slotEnd = reservation.getSlotStart().plus(Duration.ofMinutes(slotMinutes));
+        Instant slotEnd = TimeSlotSequenceHelper.effectiveSlotEnd(
+                reservation.getSlotStart(), reservation.getSlotEnd(), slotMinutes, reservation.resolvedDurationSlots()
+        );
         Instant qrExpiresAt = slotEnd.plus(Duration.ofMinutes(graceMinutes));
 
         UUID qrJti = reservation.getQrJti() != null ? reservation.getQrJti() : UUID.randomUUID();
@@ -84,26 +88,11 @@ public class TicketPassService {
                 : "";
         String customerEmail = booking != null ? booking.getContactEmail() : null;
 
-        return new TicketPassSnapshot(
-                reservation.getReservationId(),
-                qrJti,
-                qrToken,
-                pinCode,
-                effectiveMode,
-                venueName,
-                venueAddress,
-                groupName,
-                unitNumber,
-                reservation.getSlotStart(),
-                slotEnd,
-                qrExpiresAt,
-                reservation.getLockedPrice(),
-                paidAmount,
-                remainingAtVenue,
-                customerName,
-                maskPhone(rawPhone),
-                extractPhoneLast4(rawPhone),
-                customerEmail
+        return TicketAndCheckInBuilder.ticketPassSnapshot(
+                reservation, qrJti, qrToken, pinCode, effectiveMode, venueName, venueAddress,
+                groupName, unitNumber, slotEnd, qrExpiresAt, paidAmount, remainingAtVenue,
+                customerName, CommonTextAndPageUtils.maskPhone(rawPhone),
+                CommonTextAndPageUtils.extractPhoneDigitsLast4(rawPhone), customerEmail
         );
     }
 
@@ -118,7 +107,7 @@ public class TicketPassService {
             return "";
         }
         return bookingRepository.findById(reservation.getBookingId())
-                .map(b -> extractPhoneLast4(b.getContactPhone()))
+                .map(b -> CommonTextAndPageUtils.extractPhoneDigitsLast4(b.getContactPhone()))
                 .orElse("");
     }
 
@@ -142,24 +131,5 @@ public class TicketPassService {
     public long resolveEscrowSettlementAmount(Reservation reservation) {
         return reservation.getBookingId() == null ? 0L
                 : paymentRepository.sumSuccessfulEscrowByBookingId(reservation.getBookingId());
-    }
-
-    public static String extractPhoneLast4(String rawPhone) {
-        if (!StringUtils.hasText(rawPhone)) {
-            return "";
-        }
-        String digits = rawPhone.replaceAll("\\D", "");
-        return digits.length() >= 4 ? digits.substring(digits.length() - 4) : digits;
-    }
-
-    public static String maskPhone(String rawPhone) {
-        if (!StringUtils.hasText(rawPhone)) {
-            return "Chưa cập nhật";
-        }
-        String clean = rawPhone.replaceAll("\\s+", "");
-        if (clean.length() < 4) {
-            return "•••";
-        }
-        return clean.substring(0, 4) + " ••• •••";
     }
 }

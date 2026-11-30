@@ -11,13 +11,16 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Executors;
@@ -36,6 +39,7 @@ class CourtUnitSelectionIntegrationTest {
     @Autowired ObjectMapper json;
     @Autowired InventoryService inventory;
     @Autowired AuthService auth;
+    @Autowired JdbcTemplate jdbc;
 
     @Test
     void aSelectedCourtIsExclusiveAndRetryUsesTheExactAssignment() throws Exception {
@@ -43,9 +47,15 @@ class CourtUnitSelectionIntegrationTest {
         inventory.createTimeSlot(CreateTimeSlotRequest.builder().groupId(GROUP).slotStart(slotStart)
                 .slotEnd(slotStart.plus(Duration.ofHours(1))).totalCapacity(10).build());
         JsonNode courts = availability(slotStart);
-        assertTrue(courts.size() >= 3);
-        UUID first = UUID.fromString(courts.get(0).path("id").asText());
-        UUID second = UUID.fromString(courts.get(1).path("id").asText());
+        List<UUID> availableIds = new java.util.ArrayList<>();
+        for (JsonNode court : courts) {
+            if ("AVAILABLE".equals(court.path("status").asText())) {
+                availableIds.add(UUID.fromString(court.path("id").asText()));
+            }
+        }
+        assertTrue(availableIds.size() >= 3, "Expected at least 3 available courts, got " + availableIds.size());
+        UUID first = availableIds.get(0);
+        UUID second = availableIds.get(1);
         assertEquals("AVAILABLE", courtStatus(courts, second));
         Actor one = actor();
         Actor two = actor();
@@ -87,6 +97,54 @@ class CourtUnitSelectionIntegrationTest {
         var autoResponse = hold(autoUser, quote(autoUser, slotStart, null));
         assertEquals(201, autoResponse.getStatus());
         assertNotEquals(second.toString(), json.readTree(autoResponse.getContentAsByteArray()).path("unitId").asText());
+    }
+
+    @Test
+    void closingACourtSlotRejectsQuotesAndBothHoldModes() throws Exception {
+        Instant start = createFutureSlot(5);
+        Actor player = actor();
+        UUID selected = UUID.fromString(availability(start).get(0).path("id").asText());
+        var auto = quote(player, start, null);
+        var exact = quote(player, start, selected);
+
+        jdbc.update("UPDATE time_slots SET status = 'CLOSED' WHERE group_id = ? AND slot_start = ?",
+                GROUP, Timestamp.from(start));
+        mvc.perform(get("/api/v1/pricing/quote").param("groupId", GROUP.toString()).param("slotStart", start.toString()))
+                .andExpect(status().isConflict());
+        assertEquals(409, hold(player, auto).getStatus());
+        assertEquals(409, hold(player, exact).getStatus());
+        assertEquals("UNAVAILABLE", courtStatus(availability(start), selected));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM reservations WHERE group_id = ? AND slot_start = ?",
+                Integer.class, GROUP, Timestamp.from(start)));
+    }
+
+    @Test
+    void simultaneousIdenticalRetriesReturnOneReservation() throws Exception {
+        Instant start = createFutureSlot(7);
+        Actor player = actor();
+        var request = quote(player, start, null);
+        var concurrent = Executors.newFixedThreadPool(2);
+        try {
+            var first = concurrent.submit(() -> hold(player, request));
+            var second = concurrent.submit(() -> hold(player, request));
+            var firstResponse = first.get();
+            var secondResponse = second.get();
+            assertEquals(201, firstResponse.getStatus());
+            assertEquals(201, secondResponse.getStatus());
+            assertEquals(json.readTree(firstResponse.getContentAsByteArray()).path("reservationId"),
+                    json.readTree(secondResponse.getContentAsByteArray()).path("reservationId"));
+        } finally {
+            concurrent.shutdownNow();
+        }
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM reservations WHERE group_id = ? AND slot_start = ?",
+                Integer.class, GROUP, Timestamp.from(start)));
+    }
+
+    private Instant createFutureSlot(int days) {
+        Instant start = Instant.now().truncatedTo(ChronoUnit.MILLIS).plus(Duration.ofDays(days));
+        inventory.createTimeSlot(CreateTimeSlotRequest.builder().groupId(GROUP).slotStart(start)
+                .slotEnd(start.plus(Duration.ofHours(1))).totalCapacity(10).build());
+        return start;
     }
 
     private JsonNode availability(Instant slotStart) throws Exception {

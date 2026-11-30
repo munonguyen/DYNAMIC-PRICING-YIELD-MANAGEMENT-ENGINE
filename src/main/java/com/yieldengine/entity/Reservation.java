@@ -47,6 +47,13 @@ public class Reservation {
     @Column(name = "locked_price", nullable = false)
     private Long lockedPrice;
 
+    @Column(name = "duration_slots", nullable = false)
+    @Builder.Default
+    private Short durationSlots = 1;
+
+    @Column(name = "slot_end")
+    private Instant slotEnd;
+
     @Column(name = "deposit_amount", nullable = false)
     @Builder.Default
     private Long depositAmount = 0L;
@@ -134,5 +141,9 @@ public class Reservation {
 
     public Instant getSlotStart() {
         return id != null ? id.getSlotStart() : null;
+    }
+
+    public int resolvedDurationSlots() {
+        return durationSlots != null && durationSlots >= 1 ? durationSlots : 1;
     }
 }

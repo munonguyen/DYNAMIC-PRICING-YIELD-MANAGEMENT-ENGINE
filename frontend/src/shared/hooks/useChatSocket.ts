@@ -29,9 +29,6 @@ export function useChatSocket({
   const onMessageRef = useRef(onMessage);
   onMessageRef.current = onMessage;
 
-  const activeConvRef = useRef(activeConversationId);
-  activeConvRef.current = activeConversationId;
-
   const [connected, setConnected] = useState(false);
   const [onlineUserIds, setOnlineUserIds] = useState<Set<string>>(() => new Set());
   const [typingByConv, setTypingByConv] = useState<Record<string, ChatTypingState | null>>({});
@@ -47,6 +44,7 @@ export function useChatSocket({
       path: '/socket.io',
       auth: { token },
       transports: ['websocket', 'polling'],
+      tryAllTransports: true,
       reconnection: true,
       reconnectionAttempts: Infinity,
       reconnectionDelay: 1200,
@@ -55,9 +53,6 @@ export function useChatSocket({
 
     socket.on('connect', () => {
       setConnected(true);
-      if (activeConvRef.current) {
-        socket.emit('chat:join', { conversationId: activeConvRef.current });
-      }
     });
 
     socket.on('disconnect', () => {

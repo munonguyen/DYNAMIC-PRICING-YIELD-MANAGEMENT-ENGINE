@@ -1,5 +1,6 @@
 package com.yieldengine.service;
 
+import com.yieldengine.builder.AccountAndNotificationBuilder;
 import com.yieldengine.entity.AccountVerificationChallenge;
 import com.yieldengine.entity.User;
 import com.yieldengine.entity.UserRole;
@@ -420,25 +421,7 @@ public class AccountCenterService {
         List<RoleAssignmentDto> roles = userRoleRepository.findActiveByUserId(user.getId()).stream()
                 .map(r -> new RoleAssignmentDto(r.getRole().getCode(), r.getRoleScope(), r.getTenantId()))
                 .toList();
-        return new AccountProfileResponse(
-                user.getId(),
-                user.getUsername(),
-                user.getFirstName(),
-                user.getLastName(),
-                user.getEmail(),
-                user.getPhone(),
-                user.getStatus(),
-                user.getEmailVerifiedAt() != null,
-                user.getEmailVerifiedAt(),
-                user.getPhoneVerifiedAt() != null,
-                user.getPhoneVerifiedAt(),
-                user.isEmailTicketEnabled(),
-                user.isEmailReceiptEnabled(),
-                user.isInAppNotificationsEnabled(),
-                user.getDefaultCheckinNote(),
-                user.getLastLoginAt(),
-                roles
-        );
+        return AccountAndNotificationBuilder.accountProfile(user, roles);
     }
 }
 

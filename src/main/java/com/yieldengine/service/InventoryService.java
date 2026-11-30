@@ -1,19 +1,22 @@
 package com.yieldengine.service;
 
+import com.yieldengine.builder.MarketplaceAndInventoryBuilder;
 import com.yieldengine.record.marketplace.*;
 import com.yieldengine.dto.request.CreateTimeSlotRequest;
 import com.yieldengine.dto.request.ResourceGroupRequest;
 import com.yieldengine.entity.*;
 import com.yieldengine.exception.BusinessConflictException;
 import com.yieldengine.exception.ResourceNotFoundException;
+import com.yieldengine.exception.SlotUnavailableException;
 import com.yieldengine.i18n.DynamicTranslationService;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.mapper.InventoryMapper;
 import com.yieldengine.repository.*;
+import com.yieldengine.repository.custom.InventoryRepositoryCustom;
+import com.yieldengine.repository.custom.InventoryRepositoryCustom.*;
 import com.yieldengine.utils.CommonTextAndPageUtils;
 import com.yieldengine.security.AuthContext;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
-import java.sql.Timestamp;
 import com.yieldengine.validate.AuthAndRbacValidator;
 import com.yieldengine.validate.InventoryAndPolicyValidator;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +26,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 @Slf4j
@@ -38,7 +46,7 @@ public class InventoryService {
     private final TimeSlotRepository timeSlotRepository;
     private final SlotInventoryRepository slotInventoryRepository;
     private final YieldRuleSetRepository yieldRuleSetRepository;
-    private final NamedParameterJdbcTemplate catalogueJdbc;
+    private final InventoryRepositoryCustom inventoryRepository;
     private final PricingEngineService pricingEngineService;
     private final AuditLogService auditLogService;
     private final InventoryMapper inventoryMapper;
@@ -111,10 +119,26 @@ public class InventoryService {
         if (request.isStaffChatEnabled() != null) {
             tenant.setIsStaffChatEnabled(request.isStaffChatEnabled());
         }
+        if (request.acceptedPaymentProviders() != null) {
+            Set<String> supported = Set.of("VIETQR_NAPAS", "MOMO_WALLET", "VNPAY_ESCROW");
+            List<String> normalizedProviders = request.acceptedPaymentProviders().stream()
+                    .filter(Objects::nonNull)
+                    .map(code -> code.trim().toUpperCase(Locale.ROOT))
+                    .filter(supported::contains)
+                    .distinct()
+                    .toList();
+            if (normalizedProviders.isEmpty()) {
+                throw new IllegalArgumentException(
+                        "Cần chọn ít nhất 1 cổng thanh toán online hợp lệ (VIETQR_NAPAS, MOMO_WALLET, VNPAY_ESCROW).");
+            }
+            tenant.setAcceptedPaymentProviders(new ArrayList<>(normalizedProviders));
+        }
         if (translationService != null) {
             Map<String, String> viFields = new LinkedHashMap<>();
-            if (tenant.getName() != null) viFields.put("name", tenant.getName());
-            if (tenant.getAddress() != null) viFields.put("address", tenant.getAddress());
+            if (tenant.getName() != null)
+                viFields.put("name", tenant.getName());
+            if (tenant.getAddress() != null)
+                viFields.put("address", tenant.getAddress());
             tenant.setTranslations(translationService.buildFieldTranslations(tenant.getTranslations(), viFields, null));
         }
 
@@ -126,8 +150,7 @@ public class InventoryService {
                 "VENUE_SETTINGS_UPDATED",
                 "TENANT",
                 tenantId.toString(),
-                Map.of("checkinMode", tenant.getCheckinMode(), "staffChatEnabled", tenant.getIsStaffChatEnabled())
-        );
+                Map.of("checkinMode", tenant.getCheckinMode(), "staffChatEnabled", tenant.getIsStaffChatEnabled()));
         return tenant;
     }
 
@@ -161,8 +184,7 @@ public class InventoryService {
                 "CANCELLATION_POLICY_CREATED",
                 "CANCELLATION_POLICY",
                 savedPolicy.getId().toString(),
-                Map.of("name", savedPolicy.getName(), "tiersCount", tierEntities.size())
-        );
+                Map.of("name", savedPolicy.getName(), "tiersCount", tierEntities.size()));
         return savedPolicy;
     }
 
@@ -179,7 +201,8 @@ public class InventoryService {
         final String effectiveSportCode = sportCode != null ? sportCode : "PICKLEBALL";
         SportType sportType = sportTypeRepository.findByCode(effectiveSportCode)
                 .filter(sport -> "ACTIVE".equals(sport.getStatus()))
-                .orElseThrow(() -> new ResourceNotFoundException("Môn thể thao không tồn tại hoặc đã ngừng hoạt động."));
+                .orElseThrow(
+                        () -> new ResourceNotFoundException("Môn thể thao không tồn tại hoặc đã ngừng hoạt động."));
 
         CancellationPolicy policy = null;
         if (request.getCancellationPolicyId() != null) {
@@ -191,9 +214,10 @@ public class InventoryService {
 
         ResourceGroup group = inventoryMapper.toResourceGroup(request, tenant, sportType, policy);
         if (translationService != null && group.getName() != null) {
-            group.setTranslations(translationService.buildFieldTranslations(null, Map.of("name", group.getName()), null));
+            group.setTranslations(
+                    translationService.buildFieldTranslations(null, Map.of("name", group.getName()), null));
         }
-        group = resourceGroupRepository.save(group);
+        group = resourceGroupRepository.saveAndFlush(group);
 
         yieldRuleSetRepository.save(YieldRuleSet.builder()
                 .resourceGroup(group)
@@ -214,6 +238,8 @@ public class InventoryService {
         }
         unitRepository.saveAll(units);
 
+        inventoryRepository.initCourtRatingSummary(group.getId(), tenant.getId());
+
         log.info("Created ResourceGroup {} ({}) with {} units for venue {}",
                 group.getCode(), sportType.getCode(), request.getTotalUnits(), tenant.getCode());
         return group;
@@ -230,7 +256,7 @@ public class InventoryService {
             group.setPublishStatus("UNPUBLISHED");
         }
 
-        group = resourceGroupRepository.save(group);
+        group = resourceGroupRepository.saveAndFlush(group);
         auditLogService.record(
                 null,
                 null,
@@ -238,19 +264,24 @@ public class InventoryService {
                 "GROUP_PUBLISH_CHANGED",
                 "RESOURCE_GROUP",
                 groupId.toString(),
-                Map.of("publishStatus", group.getPublishStatus())
-        );
+                Map.of("publishStatus", group.getPublishStatus()));
+        if (publish) {
+            LocalDate today = LocalDate.now(com.yieldengine.utils.TimeAndRangeUtils.resolveZoneId(group.getTimezone()));
+            ensureOperationalSlotsForDate(group, today);
+        }
         return group;
     }
 
     @Transactional(readOnly = true)
-    public List<PublishedListingResponse> browsePublishedListings(String sportCode, UUID tenantId, Instant from, Instant to) {
+    public List<PublishedListingResponse> browsePublishedListings(String sportCode, UUID tenantId, Instant from,
+            Instant to) {
         String normalizedSport = CommonTextAndPageUtils.normalizeOptionalUpperCode(sportCode);
         Instant startRange = from != null ? from : Instant.now();
         Instant endRange = to != null ? to : startRange.plus(Duration.ofDays(2));
 
         inventoryValidator.validateScheduleDateWindow(startRange, endRange);
-        return assembleListings(resourceGroupRepository.findPublishedListings(normalizedSport, tenantId), startRange, endRange);
+        return assembleListings(resourceGroupRepository.findPublishedListings(normalizedSport, tenantId), startRange,
+                endRange);
     }
 
     @Transactional(readOnly = true)
@@ -272,47 +303,198 @@ public class InventoryService {
         group.setMinPrice(min);
         group.setBasePrice(base);
         group.setMaxPrice(max);
-        if (request.depositPercent() != null) group.setDepositPercent(request.depositPercent());
-        if (request.checkinMode() != null) group.setCheckinMode(request.checkinMode());
+        if (request.depositPercent() != null)
+            group.setDepositPercent(request.depositPercent());
+        if (request.checkinMode() != null)
+            group.setCheckinMode(request.checkinMode());
+        if (request.balancePaymentMode() != null) {
+            group.setBalancePaymentMode(request.balancePaymentMode());
+        }
         if (request.addOnServices() != null) {
             group.setAddOnServices(new ArrayList<>(request.addOnServices()));
         }
+        if (request.allowNextMonthBooking() != null) {
+            group.setAllowNextMonthBooking(request.allowNextMonthBooking());
+        }
+        if (request.maxAdvanceDays() != null) {
+            boolean allowNextMonth = Boolean.TRUE.equals(group.getAllowNextMonthBooking());
+            int capped = allowNextMonth
+                    ? Math.min(62, Math.max(30, request.maxAdvanceDays()))
+                    : Math.min(30, Math.max(1, request.maxAdvanceDays()));
+            group.setMaxAdvanceDays(capped);
+        } else if (Boolean.TRUE.equals(request.allowNextMonthBooking())
+                && (group.getMaxAdvanceDays() == null || group.getMaxAdvanceDays() < 30)) {
+            group.setMaxAdvanceDays(45);
+        } else if (Boolean.FALSE.equals(request.allowNextMonthBooking()) && group.getMaxAdvanceDays() != null
+                && group.getMaxAdvanceDays() > 14) {
+            group.setMaxAdvanceDays(7);
+        }
+        if (request.maxDurationHours() != null) {
+            group.setMaxDurationHours((short) Math.min(8, Math.max(1, request.maxDurationHours())));
+        }
+        if (request.description() != null) {
+            String trimmed = request.description().trim();
+            group.setDescription(trimmed.isEmpty() ? null : trimmed);
+        }
+        if (request.specs() != null) {
+            group.setCourtSpecs(request.specs().normalized());
+        }
         if (changedPrice) {
-            catalogueJdbc.update("DELETE FROM slot_price_current WHERE group_id = :id AND slot_start >= now()", Map.of("id", groupId));
+            inventoryRepository.clearFutureSlotPrices(groupId);
         }
         return resourceGroupRepository.save(group);
     }
 
+    /**
+     * Queries upcoming bookable multi-hour continuous blocks for a specific date
+     * within the group's Lessor-configured horizon.
+     * Lazily ensures standard hourly operational slots exist (06:00-23:00 local
+     * venue time) so Today / Tomorrow / Next Month work out of the box.
+     */
+    @Transactional
+    public List<SlotListingQuoteDto> browseGroupSlotsForDate(UUID groupId, LocalDate requestedDate,
+            int rawDurationSlots) {
+        ResourceGroup group = getVisibleResourceGroup(groupId);
+        ZoneId zone = com.yieldengine.utils.TimeAndRangeUtils.resolveZoneId(group.getTimezone());
+        Instant now = Instant.now();
+        LocalDate today = LocalDate.now(zone);
+        LocalDate targetDate = requestedDate != null ? requestedDate : today;
+
+        if (targetDate.isBefore(today)) {
+            throw new IllegalArgumentException("Không thể xem lịch đặt của ngày trong quá khứ.");
+        }
+        long daysAhead = ChronoUnit.DAYS.between(today, targetDate);
+        int maxDays = group.resolvedMaxAdvanceDays();
+        if (daysAhead > maxDays) {
+            throw new BusinessConflictException(
+                    "BOOKING_HORIZON_EXCEEDED",
+                    Boolean.TRUE.equals(group.getAllowNextMonthBooking())
+                            ? "Cụm sân mở đặt lịch trước tối đa " + maxDays + " ngày."
+                            : "Chủ sân hiện chỉ mở đặt lịch trước tối đa " + maxDays + " ngày (chưa mở tháng sau).");
+        }
+
+        int durationSlots = TimeSlotSequenceHelper.validateDurationSlots(group, rawDurationSlots);
+        ensureOperationalSlotsForDate(group, targetDate);
+
+        Instant dayStart = targetDate.atStartOfDay(zone).toInstant();
+        Instant dayEnd = targetDate.plusDays(1).atStartOfDay(zone).toInstant();
+        Instant minSlotStart = targetDate.equals(today) ? now : dayStart.minusSeconds(1);
+
+        var rawSlots = inventoryRepository.findOpenRawSlots(groupId, minSlotStart, dayEnd);
+        if (rawSlots.isEmpty()) {
+            return List.of();
+        }
+        int stepMinutes = group.getSlotMinutes() != null && group.getSlotMinutes() > 0 ? group.getSlotMinutes() : 60;
+        int minuteMod = (stepMinutes % 60 == 0) ? 60 : 30;
+        var alignedSlots = rawSlots.stream().filter(r -> {
+            var zdt = r.start().atZone(zone);
+            return zdt.getSecond() == 0 && zdt.getNano() == 0 && (zdt.getMinute() % minuteMod == 0);
+        }).toList();
+        if (!alignedSlots.isEmpty()) {
+            rawSlots = alignedSlots;
+        }
+
+        List<UUID> activeUnitIds = inventoryRepository.findActiveUnitIds(groupId);
+        var activeLocks = inventoryRepository.findActiveUnitLocks(
+                group.getTenant().getId(),
+                activeUnitIds,
+                rawSlots.get(0).start(),
+                rawSlots.get(rawSlots.size() - 1).end());
+
+        List<SlotListingQuoteDto> result = new ArrayList<>();
+        for (int i = 0; i <= rawSlots.size() - durationSlots; i++) {
+            var first = rawSlots.get(i);
+            boolean contiguous = true;
+            long blockPrice = first.price();
+            int minCapacity = first.capacity();
+            int minSlotAvail = first.available();
+            var prev = first;
+
+            for (int offset = 1; offset < durationSlots; offset++) {
+                var next = rawSlots.get(i + offset);
+                if (!next.start().equals(prev.end())) {
+                    contiguous = false;
+                    break;
+                }
+                blockPrice += next.price();
+                minCapacity = Math.min(minCapacity, next.capacity());
+                minSlotAvail = Math.min(minSlotAvail, next.available());
+                prev = next;
+            }
+            if (!contiguous) {
+                continue;
+            }
+
+            Instant blockStart = first.start();
+            Instant blockEnd = prev.end();
+            int continuousFreeUnits = 0;
+            if (minSlotAvail > 0 && !activeUnitIds.isEmpty()) {
+                for (UUID unitId : activeUnitIds) {
+                    boolean blocked = false;
+                    for (var lock : activeLocks) {
+                        if (lock.unitId().equals(unitId)
+                                && lock.start().isBefore(blockEnd)
+                                && lock.end().isAfter(blockStart)) {
+                            blocked = true;
+                            break;
+                        }
+                    }
+                    if (!blocked) {
+                        continuousFreeUnits++;
+                    }
+                }
+            }
+            int effectiveAvailable = Math.min(minSlotAvail, Math.max(0, continuousFreeUnits));
+            result.add(new SlotListingQuoteDto(blockStart, blockEnd, minCapacity, effectiveAvailable, blockPrice));
+        }
+        return result;
+    }
+
+    private void ensureOperationalSlotsForDate(ResourceGroup group, LocalDate date) {
+        if (!"ACTIVE".equals(group.getStatus())) {
+            return;
+        }
+        ZoneId zone = com.yieldengine.utils.TimeAndRangeUtils.resolveZoneId(group.getTimezone());
+        Instant now = Instant.now();
+        int stepMinutes = group.getSlotMinutes() != null && group.getSlotMinutes() > 0 ? group.getSlotMinutes() : 60;
+        int activeCapacity = (int) unitRepository.findByResourceGroupId(group.getId()).stream()
+                .filter(u -> "ACTIVE".equals(u.getStatus()))
+                .count();
+        if (activeCapacity <= 0) {
+            return;
+        }
+
+        Instant cursor = date.atTime(LocalTime.of(6, 0)).atZone(zone).toInstant();
+        Instant closing = date.atTime(LocalTime.of(23, 0)).atZone(zone).toInstant();
+        while (!cursor.plus(Duration.ofMinutes(stepMinutes)).isAfter(closing)) {
+            Instant slotEnd = cursor.plus(Duration.ofMinutes(stepMinutes));
+            if (cursor.isAfter(now)) {
+                if (inventoryRepository.insertTimeSlotAndInventoryIfAbsent(
+                        group.getId(), group.getTenant().getId(), cursor, slotEnd, activeCapacity)) {
+                    TimeSlot ts = TimeSlot.builder()
+                            .id(new SlotId(group.getId(), cursor))
+                            .tenantId(group.getTenant().getId())
+                            .slotEnd(slotEnd)
+                            .totalCapacity(activeCapacity)
+                            .status("OPEN")
+                            .contextMultiplier(java.math.BigDecimal.ONE)
+                            .build();
+                    pricingEngineService.recalculateAndSnapshot(ts);
+                }
+            }
+            cursor = slotEnd;
+        }
+    }
+
     private List<PublishedListingResponse> assembleListings(List<ResourceGroup> groups, Instant from, Instant to) {
-        if (groups.isEmpty()) return List.of();
+        if (groups.isEmpty())
+            return List.of();
         var groupIds = groups.stream().map(ResourceGroup::getId).toList();
         var media = courtMediaStorageService.listMediaGroupedByGroupIds(groupIds);
-        Map<UUID, Integer> unitCounts = new HashMap<>();
-        catalogueJdbc.query("""
-                SELECT group_id, COUNT(*) AS unit_count
-                FROM units
-                WHERE group_id IN (:groups) AND status <> 'RETIRED'
-                GROUP BY group_id
-                """, Map.of("groups", groupIds), row -> {
-            unitCounts.put(row.getObject("group_id", UUID.class), row.getInt("unit_count"));
-        });
-        Map<UUID, List<SlotListingQuoteDto>> slots = new HashMap<>();
-        catalogueJdbc.query("""
-                SELECT ts.group_id, ts.slot_start, ts.slot_end, ts.total_capacity,
-                       GREATEST(0, COALESCE(si.total_capacity - si.held_count - si.confirmed_count, 0)) AS available,
-                       COALESCE(sp.current_price, rg.base_price) AS price
-                FROM time_slots ts
-                JOIN resource_groups rg ON rg.id = ts.group_id
-                LEFT JOIN slot_inventory si ON si.group_id = ts.group_id AND si.slot_start = ts.slot_start
-                LEFT JOIN slot_price_current sp ON sp.group_id = ts.group_id AND sp.slot_start = ts.slot_start
-                WHERE ts.group_id IN (:groups) AND ts.slot_start >= :from AND ts.slot_start < :to AND ts.status = 'OPEN'
-                ORDER BY ts.slot_start
-                """, Map.of("groups", groupIds, "from", Timestamp.from(from), "to", Timestamp.from(to)), row -> {
-            UUID groupId = row.getObject("group_id", UUID.class);
-            slots.computeIfAbsent(groupId, id -> new ArrayList<>()).add(new SlotListingQuoteDto(
-                    row.getTimestamp("slot_start").toInstant(), row.getTimestamp("slot_end").toInstant(),
-                    row.getInt("total_capacity"), row.getInt("available"), row.getLong("price")));
-        });
+        Map<UUID, Integer> unitCounts = inventoryRepository.countNonRetiredUnitsByGroupIds(groupIds);
+        var ratings = inventoryRepository.findRatingSummariesByGroupIds(groupIds);
+        var slotAggs = inventoryRepository.aggregateUpcomingSlotStats(groupIds, from, to);
+        var slots = inventoryRepository.findTopUpcomingSlots(groupIds, from, to);
         return groups.stream().map(group -> {
             var gallery = media.getOrDefault(group.getId(), List.of());
             var cover = gallery.stream().findFirst().map(CourtMediaDto::url).orElse(null);
@@ -320,27 +502,95 @@ public class InventoryService {
                     ? translationService.resolveText(group.getTranslations(), "name", group.getName())
                     : group.getName();
             String resolvedVenueName = translationService != null
-                    ? translationService.resolveText(group.getTenant().getTranslations(), "name", group.getTenant().getName())
+                    ? translationService.resolveText(group.getTenant().getTranslations(), "name",
+                            group.getTenant().getName())
                     : group.getTenant().getName();
             String resolvedVenueAddress = translationService != null
-                    ? translationService.resolveText(group.getTenant().getTranslations(), "address", group.getTenant().getAddress())
+                    ? translationService.resolveText(group.getTenant().getTranslations(), "address",
+                            group.getTenant().getAddress())
                     : group.getTenant().getAddress();
             String resolvedSportName = translationService != null
-                    ? translationService.resolveText(group.getSportType().getTranslations(), "name", group.getSportType().getName())
+                    ? translationService.resolveText(group.getSportType().getTranslations(), "name",
+                            group.getSportType().getName())
                     : group.getSportType().getName();
             List<CourtAddOn> resolvedAddOns = translationService != null
                     ? translationService.localizeAddOns(group.getAddOnServices())
                     : group.getAddOnServices();
 
-            return new PublishedListingResponse(group.getId(), group.getCode(), resolvedGroupName,
-                    group.getTenant().getId(), resolvedVenueName, resolvedVenueAddress,
-                    group.getSportType().getCode(), resolvedSportName, group.getBasePrice(),
-                    group.getMinPrice(), group.getMaxPrice(), group.getDepositPercent(), group.getSlotMinutes(),
-                    group.resolveEffectiveCheckinMode(), cover, gallery, slots.getOrDefault(group.getId(), List.of()),
-                    "PUBLISHED".equals(group.getPublishStatus()), resolvedAddOns,
-                    Boolean.TRUE.equals(group.getTenant().getIsStaffChatEnabled()),
-                    unitCounts.getOrDefault(group.getId(), 0));
+            List<SlotListingQuoteDto> topSlots = slots.getOrDefault(group.getId(), List.of());
+            RatingSnap ratingSnap = ratings.getOrDefault(group.getId(), new RatingSnap(0.0, 0));
+            SummaryAgg agg = slotAggs.get(group.getId());
+            SlotListingQuoteDto nextOpen = topSlots.stream()
+                    .filter(s -> s.availableCourts() > 0)
+                    .findFirst()
+                    .orElse(topSlots.isEmpty() ? null : topSlots.get(0));
+            ListingSlotSummaryDto slotSummary = new ListingSlotSummaryDto(
+                    agg != null ? agg.openCnt() : 0,
+                    agg != null ? agg.morningCnt() : 0,
+                    agg != null ? agg.afternoonCnt() : 0,
+                    agg != null ? agg.eveningCnt() : 0,
+                    agg != null ? agg.maxAvail() : 0,
+                    agg != null && agg.lowestPrice() != null ? agg.lowestPrice() : group.getMinPrice(),
+                    nextOpen != null ? nextOpen.slotStart() : null,
+                    nextOpen != null ? nextOpen.slotEnd() : null,
+                    nextOpen != null ? nextOpen.availableCourts() : 0,
+                    nextOpen != null ? nextOpen.currentDynamicPrice() : group.getBasePrice());
+
+            int totalUnits = unitCounts.getOrDefault(group.getId(), 0);
+            CourtSpecsDto specsDto = resolveListingSpecs(group, totalUnits);
+
+            return MarketplaceAndInventoryBuilder.publishedListing(
+                    group,
+                    resolvedGroupName,
+                    resolvedVenueName,
+                    resolvedVenueAddress,
+                    resolvedSportName,
+                    cover,
+                    gallery,
+                    topSlots,
+                    resolvedAddOns,
+                    totalUnits,
+                    ratingSnap.avgRating(),
+                    ratingSnap.reviewCount(),
+                    slotSummary,
+                    specsDto);
         }).toList();
+    }
+
+    private static CourtSpecsDto resolveListingSpecs(ResourceGroup group, int totalUnits) {
+        CourtSpecsDto stored = group.getCourtSpecs() != null ? group.getCourtSpecs().normalized() : null;
+        String sportCode = group.getSportType() != null ? group.getSportType().getCode() : "";
+        String defaultSurface = switch (sportCode) {
+            case "PICKLEBALL" -> "Sơn Acrylic nhiều lớp USAPA chống trượt, giảm chấn khớp";
+            case "FOOTBALL" -> "Cỏ nhân tạo FIFA Quality Pro êm chân, thoát nước nhanh";
+            case "BADMINTON" -> "Thảm PVC Yonex chuẩn liên đoàn BWF chống trơn trượt";
+            case "TENNIS" -> "Mặt cứng Acrylic tiêu chuẩn thi đấu ITF";
+            case "BASKETBALL" -> "Sàn gỗ / Acrylic đàn hồi chống chấn thương tiêu chuẩn FIBA";
+            default -> "Mặt sân thể thao tiêu chuẩn thi đấu, bảo dưỡng định kỳ";
+        };
+        String defaultLighting = "Hệ thống đèn LED chống chói 550–700 Lux";
+        String sportName = group.getSportType() != null ? group.getSportType().getName() : "thể thao";
+        String defaultDimensions = "Kích thước tiêu chuẩn " + sportName + " (" + Math.max(1, totalUnits)
+                + " sân vật lý)";
+        String defaultRoofType = "Không gian thoáng rộng chuẩn thể thao";
+        List<String> defaultAmenities = List.of(
+                "Bãi đỗ xe rộng rãi",
+                "Phòng thay đồ & Nhà vệ sinh",
+                "PIN_COUNTER".equalsIgnoreCase(group.resolveEffectiveCheckinMode())
+                        ? "Nhận sân bằng PIN 6 số"
+                        : "Check-in mã QR nhanh");
+        if (stored == null) {
+            return new CourtSpecsDto(defaultSurface, defaultLighting, defaultDimensions, defaultRoofType,
+                    defaultAmenities, List.of(), null);
+        }
+        return new CourtSpecsDto(
+                stored.surface() != null ? stored.surface() : defaultSurface,
+                stored.lighting() != null ? stored.lighting() : defaultLighting,
+                stored.dimensions() != null ? stored.dimensions() : defaultDimensions,
+                stored.roofType() != null ? stored.roofType() : defaultRoofType,
+                stored.amenities() != null && !stored.amenities().isEmpty() ? stored.amenities() : defaultAmenities,
+                stored.highlights() != null ? stored.highlights() : List.of(),
+                stored.venueRules());
     }
 
     @Transactional(readOnly = true)
@@ -368,8 +618,7 @@ public class InventoryService {
         }
 
         List<String> requestedCodes = inventoryValidator.validateAndResolveNewUnitCodes(
-                request, currentNonRetired, existingByCode.keySet()
-        );
+                request, currentNonRetired, existingByCode.keySet());
 
         List<Unit> toSave = new ArrayList<>();
         for (String code : requestedCodes) {
@@ -397,22 +646,17 @@ public class InventoryService {
                 "GROUP_UNITS_ADDED",
                 "RESOURCE_GROUP",
                 groupId.toString(),
-                Map.of("addedCodes", requestedCodes)
-        );
+                Map.of("addedCodes", requestedCodes));
         return createdOnly ? saved.stream().map(InventoryService::toPhysicalUnitDto).toList() : listGroupUnits(groupId);
     }
 
     @Transactional
     public PhysicalUnitDto updateGroupUnit(UUID unitId, UpdateCourtUnitRequest request) {
-        UUID groupId = catalogueJdbc.query("""
-                SELECT group_id FROM units WHERE id = :unitId
-                """, Map.of("unitId", unitId), (rs, row) -> rs.getObject("group_id", UUID.class))
-                .stream().findFirst().orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sân vật lý: " + unitId));
+        UUID groupId = requireUnitGroupId(unitId);
         lockUnitGroup(groupId);
         Unit unit = unitRepository.lockForManagement(unitId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sân vật lý: " + unitId));
         ResourceGroup group = unit.getResourceGroup();
-        boolean retiring = !"RETIRED".equals(unit.getStatus()) && "RETIRED".equals(request.status());
         List<Unit> allUnits = unitRepository.findByResourceGroupId(groupId);
 
         if (request.unitNumber() != null) {
@@ -425,28 +669,22 @@ public class InventoryService {
 
         if (request.status() != null && !request.status().equalsIgnoreCase(unit.getStatus())) {
             String nextStatus = request.status().toUpperCase(Locale.ROOT);
-            if ("MAINTENANCE".equals(nextStatus) || "RETIRED".equals(nextStatus)) {
-                boolean occupied = Boolean.TRUE.equals(catalogueJdbc.queryForObject("""
-                        SELECT EXISTS (
-                            SELECT 1 FROM unit_time_locks
-                            WHERE unit_id = :unitId AND tenant_id = :tenantId
-                              AND kind IN ('HOLD', 'BOOKING')
-                              AND period && tstzrange(NOW(), NULL, '[)')
-                              AND (kind <> 'HOLD' OR expires_at IS NULL OR expires_at > NOW())
-                        )
-                        """, Map.of("unitId", unitId, "tenantId", unit.getTenantId()), Boolean.class));
-                inventoryValidator.validateUnitDeactivationSafe(unit, allUnits, occupied,
-                        "PUBLISHED".equals(group.getPublishStatus()));
+            if ("RETIRED".equals(nextStatus)) {
+                Unit savedCode = unitRepository.saveAndFlush(unit);
+                UnitRetirementResult result = performUnitRetirement(
+                        groupId, group, savedCode, allUnits, Boolean.TRUE.equals(request.reassignActiveOrders()));
+                return new PhysicalUnitDto(
+                        result.id(), result.groupId(), result.unitNumber(), result.status(), savedCode.getCreatedAt());
+            }
+            if ("MAINTENANCE".equals(nextStatus)) {
+                handleDeactivationLocksAndGuard(
+                        groupId, group, unit, allUnits, Boolean.TRUE.equals(request.reassignActiveOrders()));
             }
             unit.setStatus(nextStatus);
         }
 
-        Unit saved = unitRepository.save(unit);
+        Unit saved = unitRepository.saveAndFlush(unit);
         syncFutureSlotCapacity(groupId);
-        if (retiring) {
-            pruneRetiredUnitFromFloorPlan(groupId, unitId);
-            venueMasterFloors.removeRetiredCourt(group.getTenant().getId(), unitId);
-        }
         auditLogService.record(
                 null,
                 null,
@@ -454,9 +692,137 @@ public class InventoryService {
                 "UNIT_UPDATED",
                 "UNIT",
                 unitId.toString(),
-                Map.of("unitNumber", saved.getUnitNumber(), "status", saved.getStatus())
-        );
+                Map.of("unitNumber", saved.getUnitNumber(), "status", saved.getStatus()));
         return toPhysicalUnitDto(saved);
+    }
+
+    @Transactional
+    public UnitRetirementResult retireGroupUnit(UUID unitId, boolean reassignActiveOrders) {
+        UUID groupId = requireUnitGroupId(unitId);
+        lockUnitGroup(groupId);
+        Unit unit = unitRepository.lockForManagement(unitId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sân vật lý: " + unitId));
+        ResourceGroup group = unit.getResourceGroup();
+        List<Unit> allUnits = unitRepository.findByResourceGroupId(groupId);
+        return performUnitRetirement(groupId, group, unit, allUnits, reassignActiveOrders);
+    }
+
+    private UnitRetirementResult performUnitRetirement(
+            UUID groupId,
+            ResourceGroup group,
+            Unit unit,
+            List<Unit> allUnits,
+            boolean reassignActiveOrders) {
+        List<String> reassignedTargets = handleDeactivationLocksAndGuard(
+                groupId, group, unit, allUnits, reassignActiveOrders);
+
+        String unitNumber = unit.getUnitNumber();
+        UUID unitId = unit.getId();
+        UUID tenantId = group.getTenant().getId();
+
+        unit.setStatus("RETIRED");
+        unitRepository.saveAndFlush(unit);
+        syncFutureSlotCapacity(groupId);
+        Integer floorVersion = pruneRetiredUnitFromFloorPlan(groupId, unitId);
+        venueMasterFloors.removeRetiredCourt(tenantId, unitId);
+
+        long remainingRefs = countUnitReferences(unitId);
+        boolean hardDeleted = false;
+        if (remainingRefs == 0) {
+            unitRepository.delete(unit);
+            unitRepository.flush();
+            hardDeleted = true;
+        }
+
+        auditLogService.record(
+                null,
+                null,
+                tenantId,
+                hardDeleted ? "UNIT_DELETED" : "UNIT_RETIRED",
+                "UNIT",
+                unitId.toString(),
+                Map.of(
+                        "unitNumber", unitNumber,
+                        "hardDeleted", hardDeleted,
+                        "reassignedOrderCount", reassignedTargets.size(),
+                        "reassignedToUnits", reassignedTargets.stream().distinct().toList()));
+        return new UnitRetirementResult(
+                unitId,
+                groupId,
+                unitNumber,
+                "RETIRED",
+                reassignedTargets.size(),
+                reassignedTargets.stream().distinct().toList(),
+                hardDeleted,
+                floorVersion);
+    }
+
+    private List<String> handleDeactivationLocksAndGuard(
+            UUID groupId,
+            ResourceGroup group,
+            Unit unit,
+            List<Unit> allUnits,
+            boolean reassignActiveOrders) {
+        inventoryValidator.validateHasRemainingActiveUnits(
+                unit, allUnits, "PUBLISHED".equals(group.getPublishStatus()));
+        purgeExpiredHoldLocksInGroup(groupId, unit.getTenantId());
+        if (reassignActiveOrders) {
+            return reassignActiveLocksToFreeSiblingUnits(groupId, unit);
+        }
+        boolean occupied = hasActiveUpcomingLocks(unit.getId(), unit.getTenantId());
+        inventoryValidator.validateUnitDeactivationSafe(
+                unit, allUnits, occupied, "PUBLISHED".equals(group.getPublishStatus()));
+        return List.of();
+    }
+
+    private void purgeExpiredHoldLocksInGroup(UUID groupId, UUID tenantId) {
+        inventoryRepository.purgeExpiredHoldLocksInGroup(groupId, tenantId);
+    }
+
+    private boolean hasActiveUpcomingLocks(UUID unitId, UUID tenantId) {
+        return inventoryRepository.hasActiveUpcomingLocks(unitId, tenantId);
+    }
+
+    private List<String> reassignActiveLocksToFreeSiblingUnits(UUID groupId, Unit sourceUnit) {
+        var locks = inventoryRepository.lockActiveUpcomingUnitLocks(sourceUnit.getId(), sourceUnit.getTenantId());
+        if (locks.isEmpty()) {
+            return List.of();
+        }
+
+        DateTimeFormatter slotFormatter = DateTimeFormatter.ofPattern("HH:mm dd/MM")
+                .withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
+        List<String> targets = new ArrayList<>(locks.size());
+
+        for (var lockRow : locks) {
+            var candidate = inventoryRepository.findFirstFreeSiblingUnitForUpdate(
+                    groupId,
+                    sourceUnit.getId(),
+                    lockRow.periodText());
+            if (candidate.isEmpty()) {
+                String slotText = lockRow.startAt() != null ? slotFormatter.format(lockRow.startAt())
+                        : lockRow.periodText();
+                throw new BusinessConflictException(
+                        "UNIT_HAS_UNTRANSFERABLE_ORDERS",
+                        Messages.get("inventory.unit_cannot_reassign_full", sourceUnit.getUnitNumber(), slotText));
+            }
+
+            UUID targetUnitId = candidate.get().unitId();
+            inventoryRepository.reassignUnitTimeLock(lockRow.lockId(), targetUnitId);
+            if (lockRow.reservationId() != null) {
+                inventoryRepository.reassignReservationUnit(lockRow.reservationId(), targetUnitId);
+            }
+            targets.add(candidate.get().unitNumber());
+        }
+        return targets;
+    }
+
+    private long countUnitReferences(UUID unitId) {
+        return inventoryRepository.countUnitReferences(unitId);
+    }
+
+    private UUID requireUnitGroupId(UUID unitId) {
+        return inventoryRepository.findGroupIdByUnitId(unitId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sân vật lý: " + unitId));
     }
 
     @Transactional(readOnly = true)
@@ -467,8 +833,7 @@ public class InventoryService {
     }
 
     private void lockUnitGroup(UUID groupId) {
-        if (catalogueJdbc.query("SELECT id FROM resource_groups WHERE id = :id FOR NO KEY UPDATE",
-                Map.of("id", groupId), (rs, row) -> rs.getObject(1, UUID.class)).isEmpty()) {
+        if (!inventoryRepository.lockResourceGroupForNoKeyUpdate(groupId)) {
             throw new ResourceNotFoundException("Không tìm thấy cụm sân.");
         }
     }
@@ -480,40 +845,11 @@ public class InventoryService {
         if (activeCount <= 0) {
             return;
         }
-        catalogueJdbc.update("""
-                UPDATE slot_inventory
-                SET total_capacity = GREATEST(:cap, held_count + confirmed_count),
-                    updated_at = NOW()
-                WHERE group_id = :groupId AND slot_start >= NOW()
-                """, Map.of("groupId", groupId, "cap", activeCount));
-        catalogueJdbc.update("""
-                UPDATE time_slots ts
-                SET total_capacity = COALESCE(
-                        (SELECT si.total_capacity FROM slot_inventory si
-                         WHERE si.group_id = ts.group_id AND si.slot_start = ts.slot_start),
-                        :cap
-                    )
-                WHERE ts.group_id = :groupId AND ts.slot_start >= NOW() AND ts.status = 'OPEN'
-                """, Map.of("groupId", groupId, "cap", activeCount));
+        inventoryRepository.syncFutureSlotCapacity(groupId, activeCount);
     }
 
-    private void pruneRetiredUnitFromFloorPlan(UUID groupId, UUID unitId) {
-        catalogueJdbc.update("""
-                UPDATE court_floor_plans
-                SET placements = COALESCE(
-                        (SELECT jsonb_agg(elem) FROM jsonb_array_elements(placements) elem
-                         WHERE elem->>'unitId' <> :unitIdText),
-                        '[]'::jsonb
-                    ),
-                    version = version + 1,
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE group_id = :groupId
-                  AND placements @> CAST(:needle AS jsonb)
-                """, Map.of(
-                "groupId", groupId,
-                "unitIdText", unitId.toString(),
-                "needle", "[{\"unitId\":\"" + unitId + "\"}]"
-        ));
+    private Integer pruneRetiredUnitFromFloorPlan(UUID groupId, UUID unitId) {
+        return inventoryRepository.pruneRetiredUnitFromFloorPlan(groupId, unitId);
     }
 
     private static PhysicalUnitDto toPhysicalUnitDto(Unit unit) {
@@ -522,8 +858,7 @@ public class InventoryService {
                 unit.getResourceGroup().getId(),
                 unit.getUnitNumber(),
                 unit.getStatus(),
-                unit.getCreatedAt()
-        );
+                unit.getCreatedAt());
     }
 
     private static int compareUnitNumbers(String a, String b) {
@@ -532,11 +867,13 @@ public class InventoryService {
         String prefixA = a.replaceAll("[0-9]", "");
         String prefixB = b.replaceAll("[0-9]", "");
         int prefixCmp = prefixA.compareToIgnoreCase(prefixB);
-        if (prefixCmp != 0) return prefixCmp;
+        if (prefixCmp != 0)
+            return prefixCmp;
         if (!numA.isEmpty() && !numB.isEmpty()) {
             try {
                 int cmp = Long.compare(Long.parseLong(numA), Long.parseLong(numB));
-                if (cmp != 0) return cmp;
+                if (cmp != 0)
+                    return cmp;
             } catch (NumberFormatException ignored) {
             }
         }
@@ -564,10 +901,23 @@ public class InventoryService {
                 && group.getDeletedAt() == null && "ACTIVE".equals(group.getTenant().getStatus());
     }
 
+    static boolean isOpenForBooking(ResourceGroup group, TimeSlot slot, Instant now) {
+        return isPublishedForBooking(group) && "OPEN".equals(slot.getStatus()) && slot.getSlotStart().isAfter(now);
+    }
+
+    static void requireOpenForBooking(ResourceGroup group, TimeSlot slot, Instant now) {
+        if (!isOpenForBooking(group, slot, now)) {
+            throw new SlotUnavailableException("Khung giờ này đã đóng. Vui lòng chọn ca khác.");
+        }
+    }
+
     @Transactional
     public TimeSlot createTimeSlot(CreateTimeSlotRequest request) {
         inventoryValidator.validateTimeSlotRequest(request);
         ResourceGroup group = getResourceGroup(request.getGroupId());
+        if (timeSlotRepository.existsById(new SlotId(group.getId(), request.getSlotStart()))) {
+            throw new BusinessConflictException("SLOT_ALREADY_EXISTS", "Khung giờ này đã được tạo cho cụm sân.");
+        }
 
         int capacity = (request.getTotalCapacity() != null && request.getTotalCapacity() > 0)
                 ? request.getTotalCapacity()

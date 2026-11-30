@@ -24,7 +24,9 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -83,6 +85,87 @@ class CourtFloorPlanIntegrationTest {
         var duplicateNames = new ArrayList<>(placements);
         duplicateNames.set(1, new CourtPlacement(second.unitId(), " sân 1 ", second.xCm(), second.yCm(), second.widthCm(), second.lengthCm()));
         save(manager, new Draft(first.widthCm(), 1300, 2, duplicateNames)).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void managerCanDeleteFreshAndBookedCourtUnitWithReassignmentAndFloorSync() throws Exception {
+        jdbc.update("DELETE FROM court_floor_plans WHERE group_id = ?", GROUP);
+        String manager = bearer("MANAGER", TENANT);
+
+        // 1. Add two temporary units
+        byte[] addedBytes = mvc.perform(post("/api/v1/inventory/groups/" + GROUP + "/units?createdOnly=true")
+                        .header("Authorization", manager)
+                        .contentType("application/json")
+                        .content("{\"unitNumbers\":[\"DEL_FRESH\",\"DEL_BOOKED\"]}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsByteArray();
+        JsonNode added = json.readTree(addedBytes);
+        assertEquals(2, added.size());
+        UUID freshId = UUID.fromString(added.get(0).path("id").asText());
+        UUID bookedId = UUID.fromString(added.get(1).path("id").asText());
+
+        // 2. Delete fresh unused unit -> hardDeleted = true
+        mvc.perform(delete("/api/v1/inventory/units/" + freshId).header("Authorization", manager))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hardDeleted").value(true))
+                .andExpect(jsonPath("$.reassignedOrderCount").value(0));
+        Integer remainingFresh = jdbc.queryForObject("SELECT COUNT(*) FROM units WHERE id = ?", Integer.class, freshId);
+        assertEquals(0, remainingFresh);
+
+        // 3. Save floor plan containing remaining units (including DEL_BOOKED)
+        JsonNode currentUnits = json.readTree(mvc.perform(get(URL).header("Authorization", manager))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray()).path("units");
+        List<CourtPlacement> placements = new ArrayList<>();
+        for (int i = 0; i < currentUnits.size(); i++) {
+            UUID uid = UUID.fromString(currentUnits.get(i).path("id").asText());
+            placements.add(new CourtPlacement(uid, "Court " + (i + 1), i * 850, 0, 800, 1400));
+        }
+        save(manager, new Draft(Math.max(2000, currentUnits.size() * 850), 1600, 0, placements))
+                .andExpect(status().isOk());
+
+        // 4. Create one historical COMPLETED reservation + one future CONFIRMED booking on DEL_BOOKED
+        UUID histId = UUID.randomUUID();
+        Instant pastStart = Instant.now().minus(Duration.ofDays(3));
+        jdbc.update("""
+                INSERT INTO reservations (id, slot_start, tenant_id, group_id, unit_id, status, locked_price, pricing_audit, deposit_amount)
+                VALUES (?, ?, ?, ?, ?, 'COMPLETED', 150000, '{}'::jsonb, 0)
+                """, histId, java.sql.Timestamp.from(pastStart), TENANT, GROUP, bookedId);
+
+        UUID resId = UUID.randomUUID();
+        UUID lockId = UUID.randomUUID();
+        Instant futureStart = Instant.now().plus(Duration.ofDays(25));
+        Instant futureEnd = futureStart.plus(Duration.ofHours(1));
+        jdbc.update("""
+                INSERT INTO reservations (id, slot_start, tenant_id, group_id, unit_id, status, locked_price, pricing_audit, deposit_amount)
+                VALUES (?, ?, ?, ?, ?, 'CONFIRMED', 200000, '{}'::jsonb, 0)
+                """, resId, java.sql.Timestamp.from(futureStart), TENANT, GROUP, bookedId);
+        jdbc.update("""
+                INSERT INTO unit_time_locks (id, tenant_id, unit_id, period, kind, reservation_id, slot_start)
+                VALUES (?, ?, ?, tstzrange(?, ?, '[)'), 'BOOKING', ?, ?)
+                """, lockId, TENANT, bookedId, java.sql.Timestamp.from(futureStart),
+                java.sql.Timestamp.from(futureEnd), resId, java.sql.Timestamp.from(futureStart));
+
+        // 5. Verify strict reject when reassignActiveOrders=false
+        mvc.perform(delete("/api/v1/inventory/units/" + bookedId + "?reassignActiveOrders=false")
+                        .header("Authorization", manager))
+                .andExpect(status().isConflict());
+
+        // 6. Delete with auto-reassignment -> moves future booking & lock to sibling court, soft-retires unit (preserving past history), syncs floor plan
+        byte[] delResultBytes = mvc.perform(delete("/api/v1/inventory/units/" + bookedId + "?reassignActiveOrders=true")
+                        .header("Authorization", manager))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hardDeleted").value(false))
+                .andExpect(jsonPath("$.status").value("RETIRED"))
+                .andExpect(jsonPath("$.reassignedOrderCount").value(1))
+                .andExpect(jsonPath("$.floorPlanVersion").value(2))
+                .andReturn().getResponse().getContentAsByteArray();
+        JsonNode delResult = json.readTree(delResultBytes);
+        assertEquals(1, delResult.path("reassignedToUnits").size());
+
+        UUID reassignedUnitId = jdbc.queryForObject(
+                "SELECT unit_id FROM reservations WHERE id = ?", UUID.class, resId);
+        assertNotNull(reassignedUnitId);
+        assertNotEquals(bookedId, reassignedUnitId);
     }
 
     private ResultActions save(String authorization, Draft draft) throws Exception {

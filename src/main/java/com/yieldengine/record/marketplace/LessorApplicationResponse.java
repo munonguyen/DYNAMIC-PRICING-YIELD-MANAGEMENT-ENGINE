@@ -1,9 +1,13 @@
 package com.yieldengine.record.marketplace;
 
+import lombok.Builder;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
+
+@Builder
 public record LessorApplicationResponse(
         UUID id,
         String referenceCode,

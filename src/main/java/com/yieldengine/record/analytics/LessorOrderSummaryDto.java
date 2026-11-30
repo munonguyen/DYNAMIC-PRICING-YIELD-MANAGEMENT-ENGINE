@@ -1,7 +1,11 @@
 package com.yieldengine.record.analytics;
 
+import lombok.Builder;
+
 import java.util.UUID;
 import java.time.Instant;
+
+@Builder
 public record LessorOrderSummaryDto(
         String orderId,
         UUID reservationId,

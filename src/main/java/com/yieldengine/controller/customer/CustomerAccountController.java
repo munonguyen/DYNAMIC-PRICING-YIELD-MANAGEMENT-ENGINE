@@ -76,13 +76,14 @@ public class CustomerAccountController {
     @GetMapping("/notifications")
     public ResponseEntity<UserNotificationFeedResponse> listNotifications(
             @RequestParam(defaultValue = "false") boolean unreadOnly,
+            @RequestParam(required = false) String roleScope,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "25") int size
     ) {
         SessionPrincipal actor = rbacGuard.requireAuthenticated();
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
-                .body(notificationService.listMyNotifications(actor.userId(), unreadOnly, page, size));
+                .body(notificationService.listMyNotifications(actor.userId(), roleScope, unreadOnly, page, size));
     }
 
     @Operation(summary = "Mark one personal notification as read")
@@ -94,9 +95,11 @@ public class CustomerAccountController {
 
     @Operation(summary = "Mark all personal notifications as read")
     @PostMapping("/notifications/read-all")
-    public ResponseEntity<Map<String, Long>> markAllRead() {
+    public ResponseEntity<Map<String, Long>> markAllRead(
+            @RequestParam(required = false) String roleScope
+    ) {
         SessionPrincipal actor = rbacGuard.requireAuthenticated();
-        return ResponseEntity.ok(Map.of("unreadCount", notificationService.markAllAsRead(actor.userId())));
+        return ResponseEntity.ok(Map.of("unreadCount", notificationService.markAllAsRead(actor.userId(), roleScope)));
     }
 }
 

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yieldengine.exception.BusinessConflictException;
 import com.yieldengine.exception.ResourceNotFoundException;
+import com.yieldengine.repository.custom.VenueMasterFloorRepositoryCustom;
 import com.yieldengine.validate.VenueFloorGeometry;
 import com.yieldengine.validate.VenueFloorGeometry.Rectangle;
 import jakarta.validation.Valid;
@@ -13,7 +14,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,7 +37,7 @@ public class VenueMasterFloorService {
             "BASKETBALL", Set.of("BASKETBALL_5V5", "BASKETBALL_3X3"));
     private static final Set<String> CUSTOM_MODELS = Set.of("CUSTOM_STD", "CUSTOM_VIP", "CUSTOM_MINI");
 
-    private final JdbcTemplate jdbc;
+    private final VenueMasterFloorRepositoryCustom masterFloorRepository;
     private final ObjectMapper json;
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -83,13 +83,7 @@ public class VenueMasterFloorService {
         Plan publishedPlan = publish ? draft : current == null || request.action() == Action.UNPUBLISH
                 ? null : current.publishedPlan();
         Integer publishedVersion = publish ? Integer.valueOf(nextVersion) : publishedPlan == null ? null : current.publishedVersion();
-        jdbc.update("""
-                INSERT INTO venue_master_floor_plans (tenant_id, version, draft, published_plan, published_version)
-                VALUES (?, ?, CAST(? AS jsonb), CAST(? AS jsonb), ?)
-                ON CONFLICT (tenant_id) DO UPDATE SET version = EXCLUDED.version, draft = EXCLUDED.draft,
-                    published_plan = EXCLUDED.published_plan, published_version = EXCLUDED.published_version,
-                    updated_at = now()
-                """, tenantId, nextVersion, encode(draft), encode(publishedPlan), publishedVersion);
+        masterFloorRepository.upsertMasterPlan(tenantId, nextVersion, encode(draft), encode(publishedPlan), publishedVersion);
         return toLayout(new Stored(nextVersion, draft, publishedPlan, publishedVersion), units, false);
     }
 
@@ -105,17 +99,11 @@ public class VenueMasterFloorService {
         Integer publishedVersion = stored.publishedVersion();
         if (publishedVersion != null && publishedVersion == stored.version()) publishedVersion = nextVersion;
 
-        jdbc.update("""
-                UPDATE venue_master_floor_plans
-                SET version = ?, draft = CAST(? AS jsonb), published_plan = CAST(? AS jsonb),
-                    published_version = ?, updated_at = now()
-                WHERE tenant_id = ?
-                """, nextVersion, encode(draft), encode(published), publishedVersion, tenantId);
+        masterFloorRepository.updateMasterPlan(tenantId, nextVersion, encode(draft), encode(published), publishedVersion);
     }
 
     private void lockVenue(UUID tenantId) {
-        if (jdbc.query("SELECT id FROM tenants WHERE id = ? FOR NO KEY UPDATE",
-                (rs, row) -> rs.getObject(1, UUID.class), tenantId).isEmpty()) {
+        if (!masterFloorRepository.lockTenant(tenantId)) {
             throw new ResourceNotFoundException("Không tìm thấy cơ sở.");
         }
     }
@@ -180,41 +168,40 @@ public class VenueMasterFloorService {
     }
 
     private List<Unit> loadUnits(UUID tenantId) {
-        return jdbc.query("""
-                SELECT u.id, u.group_id, u.unit_number, g.name AS group_name,
-                    COALESCE(s.code, '') AS sport_code, COALESCE(s.name, '') AS sport_name,
-                    g.publish_status = 'PUBLISHED' AND t.status = 'ACTIVE' AS public_visible
-                FROM units u
-                JOIN resource_groups g ON g.id = u.group_id AND g.tenant_id = u.tenant_id
-                JOIN tenants t ON t.id = g.tenant_id
-                LEFT JOIN sport_types s ON s.id = g.sport_type_id
-                WHERE u.tenant_id = ? AND u.status <> 'RETIRED' AND g.status = 'ACTIVE' AND g.deleted_at IS NULL
-                ORDER BY s.name, g.name, u.unit_number, u.id
-                """, (rs, row) -> new Unit(rs.getObject("id", UUID.class), rs.getObject("group_id", UUID.class),
-                rs.getString("unit_number"), rs.getString("group_name"), rs.getString("sport_code"),
-                rs.getString("sport_name"), rs.getBoolean("public_visible")), tenantId);
+        return masterFloorRepository.findUnitsForVenue(tenantId).stream()
+                .map(row -> new Unit(
+                        row.id(),
+                        row.groupId(),
+                        row.unitNumber(),
+                        row.groupName(),
+                        row.sportCode(),
+                        row.sportName(),
+                        row.publicVisible()
+                ))
+                .toList();
     }
 
     private List<Group> loadGroups(UUID tenantId) {
-        return jdbc.query("""
-                SELECT g.id, g.name, s.code AS sport_code, s.name AS sport_name,
-                    g.publish_status = 'PUBLISHED' AND t.status = 'ACTIVE' AS public_visible
-                FROM resource_groups g
-                JOIN tenants t ON t.id = g.tenant_id
-                JOIN sport_types s ON s.id = g.sport_type_id
-                WHERE g.tenant_id = ? AND g.status = 'ACTIVE' AND g.deleted_at IS NULL
-                ORDER BY s.name, g.name, g.id
-                """, (rs, row) -> new Group(rs.getObject("id", UUID.class), rs.getString("name"),
-                rs.getString("sport_code"), rs.getString("sport_name"), rs.getBoolean("public_visible")), tenantId);
+        return masterFloorRepository.findGroupsForVenue(tenantId).stream()
+                .map(row -> new Group(
+                        row.groupId(),
+                        row.groupName(),
+                        row.sportCode(),
+                        row.sportName(),
+                        row.publicVisible()
+                ))
+                .toList();
     }
 
     private Stored loadStored(UUID tenantId) {
-        return jdbc.query("""
-                SELECT version, draft, published_plan, published_version
-                FROM venue_master_floor_plans WHERE tenant_id = ?
-                """, (rs, row) -> new Stored(rs.getInt("version"), decode(rs.getString("draft")),
-                decode(rs.getString("published_plan")), rs.getObject("published_version", Integer.class)), tenantId)
-                .stream().findFirst().orElse(null);
+        return masterFloorRepository.findByTenantId(tenantId)
+                .map(row -> new Stored(
+                        row.version(),
+                        decode(row.draftJson()),
+                        decode(row.publishedPlanJson()),
+                        row.publishedVersion()
+                ))
+                .orElse(null);
     }
 
     private Plan decode(String payload) {
@@ -270,7 +257,7 @@ public class VenueMasterFloorService {
                             @NotNull @Min(-50000) @Max(50000) Integer yCm,
                             @NotNull @Min(100) @Max(50000) Integer widthCm,
                             @NotNull @Min(100) @Max(50000) Integer lengthCm,
-                            @NotNull @Min(-180) @Max(180) Integer rotationDeg,
+                            @NotNull @Min(-360) @Max(360) Integer rotationDeg,
                             @Size(max = 40) String modelCode) {
         Rectangle rectangle() {
             return new Rectangle(xCm, yCm, widthCm, lengthCm, rotationDeg);

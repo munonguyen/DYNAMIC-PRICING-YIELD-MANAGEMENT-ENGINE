@@ -15,8 +15,8 @@ spring:
     driver-class-name: org.postgresql.Driver
     hikari:
       pool-name: YieldEngineHikariPool
-      maximum-pool-size: 20
-      minimum-idle: 5
+      maximum-pool-size: 40
+      minimum-idle: 10
       connection-timeout: 5000
       keepalive-time: 30000
       idle-timeout: 600000
@@ -45,6 +45,10 @@ spring:
       host: ${SPRING_DATA_REDIS_HOST:localhost}
       port: ${SPRING_DATA_REDIS_PORT:6380}
       timeout: 2000ms
+    mongodb:
+      uri: ${SPRING_DATA_MONGODB_URI:}
+      database: ${SPRING_DATA_MONGODB_DATABASE:arenapulse}
+      auto-index-creation: true
 
   threads:
     virtual:
@@ -140,6 +144,12 @@ vnpay:
 server:
   port: ${SERVER_PORT:8080}
   shutdown: graceful
+  tomcat:
+    max-connections: 4096
+    accept-count: 600
+    threads:
+      max: 300
+      min-spare: 25
 
 pricing:
   token:
@@ -167,3 +177,8 @@ logging:
     com.yieldengine: INFO
     org.hibernate.SQL: WARN
     org.springframework.transaction: INFO
+
+app:
+  mongodb:
+    enabled: ${APP_MONGODB_ENABLED:false}
+    migrate-from-postgres: ${APP_MONGODB_MIGRATE_FROM_POSTGRES:true}

@@ -19,7 +19,28 @@ import type {
   CourtFloorDraft,
   CourtFloorEditorData,
   CourtFloorLayout,
+  CourtRatingSummaries,
+  CourtRatingSummary,
+  CourtReviewFeedResponse,
+  CourtReviewItem,
+  EligibleBookingForReview,
+  NewsArticleItem,
+  PublicRankings,
+  PublishNewsArticle,
+  RankingPeriod,
+  SubmitCourtReviewPayload,
+  CommunityCommentItem,
+  CommunityFeedResponse,
+  CommunityPostItem,
+  CreateCommunityPostPayload,
+  ModerationDashboardOverview,
+  ModerationKycOverview,
+  PersonalIdentityKycItem,
+  TenantBankKycRequestItem,
+  ToxicKeywordRuleItem,
+  UserCommunitySafety,
   PhysicalCourtUnit,
+  UnitRetirementResult,
   BookingCourtAvailability,
   CourtSearchResponseData,
   CustomerSchedule,
@@ -108,6 +129,25 @@ function buildBaselineMediaItems(listing: PublishedListing): CourtMediaItem[] {
   }));
 }
 
+function enrichSlotQuoteItem(slot: SlotListingQuote): SlotListingQuote {
+  const occ =
+    slot.totalCapacity > 0
+      ? Math.round(((slot.totalCapacity - slot.availableCourts) / slot.totalCapacity) * 100)
+      : 0;
+  const demandTag: SlotListingQuote['demandTag'] =
+    slot.availableCourts <= 0
+      ? 'SOLD_OUT'
+      : occ >= 65
+        ? 'PRIME_SURGE'
+        : occ <= 25
+          ? 'OFF_PEAK'
+          : 'STANDARD';
+  const h = new Date(slot.slotStart).getHours();
+  const timePeriod: SlotListingQuote['timePeriod'] =
+    h < 12 ? 'MORNING' : h < 17 ? 'AFTERNOON' : 'EVENING';
+  return { ...slot, occupancyPct: occ, demandTag, timePeriod };
+}
+
 function enrichListingVisuals(listing: PublishedListing, index: number): PublishedListing {
   const sportImageMap: Record<string, string> = {
     PICKLEBALL: '/images/real-pickleball-outdoor.jpg',
@@ -125,24 +165,7 @@ function enrichListingVisuals(listing: PublishedListing, index: number): Publish
   ];
   const slots: SlotListingQuote[] =
     listing.upcomingSlots && listing.upcomingSlots.length > 0
-      ? listing.upcomingSlots.map((slot) => {
-          const occ =
-            slot.totalCapacity > 0
-              ? Math.round(((slot.totalCapacity - slot.availableCourts) / slot.totalCapacity) * 100)
-              : 0;
-          const demandTag: SlotListingQuote['demandTag'] =
-            slot.availableCourts <= 0
-              ? 'SOLD_OUT'
-              : occ >= 65
-                ? 'PRIME_SURGE'
-                : occ <= 25
-                  ? 'OFF_PEAK'
-                  : 'STANDARD';
-          const h = new Date(slot.slotStart).getHours();
-          const timePeriod: SlotListingQuote['timePeriod'] =
-            h < 12 ? 'MORNING' : h < 17 ? 'AFTERNOON' : 'EVENING';
-          return { ...slot, occupancyPct: occ, demandTag, timePeriod };
-        })
+      ? listing.upcomingSlots.map(enrichSlotQuoteItem)
       : [];
 
   const backendMedia = listing.galleryMedia && listing.galleryMedia.length > 0 ? listing.galleryMedia : null;
@@ -178,6 +201,8 @@ function enrichListingVisuals(listing: PublishedListing, index: number): Publish
     architecturalBadge:
       listing.architecturalBadge ||
       (listing.checkinMode === 'QR_STAFF' ? 'Soát Vé QR Ký Số 1 Lần' : 'Check-in Tự Vận Hành'),
+    rating: listing.avgRating ?? listing.rating ?? 0,
+    reviewCount: listing.reviewCount ?? 0,
     upcomingSlots: slots,
   };
   return applyGalleryMediaToListing(baseEnriched, buildBaselineMediaItems(baseEnriched));
@@ -313,11 +338,36 @@ class MarketplaceApiClient {
     return res.json();
   }
 
+  getPublicRankings(period: RankingPeriod, signal?: AbortSignal): Promise<PublicRankings> {
+    return this.checkoutRequest(`/rankings?${new URLSearchParams({ period })}`, undefined, signal);
+  }
+
+  getCourtRatingSummaries(signal?: AbortSignal): Promise<CourtRatingSummaries> {
+    return this.getAllRatingSummaries(signal);
+  }
+
+  listNews(signal?: AbortSignal): Promise<NewsArticleItem[]> {
+    return this.checkoutRequest('/news', undefined, signal);
+  }
+
+  getNewsArticle(slug: string, signal?: AbortSignal): Promise<NewsArticleItem> {
+    return this.checkoutRequest(`/news/${encodeURIComponent(slug)}`, undefined, signal);
+  }
+
+  publishNewsArticle(draft: PublishNewsArticle): Promise<NewsArticleItem> {
+    return this.checkoutRequest('/news', draft);
+  }
+
   async getPriceQuote(
     listing: PublishedListing,
-    slotStart: string
+    slotStart: string,
+    durationSlots = 1
   ): Promise<{ quote: PriceQuote; live: boolean }> {
-    const params = new URLSearchParams({ groupId: listing.groupId, slotStart });
+    const params = new URLSearchParams({
+      groupId: listing.groupId,
+      slotStart,
+      durationSlots: String(Math.max(1, durationSlots)),
+    });
     const quote = await this.checkoutRequest<PriceQuote>(`/pricing/quote?${params}`);
     return { quote, live: true };
   }
@@ -330,14 +380,46 @@ class MarketplaceApiClient {
   ): Promise<{ hold: HoldSlotResult; live: boolean; idempotencyKey: string }> {
     const idempotencyKey = `idem-${quote.tokenJti}`;
     const hold = await this.checkoutRequest<HoldSlotResult>('/bookings/hold', {
-      groupId: listing.groupId, slotStart: quote.slotStart, userId, priceLockToken: quote.priceLockToken, idempotencyKey, unitId,
+      groupId: listing.groupId,
+      slotStart: quote.slotStart,
+      durationSlots: quote.durationSlots ?? 1,
+      userId,
+      priceLockToken: quote.priceLockToken,
+      idempotencyKey,
+      unitId,
     });
     return { hold, live: true, idempotencyKey };
   }
 
-  getBookingCourtAvailability(groupId: string, slotStart: string, signal: AbortSignal): Promise<BookingCourtAvailability> {
-    const query = new URLSearchParams({ slotStart });
+  getBookingCourtAvailability(
+    groupId: string,
+    slotStart: string,
+    signal: AbortSignal,
+    durationSlots = 1
+  ): Promise<BookingCourtAvailability> {
+    const query = new URLSearchParams({
+      slotStart,
+      durationSlots: String(Math.max(1, durationSlots)),
+    });
     return this.checkoutRequest(`/listings/${groupId}/court-availability?${query}`, undefined, signal);
+  }
+
+  async getGroupSlotsForDate(
+    groupId: string,
+    dateIso: string,
+    durationSlots = 1,
+    signal?: AbortSignal
+  ): Promise<SlotListingQuote[]> {
+    const query = new URLSearchParams({
+      date: dateIso,
+      durationSlots: String(Math.max(1, durationSlots)),
+    });
+    const list = await this.checkoutRequest<SlotListingQuote[]>(
+      `/listings/${groupId}/slots?${query}`,
+      undefined,
+      signal
+    );
+    return list.map(enrichSlotQuoteItem);
   }
 
   private async checkoutRequest<T>(
@@ -378,9 +460,20 @@ class MarketplaceApiClient {
     }
   }
 
-  async getCheckoutProviders(signal?: AbortSignal): Promise<import('@shared/types/marketplace').CheckoutProvider[]> {
+  async getCheckoutProviders(
+    signalOrTenantId?: AbortSignal | string,
+    tenantIdOrGroupId?: string,
+    groupId?: string
+  ): Promise<import('@shared/types/marketplace').CheckoutProvider[]> {
+    const signal = typeof signalOrTenantId === 'string' ? undefined : signalOrTenantId;
+    const tenantId = typeof signalOrTenantId === 'string' ? signalOrTenantId : tenantIdOrGroupId;
+    const resolvedGroupId = typeof signalOrTenantId === 'string' ? tenantIdOrGroupId : groupId;
+    const params = new URLSearchParams();
+    if (tenantId) params.set('tenantId', tenantId);
+    if (resolvedGroupId) params.set('groupId', resolvedGroupId);
+    const suffix = params.toString() ? `?${params.toString()}` : '';
     const providers = await this.checkoutRequest<import('@shared/types/marketplace').CheckoutProvider[]>(
-      '/payments/providers', undefined, signal,
+      `/payments/providers${suffix}`, undefined, signal,
     );
     if (!Array.isArray(providers)) throw new Error('Danh sách cổng thanh toán không hợp lệ.');
     return providers;
@@ -392,6 +485,14 @@ class MarketplaceApiClient {
 
   createVietQrBalance(reservationId: string, signal?: AbortSignal): Promise<import('@shared/types/marketplace').BookingPaymentStatus> {
     return this.checkoutRequest(`/payments/vietqr/balance/${encodeURIComponent(reservationId)}`, {}, signal);
+  }
+
+  createMoMoBalance(reservationId: string, signal?: AbortSignal): Promise<import('@shared/types/marketplace').BookingPaymentStatus> {
+    return this.checkoutRequest(`/payments/balance/${encodeURIComponent(reservationId)}/momo`, {}, signal);
+  }
+
+  createVnPayBalance(reservationId: string, signal?: AbortSignal): Promise<{ paymentUrl?: string; txnRef?: string }> {
+    return this.checkoutRequest(`/payments/balance/${encodeURIComponent(reservationId)}/vnpay`, {}, signal);
   }
 
   resendQrTicketEmail(reservationId: string, recipientEmail: string):
@@ -415,8 +516,7 @@ class MarketplaceApiClient {
   ): Promise<void> {
     const path = provider === 'VIETQR_NAPAS' ? '/payments/vietqr/create'
       : provider === 'VNPAY_ESCROW' ? '/payments/vnpay/create-payment' : '/payments/momo/create';
-    const session = await this.checkoutRequest<{ paymentUrl?: string }>(path, { reservationId: hold.reservationId, ...options });
-    if (provider === 'VNPAY_ESCROW' && session.paymentUrl) window.location.assign(session.paymentUrl);
+    await this.checkoutRequest<{ paymentUrl?: string }>(path, { reservationId: hold.reservationId, ...options });
   }
 
   getVietQrReviewQueue(signal?: AbortSignal): Promise<import('@shared/types/marketplace').VietQrReviewItem[]> {
@@ -507,13 +607,17 @@ class MarketplaceApiClient {
     unreadOnly = false,
     page = 0,
     size = 25,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    roleScope?: string
   ): Promise<AccountNotificationFeed> {
     const query = new URLSearchParams({
       unreadOnly: String(unreadOnly),
       page: String(page),
       size: String(size),
     });
+    if (roleScope && roleScope !== 'ALL') {
+      query.set('roleScope', roleScope);
+    }
     return this.checkoutRequest(`/account/notifications?${query}`, undefined, signal);
   }
 
@@ -521,8 +625,111 @@ class MarketplaceApiClient {
     return this.checkoutRequest(`/account/notifications/${notificationId}/read`, {}, undefined, 'PATCH');
   }
 
-  markAllAccountNotificationsRead(): Promise<{ unreadCount: number }> {
-    return this.checkoutRequest('/account/notifications/read-all', {});
+  markAllAccountNotificationsRead(roleScope?: string): Promise<{ unreadCount: number }> {
+    const query = roleScope && roleScope !== 'ALL'
+      ? `?roleScope=${encodeURIComponent(roleScope)}`
+      : '';
+    return this.checkoutRequest(`/account/notifications/read-all${query}`, {});
+  }
+
+  async getAnnouncements(
+    role?: string,
+    locationId?: string,
+    category?: string,
+    signal?: AbortSignal
+  ): Promise<{ items: import('@shared/types/marketplace').VenueAnnouncement[]; unreadCount: number }> {
+    const query = new URLSearchParams();
+    if (role && role !== 'ALL') query.set('role', role);
+    if (locationId && locationId !== 'ALL') query.set('locationId', locationId);
+    if (category && category !== 'ALL') query.set('category', category);
+    const suffix = query.toString() ? `?${query}` : '';
+    const res = await this.checkoutRequest<{
+      items: Array<{
+        id: string;
+        tenantId?: string | null;
+        locationId: string;
+        venueName: string;
+        city: string;
+        targetRoles?: string[];
+        category: string;
+        severity: string;
+        pinned: boolean;
+        title: string;
+        summary: string;
+        effectiveWindow?: string | null;
+        relatedSportCode?: string | null;
+        actionLabel?: string | null;
+        actionTargetPage?: string | null;
+        authorName?: string | null;
+        read: boolean;
+        activeFrom?: string;
+        expiresAt?: string | null;
+        createdAt?: string;
+      }>;
+      unreadCount: number;
+    }>(`/announcements${suffix}`, undefined, signal);
+
+    return {
+      unreadCount: res.unreadCount ?? 0,
+      items: (res.items ?? []).map((a) => ({
+        id: a.id,
+        tenantId: a.tenantId ?? null,
+        locationId: a.locationId || 'ALL',
+        venueName: a.venueName,
+        city: a.city || 'Toàn quốc',
+        audience: 'ALL_USERS',
+        targetRoles: a.targetRoles ?? ['ALL'],
+        category: a.category as import('@shared/types/marketplace').AnnouncementCategory,
+        severity: (a.severity || 'INFO') as import('@shared/types/marketplace').AnnouncementSeverity,
+        pinned: Boolean(a.pinned),
+        read: Boolean(a.read),
+        title: a.title,
+        summary: a.summary,
+        effectiveWindow: a.effectiveWindow || '',
+        relatedSportCode: a.relatedSportCode ?? undefined,
+        actionLabel: a.actionLabel ?? undefined,
+        actionTargetPage: (a.actionTargetPage ?? undefined) as import('@shared/types/marketplace').AppPageId | undefined,
+        authorName: a.authorName ?? undefined,
+        publishedAt: a.activeFrom || a.createdAt || new Date().toISOString(),
+        activeFrom: a.activeFrom,
+        expiresAt: a.expiresAt ?? null,
+        createdAt: a.createdAt,
+      })),
+    };
+  }
+
+  publishAnnouncement(payload: {
+    tenantId?: string | null;
+    locationId?: string;
+    venueName?: string;
+    city?: string;
+    targetRoles?: string[];
+    category: string;
+    severity?: string;
+    pinned?: boolean;
+    titleVi: string;
+    titleEn?: string;
+    summaryVi: string;
+    summaryEn?: string;
+    effectiveWindow?: string;
+    relatedSportCode?: string;
+    actionLabel?: string;
+    actionTargetPage?: string;
+    expiresAt?: string | null;
+  }) {
+    return this.checkoutRequest<{ id: string }>('/announcements', payload);
+  }
+
+  markAnnouncementRead(announcementId: string): Promise<{ read: boolean }> {
+    return this.checkoutRequest(`/announcements/${announcementId}/read`, {}, undefined, 'PATCH');
+  }
+
+  markAllAnnouncementsRead(): Promise<{ ok: boolean }> {
+    return this.checkoutRequest('/announcements/read-all', {});
+  }
+
+  deleteAnnouncement(announcementId: string): Promise<void> {
+    return this.checkoutRequest(`/announcements/${announcementId}`, {}, undefined, 'DELETE');
   }
 
   async inspectQrTicket(rawInput: string, providerOrders: LessorBookingOrder[]): Promise<import('@shared/types/marketplace').QrInspectResult> {
@@ -1032,9 +1239,18 @@ class MarketplaceApiClient {
 
   updateGroupUnit(
     unitId: string,
-    patch: { unitNumber?: string; status?: 'ACTIVE' | 'MAINTENANCE' | 'RETIRED' }
+    patch: { unitNumber?: string; status?: 'ACTIVE' | 'MAINTENANCE' | 'RETIRED'; reassignActiveOrders?: boolean }
   ): Promise<PhysicalCourtUnit> {
     return this.checkoutRequest<PhysicalCourtUnit>(`/inventory/units/${unitId}`, patch, undefined, 'PATCH');
+  }
+
+  deleteGroupUnit(unitId: string, reassignActiveOrders = true): Promise<UnitRetirementResult> {
+    return this.checkoutRequest<UnitRetirementResult>(
+      `/inventory/units/${unitId}?reassignActiveOrders=${reassignActiveOrders ? 'true' : 'false'}`,
+      undefined,
+      undefined,
+      'DELETE'
+    );
   }
 
   publishGroup(groupId: string, publish: boolean): Promise<void> {
@@ -1048,7 +1264,14 @@ class MarketplaceApiClient {
       totalUnits: listing.totalUnits ?? 1, basePrice: listing.basePrice,
       minPrice: listing.minPrice, maxPrice: listing.maxPrice, depositPercent: listing.depositPercent,
       cancellationPolicyId: listing.depositPercent > 0 ? policies.find(policy => policy.status === 'ACTIVE')?.id : undefined,
-      slotMinutes: listing.slotMinutes, checkinMode: listing.checkinMode,
+      slotMinutes: listing.slotMinutes,
+      checkinMode: listing.checkinMode,
+      balancePaymentMode: listing.balancePaymentMode ?? 'AT_VENUE',
+      maxAdvanceDays: listing.maxAdvanceDays ?? (listing.allowNextMonthBooking ? 45 : 3),
+      allowNextMonthBooking: Boolean(listing.allowNextMonthBooking),
+      maxDurationHours: listing.maxDurationHours ?? 5,
+      description: listing.description,
+      specs: listing.specs,
     });
     return id;
   }
@@ -1186,6 +1409,263 @@ class MarketplaceApiClient {
 
   getCurrentProfile(): Promise<{ id: string; roles: AuthSession['roles'] }> {
     return this.checkoutRequest('/users/me');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Shopee-Style Court Reviews API
+  // ---------------------------------------------------------------------------
+  getAllRatingSummaries(signal?: AbortSignal): Promise<Record<string, CourtRatingSummary>> {
+    return this.checkoutRequest('/listings/rating-summaries', undefined, signal);
+  }
+
+  getGroupReviews(
+    groupId: string,
+    params?: {
+      star?: number | null;
+      hasComment?: boolean;
+      hasMedia?: boolean;
+      hasReply?: boolean;
+      cursor?: string | null;
+      limit?: number;
+    },
+    signal?: AbortSignal
+  ): Promise<CourtReviewFeedResponse> {
+    const query = new URLSearchParams();
+    if (params?.star) query.set('star', String(params.star));
+    if (params?.hasComment) query.set('hasComment', 'true');
+    if (params?.hasMedia) query.set('hasMedia', 'true');
+    if (params?.hasReply) query.set('hasReply', 'true');
+    if (params?.cursor) query.set('cursor', params.cursor);
+    if (params?.limit) query.set('limit', String(params.limit));
+    const qs = query.toString();
+    return this.checkoutRequest(`/listings/${groupId}/reviews${qs ? `?${qs}` : ''}`, undefined, signal);
+  }
+
+  getReviewableBookings(signal?: AbortSignal): Promise<EligibleBookingForReview[]> {
+    return this.checkoutRequest('/users/me/reviewable-bookings', undefined, signal);
+  }
+
+  submitCourtReview(groupId: string, payload: SubmitCourtReviewPayload): Promise<CourtReviewItem> {
+    return this.checkoutRequest(`/listings/${groupId}/reviews`, payload, undefined, 'POST');
+  }
+
+  updateCourtReview(reviewId: string, payload: SubmitCourtReviewPayload): Promise<CourtReviewItem> {
+    return this.checkoutRequest(`/reviews/${reviewId}`, payload, undefined, 'PATCH');
+  }
+
+  toggleReviewHelpful(reviewId: string): Promise<{ reviewId: string; helpful: boolean; helpfulCount: number }> {
+    return this.checkoutRequest(`/reviews/${reviewId}/helpful`, {}, undefined, 'POST');
+  }
+
+  listLessorReviews(
+    tenantId?: string,
+    params?: { star?: number | null; unrepliedOnly?: boolean; limit?: number },
+    signal?: AbortSignal
+  ): Promise<CourtReviewItem[]> {
+    const query = new URLSearchParams();
+    if (tenantId) query.set('tenantId', tenantId);
+    if (params?.star) query.set('star', String(params.star));
+    if (params?.unrepliedOnly) query.set('unrepliedOnly', 'true');
+    if (params?.limit) query.set('limit', String(params.limit));
+    const qs = query.toString();
+    return this.checkoutRequest(`/lessor/reviews${qs ? `?${qs}` : ''}`, undefined, signal);
+  }
+
+  replyToCourtReview(reviewId: string, replyText: string, tenantId?: string): Promise<CourtReviewItem> {
+    const qs = tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : '';
+    return this.checkoutRequest(`/lessor/reviews/${reviewId}/reply${qs}`, { replyText }, undefined, 'POST');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Facebook-Style Community Hub API
+  // ---------------------------------------------------------------------------
+  getCommunityFeed(
+    params?: { sport?: string; type?: string; q?: string; cursor?: string | null; limit?: number },
+    signal?: AbortSignal
+  ): Promise<CommunityFeedResponse> {
+    const query = new URLSearchParams();
+    if (params?.sport && params.sport !== 'ALL') query.set('sport', params.sport);
+    if (params?.type && params.type !== 'ALL') query.set('type', params.type);
+    if (params?.q?.trim()) query.set('q', params.q.trim());
+    if (params?.cursor) query.set('cursor', params.cursor);
+    if (params?.limit) query.set('limit', String(params.limit));
+    const qs = query.toString();
+    return this.checkoutRequest(`/community/posts${qs ? `?${qs}` : ''}`, undefined, signal);
+  }
+
+  listMyCommunityPosts(signal?: AbortSignal): Promise<CommunityPostItem[]> {
+    return this.checkoutRequest('/community/my-posts', undefined, signal);
+  }
+
+  createCommunityPost(payload: CreateCommunityPostPayload): Promise<CommunityPostItem> {
+    return this.checkoutRequest('/community/posts', payload, undefined, 'POST');
+  }
+
+  updateCommunityMatchStatus(
+    postId: string,
+    payload: { slotsFilled?: number; matchOpen?: boolean }
+  ): Promise<CommunityPostItem> {
+    return this.checkoutRequest(`/community/posts/${postId}/match-status`, payload, undefined, 'PATCH');
+  }
+
+  listPostComments(postId: string, signal?: AbortSignal): Promise<CommunityCommentItem[]> {
+    return this.checkoutRequest(`/community/posts/${postId}/comments`, undefined, signal);
+  }
+
+  createPostComment(
+    postId: string,
+    body: string,
+    parentCommentId?: string | null
+  ): Promise<CommunityCommentItem> {
+    return this.checkoutRequest(`/community/posts/${postId}/comments`, { body, parentCommentId }, undefined, 'POST');
+  }
+
+  togglePostReaction(
+    postId: string,
+    reactionType: 'LIKE' | 'LOVE' | 'FIRE' | 'HAHA' | 'WOW' | 'SAD' | 'ANGRY'
+  ): Promise<{
+    postId: string;
+    likeCount: number;
+    fireCount: number;
+    loveCount: number;
+    hahaCount: number;
+    wowCount: number;
+    sadCount: number;
+    angryCount: number;
+    viewerReaction?: 'LIKE' | 'LOVE' | 'FIRE' | 'HAHA' | 'WOW' | 'SAD' | 'ANGRY' | null;
+  }> {
+    return this.checkoutRequest(`/community/posts/${postId}/react`, { reactionType }, undefined, 'POST');
+  }
+
+  submitContentReport(payload: {
+    targetType: 'POST' | 'COMMENT' | 'REVIEW';
+    targetId: string;
+    reasonCode: string;
+    details?: string;
+  }): Promise<{ accepted: boolean; duplicate: boolean; autoHidden: boolean }> {
+    return this.checkoutRequest('/community/reports', payload, undefined, 'POST');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Trust & Safety Moderation Governance API (MODERATOR & ADMIN)
+  // ---------------------------------------------------------------------------
+  getModerationOverview(signal?: AbortSignal): Promise<ModerationDashboardOverview> {
+    return this.checkoutRequest('/moderation/overview', undefined, signal);
+  }
+
+  decideModerationPost(
+    postId: string,
+    action: 'APPROVE' | 'REJECT' | 'HIDE',
+    note?: string
+  ): Promise<CommunityPostItem> {
+    return this.checkoutRequest(`/moderation/posts/${postId}/decision`, { action, note }, undefined, 'POST');
+  }
+
+  decideModerationComment(
+    commentId: string,
+    action: 'APPROVE' | 'REJECT' | 'HIDE',
+    note?: string
+  ): Promise<CommunityCommentItem> {
+    return this.checkoutRequest(`/moderation/comments/${commentId}/decision`, { action, note }, undefined, 'POST');
+  }
+
+  decideModerationReview(
+    reviewId: string,
+    action: 'APPROVE' | 'HIDE',
+    note?: string
+  ): Promise<{ reviewId: string; status: string }> {
+    return this.checkoutRequest(`/moderation/reviews/${reviewId}/decision`, { action, note }, undefined, 'POST');
+  }
+
+  resolveModerationReport(
+    reportId: string,
+    action: 'ACTION' | 'DISMISS',
+    note?: string
+  ): Promise<{ reportId: string; status: string }> {
+    return this.checkoutRequest(`/moderation/reports/${reportId}/resolve`, { action, note }, undefined, 'POST');
+  }
+
+  muteCommunityUser(userId: string, durationHours: number, reason?: string): Promise<UserCommunitySafety> {
+    return this.checkoutRequest(`/moderation/users/${userId}/mute`, { durationHours, reason }, undefined, 'POST');
+  }
+
+  listToxicKeywordRules(signal?: AbortSignal): Promise<ToxicKeywordRuleItem[]> {
+    return this.checkoutRequest('/moderation/keywords', undefined, signal);
+  }
+
+  upsertToxicKeywordRule(payload: {
+    pattern: string;
+    category: string;
+    severity: string;
+    active?: boolean;
+  }): Promise<ToxicKeywordRuleItem> {
+    return this.checkoutRequest('/moderation/keywords', payload, undefined, 'POST');
+  }
+
+  deleteToxicKeywordRule(ruleId: string): Promise<void> {
+    return this.checkoutRequest(`/moderation/keywords/${ruleId}`, undefined, undefined, 'DELETE');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Lessor Bank Setting & Personal Identity KYC (Verified by MODERATOR)
+  // ---------------------------------------------------------------------------
+  submitTenantBankKycRequest(
+    tenantId: string,
+    payload: {
+      bankCode: string;
+      bankName?: string;
+      bankAccountNumber: string;
+      bankAccountHolder: string;
+      branchName?: string;
+      representativeCccd: string;
+      representativeName: string;
+      taxCode?: string;
+      proofNote?: string;
+    }
+  ): Promise<TenantBankKycRequestItem> {
+    return this.checkoutRequest(`/tenants/${tenantId}/bank-kyc-request`, payload, undefined, 'POST');
+  }
+
+  toggleTenantDirectTransfer(
+    tenantId: string,
+    enabled: boolean
+  ): Promise<{ tenantId: string; directTransferEnabled: boolean; bankVerified: boolean }> {
+    return this.checkoutRequest(`/tenants/${tenantId}/direct-transfer`, { enabled }, undefined, 'PATCH');
+  }
+
+  listMyIdentityKyc(signal?: AbortSignal): Promise<PersonalIdentityKycItem[]> {
+    return this.checkoutRequest('/users/me/identity-kyc', undefined, signal);
+  }
+
+  submitPersonalIdentityKyc(payload: {
+    fullName: string;
+    cccdNumber: string;
+    dateOfBirth?: string | null;
+    gender?: string;
+    permanentAddress?: string;
+    verificationNote?: string;
+  }): Promise<PersonalIdentityKycItem> {
+    return this.checkoutRequest('/users/me/identity-kyc', payload, undefined, 'POST');
+  }
+
+  getModerationKycOverview(signal?: AbortSignal): Promise<ModerationKycOverview> {
+    return this.checkoutRequest('/moderation/kyc-overview', undefined, signal);
+  }
+
+  decideModerationBankKyc(
+    requestId: string,
+    action: 'APPROVE' | 'REJECT',
+    note?: string
+  ): Promise<TenantBankKycRequestItem> {
+    return this.checkoutRequest(`/moderation/bank-kyc/${requestId}/decision`, { action, note }, undefined, 'POST');
+  }
+
+  decideModerationIdentityKyc(
+    submissionId: string,
+    action: 'VERIFIED' | 'REJECTED',
+    note?: string
+  ): Promise<PersonalIdentityKycItem> {
+    return this.checkoutRequest(`/moderation/identity-kyc/${submissionId}/decision`, { action, note }, undefined, 'POST');
   }
 
 }

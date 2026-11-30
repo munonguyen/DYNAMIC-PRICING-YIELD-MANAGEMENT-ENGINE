@@ -1,31 +1,31 @@
 package com.yieldengine.service;
 
-import com.yieldengine.record.marketplace.CourtMediaDto;
-import com.yieldengine.record.marketplace.MediaBinaryPayload;
+import com.yieldengine.builder.MarketplaceAndInventoryBuilder;
 import com.yieldengine.entity.ResourceGroup;
 import com.yieldengine.entity.ResourceGroupMedia;
 import com.yieldengine.exception.BusinessConflictException;
 import com.yieldengine.exception.ResourceNotFoundException;
+import com.yieldengine.record.marketplace.CourtMediaDto;
+import com.yieldengine.record.marketplace.MediaBinaryPayload;
+import com.yieldengine.record.security.SessionPrincipal;
 import com.yieldengine.repository.ResourceGroupMediaRepository;
 import com.yieldengine.repository.ResourceGroupRepository;
-import com.yieldengine.record.security.SessionPrincipal;
+import com.yieldengine.utils.MediaImageBinaryUtils;
+import com.yieldengine.utils.MediaImageBinaryUtils.ValidatedImage;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.MalformedURLException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -35,7 +35,6 @@ public class CourtMediaStorageService {
 
     public static final String SOURCE_LOCAL_DISK = "LOCAL_DISK";
     public static final String SOURCE_STATIC_ASSET = "STATIC_ASSET";
-    private static final long MAX_FILE_BYTES = 10L * 1024L * 1024L;
 
     private final ResourceGroupRepository resourceGroupRepository;
     private final ResourceGroupMediaRepository mediaRepository;
@@ -101,47 +100,25 @@ public class CourtMediaStorageService {
             throw new BusinessConflictException("Cụm sân đã đạt giới hạn tối đa " + maxFilesPerGroup + " ảnh thực tế.");
         }
 
-        if (file == null || file.isEmpty()) {
-            throw new IllegalArgumentException("Tệp ảnh tải lên không được để trống.");
-        }
-        if (file.getSize() > MAX_FILE_BYTES) {
-            throw new IllegalArgumentException("Dung lượng ảnh tối đa cho phép là 10MB.");
-        }
-
-        byte[] header = readHeaderBytes(file);
-        String verifiedContentType = detectVerifiedImageType(header, file.getContentType());
-        String extension = extensionForMime(verifiedContentType);
-
-        String storageKey = group.getTenant().getId() + "/" + groupId + "/" + UUID.randomUUID() + "." + extension;
-        Path targetPath = resolveSafeDiskPath(storageKey);
-
-        try {
-            Files.createDirectories(targetPath.getParent());
-            try (InputStream in = file.getInputStream()) {
-                Files.copy(in, targetPath, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } catch (IOException ex) {
-            throw new IllegalStateException("Không thể lưu tệp ảnh xuống thư mục lưu trữ.", ex);
-        }
+        ValidatedImage validated = MediaImageBinaryUtils.validateImageUpload(file);
+        String storageKey = group.getTenant().getId() + "/" + groupId + "/" + UUID.randomUUID() + "." + validated.extension();
+        MediaImageBinaryUtils.writeMultipartToPath(
+                file, MediaImageBinaryUtils.resolveSafeDiskPath(storageRootDir, storageKey));
 
         boolean shouldBeCover = requestedCover || existingCount == 0;
         if (shouldBeCover && existingCount > 0) {
             mediaRepository.clearCoverForGroup(groupId);
         }
 
-        String sanitizedCaption = caption != null && !caption.isBlank()
-                ? caption.trim().substring(0, Math.min(caption.trim().length(), 240))
-                : "Ảnh thực tế chủ sân tải lên • Góc nhìn trực tiếp tại sân";
-
         ResourceGroupMedia saved = mediaRepository.save(ResourceGroupMedia.builder()
                 .resourceGroupId(groupId)
                 .tenantId(group.getTenant().getId())
-                .fileName(sanitizeFileName(file.getOriginalFilename(), extension))
-                .contentType(verifiedContentType)
+                .fileName(validated.sanitizedFileName())
+                .contentType(validated.contentType())
                 .fileSizeBytes(file.getSize())
                 .storageKey(storageKey)
                 .storageSource(SOURCE_LOCAL_DISK)
-                .caption(sanitizedCaption)
+                .caption(MediaImageBinaryUtils.sanitizeCaption(caption))
                 .cover(shouldBeCover)
                 .displayOrder((int) existingCount)
                 .uploadedBy(actor != null ? actor.userId() : null)
@@ -209,7 +186,7 @@ public class CourtMediaStorageService {
         }
 
         if (SOURCE_LOCAL_DISK.equals(storageSource)) {
-            Path diskFile = resolveSafeDiskPath(storageKey);
+            Path diskFile = MediaImageBinaryUtils.resolveSafeDiskPath(storageRootDir, storageKey);
             try {
                 Files.deleteIfExists(diskFile);
             } catch (IOException ex) {
@@ -237,7 +214,7 @@ public class CourtMediaStorageService {
             throw new ResourceNotFoundException("Media asset is served as a static bundle resource: " + mediaId);
         }
 
-        Path path = resolveSafeDiskPath(media.getStorageKey());
+        Path path = MediaImageBinaryUtils.resolveSafeDiskPath(storageRootDir, media.getStorageKey());
         if (!Files.exists(path) || !Files.isReadable(path)) {
             throw new ResourceNotFoundException("Stored image file is missing on disk: " + mediaId);
         }
@@ -270,77 +247,7 @@ public class CourtMediaStorageService {
         return media;
     }
 
-    private Path resolveSafeDiskPath(String storageKey) {
-        Path resolved = storageRootDir.resolve(storageKey).normalize();
-        if (!resolved.startsWith(storageRootDir)) {
-            throw new IllegalArgumentException("Đường dẫn lưu trữ ảnh không hợp lệ.");
-        }
-        return resolved;
-    }
-
     public static CourtMediaDto toDto(ResourceGroupMedia media) {
-        String publicUrl = SOURCE_STATIC_ASSET.equals(media.getStorageSource())
-                ? media.getStorageKey()
-                : "/api/v1/media/" + media.getId() + "/content";
-
-        return new CourtMediaDto(
-                media.getId(),
-                media.getResourceGroupId(),
-                publicUrl,
-                media.getFileName(),
-                media.getContentType(),
-                media.getFileSizeBytes(),
-                media.getCaption(),
-                media.getStorageSource(),
-                media.isCover(),
-                media.getDisplayOrder(),
-                media.getCreatedAt()
-        );
-    }
-
-    private static byte[] readHeaderBytes(MultipartFile file) {
-        try (InputStream in = file.getInputStream()) {
-            byte[] buf = new byte[12];
-            int read = in.readNBytes(buf, 0, buf.length);
-            return Arrays.copyOf(buf, read);
-        } catch (IOException ex) {
-            throw new IllegalArgumentException("Không thể đọc dữ liệu ảnh tải lên.", ex);
-        }
-    }
-
-    private static String detectVerifiedImageType(byte[] h, String declaredContentType) {
-        if (h.length >= 3 && (h[0] & 0xFF) == 0xFF && (h[1] & 0xFF) == 0xD8 && (h[2] & 0xFF) == 0xFF) {
-            return MediaType.IMAGE_JPEG_VALUE;
-        }
-        if (h.length >= 8
-                && (h[0] & 0xFF) == 0x89 && h[1] == 0x50 && h[2] == 0x4E && h[3] == 0x47
-                && h[4] == 0x0D && h[5] == 0x0A && h[6] == 0x1A && h[7] == 0x0A) {
-            return MediaType.IMAGE_PNG_VALUE;
-        }
-        if (h.length >= 12
-                && h[0] == 'R' && h[1] == 'I' && h[2] == 'F' && h[3] == 'F'
-                && h[8] == 'W' && h[9] == 'E' && h[10] == 'B' && h[11] == 'P') {
-            return "image/webp";
-        }
-        throw new IllegalArgumentException(
-                "Định dạng ảnh không hợp lệ (" + declaredContentType + "). Chỉ chấp nhận JPEG, PNG hoặc WebP thực tế."
-        );
-    }
-
-    private static String extensionForMime(String mime) {
-        return switch (mime) {
-            case MediaType.IMAGE_PNG_VALUE -> "png";
-            case "image/webp" -> "webp";
-            default -> "jpg";
-        };
-    }
-
-    private static String sanitizeFileName(String originalName, String fallbackExt) {
-        if (originalName == null || originalName.isBlank()) {
-            return "court-photo." + fallbackExt;
-        }
-        String base = Paths.get(originalName).getFileName().toString()
-                .replaceAll("[^a-zA-Z0-9._-]", "_");
-        return base.length() > 120 ? base.substring(0, 120) : base;
+        return MarketplaceAndInventoryBuilder.courtMedia(media, SOURCE_STATIC_ASSET);
     }
 }

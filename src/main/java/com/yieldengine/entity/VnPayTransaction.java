@@ -115,6 +115,9 @@ public class VnPayTransaction extends BaseEntity {
     @Column(name = "last_query_dr_payload", columnDefinition = "jsonb")
     private Map<String, Object> lastQueryDrPayload;
 
+    @Column(name = "payment_url", columnDefinition = "TEXT")
+    private String paymentUrl;
+
     @Version
     @Column(nullable = false)
     @Builder.Default

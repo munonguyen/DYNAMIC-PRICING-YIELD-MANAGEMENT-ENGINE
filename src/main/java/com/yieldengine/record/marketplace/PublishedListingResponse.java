@@ -1,7 +1,11 @@
 package com.yieldengine.record.marketplace;
 
+import lombok.Builder;
+
 import java.util.List;
 import java.util.UUID;
+
+@Builder
 public record PublishedListingResponse(
         UUID groupId,
         String groupCode,
@@ -23,6 +27,16 @@ public record PublishedListingResponse(
         boolean published,
         List<CourtAddOn> addOnServices,
         boolean staffChatEnabled,
-        int totalUnits
+        int totalUnits,
+        int maxAdvanceDays,
+        boolean allowNextMonthBooking,
+        int maxDurationHours,
+        double avgRating,
+        int reviewCount,
+        ListingSlotSummaryDto slotSummary,
+        String description,
+        CourtSpecsDto specs,
+        String balancePaymentMode,
+        List<String> acceptedPaymentProviders
 ) {
 }

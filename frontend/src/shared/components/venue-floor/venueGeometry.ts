@@ -27,14 +27,33 @@ function overlaps(first: ReturnType<typeof frame>, second: ReturnType<typeof fra
     Math.abs(dot(delta, axis)) < first.radius(axis) + second.radius(axis) - epsilon);
 }
 
-export function canPlaceRectangle(plan: VenueFloorPlan, rect: Rectangle) {
+export function rotatedRectRadius(rect: Rectangle): readonly [number, number] {
+  const shape = frame(rect);
+  return [shape.radius([1, 0]), shape.radius([0, 1])];
+}
+
+export function isRotatedRectInside(rect: Rectangle, widthCm: number, lengthCm: number): boolean {
   const candidate = frame(rect);
   const radiusX = candidate.radius([1, 0]);
   const radiusY = candidate.radius([0, 1]);
   const [x, y] = candidate.center;
-  return x - radiusX >= -epsilon && x + radiusX <= plan.widthCm + epsilon
-    && y - radiusY >= -epsilon && y + radiusY <= plan.lengthCm + epsilon
-    && [...plan.placements, ...plan.landmarks].every(other => !overlaps(candidate, frame(other)));
+  return (
+    x - radiusX >= -epsilon &&
+    x + radiusX <= widthCm + epsilon &&
+    y - radiusY >= -epsilon &&
+    y + radiusY <= lengthCm + epsilon
+  );
+}
+
+export function rotatedRectsOverlap(first: Rectangle, second: Rectangle): boolean {
+  return overlaps(frame(first), frame(second));
+}
+
+export function canPlaceRectangle(plan: VenueFloorPlan, rect: Rectangle) {
+  return (
+    isRotatedRectInside(rect, plan.widthCm, plan.lengthCm) &&
+    [...plan.placements, ...plan.landmarks].every(other => !rotatedRectsOverlap(rect, other))
+  );
 }
 
 export function getVenueGeometryIssues(plan: VenueFloorPlan) {

@@ -34,7 +34,7 @@ interface MarketplaceExplorerSectionProps {
   activeQuote: PriceQuote | null;
   quoteLoading: boolean;
   countdownLabel: string;
-  onSelectSlot: (listing: PublishedListing, slotStart: string) => void;
+  onSelectSlot: (listing: PublishedListing, slotStart: string, durationSlots?: number) => void;
   courtPicker: BookingCourtPickerControls;
   onProceedToHold: () => void;
   onOpenVenueChat: (listing: PublishedListing) => void;
@@ -94,8 +94,11 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
   const [timePeriodFilter, setTimePeriodFilter] = useState<'ALL' | 'MORNING' | 'AFTERNOON' | 'EVENING'>('ALL');
   const [durationFilter, setDurationFilter] = useState<'ALL' | '60' | '90'>('ALL');
   const [sortBy, setSortBy] = useState<'RECOMMENDED' | 'PRICE_ASC' | 'CAPACITY_DESC'>('RECOMMENDED');
+  const [catalogPage, setCatalogPage] = useState<number>(1);
   const [detailListingId, setDetailListingId] = useState<string | null>(null);
   const [esSearchInfo, setEsSearchInfo] = useState<CourtSearchResponseData | null>(null);
+
+  const CATALOG_PAGE_SIZE = 12;
 
   useEffect(() => {
     const q = searchQuery.trim();
@@ -123,17 +126,27 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
       selectedLocationObj ? a.locationId === selectedLocationObj.locationId : a.pinned
     ) ?? announcements[0];
 
-  const getMatchingSlots = (item: PublishedListing) =>
-    item.upcomingSlots.filter((slot) => {
-      const matchPeriod = timePeriodFilter === 'ALL' || slot.timePeriod === timePeriodFilter;
-      const matchAvail =
-        availabilityFilter === 'ALL'
-          ? true
-          : availabilityFilter === 'AVAILABLE'
-            ? slot.availableCourts > 0
-            : slot.availableCourts >= 3;
-      return matchPeriod && matchAvail;
-    });
+  const matchesSummaryFilters = (item: PublishedListing) => {
+    const sum = item.slotSummary;
+    const maxAvail = sum
+      ? sum.maxAvailableCourts
+      : Math.max(0, ...item.upcomingSlots.map((s) => s.availableCourts));
+    const matchAvail =
+      availabilityFilter === 'ALL'
+        ? true
+        : availabilityFilter === 'AVAILABLE'
+          ? maxAvail > 0
+          : maxAvail >= 3;
+    const matchPeriod =
+      timePeriodFilter === 'ALL'
+        ? true
+        : sum
+          ? (timePeriodFilter === 'MORNING' && sum.morningOpenCount > 0) ||
+            (timePeriodFilter === 'AFTERNOON' && sum.afternoonOpenCount > 0) ||
+            (timePeriodFilter === 'EVENING' && sum.eveningOpenCount > 0)
+          : item.upcomingSlots.some((s) => s.timePeriod === timePeriodFilter && s.availableCourts > 0);
+    return matchAvail && matchPeriod;
+  };
 
   const filteredListings = listings
     .filter((item) => {
@@ -155,26 +168,36 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
         item.venueAddress.toLowerCase().includes(q) ||
         (item.provider?.providerName.toLowerCase().includes(q) ?? false);
 
-      const slots = getMatchingSlots(item);
-      const matchSlots =
-        availabilityFilter === 'ALL' && timePeriodFilter === 'ALL' ? true : slots.length > 0;
-
-      return matchSport && matchCheckin && matchLoc && matchDuration && matchQuery && matchSlots;
+      return matchSport && matchCheckin && matchLoc && matchDuration && matchQuery && matchesSummaryFilters(item);
     })
     .sort((a, b) => {
-      if (sortBy === 'PRICE_ASC') return a.basePrice - b.basePrice;
+      if (sortBy === 'PRICE_ASC') return a.minPrice - b.minPrice;
       if (sortBy === 'CAPACITY_DESC') {
-        const capA = a.upcomingSlots.reduce((sum, s) => sum + s.availableCourts, 0);
-        const capB = b.upcomingSlots.reduce((sum, s) => sum + s.availableCourts, 0);
+        const capA = a.slotSummary?.maxAvailableCourts ?? Math.max(0, ...a.upcomingSlots.map((s) => s.availableCourts));
+        const capB = b.slotSummary?.maxAvailableCourts ?? Math.max(0, ...b.upcomingSlots.map((s) => s.availableCourts));
         return capB - capA;
       }
       return 0;
     });
 
   const totalOpenCourts = filteredListings.reduce(
-    (acc, item) => acc + Math.max(0, ...item.upcomingSlots.map((s) => s.availableCourts)),
+    (acc, item) =>
+      acc +
+      (item.slotSummary?.maxAvailableCourts ??
+        Math.max(0, ...item.upcomingSlots.map((s) => s.availableCourts))),
     0
   );
+
+  const totalPages = Math.max(1, Math.ceil(filteredListings.length / CATALOG_PAGE_SIZE));
+  const safeCatalogPage = Math.min(catalogPage, totalPages);
+  const pagedListings = filteredListings.slice(
+    (safeCatalogPage - 1) * CATALOG_PAGE_SIZE,
+    safeCatalogPage * CATALOG_PAGE_SIZE
+  );
+
+  useEffect(() => {
+    setCatalogPage(1);
+  }, [searchQuery, selectedSport, selectedLocationId, availabilityFilter, timePeriodFilter, durationFilter, checkinFilter, sortBy]);
 
   const hasActiveFilters =
     searchQuery.trim() !== '' ||
@@ -543,27 +566,44 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                 </ActionButton>
               </div>
             ) : (
+              <>
               <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {filteredListings.map((listing, idx) => {
-                  const visibleSlots = getMatchingSlots(listing);
-                  const maxAvailable = Math.max(0, ...listing.upcomingSlots.map((s) => s.availableCourts));
+                {pagedListings.map((listing, idx) => {
+                  const summary = listing.slotSummary;
+                  const maxAvailable =
+                    summary?.maxAvailableCourts ??
+                    Math.max(0, ...listing.upcomingSlots.map((s) => s.availableCourts));
                   const isAllSoldOut = maxAvailable === 0;
                   const galleryCount = listing.galleryImages?.length ?? 1;
+                  const ratingVal = listing.avgRating ?? listing.rating ?? 0;
+                  const reviewsCnt = listing.reviewCount ?? 0;
+                  const nextOpen =
+                    summary?.nextSlotStart && summary?.nextSlotEnd
+                      ? {
+                          slotStart: summary.nextSlotStart,
+                          slotEnd: summary.nextSlotEnd,
+                          availableCourts: summary.nextSlotAvailable,
+                          totalCapacity: listing.totalUnits ?? summary.maxAvailableCourts,
+                          currentDynamicPrice: summary.nextSlotPrice ?? listing.basePrice,
+                        }
+                      : listing.upcomingSlots.find((s) => s.availableCourts > 0) ??
+                        listing.upcomingSlots[0] ??
+                        null;
 
                   return (
                     <ScrollReveal
                       key={listing.groupId}
-                      delay={Math.min(idx * 0.04, 0.2)}
+                      delay={Math.min(idx * 0.03, 0.16)}
                       className="group flex flex-col justify-between rounded-[26px] border border-neutral-200/80 bg-[#F7F8F7] p-3.5 transition-all duration-300 hover:bg-white hover:border-transparent hover:ring-2 hover:ring-[#16422C] hover:shadow-[0_22px_54px_rgba(22,66,44,0.12)]"
                     >
                       <div>
-                        {/* Clickable Image Opening Shopee-Style Detail View */}
+                        {/* Clickable Image Opening Studio Detail View */}
                         <div
-                          onClick={() => openDetail(listing)}
+                          onClick={() => openDetail(listing, nextOpen?.slotStart)}
                           role="button"
                           tabIndex={0}
                           onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') openDetail(listing);
+                            if (e.key === 'Enter' || e.key === ' ') openDetail(listing, nextOpen?.slotStart);
                           }}
                           className="relative h-52 w-full cursor-pointer overflow-hidden rounded-[20px] bg-neutral-200"
                         >
@@ -587,7 +627,7 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                                   : 'bg-[#16422C] text-[#E7F7D4]'
                               }`}
                             >
-                              {isAllSoldOut ? 'Hết sân' : `Còn ${maxAvailable} sân`}
+                              {isAllSoldOut ? 'Tạm kín hôm nay' : `Tối đa ${maxAvailable} sân trống`}
                             </span>
                           </div>
 
@@ -601,7 +641,7 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                         </div>
 
                         <div className="px-2 pt-4">
-                          {/* Provider Badge (Click -> Lessor Shop) & Star Rating */}
+                          {/* Provider Badge & Real DB Star Rating (always shown, 0.0 when unrated) */}
                           <div className="flex items-center justify-between gap-2 text-[11px]">
                             <button
                               type="button"
@@ -613,135 +653,158 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                             >
                               {listing.provider?.providerName ?? listing.venueName}
                             </button>
-                            {listing.rating != null && Boolean(listing.reviewCount) && (
-                              <span className="shrink-0 tabular-nums font-semibold text-amber-600">
-                                ★ {listing.rating.toFixed(1)}
-                              </span>
-                            )}
+                            <span
+                              title={reviewsCnt > 0 ? `${ratingVal.toFixed(1)}/5 sao từ ${reviewsCnt} đánh giá thực tế` : 'Chưa có lượt đánh giá nào'}
+                              className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2 py-0.5 tabular-nums font-bold ${
+                                reviewsCnt > 0
+                                  ? 'bg-amber-50 text-amber-700 border border-amber-200/70'
+                                  : 'bg-neutral-100 text-neutral-500 border border-neutral-200/70'
+                              }`}
+                            >
+                              <span className={reviewsCnt > 0 ? 'text-amber-500' : 'text-neutral-400'}>★</span>
+                              {ratingVal.toFixed(1)}
+                              <span className="font-medium opacity-80">({reviewsCnt})</span>
+                            </span>
                           </div>
 
                           <button
                             type="button"
-                            onClick={() => openDetail(listing)}
-                            className="mt-1 text-left text-[16.5px] font-semibold leading-snug tracking-[-0.015em] text-[#0F172A] hover:text-[#16422C]"
+                            onClick={() => openDetail(listing, nextOpen?.slotStart)}
+                            className="mt-1.5 line-clamp-1 text-left text-[16.5px] font-semibold leading-snug tracking-[-0.015em] text-[#0F172A] hover:text-[#16422C]"
                           >
                             {listing.groupName}
                           </button>
 
                           <p className="mt-1 truncate text-xs text-neutral-500">
-                            {listing.district}, {listing.city} • {listing.venueAddress}
+                            {[listing.district, listing.city].filter(Boolean).join(', ') || 'Việt Nam'} • {listing.venueAddress}
                           </p>
 
-                          {/* Price & Commission Row */}
-                          <div className="mt-3 flex items-center justify-between rounded-xl bg-white px-3 py-2 text-xs border border-neutral-200/70">
+                          {/* Price & Venue Rule Strip */}
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-xs border border-neutral-200/70">
                             <span className="text-neutral-500">
                               Từ{' '}
                               <strong className="tabular-nums text-[#0F172A]">
-                                {formatVnd(listing.minPrice)}
+                                {formatVnd(summary?.lowestUpcomingPrice ?? listing.minPrice)}
                               </strong>
+                              /{listing.slotMinutes}p
                             </span>
-                            <span className="tabular-nums text-[11px] font-medium text-[#16422C]">
-                              {listing.slotMinutes}p/ca
+                            <span className="tabular-nums text-[10.5px] font-semibold text-[#16422C]">
+                              Thuê đến {listing.maxDurationHours ?? 5}h ·{' '}
+                              {listing.allowNextMonthBooking
+                                ? 'Đặt tháng sau'
+                                : `Trước ${listing.maxAdvanceDays ?? 3} ngày`}
                             </span>
                           </div>
 
-                          {/* Slot Buttons (Hover highlights forest green) */}
-                          <div className="mt-3.5 space-y-2 pb-1">
-                            {(visibleSlots.length > 0 ? visibleSlots : listing.upcomingSlots).map((slot) => {
-                              const soldOut = slot.availableCourts <= 0;
-                              const isSurge = slot.demandTag === 'PRIME_SURGE';
-                              return (
-                                <button
-                                  key={slot.slotStart}
-                                  type="button"
-                                  disabled={soldOut}
-                                  onClick={() => openDetail(listing, slot.slotStart)}
-                                  className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left border transition-all duration-200 ${
-                                    soldOut
-                                      ? 'cursor-not-allowed bg-neutral-100 text-neutral-400 border-neutral-200/70 opacity-75'
-                                      : 'fairway-interactive group/slot cursor-pointer bg-white text-[#0F172A] border-neutral-200/90 hover:bg-[#16422C] hover:text-white hover:border-[#16422C] hover:shadow-sm'
-                                  }`}
-                                >
-                                  <div>
-                                    <div className="flex items-center gap-2">
-                                      <span className="tabular-nums text-xs font-semibold">
-                                        {formatSlotWindow(slot.slotStart, slot.slotEnd)}
-                                      </span>
-                                      {isSurge && !soldOut && (
-                                        <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-800 border border-amber-200 transition-colors group-hover/slot:bg-[#E7F7D4] group-hover/slot:text-[#204E18] group-hover/slot:border-transparent">
-                                          Cao điểm
-                                        </span>
-                                      )}
-                                    </div>
-                                    <div
-                                      className={`mt-0.5 text-[11px] transition-colors ${
-                                        soldOut
-                                          ? 'text-rose-600 font-medium'
-                                          : 'text-neutral-500 group-hover/slot:text-white/80'
-                                      }`}
-                                    >
-                                      {soldOut ? (
-                                        'Đã kín hết sân'
-                                      ) : (
-                                        <>
-                                          Trống{' '}
-                                          <strong className="tabular-nums">
-                                            {slot.availableCourts}/{slot.totalCapacity}
-                                          </strong>{' '}
-                                          sân
-                                        </>
-                                      )}
-                                    </div>
-                                  </div>
+                          {/* COMPACT SCANNABLE AVAILABILITY SUMMARY (Built for 1,000+ Courts — No Tall Slot Stacking) */}
+                          <div className="mt-2.5 rounded-2xl border border-neutral-200/80 bg-white p-3 space-y-2">
+                            <div className="flex items-center justify-between gap-2 text-[11px]">
+                              <span className="font-bold text-[#0F172A]">
+                                Lịch trống 48h tới: {summary?.openSlotCount ?? listing.upcomingSlots.filter((s) => s.availableCourts > 0).length} ca
+                              </span>
+                              <div className="flex items-center gap-1 tabular-nums text-[10px]">
+                                {(
+                                  [
+                                    { label: 'Sáng', cnt: summary?.morningOpenCount ?? 0 },
+                                    { label: 'Chiều', cnt: summary?.afternoonOpenCount ?? 0 },
+                                    { label: 'Tối', cnt: summary?.eveningOpenCount ?? 0 },
+                                  ] as const
+                                ).map((p) => (
+                                  <span
+                                    key={p.label}
+                                    className={`rounded-md px-1.5 py-0.5 font-semibold ${
+                                      p.cnt > 0
+                                        ? 'bg-[#E7F7D4] text-[#16422C]'
+                                        : 'bg-neutral-100 text-neutral-400'
+                                    }`}
+                                  >
+                                    {p.label} {p.cnt}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
 
-                                  <div className="text-right">
-                                    <div
-                                      className={`tabular-nums text-sm font-semibold transition-colors ${
-                                        soldOut
-                                          ? 'text-neutral-400'
-                                          : 'text-[#0F172A] group-hover/slot:text-[#E7F7D4]'
-                                      }`}
-                                    >
-                                      {formatVnd(slot.currentDynamicPrice)}
-                                    </div>
-                                    <div
-                                      className={`text-[10px] font-medium transition-colors ${
-                                        soldOut
-                                          ? 'text-neutral-400'
-                                          : 'text-[#0E4F7E] group-hover/slot:text-white/90'
-                                      }`}
-                                    >
-                                      {soldOut ? 'Hết chỗ' : 'Khóa giá →'}
-                                    </div>
+                            {nextOpen ? (
+                              <button
+                                type="button"
+                                onClick={() => openDetail(listing, nextOpen.slotStart)}
+                                className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-[#16422C]/20 bg-[#F4F8F4] px-3 py-2 text-left transition hover:bg-[#16422C] hover:text-white group/next"
+                              >
+                                <div className="min-w-0">
+                                  <div className="text-[10px] font-medium text-neutral-500 group-hover/next:text-white/80">
+                                    Ca trống gần nhất
                                   </div>
-                                </button>
-                              );
-                            })}
+                                  <div className="truncate tabular-nums text-xs font-bold text-[#0F172A] group-hover/next:text-white">
+                                    {formatSlotWindow(nextOpen.slotStart, nextOpen.slotEnd)}
+                                  </div>
+                                </div>
+                                <div className="text-right shrink-0">
+                                  <div className="tabular-nums text-xs font-bold text-[#16422C] group-hover/next:text-[#E7F7D4]">
+                                    {formatVnd(nextOpen.currentDynamicPrice)}
+                                  </div>
+                                  <div className="text-[10px] font-medium text-[#0E4F7E] group-hover/next:text-white/90">
+                                    Còn {nextOpen.availableCourts} sân →
+                                  </div>
+                                </div>
+                              </button>
+                            ) : (
+                              <div className="rounded-xl bg-neutral-50 px-3 py-2 text-center text-[11px] text-neutral-500">
+                                Hết ca hôm nay · Xem lịch Ngày mai / Tháng sau bên trong →
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>
 
                       {/* Bottom Card Footer: Detail View + Chat */}
-                      <div className="mt-2 flex items-center justify-between gap-2 border-t border-neutral-200/70 px-2 pt-3">
+                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-neutral-200/70 px-2 pt-3">
                         <button
                           type="button"
                           onClick={() => onOpenVenueChat(listing)}
-                          className="text-[11.5px] font-medium text-neutral-500 hover:text-[#16422C]"
+                          className="cursor-pointer text-[11.5px] font-medium text-neutral-500 hover:text-[#16422C]"
                         >
                           Chat bên cho thuê
                         </button>
                         <button
                           type="button"
-                          onClick={() => openDetail(listing)}
-                          className="text-xs font-semibold text-[#16422C] hover:underline"
+                          onClick={() => openDetail(listing, nextOpen?.slotStart)}
+                          className="cursor-pointer rounded-full bg-[#16422C] px-3.5 py-1.5 text-[11.5px] font-bold text-white transition hover:bg-[#0F172A]"
                         >
-                          Xem chi tiết sân &amp; đối tác →
+                          Chọn giờ &amp; Vị trí sân →
                         </button>
                       </div>
                     </ScrollReveal>
                   );
                 })}
               </div>
+
+              {totalPages > 1 && (
+                <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-neutral-200/80 bg-[#F8FAFC] px-4 py-3 text-xs">
+                  <span className="text-neutral-600 tabular-nums">
+                    Trang <strong>{safeCatalogPage}</strong> / {totalPages} • Hiển thị{' '}
+                    <strong>{pagedListings.length}</strong> / {filteredListings.length} cụm sân
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={safeCatalogPage <= 1}
+                      onClick={() => setCatalogPage((p) => Math.max(1, p - 1))}
+                      className="cursor-pointer rounded-full border border-neutral-300 bg-white px-3.5 py-1.5 font-semibold text-[#0F172A] disabled:opacity-40"
+                    >
+                      ← Trang trước
+                    </button>
+                    <button
+                      type="button"
+                      disabled={safeCatalogPage >= totalPages}
+                      onClick={() => setCatalogPage((p) => Math.min(totalPages, p + 1))}
+                      className="cursor-pointer rounded-full border border-[#16422C] bg-[#16422C] px-3.5 py-1.5 font-semibold text-white disabled:opacity-40"
+                    >
+                      Trang sau →
+                    </button>
+                  </div>
+                </div>
+              )}
+              </>
             )}
 
             {/* Selected Slot Summary Strip -> Leads Directly into Checkout */}

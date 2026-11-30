@@ -20,6 +20,7 @@ export const INTERNAL_PORTAL_LABELS: Record<RoleCode, string> = {
   STAFF: 'Soát vé',
   ACCOUNTANT: 'Kế toán',
   ADMIN: 'Quản trị',
+  MODERATOR: 'Kiểm duyệt',
 };
 
 export function getMobileTabsForRole(role: RoleCode, isAuthenticated: boolean): MobileTabConfig[] {

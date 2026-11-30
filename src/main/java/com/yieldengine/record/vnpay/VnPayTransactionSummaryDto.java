@@ -1,7 +1,11 @@
 package com.yieldengine.record.vnpay;
 
+import lombok.Builder;
+
 import java.time.Instant;
 import java.util.UUID;
+
+@Builder
 public record VnPayTransactionSummaryDto(
         UUID id,
         UUID reservationId,

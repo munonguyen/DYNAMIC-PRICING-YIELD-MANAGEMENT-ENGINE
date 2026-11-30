@@ -8,7 +8,6 @@ import type {
   CourtServiceOption,
   CourtUnitChoice,
   HoldSlotResult,
-  NewsArticleItem,
   PriceQuote,
   PublishedListing,
   RoleCode,
@@ -23,8 +22,12 @@ import {
   readSavedAuthSession,
   saveAuthSessionToStorage,
 } from '@shared/api/marketplaceApi';
-import { INITIAL_ANNOUNCEMENTS, VENUE_LOCATIONS } from '@shared/data/announcementsData';
-import { INITIAL_NEWS_ARTICLES } from '@shared/data/newsAndRankingsData';
+import { VENUE_LOCATIONS } from '@shared/data/announcementsData';
+import {
+  emitNotificationsUpdated,
+  NOTIFICATIONS_UPDATED_EVENT,
+  useNotificationSocket,
+} from '@shared/hooks/useNotificationSocket';
 import {
   hydrateListingsWithLessorServices,
   savePersistedLessorServicesForGroup,
@@ -42,6 +45,9 @@ import i18n from '@shared/i18n';
 
 const CourtsPage = lazy(() =>
   import('@web/roles/user/pages/CourtsPage').then((m) => ({ default: m.CourtsPage }))
+);
+const CommunityHubPage = lazy(() =>
+  import('@web/roles/user/pages/CommunityHubPage').then((m) => ({ default: m.CommunityHubPage }))
 );
 const LessorShopPage = lazy(() =>
   import('@web/roles/user/pages/LessorShopPage').then((m) => ({ default: m.LessorShopPage }))
@@ -79,6 +85,7 @@ const ROLE_PORTAL_PATH: Partial<Record<RoleCode, string>> = {
   STAFF: '/portal/staff',
   ACCOUNTANT: '/portal/accountant',
   ADMIN: '/portal/admin',
+  MODERATOR: '/portal/moderator',
 };
 
 function resolvePageFromPath(pathname: string): AppPageId {
@@ -125,8 +132,7 @@ export function App() {
   );
 
   const [selectedLocationId, setSelectedLocationId] = useState<string>('ALL');
-  const [announcements, setAnnouncements] = useState<VenueAnnouncement[]>(INITIAL_ANNOUNCEMENTS);
-  const [articles, setArticles] = useState<NewsArticleItem[]>(INITIAL_NEWS_ARTICLES);
+  const [announcements, setAnnouncements] = useState<VenueAnnouncement[]>([]);
   const [readAnnouncementIds, setReadAnnouncementIds] = useState<string[]>([]);
 
   const [selectedSport, setSelectedSport] = useState<string>('ALL');
@@ -241,7 +247,7 @@ export function App() {
   const currentQuoteRequest = useRef(0);
   const quoteOwner = useRef<string | undefined>(undefined);
 
-  const selectSlotAndQuote = useCallback(async (listing: PublishedListing, slotStart: string) => {
+  const selectSlotAndQuote = useCallback(async (listing: PublishedListing, slotStart: string, durationSlots = 1) => {
     const requestId = ++currentQuoteRequest.current;
     setActiveListing(listing);
     setSelectedServiceQuantities({});
@@ -252,7 +258,7 @@ export function App() {
     setHoldResult(null);
     setCancelResult(null);
     try {
-      const { quote } = await marketplaceApi.getPriceQuote(listing, slotStart);
+      const { quote } = await marketplaceApi.getPriceQuote(listing, slotStart, durationSlots);
       if (currentQuoteRequest.current !== requestId) return;
       quoteOwner.current = session?.userId;
       setActiveQuote(quote);
@@ -268,11 +274,26 @@ export function App() {
   }, [session?.userId]);
 
   const refreshListings = useCallback(async () => {
-    const catalogue = await marketplaceApi.checkBackendAndLoadCatalogue();
+    const [catalogue, ratingSummaries] = await Promise.all([
+      marketplaceApi.checkBackendAndLoadCatalogue(),
+      marketplaceApi.getAllRatingSummaries().catch(() => ({} as Record<string, { avgRating: number; totalCount: number }>)),
+    ]);
     if (!catalogue.live) throw new Error('Chưa tải được danh mục sân từ hệ thống.');
     const managed = tenantId ? await marketplaceApi.getManagedListings(tenantId) : [];
-    const byId = new Map(catalogue.listings.map(item => [item.groupId, item]));
-    for (const item of managed) byId.set(item.groupId, item);
+    const byId = new Map<string, PublishedListing>();
+    const withRating = (item: PublishedListing): PublishedListing => {
+      const s = ratingSummaries[item.groupId];
+      if (!s) {
+        return {
+          ...item,
+          rating: item.avgRating ?? item.rating ?? 0,
+          reviewCount: item.reviewCount ?? 0,
+        };
+      }
+      return { ...item, rating: s.avgRating ?? 0, reviewCount: s.totalCount ?? 0 };
+    };
+    for (const item of catalogue.listings) byId.set(item.groupId, withRating(item));
+    for (const item of managed) byId.set(item.groupId, withRating(item));
     const current = [...byId.values()];
     setSports(catalogue.sports);
     setListings(current);
@@ -390,7 +411,7 @@ export function App() {
     }
     if (!activeListing || !activeQuote || remainingSeconds === 0) return;
     if (quoteOwner.current !== session.userId && activeSlotStart) {
-      await selectSlotAndQuote(activeListing, activeSlotStart);
+      await selectSlotAndQuote(activeListing, activeSlotStart, activeQuote.durationSlots ?? 1);
       throw new Error('Giá đã được cập nhật theo phiên của bạn. Vui lòng kiểm tra lại rồi giữ sân.');
     }
     setBusyStep('HOLD');
@@ -519,28 +540,57 @@ export function App() {
     navigateTo('courts');
   };
 
-  const handlePublishAnnouncement = (
+  useNotificationSocket(session?.accessToken);
+
+  const refreshAnnouncements = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const feed = await marketplaceApi.getAnnouncements(activeRole, undefined, undefined, signal);
+      if (signal?.aborted) return;
+      setAnnouncements(feed.items);
+      setReadAnnouncementIds(feed.items.filter((a) => a.read).map((a) => a.id));
+    } catch {
+      if (!signal?.aborted) {
+        setAnnouncements([]);
+      }
+    }
+  }, [activeRole]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void refreshAnnouncements(controller.signal);
+    const handleUpdate = () => void refreshAnnouncements();
+    const handleLang = () => void refreshAnnouncements();
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, handleUpdate);
+    i18n.on('languageChanged', handleLang);
+    return () => {
+      controller.abort();
+      window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, handleUpdate);
+      i18n.off('languageChanged', handleLang);
+    };
+  }, [refreshAnnouncements, session?.userId]);
+
+  const handlePublishAnnouncement = async (
     draft: Omit<VenueAnnouncement, 'id' | 'publishedAt'>
   ) => {
-    const created: VenueAnnouncement = {
-      ...draft,
-      id: `ann-${Date.now()}`,
-      publishedAt: 'Vừa xong',
-    };
-    setAnnouncements((prev) => [created, ...prev]);
-  };
-
-  const handlePublishArticle = (
-    draft: Omit<NewsArticleItem, 'id' | 'slug' | 'publishedDate'>
-  ) => {
-    const id = `news-${Date.now()}`;
-    const created: NewsArticleItem = {
-      ...draft,
-      id,
-      slug: id,
-      publishedDate: new Date().toLocaleDateString('vi-VN'),
-    };
-    setArticles((prev) => [created, ...prev]);
+    await marketplaceApi.publishAnnouncement({
+      tenantId: draft.tenantId ?? null,
+      locationId: draft.locationId,
+      venueName: draft.venueName,
+      city: draft.city,
+      targetRoles: draft.targetRoles ?? ['ALL'],
+      category: draft.category,
+      severity: draft.severity,
+      pinned: draft.pinned,
+      titleVi: draft.title,
+      summaryVi: draft.summary,
+      effectiveWindow: draft.effectiveWindow,
+      relatedSportCode: draft.relatedSportCode,
+      actionLabel: draft.actionLabel,
+      actionTargetPage: draft.actionTargetPage,
+      expiresAt: draft.expiresAt ?? null,
+    });
+    await refreshAnnouncements();
+    emitNotificationsUpdated();
   };
 
   const handleBrowseVenueCourts = (venueName: string, sportCode?: string) => {
@@ -553,12 +603,20 @@ export function App() {
   const handleUpdateListingPricing = (groupId: string, patch: {
     basePrice: number; minPrice: number; maxPrice: number; depositPercent: number;
     checkinMode?: 'QR_STAFF' | 'PIN_COUNTER' | 'MANUAL';
+    balancePaymentMode?: import('@shared/types/marketplace').BalancePaymentMode;
+    maxAdvanceDays?: number;
+    allowNextMonthBooking?: boolean;
+    maxDurationHours?: number;
+    description?: string;
+    specs?: import('@shared/types/marketplace').CourtSpecsInfo;
   }) => {
     void runVenueWrite(async () => {
       await marketplaceApi.updateGroupSettings(groupId, patch);
       const fresh = await refreshListings();
       const listing = fresh.find(item => item.groupId === groupId);
-      if (listing && activeListing?.groupId === groupId && activeSlotStart) void selectSlotAndQuote(listing, activeSlotStart);
+      if (listing && activeListing?.groupId === groupId && activeSlotStart) {
+        void selectSlotAndQuote(listing, activeSlotStart, activeQuote?.durationSlots ?? 1);
+      }
     }, 'Đã lưu cấu hình sân.').catch(() => {});
   };
 
@@ -682,7 +740,11 @@ export function App() {
             if (tab) setAccountTab(tab);
             navigateTo('account');
           }}
-          unreadPublicCount={announcements.filter((a) => !readAnnouncementIds.includes(a.id)).length}
+          unreadPublicCount={
+            session
+              ? announcements.filter((a) => !a.read && !readAnnouncementIds.includes(a.id)).length
+              : 0
+          }
           publicAnnouncements={announcements}
         >
           <AnimatePresence
@@ -771,6 +833,24 @@ export function App() {
               </motion.div>
             )}
 
+            {currentPage === 'community' && (
+              <motion.div
+                key="page-community"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.34, ease: EXPO_EASE }}
+              >
+                <CommunityHubPage
+                  session={session}
+                  sports={sports}
+                  listings={publicListings}
+                  onNavigate={navigateTo}
+                  onInspectCourt={handleSelectCourtFromExternal}
+                />
+              </motion.div>
+            )}
+
             {currentPage === 'lessors' && (
               <motion.div
                 key="page-lessors"
@@ -806,10 +886,18 @@ export function App() {
                   selectedLocationId={selectedLocationId}
                   onSelectLocationId={setSelectedLocationId}
                   readIds={readAnnouncementIds}
-                  onMarkRead={(id) =>
-                    setReadAnnouncementIds((prev) => (prev.includes(id) ? prev : [...prev, id]))
-                  }
-                  onMarkAllRead={() => setReadAnnouncementIds(announcements.map((a) => a.id))}
+                  onMarkRead={(id) => {
+                    setReadAnnouncementIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+                    if (session) {
+                      void marketplaceApi.markAnnouncementRead(id).then(() => emitNotificationsUpdated()).catch(() => {});
+                    }
+                  }}
+                  onMarkAllRead={() => {
+                    setReadAnnouncementIds(announcements.map((a) => a.id));
+                    if (session) {
+                      void marketplaceApi.markAllAnnouncementsRead().then(() => emitNotificationsUpdated()).catch(() => {});
+                    }
+                  }}
                   activeRole={activeRole}
                   session={session}
                   onNavigate={navigateTo}
@@ -835,11 +923,9 @@ export function App() {
                 transition={{ duration: 0.34, ease: EXPO_EASE }}
               >
                 <NewsPage
-                  articles={articles}
                   activeRole={activeRole}
                   session={session}
                   onNavigate={navigateTo}
-                  onPublishArticle={handlePublishArticle}
                 />
               </motion.div>
             )}
@@ -853,8 +939,6 @@ export function App() {
                 transition={{ duration: 0.34, ease: EXPO_EASE }}
               >
                 <RankingsPage
-                  session={session}
-                  onNavigate={navigateTo}
                   onBrowseVenueCourts={(venueName) => {
                     const matched = listings.find((l) => l.venueName === venueName);
                     if (matched?.provider) {
@@ -1065,7 +1149,7 @@ export function App() {
       {currentPage !== 'login' && (
         <FloatingChatWidget
           open={chatOpen}
-          aboveMobileNavigation={currentPage === 'schedule'}
+          aboveMobileNavigation
           hideTrigger={currentPage === 'governance' && (activeRole === 'STAFF' || activeRole === 'MANAGER')}
           onToggleOpen={setChatOpen}
           activeProviderId={activeChatProviderId}

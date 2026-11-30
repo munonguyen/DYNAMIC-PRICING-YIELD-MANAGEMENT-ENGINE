@@ -1,5 +1,6 @@
 package com.yieldengine.service;
 
+import com.yieldengine.builder.MarketplaceAndInventoryBuilder;
 import com.yieldengine.constant.SystemConstant;
 import com.yieldengine.record.marketplace.*;
 import com.yieldengine.entity.*;
@@ -62,8 +63,7 @@ public class LessorOnboardingService {
             LessorComplianceValidator complianceValidator,
             AuditLogService auditLogService,
             @Value("${storage.kyc.base-dir:./data/uploads/kyc}") String kycBaseDir,
-            @Value("${kyc.otp.sandbox-hint:true}") boolean exposeSandboxOtpHint
-    ) {
+            @Value("${kyc.otp.sandbox-hint:true}") boolean exposeSandboxOtpHint) {
         this.applicationRepository = applicationRepository;
         this.otpRepository = otpRepository;
         this.tenantRepository = tenantRepository;
@@ -83,7 +83,8 @@ public class LessorOnboardingService {
 
         Instant fifteenMinAgo = Instant.now().minus(15, ChronoUnit.MINUTES);
         if (otpRepository.countByContactPhoneAndCreatedAtAfter(cleanPhone, fifteenMinAgo) >= 5) {
-            throw new BusinessConflictException("Bạn đã yêu cầu OTP quá số lần cho phép. Vui lòng thử lại sau 15 phút.");
+            throw new BusinessConflictException(
+                    "Bạn đã yêu cầu OTP quá số lần cho phép. Vui lòng thử lại sau 15 phút.");
         }
 
         String rawOtp = String.format("%06d", SECURE_RANDOM.nextInt(1_000_000));
@@ -103,8 +104,7 @@ public class LessorOnboardingService {
                 saved.getId(),
                 maskedPhone,
                 OTP_TTL_SECONDS,
-                exposeSandboxOtpHint ? rawOtp : null
-        );
+                exposeSandboxOtpHint ? rawOtp : null);
     }
 
     @Transactional
@@ -125,8 +125,7 @@ public class LessorOnboardingService {
         String candidateHash = sha256Hex(request.otpCode().trim().getBytes(StandardCharsets.UTF_8));
         if (!MessageDigest.isEqual(
                 candidateHash.getBytes(StandardCharsets.UTF_8),
-                challenge.getOtpSha256().getBytes(StandardCharsets.UTF_8)
-        )) {
+                challenge.getOtpSha256().getBytes(StandardCharsets.UTF_8))) {
             challenge.setAttempts(challenge.getAttempts() + 1);
             otpRepository.save(challenge);
             throw new IllegalArgumentException("Mã OTP không đúng.");
@@ -148,8 +147,7 @@ public class LessorOnboardingService {
             MultipartFile cccdBack,
             MultipartFile businessDoc,
             MultipartFile courtPhoto,
-            SessionPrincipal actor
-    ) {
+            SessionPrincipal actor) {
         // 1. Verify & consume OTP ownership proof bound to exact phone + email
         LessorOtpVerification otpRecord = otpRepository
                 .findByVerificationTokenAndConsumedAtIsNull(request.otpVerificationToken().trim())
@@ -173,17 +171,22 @@ public class LessorOnboardingService {
         String normalizedTax = request.taxCode().trim();
         String normalizedCccd = request.cccdNumber().trim();
         if (applicationRepository.existsByTaxCodeAndStatusIn(normalizedTax, List.of("PENDING_REVIEW", "APPROVED"))
-                || applicationRepository.existsByCccdNumberAndStatusIn(normalizedCccd, List.of("PENDING_REVIEW", "APPROVED"))) {
-            throw new BusinessConflictException("Hồ sơ định danh hoặc mã số thuế này hiện đã được đăng ký trên hệ thống.");
+                || applicationRepository.existsByCccdNumberAndStatusIn(normalizedCccd,
+                        List.of("PENDING_REVIEW", "APPROVED"))) {
+            throw new BusinessConflictException(
+                    "Hồ sơ định danh hoặc mã số thuế này hiện đã được đăng ký trên hệ thống.");
         }
 
-        // 3. Require 4 genuine files + SHA-256 hash deduplication (no identical/recycled documents)
+        // 3. Require 4 genuine files + SHA-256 hash deduplication (no
+        // identical/recycled documents)
         if (cccdFront == null || cccdFront.isEmpty() || cccdBack == null || cccdBack.isEmpty()
                 || businessDoc == null || businessDoc.isEmpty() || courtPhoto == null || courtPhoto.isEmpty()) {
-            throw new IllegalArgumentException("Bắt buộc tải đủ CCCD mặt trước, mặt sau, ĐKKD/HĐ mặt bằng và ảnh thực tế sân.");
+            throw new IllegalArgumentException(
+                    "Bắt buộc tải đủ CCCD mặt trước, mặt sau, ĐKKD/HĐ mặt bằng và ảnh thực tế sân.");
         }
 
-        String appRef = "KYC-" + today.getYear() + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT);
+        String appRef = "KYC-" + today.getYear() + "-"
+                + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT);
         StoredFileInfo frontStored = storeComplianceFile(appRef, "cccd-front", cccdFront, false);
         StoredFileInfo backStored = storeComplianceFile(appRef, "cccd-back", cccdBack, false);
         StoredFileInfo docStored = storeComplianceFile(appRef, "legal-doc", businessDoc, true);
@@ -193,14 +196,14 @@ public class LessorOnboardingService {
                 frontStored.sha256(),
                 backStored.sha256(),
                 docStored.sha256(),
-                courtStored.sha256()
-        ));
+                courtStored.sha256()));
         if (distinctHashes.size() < 4) {
             throw new IllegalArgumentException("Không được tải trùng cùng một tệp ảnh cho nhiều mục hồ sơ khác nhau.");
         }
         if (applicationRepository.existsByCccdFrontSha256OrBusinessDocSha256OrCourtPhotoSha256(
                 frontStored.sha256(), docStored.sha256(), courtStored.sha256())) {
-            throw new BusinessConflictException("Một hoặc nhiều tài liệu/hình ảnh đã tồn tại trong hồ sơ khác trên hệ thống.");
+            throw new BusinessConflictException(
+                    "Một hoặc nhiều tài liệu/hình ảnh đã tồn tại trong hồ sơ khác trên hệ thống.");
         }
 
         otpRecord.setConsumedAt(Instant.now());
@@ -267,8 +270,8 @@ public class LessorOnboardingService {
                 "LESSOR_KYC_SUBMITTED",
                 "LESSOR_APPLICATION",
                 saved.getId().toString(),
-                Map.of("referenceCode", appRef, "riskScore", assessment.riskScore(), "venueName", saved.getVenueName())
-        );
+                Map.of("referenceCode", appRef, "riskScore", assessment.riskScore(), "venueName",
+                        saved.getVenueName()));
 
         log.info("Submitted hardened lessor KYC {} (riskScore={})", appRef, assessment.riskScore());
         return new LessorApplicationReceiptResponse(
@@ -277,8 +280,7 @@ public class LessorOnboardingService {
                 saved.getVenueName(),
                 saved.getLegalEntityName(),
                 saved.getStatus(),
-                saved.getCreatedAt()
-        );
+                saved.getCreatedAt());
     }
 
     @Transactional(readOnly = true)
@@ -292,8 +294,7 @@ public class LessorOnboardingService {
     public LessorApplicationResponse reviewApplicationInternal(
             UUID applicationId,
             ReviewLessorApplicationRequest request,
-            SessionPrincipal adminActor
-    ) {
+            SessionPrincipal adminActor) {
         LessorApplication app = applicationRepository.findById(applicationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ đối tác: " + applicationId));
 
@@ -350,8 +351,7 @@ public class LessorOnboardingService {
                 "LESSOR_KYC_REVIEWED",
                 "LESSOR_APPLICATION",
                 app.getId().toString(),
-                Map.of("decision", request.decision(), "referenceCode", app.getReferenceCode())
-        );
+                Map.of("decision", request.decision(), "referenceCode", app.getReferenceCode()));
 
         return toResponse(updated);
     }
@@ -406,8 +406,7 @@ public class LessorOnboardingService {
         throw new IllegalArgumentException(
                 allowPdf
                         ? "Tài liệu pháp lý chỉ chấp nhận tệp PDF, JPG, PNG hoặc WebP thực tế."
-                        : "Ảnh tải lên chỉ chấp nhận tệp JPG, PNG hoặc WebP thực tế."
-        );
+                        : "Ảnh tải lên chỉ chấp nhận tệp JPG, PNG hoặc WebP thực tế.");
     }
 
     private static String sha256Hex(byte[] data) {
@@ -428,53 +427,6 @@ public class LessorOnboardingService {
         String maskedBank = acct.length() > 4
                 ? "*".repeat(acct.length() - 4) + acct.substring(acct.length() - 4)
                 : acct;
-        return new LessorApplicationResponse(
-                app.getId(),
-                app.getReferenceCode(),
-                app.getBusinessType(),
-                app.getLegalEntityName(),
-                app.getRepresentativeFullName(),
-                maskedCccd,
-                app.getTaxCode(),
-                app.getBusinessLicenseNumber(),
-                app.getVenueName(),
-                app.getVenueAddress(),
-                app.getCity(),
-                app.getDistrict(),
-                app.getSportCodes(),
-                app.getTotalCourts(),
-                app.getPropertyRightType(),
-                app.getPropertyDocumentNumber(),
-                app.getPropertyExpiryDate(),
-                app.getPcccCertificateNumber(),
-                app.getBankCode(),
-                maskedBank,
-                app.getBankAccountHolder(),
-                app.getProposedDepositPercent(),
-                app.getAcceptedCommissionRate(),
-                app.getOtpVerifiedAt() != null,
-                app.getRiskScore(),
-                app.getInternalRiskFlags(),
-                app.getValidationSummary(),
-                app.getStatus(),
-                app.getProvisionedTenantId(),
-                app.getReviewNote(),
-                app.getCreatedAt(),
-                app.getReviewedAt(),
-                app.getRepresentativeDob(),
-                app.getRepresentativeGender(),
-                app.getCccdIssueDate(),
-                app.getCccdIssuePlace(),
-                app.getContactPhone(),
-                app.getContactEmail(),
-                app.getBusinessLicenseIssuedDate(),
-                app.isFireSafetyConfirmed(),
-                app.isSportSafetyConfirmed(),
-                app.isLegalCommitmentsAccepted(),
-                app.getCccdFrontStorageKey(),
-                app.getCccdBackStorageKey(),
-                app.getBusinessDocStorageKey(),
-                app.getCourtPhotoStorageKey()
-        );
+        return MarketplaceAndInventoryBuilder.lessorApplication(app, maskedCccd, maskedBank);
     }
 }

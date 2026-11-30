@@ -348,13 +348,14 @@ class MobileApiClient {
     });
   }
 
-  getMySchedule(weekStart: string): Promise<CustomerSchedule> {
-    const q = new URLSearchParams({ weekStart }).toString();
-    return this.request(`/bookings/my-schedule?${q}`);
+  getMySchedule(weekStart?: string): Promise<CustomerSchedule> {
+    const query = weekStart ? `?${new URLSearchParams({ weekStart })}` : '';
+    return this.request(`/bookings/my-schedule${query}`);
   }
 
-  getMyTickets(page = 0, size = 30): Promise<MyTicketRecord[]> {
-    const q = new URLSearchParams({ page: String(page), size: String(size) }).toString();
+  getMyTickets(page = 0, size = 30, reservationId?: string): Promise<MyTicketRecord[]> {
+    const q = new URLSearchParams({ page: String(page), size: String(size) });
+    if (reservationId) q.set('reservationId', reservationId);
     return this.request(`/bookings/my-tickets?${q}`);
   }
 

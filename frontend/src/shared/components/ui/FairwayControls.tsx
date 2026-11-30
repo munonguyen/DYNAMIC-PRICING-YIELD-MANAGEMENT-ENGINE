@@ -42,10 +42,15 @@ export const ActionButton: React.FC<ActionButtonProps> = ({
 }) => {
   const badgePadding = arrowBadge ? 'pl-4 pr-1.5 py-1.5' : SIZE_CLASSES[size];
 
+  const hasExplicitDisplay = /\b(?:sm:|md:|lg:|xl:|2xl:)?(?:hidden|block|inline|inline-block|flex|inline-flex|grid|inline-grid)\b/.test(
+    className
+  );
+  const displayClass = /\bhidden\b/.test(className) ? '' : hasExplicitDisplay ? '' : 'inline-flex';
+
   return (
     <button
       type={type}
-      className={`fairway-interactive group inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold disabled:pointer-events-none disabled:opacity-55 ${
+      className={`fairway-interactive group ${displayClass} items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold disabled:pointer-events-none disabled:opacity-55 ${
         VARIANT_CLASSES[variant]
       } ${badgePadding} ${fullWidth ? 'w-full' : ''} ${className}`}
       {...rest}

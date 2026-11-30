@@ -6,6 +6,7 @@ public final class SystemConstant {
     }
 
     public static final String ROLE_ADMIN = "ADMIN";
+    public static final String ROLE_MODERATOR = "MODERATOR";
     public static final String ROLE_ACCOUNTANT = "ACCOUNTANT";
     public static final String ROLE_MANAGER = "MANAGER";
     public static final String ROLE_STAFF = "STAFF";

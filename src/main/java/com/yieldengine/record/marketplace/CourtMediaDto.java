@@ -1,7 +1,11 @@
 package com.yieldengine.record.marketplace;
 
+import lombok.Builder;
+
 import java.time.Instant;
 import java.util.UUID;
+
+@Builder
 public record CourtMediaDto(
         UUID mediaId,
         UUID groupId,

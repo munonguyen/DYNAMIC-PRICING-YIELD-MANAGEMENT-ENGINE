@@ -10,21 +10,22 @@ import com.yieldengine.record.ops.PaymentWebhookRequest;
 import com.yieldengine.record.ops.VietQrBankNotice;
 import com.yieldengine.repository.PaymentRepository;
 import com.yieldengine.repository.ReservationRepository;
+import com.yieldengine.repository.TenantRepository;
+import com.yieldengine.repository.VietQrBankTransferRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class VietQrTransferService {
@@ -36,7 +37,8 @@ public class VietQrTransferService {
     private final VietQrBalanceService balances;
     private final ReservationRepository reservations;
     private final PaymentRepository payments;
-    private final JdbcTemplate jdbc;
+    private final TenantRepository tenants;
+    private final VietQrBankTransferRepository bankTransfers;
 
     public void create(CreateQrPaymentRequest request, UUID userId) {
         requireConfigured();
@@ -60,8 +62,20 @@ public class VietQrTransferService {
     }
 
     static BankTransfer bankTransfer(Map<String, Object> data) {
-        return new BankTransfer(field(data, "bankCode"), field(data, "bankName"), field(data, "bankAccount"),
-                field(data, "virtualAccount"), field(data, "accountName"), field(data, "content"));
+        boolean verified = Boolean.TRUE.equals(data.get("lessorBankVerified"));
+        return new BankTransfer(
+                field(data, "bankCode"),
+                field(data, "bankName"),
+                field(data, "bankAccount"),
+                field(data, "virtualAccount"),
+                field(data, "accountName"),
+                field(data, "content"),
+                verified,
+                "PLATFORM_ESCROW",
+                field(data, "lessorBankCode"),
+                field(data, "lessorBankName"),
+                field(data, "lessorBankAccount"),
+                field(data, "lessorBankHolder"));
     }
 
     static String field(Map<String, Object> data, String key) {
@@ -73,12 +87,36 @@ public class VietQrTransferService {
     }
 
     private void issueQr(UUID reservationId, String order, long amount) {
+        var resOpt = reservations.findByReservationId(reservationId);
+        var tenantOpt = resOpt.flatMap(r -> tenants.findById(r.getTenantId()));
+        boolean lessorBankVerified = tenantOpt
+                .map(t -> Boolean.TRUE.equals(t.getBankVerified())
+                        && t.getBankCode() != null && !t.getBankCode().isBlank()
+                        && t.getBankAccountNumber() != null && !t.getBankAccountNumber().isBlank())
+                .orElse(false);
+
         try {
+            // Shopee-style Escrow guarantee: user transfers ALWAYS route into Platform Escrow account.
+            // Lessor's KYC-verified bank is strictly used by Accountant Payouts after check-in / settlement.
             var qr = gateway.createDynamicQr(order, amount);
-            bookings.savePaymentQr(reservationId, PROVIDER, order, qr.payload(), properties.isSandbox(),
-                    Map.of("mode", properties.getMode().name(), "content", qr.content(), "bankCode", qr.bankCode(),
-                            "bankName", qr.bankName(), "bankAccount", qr.bankAccount(),
-                            "virtualAccount", qr.virtualAccount(), "accountName", qr.accountName()));
+
+            Map<String, Object> payloadMap = new LinkedHashMap<>();
+            payloadMap.put("mode", properties.getMode().name());
+            payloadMap.put("content", qr.content());
+            payloadMap.put("bankCode", qr.bankCode());
+            payloadMap.put("bankName", qr.bankName());
+            payloadMap.put("bankAccount", qr.bankAccount());
+            payloadMap.put("virtualAccount", qr.virtualAccount());
+            payloadMap.put("accountName", qr.accountName());
+            payloadMap.put("lessorBankVerified", lessorBankVerified);
+            payloadMap.put("transferMode", "PLATFORM_ESCROW");
+            if (lessorBankVerified && tenantOpt.isPresent()) {
+                var t = tenantOpt.get();
+                payloadMap.put("lessorBankCode", t.getBankCode());
+                payloadMap.put("lessorBankName", t.getBankName() != null ? t.getBankName() : t.getBankCode());
+            }
+
+            bookings.savePaymentQr(reservationId, PROVIDER, order, qr.payload(), properties.isSandbox(), payloadMap);
         } catch (VietQrGatewayClient.RequestRejected ex) {
             bookings.markQrCreateRejected(reservationId, PROVIDER, order);
             throw ex;
@@ -94,16 +132,11 @@ public class VietQrTransferService {
         String order = notice.orderId() == null ? "" : notice.orderId().strip();
         long amount = notice.amount().longValueExact();
         UUID eventId = UUID.randomUUID();
-        var transactionTime = Timestamp.from(Instant.ofEpochMilli(notice.transactiontime()));
-        int inserted = jdbc.update("""
-                INSERT INTO vietqr_bank_transfers (
-                    id, mode, transaction_id, reference_number, bank_account, direction,
-                    amount, content, order_code, transaction_time, status
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'REVIEW_REQUIRED')
-                ON CONFLICT DO NOTHING
-                """, eventId, mode, notice.transactionid(), notice.referencenumber(), account, direction,
-                amount, content, order, transactionTime);
-        if (inserted == 0) {
+        Instant transactionTime = Instant.ofEpochMilli(notice.transactiontime());
+        boolean inserted = bankTransfers.insertPendingIfAbsent(
+                eventId, mode, notice.transactionid(), notice.referencenumber(),
+                account, direction, amount, content, order, transactionTime);
+        if (!inserted) {
             return findDuplicate(notice, mode, content, amount);
         }
         if ("D".equals(direction)) {
@@ -111,15 +144,18 @@ public class VietQrTransferService {
             return eventId;
         }
 
-        var candidates = findCandidates(mode, order, account, content);
+        var candidates = bankTransfers.findAttemptCandidates(mode, order, account, content);
         if (candidates.size() != 1) {
-            updateOutcome(eventId, null, "REVIEW_REQUIRED", candidates.isEmpty() ? "UNMATCHED_TRANSFER" : "AMBIGUOUS_TRANSFER");
+            String reason = candidates.isEmpty() ? "UNMATCHED_TRANSFER" : "AMBIGUOUS_TRANSFER";
+            log.warn("VietQR transfer {} queued for review (mode={}, order={}, reason={})", eventId, mode, order, reason);
+            updateOutcome(eventId, null, "REVIEW_REQUIRED", reason);
             return eventId;
         }
         var candidate = candidates.get(0);
-        // All providers acquire the reservation lock before reading or changing a payment attempt.
+        // All providers acquire the reservation lock before reading or changing a
+        // payment attempt.
         var reservation = reservations.lockByReservationId(candidate.reservationId()).orElseThrow();
-        var payment = payments.findByProviderAndProviderRef(PROVIDER, candidate.order()).orElseThrow();
+        var payment = payments.findByProviderAndProviderRef(PROVIDER, candidate.orderCode()).orElseThrow();
         var data = payment.getRawPayload();
         String mismatch = null;
         if (!account.equals(data.get("bankAccount")) && !account.equals(data.get("virtualAccount"))) {
@@ -132,97 +168,74 @@ public class VietQrTransferService {
             mismatch = "ADDITIONAL_TRANSFER";
         }
         if (mismatch != null) {
+            log.warn("VietQR transfer {} failed reconciliation for reservation {} (order={}, reason={})",
+                    eventId, candidate.reservationId(), candidate.orderCode(), mismatch);
             updateOutcome(eventId, candidate.reservationId(), "REVIEW_REQUIRED", mismatch);
             return eventId;
         }
 
         if (VietQrBalanceService.isBalanceAttempt(payment)) {
-            String reason = balances.apply(reservation, payment, transactionTime.toInstant());
+            String reason = balances.apply(reservation, payment, transactionTime);
             updateOutcome(eventId, candidate.reservationId(), reason == null ? "APPLIED" : "REVIEW_REQUIRED", reason);
+            log.info("VietQR balance transfer {} processed for reservation {} (order={}, outcome={})",
+                    eventId, candidate.reservationId(), candidate.orderCode(), reason == null ? "APPLIED" : reason);
             return eventId;
         }
 
         var result = bookings.processPaymentWebhook(new PaymentWebhookRequest(
-                PROVIDER, candidate.order(), candidate.reservationId(), null, amount, "SUCCESS"));
+                PROVIDER, candidate.orderCode(), candidate.reservationId(), null, amount, "SUCCESS"));
         boolean confirmed = "CONFIRMED".equals(result.getStatus()) && "SUCCESS".equals(payment.getStatus());
         updateOutcome(eventId, candidate.reservationId(), confirmed ? "APPLIED" : "REVIEW_REQUIRED",
                 confirmed ? null : "BOOKING_NOT_AVAILABLE");
+        log.info("VietQR deposit transfer {} reconciled for reservation {} (order={}, confirmed={})",
+                eventId, candidate.reservationId(), candidate.orderCode(), confirmed);
         return eventId;
     }
 
     private UUID findDuplicate(VietQrBankNotice notice, String mode, String content, long amount) {
-        var matches = jdbc.query("""
-                SELECT id, transaction_id, reference_number, bank_account, direction, amount, content
-                FROM vietqr_bank_transfers
-                WHERE mode = ? AND (transaction_id = ? OR (bank_account = ? AND direction = ? AND reference_number = ?))
-                """, (row, index) -> new ExistingTransfer(row.getObject("id", UUID.class), row.getString("reference_number"),
-                        row.getString("bank_account"), row.getString("direction"), row.getLong("amount"), row.getString("content")),
+        var matches = bankTransfers.findDuplicateMatches(
                 mode, notice.transactionid(), notice.bankaccount(), notice.transType(), notice.referencenumber());
         if (matches.size() == 1) {
             var match = matches.get(0);
-            if (match.reference().equals(notice.referencenumber()) && match.account().equals(notice.bankaccount())
-                    && match.direction().equals(notice.transType()) && match.amount() == amount && match.content().equals(content)) {
-                return match.id();
+            if (match.getReferenceNumber().equals(notice.referencenumber())
+                    && match.getBankAccount().equals(notice.bankaccount())
+                    && match.getDirection().equals(notice.transType())
+                    && match.getAmount() == amount
+                    && match.getContent().equals(content)) {
+                return match.getId();
             }
         }
         throw new BusinessConflictException("Mã giao dịch VietQR trùng nhưng dữ liệu không khớp.");
     }
 
-    private List<Attempt> findCandidates(String mode, String order, String account, String content) {
-        return jdbc.query("""
-                SELECT r.id, p.provider_ref FROM payments p JOIN reservations r ON r.booking_id = p.booking_id
-                WHERE p.provider = 'VIETQR_NAPAS' AND p.raw_payload->>'mode' = ?
-                  AND ((? <> '' AND p.provider_ref = ?) OR
-                       (? = '' AND (p.raw_payload->>'bankAccount' = ? OR p.raw_payload->>'virtualAccount' = ?)
-                        AND p.raw_payload->>'content' = ?))
-                LIMIT 2
-                """, (row, index) -> new Attempt(row.getObject("id", UUID.class), row.getString("provider_ref")),
-                mode, order, order, order, account, account, content);
-    }
-
     private void updateOutcome(UUID id, UUID reservationId, String status, String reason) {
-        jdbc.update("UPDATE vietqr_bank_transfers SET reservation_id = ?, status = ?, reason = ? WHERE id = ?",
-                reservationId, status, reason, id);
+        bankTransfers.updateOutcome(id, reservationId, status, reason);
     }
 
     @Transactional(readOnly = true)
     public List<ReviewItem> reviewQueue() {
-        return jdbc.query("""
-                SELECT id, reservation_id, reference_number, amount, content, reason, received_at
-                FROM vietqr_bank_transfers WHERE mode = ? AND status = 'REVIEW_REQUIRED'
-                ORDER BY received_at DESC, id LIMIT 100
-                """, this::reviewItem, properties.getMode().name());
+        return bankTransfers.findTop100ByModeAndStatusOrderByReceivedAtDescIdAsc(
+                properties.getMode().name(), "REVIEW_REQUIRED")
+                .stream()
+                .map(t -> new ReviewItem(
+                        t.getId(), t.getReservationId(), t.getReferenceNumber(),
+                        t.getAmount(), t.getContent(), t.getReason(), t.getReceivedAt()))
+                .toList();
     }
 
     public boolean hasPendingReview(UUID reservationId, String mode) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS (
-                    SELECT 1 FROM vietqr_bank_transfers
-                    WHERE reservation_id = ? AND mode = ? AND status = 'REVIEW_REQUIRED'
-                )
-                """, Boolean.class, reservationId, mode));
+        return bankTransfers.existsByReservationIdAndModeAndStatus(reservationId, mode, "REVIEW_REQUIRED");
     }
 
     @Transactional
     public void closeReview(UUID id, UUID userId, String note) {
-        int changed = jdbc.update("""
-                UPDATE vietqr_bank_transfers
-                SET status = 'RESOLVED', resolved_by = ?, resolution_note = ?, resolved_at = now()
-                WHERE id = ? AND mode = ? AND status = 'REVIEW_REQUIRED'
-                """, userId, note.strip(), id, properties.getMode().name());
+        int changed = bankTransfers.closePendingReview(id, userId, note.strip(), properties.getMode().name());
         if (changed == 0) {
             throw new ResourceNotFoundException("Không tìm thấy giao dịch VietQR đang chờ đối soát.");
         }
     }
 
-    private ReviewItem reviewItem(ResultSet row, int index) throws SQLException {
-        return new ReviewItem(row.getObject("id", UUID.class), row.getObject("reservation_id", UUID.class),
-                row.getString("reference_number"), row.getLong("amount"), row.getString("content"),
-                row.getString("reason"), row.getTimestamp("received_at").toInstant());
-    }
-
-    private record Attempt(UUID reservationId, String order) {}
-    private record ExistingTransfer(UUID id, String reference, String account, String direction, long amount, String content) {}
     public record ReviewItem(UUID id, UUID reservationId, String reference, long amount,
-                             String content, String reason, Instant receivedAt) {}
+            String content, String reason, Instant receivedAt) {
+    }
 }

@@ -17,6 +17,7 @@ public class PriceQuoteResponse {
     private UUID groupId;
     private Instant slotStart;
     private Instant slotEnd;
+    private Integer durationSlots;
     private Long currentPrice;
     private String priceLockToken;
     private UUID tokenJti;

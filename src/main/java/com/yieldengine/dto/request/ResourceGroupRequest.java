@@ -1,10 +1,14 @@
 package com.yieldengine.dto.request;
 
+import com.yieldengine.record.marketplace.CourtSpecsDto;
 import com.yieldengine.validate.annotation.ValidPriceBounds;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -69,4 +73,27 @@ public class ResourceGroupRequest {
 
     @Builder.Default
     private String checkinMode = "QR_STAFF";
+
+    @Pattern(regexp = "AT_VENUE|ONLINE_OPTIONAL|ONLINE_REQUIRED|FULL_PREPAY")
+    @Builder.Default
+    private String balancePaymentMode = "AT_VENUE";
+
+    @Min(1)
+    @Max(62)
+    @Builder.Default
+    private Integer maxAdvanceDays = 3;
+
+    @Builder.Default
+    private Boolean allowNextMonthBooking = false;
+
+    @Min(1)
+    @Max(8)
+    @Builder.Default
+    private Integer maxDurationHours = 5;
+
+    @Size(max = 4000)
+    private String description;
+
+    @Valid
+    private CourtSpecsDto specs;
 }

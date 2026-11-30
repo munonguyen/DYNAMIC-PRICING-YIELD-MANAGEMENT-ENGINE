@@ -1,9 +1,12 @@
 package com.yieldengine.record.finance;
 
+import lombok.Builder;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+@Builder
 public record PlatformRevenueReportResponse(
         UUID tenantId,
         Instant fromTime,
@@ -45,6 +48,7 @@ public record PlatformRevenueReportResponse(
         List<OrderRevenueCalcRow> orderRows,
         List<VatInvoiceRecordRow> vatInvoices
 ) {
+    @Builder
     public record PartnerPayoutRequestRow(
             UUID requestId,
             String requestCode,
@@ -70,6 +74,7 @@ public record PlatformRevenueReportResponse(
             long refundAmount
     ) {}
 
+    @Builder
     public record PartnerSettlementRow(
             UUID tenantId,
             String tenantCode,
@@ -94,6 +99,7 @@ public record PlatformRevenueReportResponse(
             Instant lastDisbursedAt
     ) {}
 
+    @Builder
     public record PartnerSettlementHistoryRow(
             UUID settlementId,
             String settlementCode,
@@ -124,6 +130,7 @@ public record PlatformRevenueReportResponse(
             double effectiveTakeRatePct
     ) {}
 
+    @Builder
     public record GatewayRevenueRow(
             String provider,
             long transactionsCount,
@@ -133,6 +140,7 @@ public record PlatformRevenueReportResponse(
             double sharePct
     ) {}
 
+    @Builder
     public record OrderRevenueCalcRow(
             UUID reservationId,
             UUID bookingId,
@@ -169,6 +177,7 @@ public record PlatformRevenueReportResponse(
             String vatInvoiceNumber
     ) {}
 
+    @Builder
     public record VatInvoiceRecordRow(
             UUID invoiceId,
             String invoiceNumber,

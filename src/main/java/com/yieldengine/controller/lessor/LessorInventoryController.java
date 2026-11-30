@@ -8,6 +8,7 @@ import com.yieldengine.entity.TimeSlot;
 import com.yieldengine.record.marketplace.PublishedListingResponse;
 import com.yieldengine.record.marketplace.AddCourtUnitsRequest;
 import com.yieldengine.record.marketplace.PhysicalUnitDto;
+import com.yieldengine.record.marketplace.UnitRetirementResult;
 import com.yieldengine.record.marketplace.UpdateCourtGroupRequest;
 import com.yieldengine.record.marketplace.UpdateCourtUnitRequest;
 import com.yieldengine.security.RbacGuard;
@@ -120,6 +121,18 @@ public class LessorInventoryController {
         UUID tenantId = inventoryService.getUnitTenantId(unitId);
         rbacGuard.requireTenantRoleOrAdmin(tenantId, SystemConstant.ROLE_MANAGER);
         return inventoryService.updateGroupUnit(unitId, request);
+    }
+
+    @Operation(summary = "[MANAGER] Delete or retire a physical court unit and reassign transferable active bookings/holds")
+    @DeleteMapping("/units/{unitId}")
+    public UnitRetirementResult deleteGroupUnit(
+            @PathVariable UUID unitId,
+            @RequestParam(defaultValue = "true") boolean reassignActiveOrders
+    ) {
+        rbacGuard.requireAuthenticated();
+        UUID tenantId = inventoryService.getUnitTenantId(unitId);
+        rbacGuard.requireTenantRoleOrAdmin(tenantId, SystemConstant.ROLE_MANAGER);
+        return inventoryService.retireGroupUnit(unitId, reassignActiveOrders);
     }
 
     @Operation(summary = "[MANAGER / PUBLIC] Get court group details by ID")
