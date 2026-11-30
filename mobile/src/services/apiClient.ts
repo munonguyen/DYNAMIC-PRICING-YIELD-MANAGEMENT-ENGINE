@@ -211,6 +211,20 @@ class MobileApiClient {
   }
 
   // ==================== AUTH & PROFILE ====================
+  googleSignInStatus(): Promise<{ enabled: boolean }> {
+    return this.request('/auth/google/status');
+  }
+
+  startGoogleSignIn(): Promise<{ authorizationUrl: string; proof: string }> {
+    return this.request('/auth/google/start', { body: { platform: 'MOBILE', link: false } });
+  }
+
+  async completeGoogleSignIn(ticket: string, proof: string): Promise<AuthSession> {
+    const session = await this.request<AuthSession>('/auth/google/exchange', { body: { ticket, proof } });
+    this.setAccessToken(session.accessToken);
+    return session;
+  }
+
   async login(username: string, password: string): Promise<AuthSession> {
     const session = await this.request<AuthSession>('/auth/login', {
       body: { username: username.trim(), password },

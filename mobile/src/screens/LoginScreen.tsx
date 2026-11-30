@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -45,6 +47,53 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated, onBac
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<{ title: string; message: string } | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const googleProof = useRef<string | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    void mobileApiClient.googleSignInStatus().then(result => {
+      if (mounted) setGoogleEnabled(result.enabled);
+    }).catch(() => {});
+    return () => { mounted = false; };
+  }, []);
+
+  useEffect(() => {
+    const listener = Linking.addEventListener('url', ({ url }) => {
+      const result = /^arenapulse:\/\/oauth\/google\?(?:googleTicket=([A-Za-z0-9_-]{43})|googleError=1)$/.exec(url);
+      if (!result) return;
+      const proof = googleProof.current;
+      googleProof.current = null;
+      if (!proof || !result[1]) {
+        setError({ title: 'Google Sign-In', message: 'Phiên đăng nhập Google chưa hoàn tất. Vui lòng thử lại.' });
+        return;
+      }
+      setGoogleBusy(true);
+      void mobileApiClient.completeGoogleSignIn(result[1], proof).then(auth => {
+        return onAuthenticated(auth, 'USER');
+      }).catch(err => {
+        setError({ title: 'Google Sign-In', message: err instanceof Error ? err.message : 'Chưa thể đăng nhập Google.' });
+      }).finally(() => setGoogleBusy(false));
+    });
+    return () => listener.remove();
+  }, [onAuthenticated]);
+
+  const startGoogle = async () => {
+    setError(null);
+    setGoogleBusy(true);
+    try {
+      const started = await mobileApiClient.startGoogleSignIn();
+      googleProof.current = started.proof;
+      await Linking.openURL(started.authorizationUrl);
+    } catch (err) {
+      googleProof.current = null;
+      setError({ title: 'Google Sign-In', message: err instanceof Error ? err.message : 'Chưa thể mở đăng nhập Google.' });
+    } finally {
+      setGoogleBusy(false);
+    }
+  };
 
   const clearFieldError = (...keys: string[]) => {
     setFieldErrors((prev) => {
@@ -278,8 +327,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated, onBac
               }
               onPress={() => void handleSubmit()}
               variant="forest"
-              disabled={loading}
+              disabled={loading || googleBusy}
             />
+            {googleEnabled && (
+              <Pressable accessibilityRole="button" disabled={loading || googleBusy}
+                onPress={() => void startGoogle()}
+                style={[styles.googleButton, (loading || googleBusy) && styles.googleDisabled]}>
+                <Image source={require('../../assets/google-g.png')} style={styles.googleLogo} />
+                <Text style={styles.googleLabel}>Tiếp tục với Google</Text>
+              </Pressable>
+            )}
+
 
             {loading ? <ActivityIndicator color={COLORS.forest} /> : null}
           </View>
@@ -308,6 +366,15 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated, onBac
 };
 
 const styles = StyleSheet.create({
+  googleButton: {
+    minHeight: 46, borderWidth: 1, borderColor: '#747775', backgroundColor: '#ffffff',
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12,
+    borderRadius: 24, paddingHorizontal: 16, paddingVertical: 8,
+  },
+  googleDisabled: { opacity: 0.5 },
+  googleLogo: { height: 18, width: 18 },
+  googleLabel: { color: '#1f1f1f', fontSize: 14, fontWeight: '600', flexShrink: 1 },
+
   root: { flex: 1, backgroundColor: COLORS.canvas },
   topBar: {
     flexDirection: 'row',
