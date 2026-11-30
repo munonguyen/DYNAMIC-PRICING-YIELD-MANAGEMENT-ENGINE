@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yieldengine.dto.SlotOccupancyChangedEvent;
 import com.yieldengine.record.account.AccountActivityNotificationEvent;
 import com.yieldengine.record.ops.CancelBookingResponse;
+import com.yieldengine.record.ops.ConfirmPayAtVenueRequest;
 import com.yieldengine.record.ops.PaymentWebhookRequest;
 import com.yieldengine.record.ops.CreateQrPaymentRequest;
 import com.yieldengine.dto.request.HoldSlotRequest;
@@ -70,6 +71,7 @@ public class BookingOrchestratorService {
     private final ApplicationEventPublisher eventPublisher;
     private final DbClockRepositoryCustom dbClockRepository;
     private final ObjectMapper objectMapper;
+    private final ContactVerificationService contactVerification;
 
     @Autowired
     public BookingOrchestratorService(
@@ -95,7 +97,8 @@ public class BookingOrchestratorService {
             BookingMapper bookingMapper,
             ApplicationEventPublisher eventPublisher,
             DbClockRepositoryCustom dbClockRepository,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            ContactVerificationService contactVerification
     ) {
         this.resourceGroupRepository = resourceGroupRepository;
         this.timeSlotRepository = timeSlotRepository;
@@ -120,6 +123,7 @@ public class BookingOrchestratorService {
         this.eventPublisher = eventPublisher;
         this.dbClockRepository = dbClockRepository;
         this.objectMapper = objectMapper;
+        this.contactVerification = contactVerification;
     }
 
     BookingOrchestratorService(
@@ -145,7 +149,8 @@ public class BookingOrchestratorService {
             BookingMapper bookingMapper,
             ApplicationEventPublisher eventPublisher,
             JdbcTemplate jdbcTemplate,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            ContactVerificationService contactVerification
     ) {
         this(
                 resourceGroupRepository, timeSlotRepository, slotInventoryRepository,
@@ -155,7 +160,7 @@ public class BookingOrchestratorService {
                 priceLockTokenService, ticketPassService, pricingEngineService,
                 policyEvaluator, financeLedgerService, auditLogService,
                 bookingValidator, bookingMapper, eventPublisher,
-                new DbClockRepositoryCustomImpl(jdbcTemplate), objectMapper
+                new DbClockRepositoryCustomImpl(jdbcTemplate), objectMapper, contactVerification
         );
     }
 
@@ -220,22 +225,16 @@ public class BookingOrchestratorService {
         policySnapshot.put("rentalCommissionPct", rate);
         policySnapshot.put("forfeitCommissionPct", financeLedgerService.resolveCommissionRate(tenantId, sport, now, true));
         policySnapshot.put("balancePaymentMode", group.getBalancePaymentMode());
-        boolean zeroDepositInstantConfirm = depositAmount == 0L && !"FULL_PREPAY".equals(group.getBalancePaymentMode())
-                && !"DIRECT_OPTIONAL".equals(group.getBalancePaymentMode());
-        if (zeroDepositInstantConfirm && !"ONLINE_REQUIRED".equals(group.getBalancePaymentMode())) {
-            financeLedgerService.reserveDirectCommission(tenantId, payload.getLockedPrice(), rate);
-        }
-
-        String initialStatus = zeroDepositInstantConfirm ? ReservationStatus.CONFIRMED.name() : ReservationStatus.HELD.name();
-        String lockKind = zeroDepositInstantConfirm ? "BOOKING" : "HOLD";
-        Instant holdExpiresAt = zeroDepositInstantConfirm ? null : now.plusSeconds(ttlSeconds);
-        Instant confirmedAt = zeroDepositInstantConfirm ? now : null;
-        UUID qrJti = zeroDepositInstantConfirm ? UUID.randomUUID() : null;
+        String initialStatus = ReservationStatus.HELD.name();
+        String lockKind = "HOLD";
+        Instant holdExpiresAt = now.plusSeconds(ttlSeconds);
+        Instant confirmedAt = null;
+        UUID qrJti = null;
 
         Booking booking = Booking.builder()
                 .tenant(tenant)
                 .userId(CommonTextAndPageUtils.uuidOrDeterministicFromText(resolvedUserUuid, request.getUserId()))
-                .status(zeroDepositInstantConfirm ? "CONFIRMED" : "PENDING")
+                .status("PENDING")
                 .currency(group.getCurrency())
                 .totalAmount(payload.getLockedPrice())
                 .depositTotal(depositAmount)
@@ -273,9 +272,7 @@ public class BookingOrchestratorService {
         consumedTokenRepository.save(consumedToken);
 
         for (TimeSlot coveredSlot : consecutiveSlots) {
-            int updated = zeroDepositInstantConfirm
-                    ? slotInventoryRepository.incrementConfirmedCountIfAvailable(request.getGroupId(), coveredSlot.getSlotStart())
-                    : slotInventoryRepository.incrementHeldCountIfAvailable(request.getGroupId(), coveredSlot.getSlotStart());
+            int updated = slotInventoryRepository.incrementHeldCountIfAvailable(request.getGroupId(), coveredSlot.getSlotStart());
             if (updated == 0) {
                 throw new SlotUnavailableException("Khung giờ này đã hết sân. Vui lòng chọn ca khác.");
             }
@@ -283,32 +280,13 @@ public class BookingOrchestratorService {
         }
 
         String qrToken = null;
-        if (zeroDepositInstantConfirm) {
-            Instant qrExpiry = blockEnd.plus(Duration.ofMinutes(group.getNoshowGraceMinutes()));
-            qrToken = priceLockTokenService.generateQrToken(
-                    pricingEngineService.getActiveQrKeyId(),
-                    qrJti,
-                    tenantId,
-                    reservationId,
-                    request.getSlotStart(),
-                    qrExpiry
-            );
-        }
 
         HoldSlotResponse response = bookingMapper.toHoldSlotResponse(reservation, request.getUserId(), qrToken);
 
         eventPublisher.publishEvent(new AccountActivityNotificationEvent(
-                resolvedUserUuid,
-                zeroDepositInstantConfirm ? "TICKET_QR" : "HOLD_TIMER",
-                zeroDepositInstantConfirm
-                        ? "Đặt sân " + group.getName() + " đã xác nhận"
-                        : "Đang giữ sân " + unit.getUnitNumber() + " (" + group.getName() + ")",
-                zeroDepositInstantConfirm
-                        ? "Ca thuê không cần cọc đã được cấp vé check-in sẵn sàng tại Trung tâm Tài khoản."
-                        : "Chỗ giữ sân có hiệu lực 10 phút. Vui lòng hoàn tất thanh toán để xuất vé QR.",
-                reservationId,
-                zeroDepositInstantConfirm ? "BOOKINGS" : "PAYMENTS"
-        ));
+                resolvedUserUuid, "HOLD_TIMER", "Đang giữ sân " + unit.getUnitNumber() + " (" + group.getName() + ")",
+                "Chỗ giữ sân có hiệu lực 10 phút. Vui lòng xác thực liên hệ và chốt đơn để nhận vé.",
+                reservationId, "PAYMENTS"));
 
         if (idemKey != null) {
             Map<String, Object> responseMap = objectMapper.convertValue(response, new TypeReference<>() {});
@@ -353,7 +331,7 @@ public class BookingOrchestratorService {
         Reservation reservation = prepareGatewayPayment(request.reservationId(), userId);
         validateGatewayAmount(reservation, request.amount());
         validateTenantPaymentPolicy(reservation, provider, request.amount());
-        updateBookingContactDetails(request.reservationId(), request.customerName(), request.customerPhone(),
+        updateBookingContactDetails(request.reservationId(), userId, request.customerName(), request.customerPhone(),
                 request.customerEmail(), request.needVatInvoice(), request.vatCompanyName(), request.vatTaxCode(),
                 request.bookingNote());
         Booking booking = bookingRepository.findById(reservation.getBookingId()).orElseThrow();
@@ -775,13 +753,23 @@ public class BookingOrchestratorService {
 
     @Transactional
     public void confirmPayAtVenue(UUID id, UUID owner) {
+        confirmPayAtVenue(id, owner, null);
+    }
+
+    @Transactional
+    public void confirmPayAtVenue(UUID id, UUID owner, ConfirmPayAtVenueRequest contact) {
         Reservation reservation = lockReservation(id);
         requireOwner(reservation, owner);
-        if ("CONFIRMED".equals(reservation.getStatus()) && Boolean.TRUE.equals(reservation.getPolicySnapshot().get("payAtVenue"))) return;
+        if ("CONFIRMED".equals(reservation.getStatus()) && reservation.getPolicySnapshot() != null
+                && Boolean.TRUE.equals(reservation.getPolicySnapshot().get("payAtVenue"))) return;
         ResourceGroup group = resourceGroupRepository.findById(reservation.getGroupId()).orElseThrow();
         Instant now = dbClockRepository.now();
+        String mode = reservation.getPolicySnapshot() == null ? null : (String) reservation.getPolicySnapshot().get("balancePaymentMode");
+        boolean permitsCounterConfirmation = "DIRECT_OPTIONAL".equals(mode)
+                || (List.of("AT_VENUE", "ONLINE_OPTIONAL").contains(mode == null ? "" : mode)
+                    && Long.valueOf(0L).equals(reservation.getDepositAmount()));
         if (reservation.getPolicySnapshot() == null
-                || !"DIRECT_OPTIONAL".equals(reservation.getPolicySnapshot().get("balancePaymentMode"))
+                || !permitsCounterConfirmation
                 || !"HELD".equals(reservation.getStatus())
                 || reservation.getHoldExpiresAt() == null
                 || !reservation.getHoldExpiresAt().isAfter(now)
@@ -796,11 +784,21 @@ public class BookingOrchestratorService {
         BigDecimal rate = new BigDecimal(reservation.getPolicySnapshot().get("rentalCommissionPct").toString());
         financeLedgerService.requireNoOtherDirectBooking(owner);
         financeLedgerService.reserveDirectCommission(reservation.getTenantId(), reservation.getLockedPrice(), rate);
+        var verifiedContact = contactVerification.requireVerifiedContact(reservation, owner,
+                contact == null ? booking.getContactName() : contact.customerName(),
+                contact == null ? booking.getContactPhone() : contact.customerPhone(),
+                contact == null ? booking.getContactEmail() : contact.customerEmail());
+        applyBookingContactFromWebhook(booking, new PaymentWebhookRequest(
+                "CONTACT_UPDATE", "CONTACT_" + id, id, reservation.getSlotStart(), 1L, "PENDING",
+                verifiedContact.fullName(), verifiedContact.phone(), verifiedContact.email(),
+                contact == null ? null : contact.needVatInvoice(), contact == null ? null : contact.vatCompanyName(),
+                contact == null ? null : contact.vatTaxCode(), contact == null ? null : contact.bookingNote()));
         reservation.setDepositAmount(0L);
         booking.setDepositTotal(0L);
         reservation.getPolicySnapshot().put("payAtVenue", true);
         reservation.getPolicySnapshot().put("depositPercent", 0);
         confirmActiveHold(reservation, booking, group, now);
+        queueQrTicketEmailIfAddressPresent(reservation, booking);
         eventPublisher.publishEvent(new AccountActivityNotificationEvent(owner, "TICKET_QR",
                 "Đã xác nhận trả tại sân", "Vé nhận sân đã có trong tài khoản của bạn.", id, "BOOKINGS"));
     }
@@ -919,6 +917,7 @@ public class BookingOrchestratorService {
     @Transactional
     public void updateBookingContactDetails(
             UUID reservationId,
+            UUID owner,
             String customerName,
             String customerPhone,
             String customerEmail,
@@ -927,7 +926,8 @@ public class BookingOrchestratorService {
             String vatTaxCode,
             String bookingNote
     ) {
-        Reservation reservation = loadReservation(reservationId, null);
+        Reservation reservation = lockReservation(reservationId);
+        var verifiedContact = contactVerification.requireVerifiedContact(reservation, owner, customerName, customerPhone, customerEmail);
         ResourceGroup group = resourceGroupRepository.findById(reservation.getGroupId())
                 .orElseThrow(() -> new ResourceNotFoundException("ResourceGroup not found"));
         Booking booking = ensureBookingLinked(reservation, group);
@@ -938,9 +938,9 @@ public class BookingOrchestratorService {
                 reservation.getSlotStart(),
                 reservation.getDepositAmount() > 0 ? reservation.getDepositAmount() : 1L,
                 "PENDING",
-                customerName,
-                customerPhone,
-                customerEmail,
+                verifiedContact.fullName(),
+                verifiedContact.phone(),
+                verifiedContact.email(),
                 needVatInvoice,
                 vatCompanyName,
                 vatTaxCode,

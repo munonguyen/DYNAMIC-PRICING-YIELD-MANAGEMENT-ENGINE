@@ -47,6 +47,7 @@ class AccountCenterServiceTest {
     @Mock private UserNotificationRepository notificationRepository;
     @Mock private AuditLogService auditLogService;
     @Mock private SessionStorePort sessionStore;
+    @Mock private ContactVerificationService contactVerification;
 
     private PasswordEncoder passwordEncoder;
     private UserNotificationService notificationService;
@@ -60,9 +61,8 @@ class AccountCenterServiceTest {
         passwordEncoder = new BCryptPasswordEncoder(4);
         notificationService = new UserNotificationService(notificationRepository, userRepository);
         accountService = new AccountCenterService(
-                userRepository, userRoleRepository, challengeRepository,
-                notificationService, auditLogService, passwordEncoder, sessionStore,
-                null, "", "", false, true
+                userRepository, userRoleRepository, notificationService, auditLogService, passwordEncoder, sessionStore,
+                contactVerification
         );
 
         userId = UUID.randomUUID();
@@ -112,74 +112,16 @@ class AccountCenterServiceTest {
         );
         assertEquals("new@arenapulse.vn", updated.email());
         assertFalse(updated.emailVerified());
-        assertTrue(updated.phoneVerified());
+        assertFalse(updated.phoneVerified()); // Legacy/sandbox timestamps alone no longer authorize checkout.
         verify(notificationRepository).save(any(UserNotification.class));
     }
 
     @Test
-    @DisplayName("OTP verification hashes OTP, rejects wrong attempts, and marks phoneVerified on valid 6-digit code")
-    void otpVerificationWorkflowEnforcesHashAndMarksVerified() {
-        user.setPhoneVerifiedAt(null);
-        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
-        when(challengeRepository.countByUserIdAndChannelAndCreatedAtAfter(eq(userId), eq("PHONE"), any()))
-                .thenReturn(0L);
-        UUID challengeId = UUID.randomUUID();
-        when(challengeRepository.save(any(AccountVerificationChallenge.class))).thenAnswer(inv -> {
-            AccountVerificationChallenge ch = inv.getArgument(0);
-            try {
-                var field = ch.getClass().getSuperclass().getDeclaredField("id");
-                field.setAccessible(true);
-                if (field.get(ch) == null) field.set(ch, challengeId);
-            } catch (ReflectiveOperationException e) {
-                throw new RuntimeException(e);
-            }
-            return ch;
-        });
-
-        AccountVerificationResponse challenge = accountService.requestVerificationChallenge(
-                userId, new AccountVerificationRequest("PHONE", "0988776655")
-        );
-        assertNotNull(challenge.sandboxHintOtp());
-        assertEquals(6, challenge.sandboxHintOtp().length());
-
-        AccountVerificationChallenge stored = AccountVerificationChallenge.builder()
-                .userId(userId)
-                .channel("PHONE")
-                .targetValue("0988776655")
-                .otpSha256(CryptoHashUtils.sha256Hex(challenge.sandboxHintOtp()))
-                .expiresAt(Instant.now().plusSeconds(300))
-                .attempts(0)
-                .build();
-
-        when(challengeRepository.findByIdAndUserId(challengeId, userId)).thenReturn(Optional.of(stored));
-        assertThrows(IllegalArgumentException.class,
-                () -> accountService.verifyChallenge(userId, new AccountVerifyCodeRequest(challengeId, "000000"), actor));
-        assertEquals(1, stored.getAttempts());
-
-        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(userRoleRepository.findActiveByUserId(userId)).thenReturn(List.of());
-        AccountProfileResponse verified = accountService.verifyChallenge(
-                userId, new AccountVerifyCodeRequest(challengeId, challenge.sandboxHintOtp()), actor
-        );
-        assertTrue(verified.phoneVerified());
-        assertNotNull(verified.phoneVerifiedAt());
-    }
-
-    @Test
-    @DisplayName("Disables sandbox OTP disclosure when sandboxHintEnabled=false and external mail is absent")
-    void rejectsOtpWhenSandboxDisabledAndSmtpNotConfigured() {
-        AccountCenterService strictService = new AccountCenterService(
-                userRepository, userRoleRepository, challengeRepository,
-                notificationService, auditLogService, passwordEncoder, sessionStore,
-                null, "", "", false, false
-        );
-        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
-        when(challengeRepository.countByUserIdAndChannelAndCreatedAtAfter(eq(userId), eq("PHONE"), any()))
-                .thenReturn(0L);
-
-        assertThrows(AppException.class, () -> strictService.requestVerificationChallenge(
-                userId, new AccountVerificationRequest("PHONE", "0988776655")
-        ));
+    void accountVerificationReusesTheRealDeliveryVerificationService() {
+        var response = new AccountVerificationResponse(UUID.randomUUID(), "EMAIL", "ol***@arenapulse.vn", 300, true, "Da gui ma", null);
+        var request = new AccountVerificationRequest("EMAIL", user.getEmail());
+        when(contactVerification.requestProfile(userId, request)).thenReturn(response);
+        assertEquals(response, accountService.requestVerificationChallenge(userId, request));
     }
 
     @Test

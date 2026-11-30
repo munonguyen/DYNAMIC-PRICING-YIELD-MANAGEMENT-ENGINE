@@ -2,7 +2,10 @@ package com.yieldengine.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yieldengine.record.ops.CancelBookingResponse;
+import com.yieldengine.record.ops.ConfirmPayAtVenueRequest;
 import com.yieldengine.record.ops.PaymentWebhookRequest;
+import com.yieldengine.exception.BusinessConflictException;
+import com.yieldengine.exception.ForbiddenAccessException;
 import com.yieldengine.entity.*;
 import com.yieldengine.enums.ReservationStatus;
 import com.yieldengine.mapper.BookingMapper;
@@ -21,6 +24,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -42,6 +47,7 @@ class PaymentWorkflowValidationTest {
     @Mock private BookingRepository bookingRepository;
     @Mock private ReservationRepository reservationRepository;
     @Mock private PaymentRepository paymentRepository;
+    @Mock private VnPayTransactionRepository vnPayTransactionRepository;
     @Mock private ConsumedTokenRepository consumedTokenRepository;
     @Mock private IdempotencyKeyRepository idempotencyKeyRepository;
     @Mock private OutboxEventRepository outboxEventRepository;
@@ -53,6 +59,7 @@ class PaymentWorkflowValidationTest {
     @Mock private BookingMapper bookingMapper;
     @Mock private ApplicationEventPublisher eventPublisher;
     @Mock private JdbcTemplate jdbcTemplate;
+    @Mock private ContactVerificationService contactVerification;
 
     private BookingOrchestratorService orchestrator;
     private UUID tenantId;
@@ -73,11 +80,11 @@ class PaymentWorkflowValidationTest {
         orchestrator = new BookingOrchestratorService(
                 resourceGroupRepository, timeSlotRepository, slotInventoryRepository,
                 unitRepository, unitTimeLockRepository, bookingRepository,
-                reservationRepository, paymentRepository, mock(VnPayTransactionRepository.class), consumedTokenRepository,
+                reservationRepository, paymentRepository, vnPayTransactionRepository, consumedTokenRepository,
                 idempotencyKeyRepository, outboxEventRepository, priceLockTokenService,
                 ticketPassService, pricingEngineService, new CancellationRefundPolicyEvaluator(),
                 financeLedgerService, auditLogService, bookingValidator,
-                bookingMapper, eventPublisher, jdbcTemplate, new ObjectMapper()
+                bookingMapper, eventPublisher, jdbcTemplate, new ObjectMapper(), contactVerification
         );
 
         tenantId = UUID.randomUUID();
@@ -221,6 +228,148 @@ class PaymentWorkflowValidationTest {
         assertEquals("PENDING", refund.getStatus());
         assertEquals("REFUND", refund.getPaymentType());
         assertNull(refund.getGatewayVerifiedAt());
+    }
+
+    @Test
+    void directBookingStoresContactIssuesTicketAndDoesNotRecordOnlineCollection() {
+        prepareDirectBooking();
+        var contact = new ConfirmPayAtVenueRequest(" Nguyen Van An ", "0912345678", "an@example.test",
+                true, "Arena Test", "0101243150", " Chuan bi san ");
+
+        when(contactVerification.requireVerifiedContact(eq(heldReservation), eq(booking.getUserId()), any(), any(), any()))
+                .thenReturn(new ContactVerificationService.NormalizedContact("Nguyen Van An", "+84912345678", "an@example.test"));
+        orchestrator.confirmPayAtVenue(reservationId, booking.getUserId(), contact);
+
+        assertEquals("CONFIRMED", heldReservation.getStatus());
+        assertEquals("CONFIRMED", booking.getStatus());
+        assertEquals(0L, heldReservation.getDepositAmount());
+        assertEquals(0L, booking.getDepositTotal());
+        assertEquals(200_000L, heldReservation.getLockedPrice());
+        assertEquals(true, heldReservation.getPolicySnapshot().get("payAtVenue"));
+        assertEquals(0, heldReservation.getPolicySnapshot().get("depositPercent"));
+        assertEquals("12.5", heldReservation.getPolicySnapshot().get("rentalCommissionPct"));
+        assertNull(heldReservation.getHoldExpiresAt());
+        assertNotNull(heldReservation.getQrJti());
+        assertEquals("Nguyen Van An", booking.getContactName());
+        assertEquals("+84912345678", booking.getContactPhone());
+        assertEquals("an@example.test", booking.getContactEmail());
+        assertEquals(true, booking.getNeedVatInvoice());
+        assertEquals("Arena Test", booking.getVatCompanyName());
+        assertEquals("Chuan bi san", booking.getBookingNote());
+        verify(financeLedgerService).requireNoOtherDirectBooking(booking.getUserId());
+        verify(financeLedgerService).reserveDirectCommission(tenantId, 200_000L, new BigDecimal("12.5"));
+        verify(financeLedgerService, never()).recordDepositCollected(any(), any());
+        verify(paymentRepository, never()).save(any());
+        verify(outboxEventRepository).save(any(OutboxEvent.class));
+        verify(slotInventoryRepository).confirmHold(groupId, heldReservation.getSlotStart());
+
+        // An uncertain response can safely be retried without another fee reservation or ticket email.
+        orchestrator.confirmPayAtVenue(reservationId, booking.getUserId(), contact);
+        verify(financeLedgerService, times(1)).reserveDirectCommission(any(), anyLong(), any());
+        verify(outboxEventRepository, times(1)).save(any(OutboxEvent.class));
+    }
+
+    @Test
+    void directBookingCannotBypassOnlineOnlyFrozenPolicy() {
+        prepareDirectBooking();
+        heldReservation.getPolicySnapshot().put("balancePaymentMode", "FULL_PREPAY");
+        assertThrows(BusinessConflictException.class,
+                () -> orchestrator.confirmPayAtVenue(reservationId, booking.getUserId()));
+        assertDirectBookingRemainsHeld();
+    }
+
+    @Test
+    void directBookingRejectsExpiredHold() {
+        prepareDirectBooking();
+        heldReservation.setHoldExpiresAt(Instant.now().minusSeconds(60));
+        assertThrows(BusinessConflictException.class,
+                () -> orchestrator.confirmPayAtVenue(reservationId, booking.getUserId()));
+        assertDirectBookingRemainsHeld();
+    }
+
+    @Test
+    void directBookingRejectsAnotherCustomer() {
+        prepareDirectBooking();
+        assertThrows(ForbiddenAccessException.class,
+                () -> orchestrator.confirmPayAtVenue(reservationId, UUID.randomUUID()));
+        assertDirectBookingRemainsHeld();
+    }
+
+    @Test
+    void directBookingRejectsExistingQrAttemptEvenIfFailed() {
+        prepareDirectBooking();
+        when(paymentRepository.findFirstByBookingIdOrderByCreatedAtDescIdDesc(bookingId))
+                .thenReturn(Optional.of(Payment.builder().status("FAILED").build()));
+        assertThrows(BusinessConflictException.class,
+                () -> orchestrator.confirmPayAtVenue(reservationId, booking.getUserId()));
+        assertDirectBookingRemainsHeld();
+    }
+
+    @Test
+    void directBookingRejectsExistingVnPayAttempt() {
+        prepareDirectBooking();
+        when(vnPayTransactionRepository.findFirstByReservationIdOrderByCreatedAtDesc(reservationId))
+                .thenReturn(Optional.of(mock(VnPayTransaction.class)));
+        assertThrows(BusinessConflictException.class,
+                () -> orchestrator.confirmPayAtVenue(reservationId, booking.getUserId()));
+        assertDirectBookingRemainsHeld();
+    }
+
+    @Test
+    void directBookingDoesNotSaveContactOrConfirmWhenFinanceEligibilityFails() {
+        prepareDirectBooking();
+        doThrow(new BusinessConflictException("Cơ sở không còn hạn mức phí."))
+                .when(financeLedgerService).reserveDirectCommission(any(), anyLong(), any());
+        assertThrows(BusinessConflictException.class,
+                () -> orchestrator.confirmPayAtVenue(reservationId, booking.getUserId(),
+                        new ConfirmPayAtVenueRequest("Nguyen Van An", "0912345678", "an@example.test",
+                                false, null, null, null)));
+        assertNull(booking.getContactName());
+        assertEquals("HELD", heldReservation.getStatus());
+        assertEquals(70_000L, heldReservation.getDepositAmount());
+        verify(bookingRepository, never()).save(any());
+        verify(reservationRepository, never()).save(any());
+        verifyNoInteractions(outboxEventRepository);
+    }
+
+    private void prepareDirectBooking() {
+        heldReservation.setUserId(booking.getUserId());
+        heldReservation.setPolicySnapshot(new HashMap<>(heldReservation.getPolicySnapshot()));
+        heldReservation.getPolicySnapshot().put("balancePaymentMode", "DIRECT_OPTIONAL");
+        heldReservation.getPolicySnapshot().put("rentalCommissionPct", "12.5");
+    }
+
+    @Test
+    void qrCreationRejectsAnUnverifiedContactBeforeCreatingPayment() {
+        prepareDirectBooking();
+        when(contactVerification.requireVerifiedContact(eq(heldReservation), eq(booking.getUserId()), any(), any(), any()))
+                .thenThrow(new BusinessConflictException("EMAIL_VERIFICATION_REQUIRED", "Xác thực email trước."));
+        var request = new com.yieldengine.record.ops.CreateQrPaymentRequest(reservationId, 70_000L,
+                "Nguyen Van An", "+84912345678", "an@example.test", false, null, null, null);
+        assertThrows(BusinessConflictException.class,
+                () -> orchestrator.beginQrPayment(request, booking.getUserId(), "VIETQR_NAPAS", "TEST_NOT_CREATED"));
+        verify(paymentRepository, never()).save(any());
+        assertEquals("HELD", heldReservation.getStatus());
+    }
+
+    @Test
+    void directConfirmationRequiresVerifiedContactEvenIfNoDepositIsRequired() {
+        prepareDirectBooking();
+        heldReservation.setDepositAmount(0L);
+        heldReservation.getPolicySnapshot().put("balancePaymentMode", "AT_VENUE");
+        when(contactVerification.requireVerifiedContact(eq(heldReservation), eq(booking.getUserId()), any(), any(), any()))
+                .thenThrow(new BusinessConflictException("EMAIL_VERIFICATION_REQUIRED", "Xác thực email trước."));
+        assertThrows(BusinessConflictException.class, () -> orchestrator.confirmPayAtVenue(reservationId, booking.getUserId(),
+                new ConfirmPayAtVenueRequest("Nguyen Van An", "+84912345678", "an@example.test", false, null, null, null)));
+        assertEquals("HELD", heldReservation.getStatus());
+        verifyNoInteractions(outboxEventRepository);
+    }
+
+    private void assertDirectBookingRemainsHeld() {
+        assertEquals("HELD", heldReservation.getStatus());
+        assertEquals(70_000L, heldReservation.getDepositAmount());
+        verifyNoInteractions(financeLedgerService, outboxEventRepository);
+        verify(reservationRepository, never()).save(any());
     }
 
 }

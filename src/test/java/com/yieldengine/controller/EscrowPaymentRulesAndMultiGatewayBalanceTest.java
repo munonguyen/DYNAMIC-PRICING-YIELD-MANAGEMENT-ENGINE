@@ -114,7 +114,7 @@ class EscrowPaymentRulesAndMultiGatewayBalanceTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of(
                                 "reservationId", held.getReservationId(),
-                                "amount", held.getDepositAmount()
+                                "amount", held.getDepositAmount(), "customerName", "Test Customer", "customerPhone", "0912345678", "customerEmail", "fixture@example.test"
                         ))))
                 .andExpect(status().isBadRequest());
 
@@ -124,7 +124,7 @@ class EscrowPaymentRulesAndMultiGatewayBalanceTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of(
                                 "reservationId", held.getReservationId(),
-                                "amount", held.getLockedPrice()
+                                "amount", held.getLockedPrice(), "customerName", "Test Customer", "customerPhone", "0912345678", "customerEmail", "fixture@example.test"
                         ))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.paymentUrl").isNotEmpty());
@@ -156,7 +156,7 @@ class EscrowPaymentRulesAndMultiGatewayBalanceTest {
 
         VnPayPaymentUrlResponse depositSession = vnPayPaymentService.createPaymentUrl(
                 new CreateVnPayPaymentRequest(held.getReservationId(), held.getDepositAmount(), null, "vn", null,
-                        null, null, null, null, false, null, null, null),
+                        null, "Test Customer", "0912345678", "fixture@example.test", false, null, null, null),
                 "127.0.0.1",
                 playerId
         );
@@ -243,6 +243,7 @@ class EscrowPaymentRulesAndMultiGatewayBalanceTest {
                 INSERT INTO users (id, username, email, password_hash, first_name, last_name, status)
                 VALUES (?, ?, ?, 'test-hash', 'Test', 'User', 'ACTIVE')
                 """, id, prefix + "_" + suffix, prefix + "_" + suffix + "@test.local");
+        com.yieldengine.fixtures.VerifiedContactFixtures.profileEmail(jdbc, id);
         return id;
     }
 

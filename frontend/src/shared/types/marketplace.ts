@@ -169,6 +169,7 @@ export interface PriceQuote {
 }
 
 export interface HoldSlotResult {
+  balancePaymentMode?: BalancePaymentMode;
   bookingId: string;
   reservationId: string;
   unitId: string;
@@ -276,6 +277,8 @@ export interface VietQrReviewItem {
 }
 
 export interface BookingPaymentStatus {
+  lockedPrice?: number;
+  paidAtVenue?: number;
   reservationId: string;
   reservationStatus: string;
   paymentStatus: 'NOT_STARTED' | 'PENDING' | 'FAILED' | 'VERIFIED' | 'NO_DEPOSIT' | 'EXPIRED'
@@ -329,7 +332,35 @@ export interface VnPayReturnResult {
   amountVnd: number;
 }
 
-export type PaymentPlanMode = 'DEPOSIT_ESCROW' | 'FULL_ONLINE';
+export type PaymentPlanMode = 'DEPOSIT_ESCROW' | 'FULL_ONLINE' | 'AT_VENUE';
+
+export interface BookingContactDetails {
+  customerName: string;
+  customerPhone: string;
+  customerEmail: string;
+  needVatInvoice: boolean;
+  vatCompanyName?: string;
+  vatTaxCode?: string;
+  bookingNote?: string;
+}
+
+export interface CheckoutContactProfile {
+  fullName: string;
+  phone: string | null;
+  email: string;
+  phoneVerified: boolean;
+  emailVerified: boolean;
+  phoneOtpAvailable: boolean;
+  emailOtpAvailable: boolean;
+}
+
+export interface VerifiedCheckoutContact {
+  reservationId: string;
+  channel: 'EMAIL' | 'PHONE';
+  targetValue: string;
+  verifiedAt: string;
+  validUntil: string;
+}
 
 export interface PaymentReceiptInfo {
   provider: PaymentGatewayCode;
@@ -418,6 +449,8 @@ export interface QrInspectResult {
   verdictCode:
     | 'VALID_READY'
     | 'INVALID_SIGNATURE'
+    | 'REVOKED_OR_MISMATCHED'
+    | 'BALANCE_UNPAID'
     | 'EXPIRED'
     | 'WRONG_VENUE'
     | 'ALREADY_USED'
@@ -1476,6 +1509,8 @@ export interface VenueOperationsSnapshot {
   updatedAt: string;
   today: string;
   revenue: { today: number; week: number; month: number };
+  counterRevenue?: { today: number; week: number; month: number };
+  totalRevenue?: { today: number; week: number; month: number };
   activity: { day: string; scheduled: number; arrivals: number }[];
 }
 

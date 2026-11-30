@@ -143,7 +143,7 @@ public class VnPayPaymentService {
         Reservation refreshed = bookingOrchestratorService.prepareGatewayPayment(request.reservationId(), userId);
         long amountVnd = validator.validateAndResolveAmount(request, refreshed);
         bookingOrchestratorService.validateTenantPaymentPolicy(refreshed, PROVIDER_CODE, amountVnd);
-        syncCustomerContactIfProvided(request);
+        syncCustomerContactIfProvided(request, userId);
         UUID bookingId = refreshed.getBookingId();
 
         Instant now = Instant.now();
@@ -603,17 +603,10 @@ public class VnPayPaymentService {
                 });
     }
 
-    private void syncCustomerContactIfProvided(CreateVnPayPaymentRequest request) {
-        boolean hasContact = hasText(request.customerName())
-                || hasText(request.customerPhone())
-                || hasText(request.customerEmail())
-                || Boolean.TRUE.equals(request.needVatInvoice())
-                || hasText(request.bookingNote());
-        if (!hasContact) {
-            return;
-        }
+    private void syncCustomerContactIfProvided(CreateVnPayPaymentRequest request, UUID owner) {
         bookingOrchestratorService.updateBookingContactDetails(
                 request.reservationId(),
+                owner,
                 request.customerName(),
                 request.customerPhone(),
                 request.customerEmail(),

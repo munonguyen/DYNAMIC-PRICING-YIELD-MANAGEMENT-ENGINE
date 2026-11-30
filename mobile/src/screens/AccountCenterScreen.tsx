@@ -51,6 +51,7 @@ export const AccountCenterScreen: React.FC<AccountCenterScreenProps> = ({
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [emailChangePassword, setEmailChangePassword] = useState('');
   const [otpChallengeId, setOtpChallengeId] = useState<string | null>(null);
   const [otpCode, setOtpCode] = useState('');
 
@@ -86,6 +87,12 @@ export const AccountCenterScreen: React.FC<AccountCenterScreenProps> = ({
     void loadAccount();
   }, [loadAccount]);
 
+  const emailChangedFromSaved = Boolean(profile && email.trim().toLowerCase() !== profile.email.trim().toLowerCase());
+  const emailMatchesSaved = Boolean(profile && !emailChangedFromSaved);
+  const verifiedEmailIsCurrent = Boolean(profile?.emailVerified && emailMatchesSaved);
+  const phoneMatchesSaved = Boolean(profile && phone.trim() === (profile.phone ?? '').trim());
+  const verifiedPhoneIsCurrent = Boolean(profile?.phoneVerified && phoneMatchesSaved && phone.trim());
+
   const handleSaveProfile = async () => {
     setError(null);
     setNotice(null);
@@ -95,8 +102,12 @@ export const AccountCenterScreen: React.FC<AccountCenterScreenProps> = ({
         lastName: lastName.trim(),
         email: email.trim(),
         phone: phone.trim() || null,
+        currentPassword: emailChangedFromSaved ? emailChangePassword : undefined,
       });
       setProfile(updated);
+      setEmail(updated.email);
+      setPhone(updated.phone ?? '');
+      setEmailChangePassword('');
       setNotice('Đã lưu thông tin hồ sơ tài khoản.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Cập nhật hồ sơ thất bại.');
@@ -252,46 +263,57 @@ export const AccountCenterScreen: React.FC<AccountCenterScreenProps> = ({
             <TextInput value={lastName} onChangeText={setLastName} style={styles.input} />
             <Text style={styles.label}>Tên</Text>
             <TextInput value={firstName} onChangeText={setFirstName} style={styles.input} />
-            <Text style={styles.label}>
-              Email {profile.emailVerified ? '✓ Đã xác thực' : '(Chưa xác thực)'}
-            </Text>
+            <Text style={styles.label}>Email {verifiedEmailIsCurrent ? '✓ Đã xác thực' : '(Bắt buộc xác thực)'}</Text>
             <TextInput
               value={email}
-              onChangeText={setEmail}
+              onChangeText={value => { setEmail(value); setOtpChallengeId(null); setOtpCode(''); }}
               autoCapitalize="none"
+              keyboardType="email-address"
               style={styles.input}
             />
-            <Text style={styles.label}>
-              Số điện thoại {profile.phoneVerified ? '✓ Đã xác thực' : '(Chưa xác thực)'}
-            </Text>
+            <Text style={styles.muted}>Email phải được xác thực trước khi đặt sân. Lưu email mới trước khi gửi OTP.</Text>
+            {emailChangedFromSaved ? (
+              <>
+                <Text style={styles.label}>Mật khẩu hiện tại để đổi email đăng nhập</Text>
+                <TextInput value={emailChangePassword} onChangeText={setEmailChangePassword}
+                  secureTextEntry autoCapitalize="none" style={styles.input} />
+              </>
+            ) : null}
+            <Text style={styles.label}>Số điện thoại {verifiedPhoneIsCurrent ? '✓ Đã xác thực' : '(không bắt buộc xác thực)'}</Text>
             <TextInput
               value={phone}
-              onChangeText={setPhone}
+              onChangeText={value => { setPhone(value); setOtpChallengeId(null); setOtpCode(''); }}
               keyboardType="phone-pad"
               style={styles.input}
             />
+            <Text style={styles.muted}>Bạn có thể nhập hoặc sửa số điện thoại; hãy lưu trước khi gửi OTP SĐT.</Text>
 
             <PrimaryButton label="Lưu hồ sơ" onPress={() => void handleSaveProfile()} variant="forest" />
 
             <View style={styles.btnRow}>
-              {!profile.emailVerified ? (
+              {!verifiedEmailIsCurrent ? (
                 <View style={{ flex: 1 }}>
                   <PrimaryButton
                     label="Xác thực Email OTP"
                     onPress={() => void handleRequestOtp('EMAIL')}
                     variant="outline"
                     compact
+                    disabled={emailChangedFromSaved || !email.trim()}
                   />
+                  {!emailMatchesSaved ? <Text style={styles.muted}>Lưu email mới trước khi xác thực.</Text> : null}
                 </View>
               ) : null}
-              {!profile.phoneVerified && phone.trim().length > 0 ? (
+              {!verifiedPhoneIsCurrent && phone.trim().length > 0 ? (
                 <View style={{ flex: 1 }}>
                   <PrimaryButton
                     label="Xác thực SĐT OTP"
                     onPress={() => void handleRequestOtp('PHONE')}
                     variant="outline"
                     compact
+                    disabled={!verifiedEmailIsCurrent || !phoneMatchesSaved}
                   />
+                  {!verifiedEmailIsCurrent ? <Text style={styles.muted}>Xác thực email trước khi xác thực SĐT.</Text> : null}
+                  {!phoneMatchesSaved ? <Text style={styles.muted}>Lưu số điện thoại mới trước khi xác thực.</Text> : null}
                 </View>
               ) : null}
             </View>

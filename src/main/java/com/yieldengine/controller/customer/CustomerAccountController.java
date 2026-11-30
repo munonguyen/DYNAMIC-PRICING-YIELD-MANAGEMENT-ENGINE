@@ -4,6 +4,7 @@ import com.yieldengine.record.account.*;
 import com.yieldengine.record.security.SessionPrincipal;
 import com.yieldengine.security.RbacGuard;
 import com.yieldengine.service.AccountCenterService;
+import com.yieldengine.service.ContactVerificationService;
 import com.yieldengine.service.UserNotificationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -23,8 +24,15 @@ import java.util.UUID;
 public class CustomerAccountController {
 
     private final AccountCenterService accountCenterService;
+    private final ContactVerificationService contactVerificationService;
     private final UserNotificationService notificationService;
     private final RbacGuard rbacGuard;
+
+    @GetMapping("/checkout-contact")
+    public ResponseEntity<CheckoutContactProfile> checkoutContact() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(contactVerificationService.checkoutProfile(rbacGuard.requireAuthenticated().userId()));
+    }
 
     @Operation(summary = "Get current user full profile, verification status and preferences")
     @GetMapping("/profile")

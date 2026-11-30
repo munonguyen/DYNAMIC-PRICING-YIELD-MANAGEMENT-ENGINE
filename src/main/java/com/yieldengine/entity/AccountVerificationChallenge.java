@@ -27,10 +27,22 @@ public class AccountVerificationChallenge extends BaseEntity {
     @Column(name = "channel", nullable = false, length = 16)
     private String channel;
 
+    @Column(nullable = false, length = 16)
+    @Builder.Default
+    private String purpose = "PROFILE";
+
+    @Column(name = "reservation_id")
+    private UUID reservationId;
+
+    @Column(name = "externally_delivered", nullable = false)
+    @Builder.Default
+    private boolean externallyDelivered = false;
+
     @Column(name = "target_value", nullable = false, length = 160)
     private String targetValue;
 
     @Column(name = "otp_sha256", nullable = false, length = 64)
+    // Legacy column name; new codes are stored as adaptive BCrypt hashes, never plaintext.
     private String otpSha256;
 
     @Column(name = "attempts", nullable = false)

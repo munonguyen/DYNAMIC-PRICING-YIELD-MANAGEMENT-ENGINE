@@ -132,7 +132,7 @@ class VnPayPaymentServiceTest {
         assertTrue(cryptoCodec.verifyCallbackSignature(parsed, properties.getHashSecret()));
 
         verify(bookingOrchestratorService).updateBookingContactDetails(
-                eq(reservationId), eq("Nguyễn Muno"), eq("0912345678"),
+                eq(reservationId), eq(userId), eq("Nguyễn Muno"), eq("0912345678"),
                 eq("munonguyen2005@gmail.com"), eq(false), isNull(), isNull(), eq("San bong ro")
         );
     }
