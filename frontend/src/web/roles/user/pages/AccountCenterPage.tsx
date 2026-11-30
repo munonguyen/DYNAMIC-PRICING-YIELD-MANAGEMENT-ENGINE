@@ -791,6 +791,17 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
                   </div>
                 </div>
 
+                {(['COMPLETED', 'NO_SHOW', 'CANCELLED'].includes(selectedBooking.status) ||
+                  (selectedBooking.status === 'CONFIRMED' && Date.parse(selectedBooking.slotEnd ?? '') < Date.now())) && (
+                  <button className="rounded-xl border px-4 py-2" onClick={async () => {
+                    const reason = window.prompt('Mô tả vấn đề để yêu cầu tạm giữ khoản quyết toán');
+                    if (!reason?.trim()) return;
+                    try {
+                      await marketplaceApi.openSettlementDispute(selectedBooking.reservationId, reason);
+                      setBookingActionNotice('Đã ghi nhận khiếu nại.');
+                    } catch (error) { setBookingActionNotice(error instanceof Error ? error.message : 'Chưa gửi được khiếu nại.'); }
+                  }}>Khiếu nại quyết toán ca sân</button>
+                )}
                 {selectedBooking.status === 'CONFIRMED' && (selectedBooking.qrToken || selectedBooking.checkinPinCode) ? (
                   <div className="rounded-2xl border border-[#16422C]/25 bg-[#F4F8F4] p-4 flex flex-col sm:flex-row items-center gap-4">
                     {selectedBooking.qrToken ? (

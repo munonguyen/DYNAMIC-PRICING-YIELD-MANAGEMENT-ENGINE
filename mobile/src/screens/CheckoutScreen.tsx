@@ -91,7 +91,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
   useEffect(() => {
     let active = true;
     setProviderState('LOADING');
-    void mobileApiClient.getCheckoutProviders()
+    void mobileApiClient.getCheckoutProviders(listing.groupId)
       .then(list => {
         if (!active) return;
         setProviders(list);
@@ -105,7 +105,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
         setProviderState('ERROR');
       });
     return () => { active = false; };
-  }, [providerRevision]);
+  }, [providerRevision, listing.groupId]);
 
   useEffect(() => {
     if (!holdResult || !session) return;
@@ -146,7 +146,8 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
   const effectivePrice = holdResult?.lockedPrice ?? quote?.currentPrice ?? listing.basePrice;
   const depositAmount =
     holdResult?.depositAmount ?? Math.floor((effectivePrice * listing.depositPercent) / 100);
-  const payableAmount = depositAmount <= 0 ? 0 : paymentMode === 'FULL' ? effectivePrice : depositAmount;
+  const requiresFull = listing.balancePaymentMode === 'FULL_PREPAY';
+  const payableAmount = requiresFull || paymentMode === 'FULL' || (listing.balancePaymentMode === 'DIRECT_OPTIONAL' && depositAmount === 0) ? effectivePrice : depositAmount;
   const currentPayment = paymentStatus?.reservationId === holdResult?.reservationId ? paymentStatus : null;
   const holdExpired = Boolean(holdResult?.holdExpiresAt && Date.parse(holdResult.holdExpiresAt) <= Date.now());
   const canConfigure = !holdExpired && !statusUncertain && currentPayment?.reservationStatus === 'HELD'
@@ -185,6 +186,20 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
       setNotice(`Đã giữ sân ${held.unitNumber} trong 10 phút.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Chưa giữ được sân.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleDirectBooking = async () => {
+    if (!holdResult || busy || !canConfigure) return;
+    setBusy('DIRECT');
+    setError(null);
+    try {
+      await mobileApiClient.confirmPayAtVenue(holdResult.reservationId);
+      setPaymentStatus(await mobileApiClient.getBookingPaymentStatus(holdResult.reservationId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Chưa xác nhận được đơn trả tại sân.');
     } finally {
       setBusy(null);
     }
@@ -400,7 +415,11 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
             <View style={styles.card}>
               <Text style={styles.cardTitle}>Bước 2: Hình thức thanh toán</Text>
 
-              {depositAmount > 0 ? (
+              {listing.balancePaymentMode === 'DIRECT_OPTIONAL' && currentPayment?.paymentStatus === 'NOT_STARTED' && (
+                <PrimaryButton label="Đặt không cọc · Trả tại sân" onPress={() => void handleDirectBooking()}
+                  disabled={!canConfigure || busy !== null} variant="outline" />
+              )}
+              {requiresFull ? <Text style={styles.mutedText}>Trả đủ online {formatVnd(effectivePrice)} khi đặt sân.</Text> : depositAmount > 0 ? (
                 <View style={styles.chipsRow}>
                   <PillChip
                     label={`Đặt cọc ${listing.depositPercent}% (${formatVnd(depositAmount)})`}
