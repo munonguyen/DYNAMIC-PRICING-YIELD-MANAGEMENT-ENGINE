@@ -248,7 +248,7 @@ export type PaymentGatewayCode = 'VIETQR_NAPAS' | 'VNPAY_ESCROW' | 'MOMO_WALLET'
 
 export type CheckoutProvider = 'VNPAY_ESCROW' | 'MOMO_WALLET' | 'VIETQR_NAPAS';
 
-export type BalancePaymentMode = 'AT_VENUE' | 'ONLINE_OPTIONAL' | 'ONLINE_REQUIRED' | 'FULL_PREPAY';
+export type BalancePaymentMode = 'AT_VENUE' | 'ONLINE_OPTIONAL' | 'ONLINE_REQUIRED' | 'FULL_PREPAY' | 'DIRECT_OPTIONAL';
 
 export interface VietQrBankTransfer {
   bankCode: string;
@@ -1372,6 +1372,9 @@ export interface PartnerEscrowWallet {
   accruedCommissionPending: number;
   grossPartnerPayable: number;
   alreadyDisbursed: number;
+  heldBalance: number;
+  reservedBalance: number;
+  commissionDebt: number;
   withdrawableBalance: number;
   pendingRequests: PartnerPayoutRequestRow[];
   settlementHistory: PartnerSettlementHistoryRow[];

@@ -479,6 +479,30 @@ class MarketplaceApiClient {
     return providers;
   }
 
+  requestCommissionDebtQr(tenant: string): Promise<{ reference: string; amount: number; payload: string; expiresAt: string; sandbox: boolean }> {
+    return this.checkoutRequest(`/tenants/${tenant}/commission-debt/qr`, {});
+  }
+
+  openSettlementDispute(id: string, reason: string): Promise<void> {
+    return this.checkoutRequest(`/bookings/${id}/settlement-dispute`, {reason});
+  }
+
+  pendingSettlementDisputes(): Promise<{reservationId: string; reason: string; openedAt: string}[]> {
+    return this.checkoutRequest('/finance/settlement-disputes');
+  }
+
+  releaseDispute(id: string, reason: string): Promise<void> {
+    return this.checkoutRequest(`/finance/settlement-disputes/${id}/release`, {reason});
+  }
+
+  rejectPayout(id: string, note: string): Promise<void> {
+    return this.checkoutRequest(`/finance/payout-requests/${id}/reject`, { note });
+  }
+
+  confirmPayAtVenue(reservationId: string): Promise<void> {
+    return this.checkoutRequest(`/bookings/${reservationId}/confirm-at-venue`, {});
+  }
+
   getBookingPaymentStatus(reservationId: string, signal?: AbortSignal): Promise<import('@shared/types/marketplace').BookingPaymentStatus> {
     return this.checkoutRequest(`/bookings/${reservationId}/payment-status`, undefined, signal);
   }
@@ -744,21 +768,21 @@ class MarketplaceApiClient {
   }
 
   async confirmQrCheckInWithPhoneChallenge(
-    qrToken: string, phoneLast4: string
+    qrToken: string, phoneLast4: string, counterAmount?: number
   ): Promise<{ ok: boolean; message: string }> {
     try {
-      await this.checkoutRequest<CheckInResult>('/checkins/scan', { qrToken: qrToken.trim(), phoneLast4: phoneLast4.trim() || undefined });
+      await this.checkoutRequest<CheckInResult>('/checkins/scan', { counterAmount, qrToken: qrToken.trim(), phoneLast4: phoneLast4.trim() || undefined });
       return { ok: true, message: 'Đã xác nhận nhận sân.' };
     } catch (error) {
       return { ok: false, message: error instanceof Error ? error.message : 'Chưa xác nhận được vé.' };
     }
   }
 
-  async verifyPinAtVenue(order: LessorBookingOrder, pinCode: string, phoneLast4?: string):
+  async verifyPinAtVenue(order: LessorBookingOrder, pinCode: string, phoneLast4?: string, counterAmount?: number):
     Promise<{ ok: boolean; message: string; remainingAttempts?: number; locked?: boolean }> {
     try {
       await this.checkoutRequest<CheckInResult>('/checkins/verify-pin', {
-        reservationId: order.reservationId, pinCode, phoneLast4: phoneLast4?.trim() || undefined,
+        reservationId: order.reservationId, counterAmount, pinCode, phoneLast4: phoneLast4?.trim() || undefined,
       });
       return { ok: true, message: 'Đã xác nhận nhận sân.' };
     } catch (error) {
@@ -1133,6 +1157,7 @@ class MarketplaceApiClient {
     tenantId: string;
     amount: number;
     bankTransferRef: string;
+    requestId?: string;
     settlementPeriodLabel?: string;
     note?: string;
   }): Promise<import('@shared/types/marketplace').PartnerPayoutReceipt> {
