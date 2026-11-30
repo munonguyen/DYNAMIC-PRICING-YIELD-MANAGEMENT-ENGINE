@@ -87,7 +87,9 @@ createRoot(document.getElementById('root')).render(staff?<QrCheckInScannerModal 
  const ticketSelector="svg:has(title)";
  const actualTicketSvg=()=>evaluate(`(()=>{const e=[...document.querySelectorAll('svg')].find(e=>e.querySelector('title')?.textContent==='Vé QR nhận sân');if(!e)return false;e.id='roleplay-ticket-svg';return true})()`);
  for(const c of fixture.cases){
-  await open(c);await wait("document.getElementById('booker-phone')?.value.includes('912345678')",'verified profile');
+  await open(c);
+  await wait("document.body.innerText.includes('Đang dùng email trong hồ sơ đã xác thực')", 'verified profile email');
+  await input('#booker-phone', '912345678');
   if(c.provider==='DIRECT')await click('Thanh toán tại sân');
   if(c.id==='full')await click('Trả đủ tiền sân');
   if(c.provider==='MOMO_WALLET')await click('Ví MoMo');
