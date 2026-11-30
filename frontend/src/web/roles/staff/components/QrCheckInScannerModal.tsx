@@ -255,7 +255,7 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
     try {
       const res = await marketplaceApi.confirmQrCheckInWithPhoneChallenge(
         tokenInput,
-        phoneLast4Check
+        phoneLast4Check, inspectResult.remainingAtVenue ?? 0
       );
       if (!res.ok) {
         setQrChallengeError(res.message);
@@ -282,7 +282,7 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
       const res = await marketplaceApi.verifyPinAtVenue(
         selectedPinOrder,
         pinCodeInput,
-        pinPhoneLast4Input
+        pinPhoneLast4Input, selectedPinOrder.remainingAtVenue
       );
       setPinFeedback({
         ok: res.ok,
@@ -671,7 +671,7 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
                         >
                           {confirmingQr
                             ? 'Đang xác thực…'
-                            : 'Xác nhận đúng khách & Mở sân'}
+                            : `Xác nhận thu ${formatVnd(inspectResult.remainingAtVenue ?? 0)} và mở sân`}
                         </ActionButton>
                       </div>
                     )}
@@ -805,7 +805,7 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
                             pinPhoneLast4Input.length !== 4
                           }
                         >
-                          {pinVerifying ? 'Đang kiểm tra…' : 'Xác nhận Mã PIN & Mở sân'}
+                          {pinVerifying ? 'Đang kiểm tra…' : `Xác nhận thu ${formatVnd(selectedPinOrder.remainingAtVenue)} và mở sân`}
                         </ActionButton>
                       </form>
 
