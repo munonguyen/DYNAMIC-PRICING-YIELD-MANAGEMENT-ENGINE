@@ -22,10 +22,40 @@ public class PartnerSettlementRepository {
     public record SettlementDisputeRow(UUID reservationId, UUID tenantId, String reason, Instant openedAt) {}
     public record MissingReceiptRow(UUID reservationId, UUID userId, UUID tenantId) {}
 
+    /** Single-tenant settlement snapshot with tenant_id pushed directly into ledger & payout scans. */
     public Balance balance(UUID tenant) {
-        return jdbc.queryForObject("SELECT * FROM partner_settlement_balances WHERE tenant_id=?",
+        return jdbc.queryForObject("""
+                WITH ledger_totals AS (
+                    SELECT COALESCE(SUM(CASE WHEN direction='DEBIT' THEN -amount WHEN held THEN 0 ELSE amount END), 0)::bigint AS net,
+                           COALESCE(SUM(CASE WHEN held THEN amount ELSE 0 END), 0)::bigint AS held
+                    FROM (
+                        SELECT e.amount, e.direction,
+                               (e.direction='CREDIT' AND r.policy_snapshot ? 'rentalCommissionPct' AND
+                                (d.reservation_id IS NOT NULL OR
+                                 COALESCE(r.no_show_marked_at, r.cancelled_at, GREATEST(r.checked_in_at, r.slot_end), r.slot_start)
+                                     + INTERVAL '24 hours' > now())) AS held
+                        FROM ledger_entries e
+                        LEFT JOIN reservations r ON r.id=e.reservation_id AND r.tenant_id=e.tenant_id
+                        LEFT JOIN rental_settlement_disputes d ON d.reservation_id=r.id AND d.resolved_at IS NULL
+                        WHERE e.account_code='VENUE_PAYABLE' AND e.tenant_id=?
+                    ) movements
+                ), requested_totals AS (
+                    SELECT COALESCE(SUM(requested_amount), 0)::bigint AS reserved
+                    FROM partner_payout_requests
+                    WHERE tenant_id=? AND status='PENDING'
+                )
+                SELECT lt.held,
+                       rt.reserved,
+                       GREATEST(0, lt.net - rt.reserved)::bigint AS available,
+                       GREATEST(0, -lt.net)::bigint AS debt,
+                       lt.net
+                FROM tenants t
+                CROSS JOIN ledger_totals lt
+                CROSS JOIN requested_totals rt
+                WHERE t.id=?
+                """,
                 (r, i) -> new Balance(r.getLong("held"), r.getLong("reserved"), r.getLong("available"),
-                        r.getLong("debt"), r.getLong("net")), tenant);
+                        r.getLong("debt"), r.getLong("net")), tenant, tenant, tenant);
     }
 
     public void lockTenant(UUID tenant) {

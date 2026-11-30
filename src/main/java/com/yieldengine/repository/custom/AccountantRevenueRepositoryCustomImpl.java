@@ -132,11 +132,15 @@ public class AccountantRevenueRepositoryCustomImpl implements AccountantRevenueR
                                 r.created_at
                             FROM reservations r
                             WHERE r.status IN ('COMPLETED', 'CONFIRMED', 'NO_SHOW', 'CANCELLED')
-                              AND COALESCE(r.checked_in_at, r.no_show_marked_at, r.cancelled_at, r.confirmed_at, r.created_at) >= ?
-                              AND COALESCE(r.checked_in_at, r.no_show_marked_at, r.cancelled_at, r.confirmed_at, r.created_at) <= ?
                         """);
-        params.add(Timestamp.from(from));
-        params.add(Timestamp.from(to));
+        if (bookingId == null) {
+            cteSql.append("""
+                                  AND COALESCE(r.checked_in_at, r.no_show_marked_at, r.cancelled_at, r.confirmed_at, r.created_at) >= ?
+                                  AND COALESCE(r.checked_in_at, r.no_show_marked_at, r.cancelled_at, r.confirmed_at, r.created_at) <= ?
+                    """);
+            params.add(Timestamp.from(from));
+            params.add(Timestamp.from(to));
+        }
         if (tenantId != null) {
             cteSql.append(" AND r.tenant_id = ? ");
             params.add(tenantId);

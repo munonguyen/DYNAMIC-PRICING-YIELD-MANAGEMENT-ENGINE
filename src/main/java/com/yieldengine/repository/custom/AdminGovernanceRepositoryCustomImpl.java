@@ -21,6 +21,23 @@ public class AdminGovernanceRepositoryCustomImpl implements AdminGovernanceRepos
     @Override
     public List<AdminTenantOverviewDto> listTenantOverviews() {
         String sql = """
+            WITH group_stats AS (
+                SELECT tenant_id,
+                       COUNT(*) AS group_count,
+                       COUNT(*) FILTER (WHERE publish_status = 'PUBLISHED') AS published_count
+                FROM resource_groups
+                GROUP BY tenant_id
+            ), unit_stats AS (
+                SELECT tenant_id, COUNT(*) FILTER (WHERE status = 'ACTIVE') AS unit_count
+                FROM units
+                GROUP BY tenant_id
+            ), res_stats AS (
+                SELECT tenant_id,
+                       COUNT(*) FILTER (WHERE status NOT IN ('CANCELLED', 'EXPIRED')) AS reservation_count,
+                       COALESCE(SUM(locked_price) FILTER (WHERE status IN ('CONFIRMED', 'COMPLETED') AND COALESCE(pricing_audit->>'source', '') <> 'SEED_V10'), 0) AS gross_revenue
+                FROM reservations
+                GROUP BY tenant_id
+            )
             SELECT
                 t.id,
                 t.code,
@@ -31,11 +48,11 @@ public class AdminGovernanceRepositoryCustomImpl implements AdminGovernanceRepos
                 t.is_staff_chat_enabled,
                 t.status,
                 t.created_at,
-                (SELECT COUNT(*) FROM resource_groups rg WHERE rg.tenant_id = t.id) AS group_count,
-                (SELECT COUNT(*) FROM resource_groups rg WHERE rg.tenant_id = t.id AND rg.publish_status = 'PUBLISHED') AS published_count,
-                (SELECT COUNT(*) FROM units u WHERE u.tenant_id = t.id AND u.status = 'ACTIVE') AS unit_count,
-                (SELECT COUNT(*) FROM reservations r WHERE r.tenant_id = t.id AND r.status NOT IN ('CANCELLED', 'EXPIRED')) AS reservation_count,
-                COALESCE((SELECT SUM(r.locked_price) FROM reservations r WHERE r.tenant_id = t.id AND r.status IN ('CONFIRMED', 'COMPLETED') AND COALESCE(r.pricing_audit->>'source', '') <> 'SEED_V10'), 0) AS gross_revenue,
+                COALESCE(gs.group_count, 0) AS group_count,
+                COALESCE(gs.published_count, 0) AS published_count,
+                COALESCE(us.unit_count, 0) AS unit_count,
+                COALESCE(rs.reservation_count, 0) AS reservation_count,
+                COALESCE(rs.gross_revenue, 0) AS gross_revenue,
                 COALESCE((
                     SELECT cr.rate_percent
                     FROM commission_rules cr
@@ -46,6 +63,9 @@ public class AdminGovernanceRepositoryCustomImpl implements AdminGovernanceRepos
                     LIMIT 1
                 ), 10.00) AS commission_rate
             FROM tenants t
+            LEFT JOIN group_stats gs ON gs.tenant_id = t.id
+            LEFT JOIN unit_stats us ON us.tenant_id = t.id
+            LEFT JOIN res_stats rs ON rs.tenant_id = t.id
             ORDER BY t.created_at ASC
             """;
 
@@ -56,12 +76,29 @@ public class AdminGovernanceRepositoryCustomImpl implements AdminGovernanceRepos
     public List<AdminVenueGroupDto> listVenueGroups(UUID tenantId) {
         List<Object> params = new ArrayList<>();
         String whereClause = "";
+        String unitWhere = "";
+        String resWhere = "";
         if (tenantId != null) {
             whereClause = " WHERE rg.tenant_id = ? ";
+            unitWhere = " WHERE tenant_id = ? ";
+            resWhere = " WHERE tenant_id = ? ";
+            params.add(tenantId);
+            params.add(tenantId);
             params.add(tenantId);
         }
 
         String sql = """
+            WITH unit_counts AS (
+                SELECT group_id, COUNT(*) FILTER (WHERE status = 'ACTIVE') AS unit_count
+                FROM units
+                """ + unitWhere + """
+                GROUP BY group_id
+            ), res_counts AS (
+                SELECT group_id, COUNT(*) FILTER (WHERE status NOT IN ('CANCELLED', 'EXPIRED')) AS reservation_count
+                FROM reservations
+                """ + resWhere + """
+                GROUP BY group_id
+            )
             SELECT
                 rg.id AS group_id,
                 rg.tenant_id,
@@ -76,11 +113,13 @@ public class AdminGovernanceRepositoryCustomImpl implements AdminGovernanceRepos
                 rg.deposit_percent,
                 rg.slot_minutes,
                 rg.publish_status,
-                (SELECT COUNT(*) FROM units u WHERE u.group_id = rg.id AND u.status = 'ACTIVE') AS unit_count,
-                (SELECT COUNT(*) FROM reservations r WHERE r.group_id = rg.id AND r.status NOT IN ('CANCELLED', 'EXPIRED')) AS reservation_count
+                COALESCE(uc.unit_count, 0) AS unit_count,
+                COALESCE(rc.reservation_count, 0) AS reservation_count
             FROM resource_groups rg
             JOIN tenants t ON t.id = rg.tenant_id
             LEFT JOIN sport_types st ON st.id = rg.sport_type_id
+            LEFT JOIN unit_counts uc ON uc.group_id = rg.id
+            LEFT JOIN res_counts rc ON rc.group_id = rg.id
             """ + whereClause + " ORDER BY t.name ASC, rg.name ASC";
 
         return jdbcTemplate.query(sql, (rs, rowNum) -> AdminAndAnalyticsBuilder.venueGroupFromResultSet(rs), params.toArray());

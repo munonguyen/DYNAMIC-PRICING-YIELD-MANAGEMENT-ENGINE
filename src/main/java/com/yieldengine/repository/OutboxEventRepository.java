@@ -26,5 +26,17 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEvent, Long> 
         FOR UPDATE SKIP LOCKED
         """, nativeQuery = true)
     Optional<OutboxEvent> lockReadyEvent(@Param("id") Long id);
+
+    @org.springframework.data.jpa.repository.Modifying
+    @Query(value = """
+        DELETE FROM outbox_events
+        WHERE id IN (
+            SELECT id FROM outbox_events
+            WHERE published_at IS NOT NULL AND published_at < :cutoff
+            ORDER BY published_at ASC
+            LIMIT :batchSize
+        )
+        """, nativeQuery = true)
+    int prunePublishedBefore(@Param("cutoff") java.time.Instant cutoff, @Param("batchSize") int batchSize);
 }
 

@@ -78,13 +78,13 @@ public class SearchAndAnalyticsRepositoryCustomImpl implements SearchAndAnalytic
                    extract(hour FROM si.slot_start AT TIME ZONE 'Asia/Ho_Chi_Minh') AS hour,
                    sum(si.total_capacity) AS capacity, sum(coalesce(usage.count, 0)) AS booked
             FROM slot_inventory si
+            JOIN resource_groups rg ON rg.id = si.group_id
+            LEFT JOIN time_slots ts ON ts.group_id = si.group_id AND ts.slot_start = si.slot_start
             LEFT JOIN LATERAL (
                 SELECT count(*) AS count FROM reservations r
                 WHERE r.group_id = si.group_id AND r.tenant_id = si.tenant_id
-                    AND r.slot_start < (SELECT ts.slot_end FROM time_slots ts WHERE ts.group_id = si.group_id AND ts.slot_start = si.slot_start)
-                    AND COALESCE(r.slot_end, r.slot_start + make_interval(mins =>
-                        (SELECT rg.slot_minutes FROM resource_groups rg WHERE rg.id = r.group_id)
-                        * GREATEST(1, r.duration_slots))) > si.slot_start
+                    AND r.slot_start < COALESCE(ts.slot_end, si.slot_start + make_interval(mins => GREATEST(15, rg.slot_minutes)))
+                    AND COALESCE(r.slot_end, r.slot_start + make_interval(mins => GREATEST(15, rg.slot_minutes) * GREATEST(1, COALESCE(r.duration_slots, 1)))) > si.slot_start
                     AND r.status IN ('CONFIRMED', 'COMPLETED')
                     AND COALESCE(r.pricing_audit->>'source', '') <> 'SEED_V10'
             ) usage ON true
@@ -258,6 +258,9 @@ public class SearchAndAnalyticsRepositoryCustomImpl implements SearchAndAnalytic
                 FROM payments WHERE booking_id = r.booking_id AND status = 'SUCCESS'
                     AND gateway_verified_at IS NOT NULL AND payment_type IN ('DEPOSIT', 'FULL_SETTLEMENT', 'BALANCE')
             ) p ON true
+            WHERE r.slot_start >= NOW() - INTERVAL '90 days'
+            ORDER BY r.slot_start DESC
+            LIMIT 5000
             """;
         return jdbcTemplate.query(sql, (rs, i) -> {
             String id = rs.getString("res_id");

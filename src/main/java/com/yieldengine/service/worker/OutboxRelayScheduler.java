@@ -17,18 +17,21 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
-/** Claims and records one outbox delivery per transaction. */
+/**
+ * Claims outbox events with a short lease, dispatches without holding dual DB connections
+ * or idle-in-transaction locks during external I/O, then persists the delivery outcome.
+ */
 @Slf4j
 @Component
 public class OutboxRelayScheduler {
     private static final int MAX_ATTEMPTS = 6;
+    private static final int CLAIM_LEASE_SECONDS = 30;
 
     private final OutboxEventRepository outbox;
     private final TimeSlotRepository timeSlots;
     private final PricingEngineService pricing;
     private final QrTicketEmailService tickets;
-    private final TransactionTemplate claim;
-    private final TransactionTemplate delivery;
+    private final TransactionTemplate tx;
 
     public OutboxRelayScheduler(
             OutboxEventRepository outbox,
@@ -41,10 +44,8 @@ public class OutboxRelayScheduler {
         this.timeSlots = timeSlots;
         this.pricing = pricing;
         this.tickets = tickets;
-        this.claim = new TransactionTemplate(transactions);
-        this.claim.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-        this.delivery = new TransactionTemplate(transactions);
-        this.delivery.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.tx = new TransactionTemplate(transactions);
+        this.tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     @Scheduled(fixedDelayString = "${pricing.outbox.poll-ms:5000}")
@@ -52,39 +53,65 @@ public class OutboxRelayScheduler {
         int processed = 0;
         for (Long id : outbox.findReadyEventIds()) {
             try {
-                if (Boolean.TRUE.equals(claim.execute(transaction ->
-                        outbox.lockReadyEvent(id).map(this::deliver).orElse(false)))) {
+                OutboxEvent leased = tx.execute(status -> leaseEvent(id));
+                if (leased != null && processLeasedEvent(leased)) {
                     processed++;
                 }
             } catch (RuntimeException error) {
-                log.warn("Outbox claim failed eventId={} cause={}", id, error.getClass().getSimpleName());
+                log.warn("Outbox relay failed eventId={} cause={}", id, error.getClass().getSimpleName());
             }
         }
         return processed;
     }
 
-    private boolean deliver(OutboxEvent event) {
-        int attempts = event.getAttempts() + 1;
-        event.setAttempts(attempts);
+    private OutboxEvent leaseEvent(Long id) {
+        return outbox.lockReadyEvent(id).map(event -> {
+            event.setNextAttemptAt(Instant.now().plusSeconds(CLAIM_LEASE_SECONDS));
+            return outbox.save(event);
+        }).orElse(null);
+    }
+
+    private boolean processLeasedEvent(OutboxEvent event) {
         try {
-            // A delivery failure must roll back its work without discarding the locked event's retry state.
-            delivery.executeWithoutResult(transaction -> dispatch(event));
-            event.setPublishedAt(Instant.now());
-            event.setLastErrorCode(null);
+            if ("SLOT_OCCUPANCY_CHANGED".equals(event.getEventType())) {
+                tx.executeWithoutResult(status -> dispatch(event));
+            } else {
+                // Email/external dispatch runs outside open DB locks so SMTP latency never stalls Hikari.
+                dispatch(event);
+            }
+            tx.executeWithoutResult(status -> markPublished(event.getId()));
             return true;
         } catch (RuntimeException error) {
-            Instant now = Instant.now();
             String errorCode = error.getClass().getSimpleName();
+            int attemptNumber = tx.execute(status -> markFailedAttempt(event.getId(), errorCode));
+            log.warn("Outbox delivery failed eventId={} type={} attempt={} terminal={} cause={}",
+                    event.getId(), event.getEventType(), attemptNumber, attemptNumber >= MAX_ATTEMPTS, errorCode);
+            return false;
+        }
+    }
+
+    private void markPublished(Long id) {
+        outbox.findById(id).ifPresent(event -> {
+            event.setPublishedAt(Instant.now());
+            event.setLastErrorCode(null);
+            outbox.save(event);
+        });
+    }
+
+    private int markFailedAttempt(Long id, String errorCode) {
+        return outbox.findById(id).map(event -> {
+            int attempts = event.getAttempts() + 1;
+            event.setAttempts(attempts);
             event.setLastErrorCode(errorCode);
+            Instant now = Instant.now();
             if (attempts >= MAX_ATTEMPTS) {
                 event.setFailedAt(now);
             } else {
                 event.setNextAttemptAt(now.plusSeconds(5L << (attempts - 1)));
             }
-            log.warn("Outbox delivery failed eventId={} type={} attempt={} terminal={} cause={}",
-                    event.getId(), event.getEventType(), attempts, attempts >= MAX_ATTEMPTS, errorCode);
-            return false;
-        }
+            outbox.save(event);
+            return attempts;
+        }).orElse(0);
     }
 
     private void dispatch(OutboxEvent event) {

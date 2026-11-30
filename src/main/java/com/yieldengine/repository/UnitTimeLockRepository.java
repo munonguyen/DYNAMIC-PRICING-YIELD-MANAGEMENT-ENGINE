@@ -35,5 +35,13 @@ public interface UnitTimeLockRepository extends JpaRepository<UnitTimeLock, UUID
           AND expires_at < NOW()
         """, nativeQuery = true)
     int deleteExpiredHoldLocksForUnit(@Param("unitId") UUID unitId);
+
+    @Modifying
+    @Query(value = """
+        DELETE FROM unit_time_locks
+        WHERE kind = 'HOLD'
+          AND reservation_id IN (:reservationIds)
+        """, nativeQuery = true)
+    int deleteHoldLocksByReservationIds(@Param("reservationIds") java.util.List<UUID> reservationIds);
 }
 

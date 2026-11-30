@@ -41,5 +41,17 @@ public interface AccountVerificationChallengeRepository extends JpaRepository<Ac
 
     Optional<AccountVerificationChallenge> findFirstByUserIdAndPurposeAndReservationIdAndExternallyDeliveredTrueAndVerifiedAtAfterOrderByVerifiedAtDesc(
             UUID userId, String purpose, UUID reservationId, Instant after);
+
+    @Modifying
+    @Query(value = """
+        DELETE FROM account_verification_challenges
+        WHERE id IN (
+            SELECT id FROM account_verification_challenges
+            WHERE verified_at IS NULL AND expires_at < :cutoff
+            ORDER BY expires_at ASC
+            LIMIT :batchSize
+        )
+        """, nativeQuery = true)
+    int pruneExpiredUnverified(@Param("cutoff") Instant cutoff, @Param("batchSize") int batchSize);
 }
 

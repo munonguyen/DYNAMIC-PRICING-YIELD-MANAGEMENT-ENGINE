@@ -37,4 +37,14 @@ public interface ReservationRepository extends JpaRepository<Reservation, Reserv
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT r FROM Reservation r WHERE r.status = 'HELD' AND r.holdExpiresAt < :threshold")
     List<Reservation> findExpiredHolds(@Param("threshold") Instant threshold);
+
+    /** Claims a bounded batch of expired holds without blocking concurrent sweepers. */
+    @Query(value = """
+        SELECT * FROM reservations
+        WHERE status = 'HELD' AND hold_expires_at < :threshold
+        ORDER BY hold_expires_at ASC, id ASC
+        LIMIT :batchSize
+        FOR UPDATE SKIP LOCKED
+        """, nativeQuery = true)
+    List<Reservation> claimExpiredHolds(@Param("threshold") Instant threshold, @Param("batchSize") int batchSize);
 }
