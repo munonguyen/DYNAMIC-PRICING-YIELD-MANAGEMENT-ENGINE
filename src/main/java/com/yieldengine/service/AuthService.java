@@ -52,16 +52,7 @@ public class AuthService {
                 request.firstName(), request.lastName(), request.phone()
         );
 
-        Role userRoleEntity = roleRepository.findByCode(SystemConstant.ROLE_USER)
-                .orElseThrow(() -> new ResourceNotFoundException("Default USER role not seeded"));
-
-        UserRole assignment = UserRole.builder()
-                .user(user)
-                .role(userRoleEntity)
-                .roleScope(SystemConstant.SCOPE_PLATFORM)
-                .tenantId(null)
-                .build();
-        userRoleRepository.save(assignment);
+        UserRole assignment = grantCustomerRole(user);
 
         auditLogService.record(
                 user.getId(),
@@ -74,6 +65,39 @@ public class AuthService {
         );
 
         return toSummary(user, List.of(assignment));
+    }
+
+    private UserRole grantCustomerRole(User user) {
+        Role userRoleEntity = roleRepository.findByCode(SystemConstant.ROLE_USER)
+                .orElseThrow(() -> new ResourceNotFoundException("Default USER role not seeded"));
+
+        return userRoleRepository.save(UserRole.builder()
+                .user(user)
+                .role(userRoleEntity)
+                .roleScope(SystemConstant.SCOPE_PLATFORM)
+                .tenantId(null)
+                .build());
+    }
+
+    User registerGoogleCustomer(GoogleOidcClient.Identity identity) {
+        User user = createActiveUserEntity("google_" + UUID.randomUUID().toString().replace("-", ""),
+                identity.email(), UUID.randomUUID().toString(), identity.firstName(), identity.lastName(), null);
+        userRepository.flush();
+        grantCustomerRole(user);
+        auditLogService.record(user.getId(), SystemConstant.ROLE_USER, null,
+                "USER_REGISTERED", "USER", user.getId().toString(), Map.of("method", "GOOGLE"));
+        return user;
+    }
+
+    AuthResponse loginGoogleCustomer(User user) {
+        Instant now = Instant.now();
+        authValidator.validateUserEligibleForLogin(user, now);
+        List<UserRole> roles = userRoleRepository.findActiveByUserId(user.getId());
+        if (roles.size() != 1 || !SystemConstant.ROLE_USER.equals(roles.get(0).getRole().getCode())
+                || !SystemConstant.SCOPE_PLATFORM.equals(roles.get(0).getRoleScope())) {
+            throw new UnauthorizedException("GOOGLE_CUSTOMER_ONLY", "Đăng nhập Google dành cho tài khoản khách thuê sân.");
+        }
+        return issueSession(user, now, roles);
     }
 
     @Transactional
@@ -102,12 +126,15 @@ public class AuthService {
             throw new UnauthorizedException("AUTH_INVALID_CREDENTIALS", AuthAndRbacValidator.genericAuthError());
         }
 
+        return issueSession(user, now, userRoleRepository.findActiveByUserId(user.getId()));
+    }
+
+    private AuthResponse issueSession(User user, Instant now, List<UserRole> activeRoles) {
         user.setFailedLoginAttempts((short) 0);
         user.setLockedUntil(null);
         user.setLastLoginAt(now);
         userRepository.save(user);
 
-        List<UserRole> activeRoles = userRoleRepository.findActiveByUserId(user.getId());
         List<RoleGrant> grants = activeRoles.stream()
                 .map(ur -> new RoleGrant(
                         ur.getRole().getCode(),

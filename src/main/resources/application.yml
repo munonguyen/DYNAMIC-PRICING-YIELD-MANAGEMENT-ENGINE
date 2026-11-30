@@ -186,3 +186,8 @@ app:
   mongodb:
     enabled: ${APP_MONGODB_ENABLED:false}
     migrate-from-postgres: ${APP_MONGODB_MIGRATE_FROM_POSTGRES:true}
+
+google-login:
+  client-id: ${GOOGLE_OAUTH_CLIENT_ID:}
+  client-secret: ${GOOGLE_OAUTH_CLIENT_SECRET:}
+  public-origin: ${GOOGLE_OAUTH_PUBLIC_ORIGIN:https://arenapulse.online}
