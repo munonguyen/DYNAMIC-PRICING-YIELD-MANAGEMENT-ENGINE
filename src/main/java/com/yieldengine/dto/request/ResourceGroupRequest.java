@@ -74,7 +74,7 @@ public class ResourceGroupRequest {
     @Builder.Default
     private String checkinMode = "QR_STAFF";
 
-    @Pattern(regexp = "AT_VENUE|ONLINE_OPTIONAL|ONLINE_REQUIRED|FULL_PREPAY")
+    @Pattern(regexp = "AT_VENUE|ONLINE_OPTIONAL|ONLINE_REQUIRED|FULL_PREPAY|DIRECT_OPTIONAL")
     @Builder.Default
     private String balancePaymentMode = "AT_VENUE";
 

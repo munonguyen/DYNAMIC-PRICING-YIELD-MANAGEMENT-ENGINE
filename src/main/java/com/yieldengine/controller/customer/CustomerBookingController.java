@@ -55,6 +55,12 @@ public class CustomerBookingController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
+    @PostMapping("/{reservationId}/confirm-at-venue")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void confirmAtVenue(@PathVariable UUID reservationId) {
+        bookingOrchestratorService.confirmPayAtVenue(reservationId, rbacGuard.requireAuthenticated().userId());
+    }
+
     @Operation(summary = "[USER] Poll verified checkout payment status for a reservation")
     @GetMapping("/{reservationId}/payment-status")
     public ResponseEntity<BookingPaymentStatus> paymentStatus(@PathVariable UUID reservationId) {

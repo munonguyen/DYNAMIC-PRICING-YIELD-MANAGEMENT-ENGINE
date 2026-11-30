@@ -143,6 +143,16 @@ public class Reservation {
         return id != null ? id.getSlotStart() : null;
     }
 
+    public String balanceMode(ResourceGroup group) {
+        Object frozen = policySnapshot == null ? null : policySnapshot.get("balancePaymentMode");
+        return frozen == null ? group.getBalancePaymentMode() : frozen.toString();
+    }
+
+    public boolean requiresOnlineBalance(ResourceGroup group) {
+        String mode = balanceMode(group);
+        return "ONLINE_REQUIRED".equals(mode) || "FULL_PREPAY".equals(mode);
+    }
+
     public int resolvedDurationSlots() {
         return durationSlots != null && durationSlots >= 1 ? durationSlots : 1;
     }
