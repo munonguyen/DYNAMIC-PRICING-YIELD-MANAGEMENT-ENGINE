@@ -114,7 +114,7 @@ class EscrowPaymentRulesAndMultiGatewayBalanceTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of(
                                 "reservationId", held.getReservationId(),
-                                "amount", held.getDepositAmount(), "customerName", "Test Customer", "customerPhone", "0912345678", "customerEmail", "fixture@example.test"
+                                "amount", held.getDepositAmount(), "customerName", "Test Customer", "customerPhone", "0912345678", "customerEmail", verifiedEmail(playerId)
                         ))))
                 .andExpect(status().isBadRequest());
 
@@ -124,7 +124,7 @@ class EscrowPaymentRulesAndMultiGatewayBalanceTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of(
                                 "reservationId", held.getReservationId(),
-                                "amount", held.getLockedPrice(), "customerName", "Test Customer", "customerPhone", "0912345678", "customerEmail", "fixture@example.test"
+                                "amount", held.getLockedPrice(), "customerName", "Test Customer", "customerPhone", "0912345678", "customerEmail", verifiedEmail(playerId)
                         ))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.paymentUrl").isNotEmpty());
@@ -156,7 +156,7 @@ class EscrowPaymentRulesAndMultiGatewayBalanceTest {
 
         VnPayPaymentUrlResponse depositSession = vnPayPaymentService.createPaymentUrl(
                 new CreateVnPayPaymentRequest(held.getReservationId(), held.getDepositAmount(), null, "vn", null,
-                        null, "Test Customer", "0912345678", "fixture@example.test", false, null, null, null),
+                        null, "Test Customer", "0912345678", verifiedEmail(playerId), false, null, null, null),
                 "127.0.0.1",
                 playerId
         );
@@ -234,6 +234,10 @@ class EscrowPaymentRulesAndMultiGatewayBalanceTest {
                     java.net.URLDecoder.decode(pair.substring(idx + 1), java.nio.charset.StandardCharsets.UTF_8));
         }
         return result;
+    }
+
+    private String verifiedEmail(UUID userId) {
+        return jdbc.queryForObject("SELECT email FROM users WHERE id=?", String.class, userId);
     }
 
     private UUID createUser(String prefix) {

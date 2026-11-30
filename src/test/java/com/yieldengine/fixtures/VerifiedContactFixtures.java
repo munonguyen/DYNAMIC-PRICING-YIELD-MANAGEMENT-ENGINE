@@ -29,6 +29,9 @@ public final class VerifiedContactFixtures {
                 """, UUID.randomUUID(), user, email, at, at);
     }
     public static void bookingContact(JdbcTemplate jdbc, UUID booking) {
-        jdbc.update("UPDATE bookings SET contact_name='Test Customer',contact_phone='+84912345678',contact_email='fixture@example.test' WHERE id=?", booking);
+        jdbc.update("""
+                UPDATE bookings b SET contact_name='Test Customer', contact_phone='+84912345678', contact_email=u.email
+                FROM users u WHERE b.user_id=u.id AND b.id=?
+                """, booking);
     }
 }
