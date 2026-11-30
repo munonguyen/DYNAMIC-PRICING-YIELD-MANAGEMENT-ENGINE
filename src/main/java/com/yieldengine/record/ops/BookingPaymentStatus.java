@@ -16,8 +16,24 @@ public record BookingPaymentStatus(
         Instant verifiedAt,
         PaymentQr paymentQr,
         BalancePayment balancePayment,
-        String paymentUrl
+        String paymentUrl,
+        Long lockedPrice,
+        long paidAtVenue
 ) {
+    public BookingPaymentStatus(UUID reservationId, String reservationStatus, State paymentStatus,
+                                long paidAmount, long remainingAtVenue, Long requestedAmount, String provider,
+                                String providerReference, Instant verifiedAt, PaymentQr paymentQr,
+                                BalancePayment balancePayment, String paymentUrl) {
+        this(reservationId, reservationStatus, paymentStatus, paidAmount, remainingAtVenue, requestedAmount,
+                provider, providerReference, verifiedAt, paymentQr, balancePayment, paymentUrl, null, 0);
+    }
+
+    public BookingPaymentStatus withSettlement(long price, long counterCollected) {
+        return new BookingPaymentStatus(reservationId, reservationStatus, paymentStatus, paidAmount,
+                remainingAtVenue, requestedAmount, provider, providerReference, verifiedAt, paymentQr,
+                balancePayment, paymentUrl, price, counterCollected);
+    }
+
     public BookingPaymentStatus(UUID reservationId, String reservationStatus, State paymentStatus,
                                 long paidAmount, long remainingAtVenue, Long requestedAmount, String provider,
                                 String providerReference, Instant verifiedAt, PaymentQr paymentQr) {

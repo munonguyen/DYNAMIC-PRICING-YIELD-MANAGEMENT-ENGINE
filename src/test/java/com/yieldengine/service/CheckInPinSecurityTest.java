@@ -159,13 +159,14 @@ class CheckInPinSecurityTest {
         when(bookingRepository.findById(reservation.getBookingId())).thenReturn(Optional.of(booking));
         when(resourceGroupRepository.findById(groupId)).thenReturn(Optional.of(group));
         when(paymentRepository.sumSuccessfulEscrowByBookingId(any())).thenReturn(70_000L);
+        when(paymentRepository.sumSuccessfulPaidByBookingId(any())).thenReturn(70_000L);
         when(checkInRepository.save(any(CheckIn.class))).thenAnswer(inv -> {
             CheckIn ci = inv.getArgument(0);
             ci.setId(UUID.randomUUID());
             return ci;
         });
 
-        CheckInResponse response = checkInService.verifyPinCheckIn(reservationId, validPin, "6655");
+        CheckInResponse response = checkInService.verifyPinCheckIn(reservationId, validPin, "6655", 130_000L);
 
         assertEquals("PIN_COUNTER", response.method());
         assertEquals("COMPLETED", response.reservationStatus());
