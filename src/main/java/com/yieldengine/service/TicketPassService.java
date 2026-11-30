@@ -78,7 +78,8 @@ public class TicketPassService {
         String pinCode = priceLockTokenService.deriveCheckInPin(reservation.getReservationId(), qrJti);
 
         long paidAmount = resolveTotalPaidAmount(reservation);
-        long remainingAtVenue = Math.max(0L, reservation.getLockedPrice() - paidAmount);
+        long remainingAtVenue = Math.max(0L, reservation.getLockedPrice() - paidAmount
+                - ("COMPLETED".equals(reservation.getStatus()) ? paymentRepository.counterAmount(reservation.getReservationId()) : 0));
 
         String customerName = booking != null && StringUtils.hasText(booking.getContactName())
                 ? booking.getContactName().trim()

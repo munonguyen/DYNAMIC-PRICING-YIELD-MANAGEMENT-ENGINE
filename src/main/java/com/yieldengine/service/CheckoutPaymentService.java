@@ -69,12 +69,13 @@ public class CheckoutPaymentService {
         List<String> venueProviders = configuredProviders(reservation.getTenantId(), reservation.getGroupId());
         String bookingStatus = reservation.getStatus();
         UUID bookingId = reservation.getBookingId();
+        long outstandingBeforeOnline = reservation.getLockedPrice() - ("COMPLETED".equals(bookingStatus) ? payments.counterAmount(reservationId) : 0);
         var paid = payments.findFirstByBookingIdAndGatewayVerifiedAtIsNotNullAndPaymentTypeNotAndStatusOrderByGatewayVerifiedAtDesc(
                 bookingId, "REFUND", "SUCCESS");
         if (paid.isPresent() && List.of("CONFIRMED", "COMPLETED").contains(bookingStatus)) {
             Payment receipt = paid.get();
             long collected = payments.sumSuccessfulPaidByBookingId(bookingId);
-            long remaining = Math.max(0, reservation.getLockedPrice() - collected);
+            long remaining = Math.max(0, outstandingBeforeOnline - collected);
             return new BookingPaymentStatus(reservationId, bookingStatus, State.VERIFIED, collected,
                     remaining, null, receipt.getProvider(), receipt.getProviderRef(), receipt.getGatewayVerifiedAt(),
                     null, balances.status(reservation, remaining, venueProviders), null);
@@ -145,9 +146,9 @@ public class CheckoutPaymentService {
             }
             state = lastVnPay.isPresent() || lastPayment.isPresent() ? State.FAILED : State.NOT_STARTED;
         }
-        return new BookingPaymentStatus(reservationId, bookingStatus, state, 0, reservation.getLockedPrice(),
+        return new BookingPaymentStatus(reservationId, bookingStatus, state, 0, outstandingBeforeOnline,
                 null, null, null, null, null, state == State.NO_DEPOSIT
-                ? balances.status(reservation, reservation.getLockedPrice(), venueProviders) : null, null);
+                ? balances.status(reservation, outstandingBeforeOnline, venueProviders) : null, null);
     }
 
 }

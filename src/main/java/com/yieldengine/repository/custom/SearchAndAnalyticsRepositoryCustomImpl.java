@@ -303,8 +303,9 @@ public class SearchAndAnalyticsRepositoryCustomImpl implements SearchAndAnalytic
                        'Khách đặt sân') AS customer_name,
                    COALESCE(b.contact_phone, '') AS customer_phone,
                    COALESCE(p.provider, '—') AS payment_provider,
-                   COALESCE(p.amount, 0) AS paid_amt
+                   COALESCE(p.amount, 0) AS paid_amt, COALESCE(cash.amount,0) AS counter_amount
             FROM %s r
+            LEFT JOIN counter_rental_receipts cash ON cash.reservation_id=r.id
             JOIN resource_groups rg ON r.group_id = rg.id
             JOIN tenants t ON r.tenant_id = t.id
             JOIN sport_types st ON rg.sport_type_id = st.id
@@ -335,7 +336,7 @@ public class SearchAndAnalyticsRepositoryCustomImpl implements SearchAndAnalytic
                 rs.getString("customer_name"),
                 rs.getString("customer_phone"),
                 rs.getString("payment_provider"),
-                rs.getLong("paid_amt")
+                rs.getLong("paid_amt"), rs.getLong("counter_amount")
         ), args);
     }
 }

@@ -7,9 +7,9 @@ import lombok.Builder;
 @Builder
 public record ScanQrRequest(
         @NotBlank String qrToken,
-        @Size(max = 6) String phoneLast4
+        @Size(max = 6) String phoneLast4, Long counterAmount
 ) {
     public ScanQrRequest(String qrToken) {
-        this(qrToken, null);
+        this(qrToken, null, null);
     }
 }

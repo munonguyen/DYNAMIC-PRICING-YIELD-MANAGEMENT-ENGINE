@@ -89,7 +89,7 @@ public final class AdminAndAnalyticsBuilder {
                 .customerPhone(row.customerPhone())
                 .courtPrice(row.lockedPrice())
                 .paidEscrow(row.paidAmount())
-                .remainingAtVenue(Math.max(0L, row.lockedPrice() - row.paidAmount()))
+                .remainingAtVenue(Math.max(0L, row.lockedPrice() - row.paidAmount() - row.counterAmount()))
                 .paymentGateway(formattedChannelName)
                 .status(row.status())
                 .createdAtLabel(row.createdAt().atZone(zoneId).format(formatter))
