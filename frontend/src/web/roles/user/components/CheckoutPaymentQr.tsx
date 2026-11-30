@@ -90,16 +90,16 @@ export function CheckoutPaymentQr({ qr, provider, amount, reference, isBalance =
           <div className="mb-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-[11px] text-emerald-900 space-y-0.5">
             <div className="flex items-center gap-1.5 font-bold text-emerald-800">
               <ShieldCheck className="h-3.5 w-3.5" />
-              Ký quỹ Bảo lãnh ArenaPulse (Shopee Guarantee)
+              {qr.sandbox ? 'Tài khoản thu thử nghiệm' : 'Tài khoản thu của ArenaPulse'}
             </div>
             <div>
-              {transfer.lessorBankVerified
-                ? `Tiền chuyển vào STK Ký quỹ Hệ thống ArenaPulse bên dưới để tạm giữ an toàn; chỉ giải ngân về STK đã KYC của đối tác (${transfer.lessorBankName || transfer.lessorBankCode}) sau khi bạn check-in nhận sân.`
-                : 'Tiền chuyển vào Tài khoản Ký quỹ Hệ thống ArenaPulse bên dưới để bảo vệ quyền hoàn cọc 100% nếu sân sự cố.'}
+              {qr.sandbox
+                ? 'Mã QR dùng để mô phỏng giao dịch.'
+                : 'Tài khoản bên dưới nhận tiền thanh toán online. Chủ sân nhận tiền riêng sau khi đơn đủ điều kiện quyết toán.'}
             </div>
           </div>
-          <div><dt className="text-neutral-600">Ngân hàng ký quỹ nhận</dt><dd>{transfer.bankName || transfer.bankCode}</dd></div>
-          <div><dt className="text-neutral-600">Chủ tài khoản ký quỹ</dt><dd>{transfer.accountName}</dd></div>
+          <div><dt className="text-neutral-600">Ngân hàng nhận tiền</dt><dd>{transfer.bankName || transfer.bankCode}</dd></div>
+          <div><dt className="text-neutral-600">Chủ tài khoản nhận tiền</dt><dd>{transfer.accountName}</dd></div>
           <div><dt className="text-neutral-600">Số tài khoản nhận</dt><dd className="select-all font-mono font-semibold">{transfer.virtualAccount || transfer.bankAccount}</dd></div>
           <div><dt className="text-neutral-600">Nội dung chuyển khoản</dt><dd className="select-all break-all font-mono font-semibold">{transfer.content}</dd></div>
         </dl>

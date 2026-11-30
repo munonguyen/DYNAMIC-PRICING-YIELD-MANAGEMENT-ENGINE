@@ -581,10 +581,10 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
 
               <View style={styles.vatBox}>
                 <Text style={[styles.label, { color: COLORS.forest, fontWeight: '700' }]}>
-                  Quy luật Bảo lãnh Ký quỹ ArenaPulse (Shopee Guarantee)
+                  Điều kiện thanh toán và quyết toán
                 </Text>
                 <Text style={styles.mutedText}>
-                  Tiền thanh toán giữ tại Tài khoản Ký quỹ Sàn, chỉ giải ngân về STK đối tác sau khi check-in. Hủy trước ≥ 11h hoàn 100% cọc; 4h–&lt;11h hoàn 50% cọc; &lt; 4h hoặc No-Show quá 15 phút khấu trừ phần cọc {listing.depositPercent}%.
+                  Tiền trả online đi vào tài khoản thu của ArenaPulse. Sau khi nhận sân và thanh toán đủ, khoản phải trả chủ sân được giữ để đối soát ít nhất 24 giờ tính từ cuối ca hoặc lúc nhận sân nếu muộn hơn. Đơn trả tại quầy được nhân viên ghi biên nhận tại sân.
                 </Text>
                 <View style={styles.switchRow}>
                   <Text style={styles.label}>Tôi xác nhận tuân thủ quy tắc Ký quỹ *</Text>

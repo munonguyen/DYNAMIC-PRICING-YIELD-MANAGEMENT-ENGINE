@@ -857,15 +857,15 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
               )}
             </ScrollReveal>
 
-            {/* BLOCK 3B: Shopee-Style Escrow Guarantee Rules */}
+            {/* Settlement and cancellation terms */}
             <ScrollReveal delay={0.09} className="rounded-[26px] border border-[#16422C]/25 bg-[#F4F8F4] p-6 sm:p-7 shadow-xs space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="inline-flex items-center gap-2 text-sm sm:text-base font-bold text-[#16422C]">
                   <ShieldCheck className="h-5 w-5 shrink-0" />
-                  {isAtVenuePlan ? '3B. Điều kiện thanh toán tại sân' : 'Quy luật Bảo lãnh Ký quỹ hai chiều (ArenaPulse Escrow)'}
+                  {isAtVenuePlan ? '3B. Điều kiện thanh toán tại sân' : 'Điều kiện thanh toán và quyết toán'}
                 </div>
                 <span className="rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-[#16422C] border border-[#16422C]/20">
-                  {isAtVenuePlan ? 'Xác nhận lịch · Chưa thu tiền' : 'Chuẩn bảo vệ Shopee Guarantee'}
+                  {isAtVenuePlan ? 'Xác nhận lịch · Chưa thu tiền' : 'Thanh toán qua ArenaPulse'}
                 </span>
               </div>
               {isAtVenuePlan ? (
@@ -877,21 +877,12 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
                   <li>Đơn chưa thu tiền online không phát sinh khoản hoàn cọc online. Tiền thu trực tiếp tại quầy không nằm trong khoản tiền online do hệ thống tạm giữ.</li>
                 </ul>
               ) : <>
-              <p className="text-xs text-neutral-700 leading-relaxed">
-                Để bảo vệ an toàn dòng tiền tuyệt đối cho người chơi và chủ sân, mọi giao dịch online qua{' '}
-                <strong>VNPay / VietQR / MoMo</strong> đều vận hành theo 5 nguyên tắc bất biến dưới đây:
-              </p>
               <ol className="space-y-2 text-xs text-neutral-700 leading-relaxed list-decimal pl-4">
                 <li>
-                  <strong>Hệ thống giữ tiền trung gian (Escrow):</strong> Tiền cọc hoặc thanh toán 100% của bạn{' '}
-                  <strong>không chuyển thẳng vào tài khoản cá nhân của chủ sân</strong>, mà được ArenaPulse tạm giữ an toàn tại tài khoản Ký quỹ trung gian.
+                  <strong>Thu tiền online:</strong> Tiền cọc và tiền trả online đi vào tài khoản thu của hệ thống. Trạng thái đã thu cập nhật sau khi cổng thanh toán xác nhận.
                 </li>
                 <li>
-                  <strong>Chỉ giải ngân khi Check-in nhận sân thành công:</strong> Khi bạn quét mã QR / đọc mã PIN vào sân thành công{' '}
-                  {requiresOnlineBalanceBeforeCheckin
-                    ? '(cụm sân này yêu cầu tất toán đủ 100% online qua Ký quỹ trước khi check-in), '
-                    : '(phần còn lại trả online qua Ký quỹ hoặc trực tiếp tại quầy), '}
-                  hệ thống mới ghi nhận giải phóng tiền để Kế toán sàn giải ngân về tài khoản ngân hàng đã KYC của chủ sân.
+                  <strong>Đối soát và quyết toán:</strong> Với ca đã nhận sân và thanh toán đầy đủ, khoản phải trả chủ sân được giữ tối thiểu 24 giờ tính từ mốc muộn hơn giữa lúc nhận sân và giờ kết thúc ca. Khoản có khiếu nại tiếp tục được giữ để xử lý. Kế toán chi trả về tài khoản đã xác minh khi đủ điều kiện.
                 </li>
                 <li>
                   <strong>Chủ sân hủy / sự cố mặt sân:</strong> Hoàn <strong>100% toàn bộ số tiền đã thanh toán</strong> (bất kể thời điểm trước giờ chơi).
