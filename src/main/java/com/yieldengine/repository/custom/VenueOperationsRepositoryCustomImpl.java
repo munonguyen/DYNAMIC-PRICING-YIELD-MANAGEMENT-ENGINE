@@ -61,6 +61,22 @@ public class VenueOperationsRepositoryCustomImpl implements VenueOperationsRepos
     }
 
     @Override
+    public RevenueRow loadCounterRevenue(UUID tenantId, Instant now, Instant todayStart,
+                                         Instant weekStart, Instant monthStart, Instant revenueStart) {
+        var parameters = new MapSqlParameterSource("tenant", tenantId)
+                .addValue("now", Timestamp.from(now)).addValue("today", Timestamp.from(todayStart))
+                .addValue("week", Timestamp.from(weekStart)).addValue("month", Timestamp.from(monthStart))
+                .addValue("revenueStart", Timestamp.from(revenueStart));
+        return jdbc.queryForObject("""
+                SELECT COALESCE(SUM(amount) FILTER (WHERE received_at >= :today), 0) AS today,
+                       COALESCE(SUM(amount) FILTER (WHERE received_at >= :week), 0) AS week,
+                       COALESCE(SUM(amount) FILTER (WHERE received_at >= :month), 0) AS month
+                FROM counter_rental_receipts
+                WHERE tenant_id = :tenant AND received_at >= :revenueStart AND received_at <= :now
+                """, parameters, (row, index) -> new RevenueRow(row.getLong("today"), row.getLong("week"), row.getLong("month")));
+    }
+
+    @Override
     public List<DayActivityRow> loadWeeklyActivity(
             UUID tenantId,
             LocalDate monday,

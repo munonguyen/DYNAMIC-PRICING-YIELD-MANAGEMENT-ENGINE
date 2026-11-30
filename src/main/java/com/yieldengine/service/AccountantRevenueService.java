@@ -20,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -44,7 +45,7 @@ public class AccountantRevenueService {
     private final UserNotificationService userNotificationService;
     private final BankAndIdentityKycService bankAndIdentityKycService;
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PlatformRevenueReportResponse buildRevenueReport(UUID tenantId, Instant from, Instant to) {
         long startedNs = System.nanoTime();
         Instant effectiveFrom = from != null ? from : MIN_REPORT_INSTANT;
@@ -69,7 +70,7 @@ public class AccountantRevenueService {
                 startedNs);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PartnerEscrowWalletResponse getTenantEscrowWallet(UUID tenantId) {
         Tenant tenant = tenantRepository.findById(tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cơ sở đối tác: " + tenantId));
@@ -305,12 +306,24 @@ public class AccountantRevenueService {
 
     @Transactional
     public Map<String, Object> issueVatInvoice(UUID bookingId, IssueVatInvoiceRequest request, SessionPrincipal actor) {
+        // Serialize creation and preserve an issued invoice's financial snapshot on retries.
+        accountantRevenueRepository.lockBookingForInvoice(bookingId);
         Booking booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Không tìm thấy đơn đặt sân để xuất hóa đơn: " + bookingId));
 
         UUID bookingTenantId = booking.getTenant() != null ? booking.getTenant().getId() : null;
         String invoiceNo = request.invoiceNumber().trim().toUpperCase(Locale.ROOT);
+        var issued = accountantRevenueRepository.findIssuedInvoice(bookingId);
+        if (issued.isPresent()) {
+            var invoice = issued.get();
+            if (!"ISSUED".equals(invoice.status()) || !invoice.invoiceNumber().equals(invoiceNo)) {
+                throw new BusinessConflictException("Đơn đã có hóa đơn được phát hành; cần quy trình điều chỉnh hóa đơn riêng.");
+            }
+            return Map.of("bookingId", bookingId.toString(), "invoiceNumber", invoice.invoiceNumber(),
+                    "companyName", invoice.companyName(), "taxCode", invoice.taxCode(),
+                    "vatAmount", invoice.vatAmount(), "issuedAt", invoice.issuedAt().toString());
+        }
         String companyName = request.companyName() != null && !request.companyName().isBlank()
                 ? request.companyName().trim()
                 : (booking.getVatCompanyName() != null && !booking.getVatCompanyName().isBlank()
@@ -326,16 +339,16 @@ public class AccountantRevenueService {
         booking.setVatTaxCode(taxCode);
         bookingRepository.saveAndFlush(booking);
 
-        // Compute exact commission & VAT from reservation + active rule in DB
+        // Use the same per-reservation frozen basis/journal as the revenue report.
         BookingReservationTotalsRow calcSnap = accountantRevenueRepository.findBookingReservationTotals(
                 bookingId,
                 booking.getTotalAmount() != null ? booking.getTotalAmount() : 0L,
                 booking.getDepositTotal() != null ? booking.getDepositTotal() : 0L);
 
         long grossAmt = Math.max(booking.getTotalAmount() != null ? booking.getTotalAmount() : 0L, calcSnap.grossAmt());
-        long depAmt = Math.max(booking.getDepositTotal() != null ? booking.getDepositTotal() : 0L, calcSnap.depAmt());
-        BigDecimal rate = financeLedgerService.resolveCommissionRate(bookingTenantId, null, Instant.now(), false);
-        long commissionAmt = MoneyMathUtils.halfUpPercentageCapped(depAmt > 0 ? depAmt : grossAmt, rate);
+        var invoiceRows = accountantRevenueRepository.findBookingRevenueOrderCalcInputs(bookingId);
+        if (invoiceRows.isEmpty()) throw new BusinessConflictException("Đơn chưa đủ điều kiện ghi nhận hoa hồng để xuất hóa đơn.");
+        long commissionAmt = invoiceRows.stream().mapToLong(RevenueReportAccumulator::commissionFor).sum();
         long vatAmt = Math.round(commissionAmt * 10.0 / 110.0);
         long netRev = Math.max(0L, commissionAmt - vatAmt);
 

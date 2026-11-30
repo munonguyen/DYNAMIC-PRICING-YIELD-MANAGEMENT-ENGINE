@@ -743,15 +743,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
     const commissionAmt = useRemoteAnalytics
       ? analyticsData.commissionAmount
       : Math.round((localCompletedGross * activeProvider.commissionRatePct) / 100);
-    const withdrawnNet = escrowWallet?.alreadyDisbursed ?? 0;
-    const rawWithdrawable = escrowWallet
-      ? escrowWallet.grossPartnerPayable
-      : useRemoteAnalytics
-        ? analyticsData.withdrawableBalance
-        : Math.max(0, localCompletedGross - commissionAmt);
-    const withdrawableBalance = escrowWallet
-      ? escrowWallet.withdrawableBalance
-      : Math.max(0, rawWithdrawable - withdrawnNet);
+    const withdrawableBalance = escrowWallet?.withdrawableBalance ?? 0;
 
     return {
       publishedCount: publishedGroups.length,
@@ -3537,7 +3529,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                         Số dư Ký quỹ Khả dụng Chờ Giải ngân
                       </span>
                       <div className="mt-2 tabular-nums text-2xl sm:text-3xl font-bold text-[#16422C]">
-                        {formatVnd(escrowWallet?.withdrawableBalance ?? metrics.withdrawableBalance)}
+                        {escrowWallet ? formatVnd(escrowWallet.withdrawableBalance) : 'Chưa xác minh số dư'}
                         {escrowWallet && <small className="block text-xs font-normal">
                           Chờ đối soát {formatVnd(escrowWallet.heldBalance)} · Đã dành cho lệnh chi {formatVnd(escrowWallet.reservedBalance)}
                           {' · '}Nợ phí sân {formatVnd(escrowWallet.commissionDebt)}
@@ -3562,7 +3554,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                           <input
                             type="number"
                             min={1000}
-                            max={escrowWallet?.withdrawableBalance ?? metrics.withdrawableBalance}
+                            max={escrowWallet?.withdrawableBalance ?? 0}
                             value={payoutReqAmount}
                             onChange={(e) => setPayoutReqAmount(e.target.value)}
                             placeholder="Số tiền rút (VND)"
@@ -3580,7 +3572,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                           type="submit"
                           disabled={
                             payoutReqSubmitting ||
-                            (escrowWallet?.withdrawableBalance ?? metrics.withdrawableBalance) <= 0
+                            (!escrowWallet || escrowWallet.withdrawableBalance <= 0)
                           }
                           className="w-full rounded-full bg-[#16422C] py-2.5 text-xs font-bold text-white hover:bg-[#0F172A] transition disabled:opacity-50 cursor-pointer"
                         >

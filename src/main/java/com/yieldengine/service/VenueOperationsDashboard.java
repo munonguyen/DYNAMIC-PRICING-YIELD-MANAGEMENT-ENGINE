@@ -38,6 +38,11 @@ public class VenueOperationsDashboard {
                 boundary(revenueStart)
         );
         Revenue revenue = new Revenue(revenueRow.today(), revenueRow.week(), revenueRow.month());
+        var counter = repository.loadCounterRevenue(tenantId, asOf, boundary(today), boundary(monday),
+                boundary(monthStart), boundary(revenueStart));
+        Revenue counterRevenue = new Revenue(counter.today(), counter.week(), counter.month());
+        Revenue totalRevenue = new Revenue(revenue.today() + counter.today(),
+                revenue.week() + counter.week(), revenue.month() + counter.month());
 
         List<DayActivity> activity = repository.loadWeeklyActivity(
                 tenantId,
@@ -48,14 +53,15 @@ public class VenueOperationsDashboard {
                 asOf
         ).stream().map(row -> new DayActivity(row.day(), row.scheduled(), row.arrivals())).toList();
 
-        return new Snapshot(asOf, today, revenue, activity);
+        return new Snapshot(asOf, today, revenue, activity, counterRevenue, totalRevenue);
     }
 
     private Instant boundary(LocalDate day) {
         return day.atStartOfDay(VENUE_ZONE).toInstant();
     }
 
-    public record Snapshot(Instant updatedAt, LocalDate today, Revenue revenue, List<DayActivity> activity) {}
+    public record Snapshot(Instant updatedAt, LocalDate today, Revenue revenue, List<DayActivity> activity,
+                           Revenue counterRevenue, Revenue totalRevenue) {}
     public record Revenue(long today, long week, long month) {}
     public record DayActivity(LocalDate day, long scheduled, long arrivals) {}
 }

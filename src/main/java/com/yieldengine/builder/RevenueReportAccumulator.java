@@ -87,14 +87,12 @@ public final class RevenueReportAccumulator {
         if (row.needVatInvoice() || vatIssued) vatInvoiceRequiredCount++;
         if (vatIssued) vatInvoiceIssuedCount++;
 
-        if (orderRows.size() < 250) {
-            UUID codeSource = row.bookingId() != null ? row.bookingId() : row.reservationId();
-            String orderCode = "ORD-" + codeSource.toString().replace("-", "").substring(0, 8).toUpperCase(Locale.ROOT);
-            orderRows.add(FinanceAndRevenueBuilder.orderRevenueCalcRow(
-                    row, orderCode, addOnAmount, grossOrderAmount, onlinePaid, counterRemaining,
-                    ratePct.doubleValue(), calc.state(), calc.platformCommission(), vatComponent,
-                    netPlatformRev, calc.partnerNet(), vatIssued));
-        }
+        UUID codeSource = row.bookingId() != null ? row.bookingId() : row.reservationId();
+        String orderCode = "ORD-" + codeSource.toString().replace("-", "").substring(0, 8).toUpperCase(Locale.ROOT);
+        orderRows.add(FinanceAndRevenueBuilder.orderRevenueCalcRow(
+                row, orderCode, addOnAmount, grossOrderAmount, onlinePaid, counterRemaining,
+                ratePct.doubleValue(), calc.state(), calc.platformCommission(), vatComponent,
+                netPlatformRev, calc.partnerNet(), vatIssued));
 
         Instant eventTs = row.eventTs() != null ? row.eventTs() : Instant.now();
         String dayKey = DAY_FMT.format(eventTs.atZone(VN_ZONE).toLocalDate());
@@ -128,7 +126,7 @@ public final class RevenueReportAccumulator {
             List<VatInvoiceRecordRow> vatInvoices,
             long startedNs
     ) {
-        long effectiveRefunded = Math.max(totalCustomerRefunded, recon.totalCustomerRefunds());
+        long effectiveRefunded = recon.totalCustomerRefunds();
         long effectiveCompletedComm = realizedCompletedCommission;
         long ledgerCommissionTotal = recon.totalPlatformCommission();
         if (ledgerCommissionTotal > effectiveCompletedComm + realizedForfeitCommission) {
@@ -156,7 +154,7 @@ public final class RevenueReportAccumulator {
         long totalPartnerDisbursed = disbursedByTenant.values().stream()
                 .mapToLong(TenantDisbursementAggregate::totalDisbursed)
                 .sum();
-        long remainingPartnerPayable = Math.max(0L, effectivePartnerGrossPayable - totalPartnerDisbursed);
+        long remainingPartnerPayable = partnerRows.stream().mapToLong(PartnerSettlementRow::remainingPayable).sum();
 
         List<DailyRevenueCalcPoint> dailySeries = dailyMap.values().stream()
                 .map(DailyRevenueAccumulator::toPoint)
@@ -211,20 +209,27 @@ public final class RevenueReportAccumulator {
                 .build();
     }
 
-    private long resolveOnlinePaid(RevenueOrderCalcInputRow row, int resCnt) {
-        long onlinePaid = row.depositAmount();
+    private static long resolveOnlinePaid(RevenueOrderCalcInputRow row, int resCnt) {
+        long onlinePaid = 0L;
         if (row.bookingPaidAmt() > 0) {
             onlinePaid = row.bookingSumLocked() > 0
                     ? Math.round((double) row.bookingPaidAmt() * row.lockedPrice() / row.bookingSumLocked())
                     : row.bookingPaidAmt() / resCnt;
         }
-        if ("CANCELLED".equals(row.status()) && onlinePaid < row.refundAmount() + row.forfeitedAmount()) {
-            onlinePaid = row.refundAmount() + row.forfeitedAmount();
-        }
-        if ("NO_SHOW".equals(row.status()) && onlinePaid < row.forfeitedAmount()) {
-            onlinePaid = row.forfeitedAmount();
-        }
         return onlinePaid;
+    }
+
+    /** Same frozen/legacy basis for reporting and new invoices; a configured deposit is not proof of collection. */
+    public static long commissionFor(RevenueOrderCalcInputRow row) {
+        long onlinePaid = resolveOnlinePaid(row, Math.max(1, row.bookingResCnt()));
+        long gross = row.lockedPrice() + Math.max(0L, row.bookingTotalAmount() - row.bookingSumLocked()) / Math.max(1, row.bookingResCnt());
+        boolean forfeit = "CANCELLED".equals(row.status()) || "NO_SHOW".equals(row.status());
+        long basis = forfeit ? (row.forfeitedAmount() > 0 ? row.forfeitedAmount() : "NO_SHOW".equals(row.status()) ? row.depositAmount() : 0)
+                : "RENTAL_PRICE".equals(row.ruleBasis()) ? row.lockedPrice()
+                : "LOCKED_PRICE".equalsIgnoreCase(row.ruleBasis()) ? gross : onlinePaid;
+        if (row.ledgerCommAmt() > 0 && !"CONFIRMED".equals(row.status())) return Math.min(row.ledgerCommAmt(), forfeit ? basis : gross);
+        BigDecimal rate = forfeit && !row.ruleForfeit() ? BigDecimal.ZERO : row.ruleRatePct() != null ? row.ruleRatePct() : DEFAULT_COMMISSION_RATE;
+        return MoneyMathUtils.halfUpPercentageCapped(basis, rate);
     }
 
     private OrderRecognition recognizeOrder(
@@ -252,11 +257,9 @@ public final class RevenueReportAccumulator {
             long calcBase = "RENTAL_PRICE".equals(row.ruleBasis()) ? row.lockedPrice() : "LOCKED_PRICE".equalsIgnoreCase(row.ruleBasis())
                     ? grossOrderAmount
                     : Math.max(onlinePaid, depositAmount);
-            platformCommission = ledgerCommAmt > 0
-                    ? ledgerCommAmt
-                    : MoneyMathUtils.halfUpPercentageCapped(calcBase, ratePct);
+            platformCommission = commissionFor(row);
             platformCommission = Math.min(platformCommission, grossOrderAmount);
-            partnerNet = Math.max(0L, onlinePaid - platformCommission);
+            partnerNet = onlinePaid - platformCommission;
 
             realizedCompletedCommission += platformCommission;
             totalPartnerGrossPayable += partnerNet;
@@ -270,7 +273,7 @@ public final class RevenueReportAccumulator {
             long calcBase = "RENTAL_PRICE".equals(row.ruleBasis()) ? row.lockedPrice() : "LOCKED_PRICE".equalsIgnoreCase(row.ruleBasis())
                     ? grossOrderAmount
                     : Math.max(onlinePaid, depositAmount);
-            platformCommission = MoneyMathUtils.halfUpPercentageCapped(calcBase, ratePct);
+            platformCommission = commissionFor(row);
             platformCommission = Math.min(platformCommission, grossOrderAmount);
             partnerNet = Math.max(0L, onlinePaid - platformCommission);
 
@@ -280,7 +283,7 @@ public final class RevenueReportAccumulator {
             noShowOrders++;
             long effectiveForfeit = forfeitedAmount > 0 ? forfeitedAmount : depositAmount;
             grossMerchandiseValue += effectiveForfeit;
-            onlineEscrowCollected += Math.max(onlinePaid, effectiveForfeit);
+            onlineEscrowCollected += onlinePaid;
             totalForfeitedDeposits += effectiveForfeit;
             state = "FORFEIT_REALIZED";
 
@@ -307,7 +310,8 @@ public final class RevenueReportAccumulator {
                 realizedForfeitCommission += platformCommission;
                 totalPartnerGrossPayable += partnerNet;
             } else {
-                state = "REFUNDED_ZERO";
+                state = row.refundDueAmount() > row.refundAmount() ? "REFUND_PENDING"
+                        : row.refundAmount() > 0 ? "REFUNDED_ZERO" : "CANCELLED_ZERO";
             }
         }
         return new OrderRecognition(state, platformCommission, partnerNet);

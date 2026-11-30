@@ -100,6 +100,7 @@ function formatDateTimeVi(iso?: string | null): string {
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone: 'Asia/Ho_Chi_Minh',
   }).format(new Date(ts));
 }
 
@@ -163,11 +164,11 @@ const ACCOUNT_CODE_LABELS: Record<string, { label: string; category: string }> =
 
 const RECOGNITION_BADGE: Record<string, { label: string; className: string }> = {
   REALIZED: {
-    label: 'Đã thực nhận (Hoàn tất)',
+    label: 'Đã ghi nhận (Hoàn tất)',
     className: 'border-emerald-200 bg-emerald-50 text-emerald-800',
   },
   FORFEIT_REALIZED: {
-    label: 'Thực nhận từ Phạt cọc',
+    label: 'Đã ghi nhận từ phạt cọc',
     className: 'border-teal-200 bg-teal-50 text-teal-800',
   },
   ACCRUED: {
@@ -176,6 +177,14 @@ const RECOGNITION_BADGE: Record<string, { label: string; className: string }> = 
   },
   REFUNDED_ZERO: {
     label: 'Hoàn cọc (0đ doanh thu)',
+    className: 'border-slate-200 bg-slate-100 text-slate-600',
+  },
+  REFUND_PENDING: {
+    label: 'Chờ xác nhận hoàn tiền',
+    className: 'border-amber-200 bg-amber-50 text-amber-800',
+  },
+  CANCELLED_ZERO: {
+    label: 'Đã hủy · Không ghi nhận doanh thu',
     className: 'border-slate-200 bg-slate-100 text-slate-600',
   },
 };
@@ -312,6 +321,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
   const [orderSearch, setOrderSearch] = useState<string>('');
   const [orderRecognitionFilter, setOrderRecognitionFilter] = useState<string>('ALL');
   const [onlyVatOrders, setOnlyVatOrders] = useState<boolean>(false);
+  const [orderSheetPage, setOrderSheetPage] = useState(1);
   const [showSimulator, setShowSimulator] = useState<boolean>(false);
 
   const [vatModalOrder, setVatModalOrder] = useState<OrderRevenueCalcRow | null>(null);
@@ -372,10 +382,9 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
   const computedPeriodRange = useMemo<{ from?: string; to?: string; label: string }>(() => {
     const now = new Date();
     if (periodPreset === 'TODAY') {
-      const start = new Date(now);
-      start.setHours(0, 0, 0, 0);
-      const end = new Date(now);
-      end.setHours(23, 59, 59, 999);
+      const vietnamDate = new Date(now.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
+      const start = new Date(`${vietnamDate}T00:00:00+07:00`);
+      const end = new Date(`${vietnamDate}T23:59:59.999+07:00`);
       return { from: start.toISOString(), to: end.toISOString(), label: 'Hôm nay' };
     }
     if (periodPreset === '7D') {
@@ -493,6 +502,12 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
       return true;
     });
   }, [revenueReport, orderSearch, orderRecognitionFilter, onlyVatOrders]);
+
+  const orderSheetPageSize = 50;
+  const orderSheetPageCount = Math.max(1, Math.ceil(filteredOrderRows.length / orderSheetPageSize));
+  const currentOrderSheetPage = Math.min(orderSheetPage, orderSheetPageCount);
+  const visibleOrderRows = filteredOrderRows.slice((currentOrderSheetPage - 1) * orderSheetPageSize, currentOrderSheetPage * orderSheetPageSize);
+  useEffect(() => setOrderSheetPage(1), [orderSearch, orderRecognitionFilter, onlyVatOrders]);
 
   // --- Filtered Ledger Entries ---
   const filteredLedgerEntries = useMemo(() => {
@@ -730,10 +745,10 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
         'Số đơn phát sinh',
         'Tổng GMV Đặt sân (VND)',
         'Thu hộ Online (VND)',
-        'Doanh thu Hoa hồng Thực nhận (VND)',
+        'Doanh thu Hoa hồng Đã ghi nhận (VND)',
         'Doanh thu Hoa hồng Dự thu (VND)',
         'Tổng Doanh thu Hệ thống (VND)',
-        'Phần Thực nhận Đối tác (VND)',
+        'Phải trả đối tác (VND)',
         'Hoàn tiền Khách hàng (VND)',
       ],
       revenueReport.dailySeries.map((d) => [
@@ -769,7 +784,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
         'Tổng GMV (VND)',
         'Thu hộ Online (VND)',
         'Hoàn khách (VND)',
-        'Hoa hồng Sàn Thực nhận (VND)',
+        'Hoa hồng Sàn Đã ghi nhận (VND)',
         'Hoa hồng Dự thu (VND)',
         'Tổng Phải trả Chủ sân (VND)',
         'Đã Giải ngân (VND)',
@@ -824,7 +839,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
         'Doanh thu Hoa hồng Sàn (VND)',
         'Thuế GTGT 10% (VND)',
         'Doanh thu Thuần Sàn sau thuế (VND)',
-        'Thực nhận Chủ sân từ Escrow (VND)',
+        'Công nợ chủ sân sau phí (VND)',
         'Cổng thanh toán',
         'Yêu cầu Hóa đơn VAT',
         'Đơn vị nhận HĐ VAT',
@@ -919,7 +934,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
     const slices = [
       {
         key: 'completed',
-        label: 'Hoa hồng ca hoàn tất (Thực nhận)',
+        label: 'Hoa hồng ca hoàn tất (Đã ghi nhận)',
         amount: completed,
         color: '#16422C',
         pct: Math.round((completed * 1000) / total) / 10,
@@ -1333,7 +1348,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
-                        Quản trị Gộp (Thực nhận + Dự thu)
+                        Quản trị Gộp (Đã ghi nhận + Dự thu)
                       </button>
                       <button
                         type="button"
@@ -1344,7 +1359,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
-                        Chuẩn VAS 14 (Chỉ Thực nhận)
+                        Chỉ doanh thu đã ghi nhận
                       </button>
                     </div>
                   </div>
@@ -1382,7 +1397,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                         {formatVnd(headlineRevenue)}
                       </p>
                       <p className="mt-1 text-[11.5px] text-emerald-700">
-                        Thực nhận: {formatVnd(revenueReport.realizedPlatformRevenue)} • Dự thu: {formatVnd(revenueReport.accruedConfirmedCommission)}
+                        Đã ghi nhận: {formatVnd(revenueReport.realizedPlatformRevenue)} • Dự thu: {formatVnd(revenueReport.accruedConfirmedCommission)}
                       </p>
                     </div>
 
@@ -1426,7 +1441,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                        Doanh thu Hoa hồng Thực nhận
+                        Doanh thu Hoa hồng Đã ghi nhận
                       </span>
                       <span className="rounded-xl bg-emerald-50 p-2 text-[#16422C]">
                         <TrendingUp className="h-4 w-4" />
@@ -1591,7 +1606,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                           Biểu đồ Đối chiếu GMV Đặt sân & Doanh thu Hoa hồng theo Ngày
                         </h3>
                         <p className="text-xs text-slate-500">
-                          Đường cong: Tổng GMV ca sân • Cột xanh đậm: Hoa hồng thực nhận • Cột vàng: Hoa hồng dự thu
+                          Đường cong: Tổng GMV ca sân • Cột xanh đậm: Hoa hồng đã ghi nhận • Cột vàng: Hoa hồng dự thu
                         </p>
                       </div>
                       <div className="flex items-center gap-3 text-[11px] font-semibold">
@@ -1599,7 +1614,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                           <span className="h-2.5 w-2.5 rounded-full bg-[#0E4F7E]" /> GMV Đặt sân
                         </span>
                         <span className="inline-flex items-center gap-1.5 text-slate-700">
-                          <span className="h-2.5 w-2.5 rounded-sm bg-[#16422C]" /> Thực nhận
+                          <span className="h-2.5 w-2.5 rounded-sm bg-[#16422C]" /> Đã ghi nhận
                         </span>
                         <span className="inline-flex items-center gap-1.5 text-slate-700">
                           <span className="h-2.5 w-2.5 rounded-sm bg-amber-500" /> Dự thu
@@ -1737,7 +1752,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                               GMV: <strong>{formatVnd(chartGeometry.items[hoveredDayIdx].gmv)}</strong>
                             </span>
                             <span className="text-[#16422C]">
-                              Hoa hồng thực nhận:{' '}
+                              Hoa hồng đã ghi nhận:{' '}
                               <strong>{formatVnd(chartGeometry.items[hoveredDayIdx].realizedCommission)}</strong>
                             </span>
                             <span className="text-amber-700">
@@ -1852,7 +1867,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                             <th className="py-2.5 pr-3">Bộ môn</th>
                             <th className="py-2.5 px-2 text-right">Số đơn</th>
                             <th className="py-2.5 px-2 text-right">Tổng GMV</th>
-                            <th className="py-2.5 px-2 text-right">Thực nhận</th>
+                            <th className="py-2.5 px-2 text-right">Đã ghi nhận</th>
                             <th className="py-2.5 px-2 text-right">Dự thu</th>
                             <th className="py-2.5 pl-2 text-right">Tổng Hoa hồng (Take-rate)</th>
                           </tr>
@@ -2505,10 +2520,12 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                       {(
                         [
                           { id: 'ALL', label: 'Tất cả đơn' },
-                          { id: 'REALIZED', label: 'Đã thực nhận' },
+                          { id: 'REALIZED', label: 'Đã ghi nhận' },
                           { id: 'FORFEIT_REALIZED', label: 'Thu từ phạt cọc' },
                           { id: 'ACCRUED', label: 'Dự thu (Chờ check-in)' },
                           { id: 'REFUNDED_ZERO', label: 'Đã hoàn cọc' },
+                          { id: 'REFUND_PENDING', label: 'Chờ hoàn tiền' },
+                          { id: 'CANCELLED_ZERO', label: 'Đã hủy, không doanh thu' },
                         ] as const
                       ).map((st) => (
                         <button
@@ -2545,7 +2562,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {filteredOrderRows.slice(0, 100).map((o) => {
+                        {visibleOrderRows.map((o) => {
                           const badge = RECOGNITION_BADGE[o.revenueRecognitionState] ?? {
                             label: o.revenueRecognitionState,
                             className: 'border-slate-200 bg-slate-50 text-slate-700',
@@ -2652,6 +2669,17 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                         )}
                       </tbody>
                     </table>
+                  </div>
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+                    <span role="status">
+                      {filteredOrderRows.length === 0 ? '0 đơn' : `Hiển thị ${(currentOrderSheetPage - 1) * orderSheetPageSize + 1}–${Math.min(currentOrderSheetPage * orderSheetPageSize, filteredOrderRows.length)} / ${filteredOrderRows.length} đơn`}
+                      {' · '}CSV xuất toàn bộ kết quả khớp bộ lọc.
+                    </span>
+                    <nav aria-label="Phân trang bảng kê đơn hàng" className="flex items-center gap-2">
+                      <button type="button" disabled={currentOrderSheetPage <= 1} onClick={() => setOrderSheetPage(currentOrderSheetPage - 1)} className="rounded-lg border border-slate-200 px-3 py-2 font-semibold hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">Trang trước</button>
+                      <span>{currentOrderSheetPage} / {orderSheetPageCount}</span>
+                      <button type="button" disabled={currentOrderSheetPage >= orderSheetPageCount} onClick={() => setOrderSheetPage(currentOrderSheetPage + 1)} className="rounded-lg border border-slate-200 px-3 py-2 font-semibold hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">Trang sau</button>
+                    </nav>
                   </div>
                 </div>
 

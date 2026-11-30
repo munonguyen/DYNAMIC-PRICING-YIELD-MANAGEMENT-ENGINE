@@ -18,6 +18,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -106,7 +107,7 @@ public class SearchAndAnalyticsSyncService implements ApplicationRunner {
         );
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public AnalyticsDashboardResponse getDashboardAnalytics(String scope, UUID tenantId, int days) {
         int clampedDays = Math.min(30, Math.max(3, days));
         long startMs = System.currentTimeMillis();
@@ -120,6 +121,10 @@ public class SearchAndAnalyticsSyncService implements ApplicationRunner {
         AnalyticsDashboardAccumulator accumulator = new AnalyticsDashboardAccumulator(today, clampedDays);
         accumulator.acceptReservations(searchAndAnalyticsRepository.findAnalyticsReservations(range, tenantId));
         accumulator.acceptCapacities(searchAndAnalyticsRepository.findSlotCapacities(range, tenantId));
+        accumulator.acceptPaymentChannels(searchAndAnalyticsRepository.findPaymentChannels(range, tenantId));
+
+        Map<String, Long> ledger = new HashMap<>(searchAndAnalyticsRepository.findLedgerBalances(range, tenantId));
+        ledger.put("WITHDRAWABLE_AVAILABLE", searchAndAnalyticsRepository.findAvailableBalance(tenantId));
 
         List<LessorOrderSummaryDto> recentOrders = tenantId == null ? List.of() : loadRecentOrdersFromDb(tenantId, 0, 25);
         return accumulator.build(
@@ -127,7 +132,7 @@ public class SearchAndAnalyticsSyncService implements ApplicationRunner {
                 tenantId,
                 searchAndAnalyticsRepository.findActiveCourtGroups(tenantId),
                 recentOrders,
-                searchAndAnalyticsRepository.findLedgerBalances(range, tenantId),
+                ledger,
                 startMs
         );
     }

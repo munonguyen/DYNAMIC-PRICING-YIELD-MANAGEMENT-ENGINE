@@ -18,6 +18,9 @@ public interface VenueOperationsRepositoryCustom {
             Instant revenueStart
     );
 
+    RevenueRow loadCounterRevenue(UUID tenantId, Instant now, Instant todayStart,
+                                 Instant weekStart, Instant monthStart, Instant revenueStart);
+
     List<DayActivityRow> loadWeeklyActivity(
             UUID tenantId,
             LocalDate monday,

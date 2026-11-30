@@ -20,7 +20,8 @@ public final class AccountAndNotificationBuilder {
     private AccountAndNotificationBuilder() {
     }
 
-    public static AccountProfileResponse accountProfile(User user, List<RoleAssignmentDto> roles) {
+    public static AccountProfileResponse accountProfile(User user, List<RoleAssignmentDto> roles,
+                                                       boolean emailVerified, boolean phoneVerified) {
         return AccountProfileResponse.builder()
                 .id(user.getId())
                 .username(user.getUsername())
@@ -29,10 +30,10 @@ public final class AccountAndNotificationBuilder {
                 .email(user.getEmail())
                 .phone(user.getPhone())
                 .status(user.getStatus())
-                .emailVerified(user.getEmailVerifiedAt() != null)
-                .emailVerifiedAt(user.getEmailVerifiedAt())
-                .phoneVerified(user.getPhoneVerifiedAt() != null)
-                .phoneVerifiedAt(user.getPhoneVerifiedAt())
+                .emailVerified(emailVerified)
+                .emailVerifiedAt(emailVerified ? user.getEmailVerifiedAt() : null)
+                .phoneVerified(phoneVerified)
+                .phoneVerifiedAt(phoneVerified ? user.getPhoneVerifiedAt() : null)
                 .emailTicketEnabled(user.isEmailTicketEnabled())
                 .emailReceiptEnabled(user.isEmailReceiptEnabled())
                 .inAppNotificationsEnabled(user.isInAppNotificationsEnabled())
