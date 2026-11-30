@@ -113,6 +113,7 @@ public class AccountantRevenueRepositoryCustomImpl implements AccountantRevenueR
                                 r.slot_start,
                                 r.status,
                                 r.locked_price,
+                                r.policy_snapshot,
                                 r.deposit_amount,
                                 r.refund_amount,
                                 r.forfeited_amount,
@@ -186,9 +187,10 @@ public class AccountantRevenueRepositoryCustomImpl implements AccountantRevenueR
                             COALESCE(bpt.paid_amt, 0) AS booking_paid_amt,
                             COALESCE(bpt.provider, 'ESCROW_DEPOSIT') AS payment_provider,
                             COALESCE(rlc.comm_amt, 0) AS ledger_comm_amt,
-                            COALESCE(rule_match.rate_percent, 10.00) AS rule_rate_pct,
-                            COALESCE(rule_match.commission_basis, 'COLLECTED_DEPOSIT') AS rule_basis,
-                            COALESCE(rule_match.applies_to_forfeit, true) AS rule_forfeit,
+                            COALESCE(CASE WHEN fr.status IN ('NO_SHOW','CANCELLED') THEN (fr.policy_snapshot->>'forfeitCommissionPct')::numeric END,
+                                     (fr.policy_snapshot->>'rentalCommissionPct')::numeric, rule_match.rate_percent, 10.00) AS rule_rate_pct,
+                            CASE WHEN fr.policy_snapshot->>'rentalCommissionPct' IS NOT NULL THEN 'RENTAL_PRICE' ELSE COALESCE(rule_match.commission_basis, 'COLLECTED_DEPOSIT') END AS rule_basis,
+                            COALESCE((fr.policy_snapshot->>'forfeitCommissionPct')::numeric > 0, rule_match.applies_to_forfeit, true) AS rule_forfeit,
                             COALESCE(NULLIF(TRIM(b.contact_name), ''), NULLIF(TRIM(CONCAT(usr.first_name, ' ', usr.last_name)), ''), 'Khách đặt sân') AS customer_name,
                             COALESCE(NULLIF(TRIM(b.contact_phone), ''), COALESCE(usr.phone, '')) AS customer_phone,
                             COALESCE(b.need_vat_invoice, false) AS need_vat_invoice,
@@ -334,12 +336,12 @@ public class AccountantRevenueRepositoryCustomImpl implements AccountantRevenueR
     }
 
     @Override
-    public void resolvePendingPayoutRequests(UUID settlementId, UUID tenantId) {
+    public void resolvePendingPayoutRequest(UUID settlementId, UUID tenantId, UUID requestId) {
         jdbcTemplate.update("""
                 UPDATE partner_payout_requests
                 SET status = 'SETTLED', settlement_id = ?, resolved_at = NOW()
-                WHERE tenant_id = ? AND status = 'PENDING'
-                """, settlementId, tenantId);
+                WHERE tenant_id = ? AND id = ? AND status = 'PENDING'
+                """, settlementId, tenantId, requestId);
     }
 
     @Override

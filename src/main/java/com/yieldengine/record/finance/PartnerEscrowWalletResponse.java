@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-@Builder
+@Builder(toBuilder = true)
 public record PartnerEscrowWalletResponse(
         UUID tenantId,
         String tenantCode,
@@ -36,7 +36,8 @@ public record PartnerEscrowWalletResponse(
         List<PlatformRevenueReportResponse.PartnerSettlementHistoryRow> settlementHistory,
         List<PlatformRevenueReportResponse.VatInvoiceRecordRow> vatInvoices,
         List<TenantBankKycRequestDto> bankKycRequests,
-        List<String> acceptedPaymentProviders
+        List<String> acceptedPaymentProviders,
+        long heldBalance, long reservedBalance, long commissionDebt
 ) {
     public PartnerEscrowWalletResponse(
             UUID tenantId, String tenantCode, String tenantName, String legalEntityName, String taxCode,
@@ -55,7 +56,7 @@ public record PartnerEscrowWalletResponse(
                 commissionRatePct, commissionBasis, completedOrders, confirmedOrders, grossGmv, onlineEscrowCollected,
                 realizedCommissionDeducted, accruedCommissionPending, grossPartnerPayable, alreadyDisbursed,
                 withdrawableBalance, pendingRequests, settlementHistory, vatInvoices, bankKycRequests,
-                List.of("VIETQR_NAPAS", "MOMO_WALLET", "VNPAY_ESCROW"));
+                List.of("VIETQR_NAPAS", "MOMO_WALLET", "VNPAY_ESCROW"), 0, 0, 0);
     }
 
     public record PayoutRequestReceipt(
