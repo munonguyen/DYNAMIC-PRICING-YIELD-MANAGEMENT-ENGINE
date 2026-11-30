@@ -604,6 +604,11 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
                       desc: 'Cọc qua sàn; khách bắt buộc trả đủ 100% qua Ký quỹ mới mở được check-in vào sân.',
                     },
                     {
+                      id: 'DIRECT_OPTIONAL' as const,
+                      title: 'Cho phép đặt không cọc',
+                      desc: 'Khách xác nhận trong thời gian giữ sân và trả trực tiếp khi nhận sân.',
+                    },
+                    {
                       id: 'FULL_PREPAY' as const,
                       title: 'Thanh toán 100% ngay khi đặt',
                       desc: 'Không tách cọc; khách thanh toán toàn bộ giá sân vào Ký quỹ ngay lúc khóa chỗ.',
