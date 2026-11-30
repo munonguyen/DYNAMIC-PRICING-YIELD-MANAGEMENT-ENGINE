@@ -1,0 +1,40 @@
+{
+  "mavenExit": 1,
+  "classes": [
+    {
+      "name": "com.yieldengine.InternalRoleAggregationAuditTest",
+      "tests": "16",
+      "failures": "10",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.yieldengine.controller.AdminPlatformControllerAndServiceTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.yieldengine.service.SearchAndAnalyticsServiceTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.yieldengine.service.PaymentWorkflowValidationTest",
+      "tests": "14",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.yieldengine.service.VnPayPaymentServiceTest",
+      "tests": "6",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    }
+  ]
+}

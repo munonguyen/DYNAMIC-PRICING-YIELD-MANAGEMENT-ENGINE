@@ -1,0 +1,181 @@
+{
+  "releaseId": "arena-phone-input-20261130-214126",
+  "scope": "Frontend only: unified international phone input, compact ISO and dialing code, consistent focus/error/disabled styles and checkout helper text; phone/OTP validation and backend unchanged",
+  "startedAt": "2026-11-30T21:41:26.511471+07:00",
+  "bucket": "arenapulse-online-fe-592229131176",
+  "cloudfront": "E1CBOJA74ST4DL",
+  "validation": {
+    "typescriptAndViteBuild": "PASS",
+    "browserCases": 7,
+    "containerWidths": [
+      320,
+      390,
+      1440
+    ],
+    "countryAndPhoneEvents": "PASS"
+  },
+  "phase": "VERIFIED",
+  "assetsUploaded": [
+    {
+      "key": "assets/AccountCenterPage-CHsz1yQD.js",
+      "sha256": "619d06726b49863fc12333eae4ba39477cbe2838b4be545b5a04b83a6548c6df"
+    },
+    {
+      "key": "assets/AnnouncementsRoutePage-DkUUNVLR.js",
+      "sha256": "c4decef6d67daa8e68d795847bca3921229c85daaaf37d30d322baa8912bb815"
+    },
+    {
+      "key": "assets/BookingCourtPicker-HbRJ4ib0.js",
+      "sha256": "4b3e131f03030e3c8a6cf59df9912f025a59ccbc70d256e0b323357c3f97db9a"
+    },
+    {
+      "key": "assets/CheckoutPage-CQS41HwX.js",
+      "sha256": "63c900566f67d41d125cbc232990bcf2cb99cad8ac4d1e82885ac3d5ed20d4a7"
+    },
+    {
+      "key": "assets/CommunityHubPage-B1C-LdKl.js",
+      "sha256": "c019aa934530b178619db18c85f708c03d69931b7917574429fa98179595a37b"
+    },
+    {
+      "key": "assets/CourtShopeeReviewSection-BSAqEsM0.js",
+      "sha256": "9c451f00f6e6716e206ad3df03ee2bef8653df068ddc4da3f87a4427bdaaf5c4"
+    },
+    {
+      "key": "assets/CourtsPage-BZ_3gySj.js",
+      "sha256": "64aff27eb6c7293e042f44098f4b1dbc5c3cade8a8720f664dac02b6160e9e25"
+    },
+    {
+      "key": "assets/CustomerSchedulePage-CjbbNpvR.js",
+      "sha256": "d86d821839731f6f251ee806f5814081642245407c773be639a59dc6e63ba5a0"
+    },
+    {
+      "key": "assets/GovernancePage-xxBA_Mcj.js",
+      "sha256": "2e9ef72bfadaf30cb2b052678e14ddd9975c091a30696661907d3fd54f4e2a8d"
+    },
+    {
+      "key": "assets/LessorShopPage-BoZ3M8xE.js",
+      "sha256": "367421a6d1add44fb35a0e3ae55e11af66d268761859ba314e9435b6790c56a6"
+    },
+    {
+      "key": "assets/LoginPage-B7E7ZORx.js",
+      "sha256": "b9523820e3ab01dfc05b5fd00816c114e0faa00cca37753965124b7ce86f53e4"
+    },
+    {
+      "key": "assets/NewsPage-5G_LogHE.js",
+      "sha256": "b9d0a99801d38c724bd845a852c6fbff4a543c349cf494b8ea6dd2e738f4032f"
+    },
+    {
+      "key": "assets/PricingPage-CQKUanFy.js",
+      "sha256": "289b2912947b6bc85f2da9e7f32c72db32b8ced6322a92475c60746a2666f3c0"
+    },
+    {
+      "key": "assets/RankingsPage-B8BhZAS2.js",
+      "sha256": "a0532a70b349244375223ad09d6e3bb1a64a6e2850f4eecfe9827fdf4e2adfec"
+    },
+    {
+      "key": "assets/VenueFloorMap-pP10zN90.js",
+      "sha256": "8757d5d0a3778f19bd636eb2edcfaa84ec2a37e189e19beeff2107eff17a74dc"
+    },
+    {
+      "key": "assets/arrow-up-right-Az-6alWw.js",
+      "sha256": "4dd7253146a84e22c7d3883babc33babbc8c1a3556481dc437a974899f86c89e"
+    },
+    {
+      "key": "assets/calendar-clock-ChzkzszL.js",
+      "sha256": "ac04a68ace7af0808e8ee8de378f3e62fb2a1232f47847f7c905e8de66f2e134"
+    },
+    {
+      "key": "assets/chevron-right-BMR5T1hV.js",
+      "sha256": "2927943935419c91381cd2c08d95851237d54e71aaa2789728ddddae2318be42"
+    },
+    {
+      "key": "assets/clock-K2oQXvHv.js",
+      "sha256": "6886ef7c9393cf8d47dcbe094f0ae0c379e31c7d18d9665efb0875a7b26bf6d5"
+    },
+    {
+      "key": "assets/contactDetails-DCdE_6ca.js",
+      "sha256": "a9091afd029e9561b2f1be6b22efefe30e2ab7b9c7e655435ba6cec7da5b3e55"
+    },
+    {
+      "key": "assets/index-C8L51wwP.css",
+      "sha256": "a2eea2efdeb3b3b33f58c2382b24be6f116f57ea41f1723691a79c5d5caa95d6"
+    },
+    {
+      "key": "assets/index-CdsqnxK2.js",
+      "sha256": "02c5fc80528c7e84255f4e9d89848267f50411407b748dc13b06239be10b5bae"
+    },
+    {
+      "key": "assets/lock-D97FXDd8.js",
+      "sha256": "5b73d4e9eaf653f8cafbaadbbb9711e9c0c1e276fa86de3546ee3172337e3511"
+    },
+    {
+      "key": "assets/map-pin-DQRaGYwx.js",
+      "sha256": "44488f0d807a9ef1f4fe7621eb16cdc5d8838d6ceb3304aaaa36a6d6dce81b55"
+    },
+    {
+      "key": "assets/phone-eQ-ab8Gb.js",
+      "sha256": "f2d1c92ee6471c6c2ed51da07a2798b0d150b0a608c2281afd97a42785c1b785"
+    },
+    {
+      "key": "assets/star-CEJVz9SB.js",
+      "sha256": "fac2f23e4cca984de578e93d049e5703b10a144ca92200c302a3c6e17e7c5647"
+    },
+    {
+      "key": "assets/sun-DHqN5RxP.js",
+      "sha256": "f04d94e978ce6942b157e88ccf40febfdd2de26cbd639ddfe0b1f0a65616295a"
+    },
+    {
+      "key": "assets/thumbs-up-CPp8fXP0.js",
+      "sha256": "7599601dec1f0529ed112d308b184856c9019140e2806f6480e8690084854069"
+    },
+    {
+      "key": "assets/trophy-DAaHYH2J.js",
+      "sha256": "dd761e37349585122c490a4849c3caee10b6d203912224d0d56c15783ffc55a3"
+    },
+    {
+      "key": "assets/useCommunitySocket-BbCQVXQX.js",
+      "sha256": "9426d1e4c15f615a76b866dfed992c9bc9bacdcd39471918338349b12c8c231d"
+    }
+  ],
+  "previousIndexSha256": "6ccf8c37d7d3671858e528e8addd5269f673398c203810fc7aa20ff8df2fa31d",
+  "rollbackIndexPath": "/tmp/arena-phone-input-20261130-214126/index.previous.html",
+  "indexSha256": "4d6861f613c2bb822f6c5a8b9ced552729f048d28fa18563e7f62b6330a5a06b",
+  "publicAssetsVerified": [
+    {
+      "path": "/assets/index-CdsqnxK2.js",
+      "http": 200,
+      "contentType": "text/javascript",
+      "sha256": "02c5fc80528c7e84255f4e9d89848267f50411407b748dc13b06239be10b5bae"
+    },
+    {
+      "path": "/assets/index-C8L51wwP.css",
+      "http": 200,
+      "contentType": "text/css",
+      "sha256": "a2eea2efdeb3b3b33f58c2382b24be6f116f57ea41f1723691a79c5d5caa95d6"
+    },
+    {
+      "path": "/assets/CheckoutPage-CQS41HwX.js",
+      "http": 200,
+      "contentType": "text/javascript",
+      "sha256": "63c900566f67d41d125cbc232990bcf2cb99cad8ac4d1e82885ac3d5ed20d4a7"
+    },
+    {
+      "path": "/assets/AccountCenterPage-CHsz1yQD.js",
+      "http": 200,
+      "contentType": "text/javascript",
+      "sha256": "619d06726b49863fc12333eae4ba39477cbe2838b4be545b5a04b83a6548c6df"
+    }
+  ],
+  "publishedAt": "2026-11-30T21:41:49.212273+07:00",
+  "invalidationId": "I24T11DRYN6HJ8FAAH7IKHL5UC",
+  "invalidationStatus": "Completed",
+  "publicHtmlStatus": 200,
+  "publicIndexSha256": "4d6861f613c2bb822f6c5a8b9ced552729f048d28fa18563e7f62b6330a5a06b",
+  "publicHtmlMatchesBuild": true,
+  "phoneControlAsset": "/assets/contactDetails-DCdE_6ca.js",
+  "publicPhoneControlMatchesBuild": true,
+  "publicPhoneControlHasNewDesign": true,
+  "entryAsset": "/assets/index-CdsqnxK2.js",
+  "checkoutAsset": "/assets/CheckoutPage-CQS41HwX.js",
+  "verifiedAt": "2026-11-30T21:42:19.350186+07:00"
+}

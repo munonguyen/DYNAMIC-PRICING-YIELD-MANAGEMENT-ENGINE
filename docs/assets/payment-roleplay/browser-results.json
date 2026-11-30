@@ -1,0 +1,82 @@
+{
+  "date": "2026-11-30",
+  "boundaries": {
+    "real": "Production React components, actual HTTP controllers, DB, signatures and jsQR decoding",
+    "synthetic": "Bank/acquirer replies and callbacks; canvas camera stream; pre-verified test profile",
+    "notCovered": "Physical bank app acceptance, physical camera optics and full-site navigation"
+  },
+  "cases": [
+    {
+      "case": "deposit40",
+      "reservationId": "273fc36d-7b12-46f9-a8ce-dcecc4faf173",
+      "lockedPrice": 300000,
+      "online": 120000,
+      "counter": 180000,
+      "remaining": 0,
+      "provider": "VIETQR_NAPAS",
+      "state": "COMPLETED",
+      "result": "PASS",
+      "capture": "canvas-video-fed-to-real-camera-scanner",
+      "passPayloadSha256": "e039b87513ba5f5fc233e662c17b4efd36f57eb41dc2756e544f585a7b1ce4da",
+      "evidenceSource": "Decoded captured PNG and read persisted DB after successful browser execution"
+    },
+    {
+      "case": "deposit35",
+      "reservationId": "519a6aa9-a3a6-4149-8f55-5722102092ef",
+      "lockedPrice": 300000,
+      "online": 105000,
+      "counter": 195000,
+      "remaining": 0,
+      "provider": "MOMO_WALLET",
+      "state": "COMPLETED",
+      "result": "PASS",
+      "capture": "PNG-upload-decoded-by-real-scanner",
+      "passPayloadSha256": "4e0176373634d2133e8146e0a60caa05ceba3892e46587e283e17f16efa2fe16",
+      "evidenceSource": "Decoded captured PNG and read persisted DB after successful browser execution"
+    },
+    {
+      "case": "onlineBalance",
+      "reservationId": "41bc423c-02e9-4b9c-9db3-7c78f2db6c19",
+      "lockedPrice": 300000,
+      "online": 300000,
+      "counter": 0,
+      "remaining": 0,
+      "provider": "VIETQR_NAPAS",
+      "state": "COMPLETED",
+      "result": "PASS",
+      "capture": "PNG-upload-decoded-by-real-scanner",
+      "passPayloadSha256": "45edf688b4b511b5d41d57458a5d2a0d5c0036898868aa29a0f84e633fdb6e70",
+      "evidenceSource": "Decoded captured PNG and read persisted DB after successful browser execution"
+    },
+    {
+      "case": "full",
+      "reservationId": "9c1fd415-8bc4-437b-b5d2-cd19f22e4f3b",
+      "provider": "VNPAY_ESCROW",
+      "online": 300000,
+      "counter": 0,
+      "lockedPrice": 300000,
+      "remaining": 0,
+      "paymentQr": {
+        "order": "VNP_9C1FD415_45493527_128F",
+        "amountVnd": 300000,
+        "vnpAmount": 30000000
+      },
+      "passPayloadSha256": "1224d91811145dec877adf7090154855351cc07c61c439799a39a40af19055c9",
+      "capture": "PNG-upload-decoded-by-real-scanner",
+      "result": "PASS"
+    },
+    {
+      "case": "direct",
+      "reservationId": "8618e4c8-1362-4533-9889-647525dfb2c4",
+      "provider": "DIRECT",
+      "online": 0,
+      "counter": 300000,
+      "lockedPrice": 300000,
+      "remaining": 0,
+      "paymentQr": null,
+      "passPayloadSha256": "fb009fc9cb5e8bc58a99d7d38b5bc70ea53102aedc34e57d46171bfe367bec77",
+      "capture": "PNG-upload-decoded-by-real-scanner",
+      "result": "PASS"
+    }
+  ]
+}

@@ -9,7 +9,10 @@ flowchart TD
     A["Khách chọn sân và khung giờ"] --> B{"Còn sân và báo giá còn hiệu lực?"}
     B -->|Không| C["Chọn ca hoặc lấy báo giá mới"]
     B -->|Có| D["Khóa sân, giá thuê, tỷ lệ hoa hồng và chính sách thanh toán"]
-    D --> E{"Chính sách của ca"}
+    D --> V{"Thông tin hợp lệ và email đã xác thực?"}
+    V -->|Chưa| W["Nhập email và xác thực OTP email trước khi tiếp tục"]
+    W --> V
+    V -->|Có| E{"Chính sách của ca"}
     E -->|Trả trước toàn bộ| F["Thanh toán đủ online"]
     E -->|Đặt cọc| G["Thanh toán cọc hoặc trả đủ online"]
     E -->|Cho chọn trả tại quầy| H{"Khách chọn"}
@@ -17,7 +20,7 @@ flowchart TD
     H -->|Tại quầy| I{"Đủ điều kiện đặt trực tiếp?"}
     I -->|Không| G
     I -->|Có| J["Xác nhận lịch không cọc và cấp vé"]
-    E -->|Không yêu cầu cọc và đủ điều kiện xác nhận ngay| J
+    E -->|Không cọc, đã xác thực liên hệ và đủ điều kiện| J
     F --> K["Chờ xác nhận của cổng thanh toán"]
     G --> K
     K -->|Giao dịch hợp lệ, đơn đủ điều kiện| L["Xác nhận lịch và cấp vé"]
@@ -25,6 +28,16 @@ flowchart TD
 ```
 
 Khi khách chọn trả tại quầy, hệ thống kiểm tra chủ đơn, hạn giữ sân và giao dịch online đã khởi tạo. Khách được giữ một lịch trực tiếp đang hoạt động. Cơ sở phải có tài khoản ngân hàng đã xác minh. Hạn mức 500.000đ tính cả nợ phí và phí dự kiến của các đơn không cọc đã xác nhận.
+
+Checkout có ba lựa chọn trong mục **Chọn phương án thanh toán**: đặt cọc, trả đủ online và **Thanh toán tại sân — toàn bộ giá thuê, thanh toán trực tiếp** (ví dụ 260.000đ). Thẻ chọn, tóm tắt, nút xác nhận và điều kiện phải hiển thị giá thuê đã khóa, không dùng 0đ làm giá thuê chỉ vì chưa thu online. Lựa chọn thứ ba chỉ mở cho chính sách `DIRECT_OPTIONAL`; `AT_VENUE` là trả **phần còn lại sau cọc** tại sân, không tự cho phép bỏ cọc. Chủ sân có thể bật “Cho phép đặt không cọc” khi tạo cụm sân hoặc “Cho phép khách xác nhận trả tại sân, không cọc” khi sửa cụm sân. Chính sách đã chụp vào lượt giữ được ưu tiên hơn cấu hình cụm sân hiện tại.
+
+Khi chọn trả tại sân, checkout không tạo giao dịch QR online. Khách điền đầy đủ họ tên, số điện thoại hợp lệ theo quốc gia và email đúng định dạng. Email khớp email hồ sơ đã xác thực hoặc email của đơn được xác thực bằng OTP thật là điều kiện bắt buộc; xác thực SĐT không thể thay thế. Xem [luồng xác thực liên hệ](checkout-contact-verification.md).
+
+Sau khi khách đồng ý điều kiện nhận sân, nút xác nhận gọi `POST /api/v1/bookings/{id}/confirm-at-venue` kèm tên, số điện thoại E.164, email, ghi chú và thông tin VAT nếu có. Backend kiểm tra lại chứng cứ xác thực, lưu liên hệ/chứng cứ cùng lần xác nhận, đặt cọc bằng 0 và xếp hàng gửi email vé. Chỉ sau khi đọc lại trạng thái `NO_DEPOSIT` và vé từ backend, giao diện mới hiển thị đơn đã xác nhận; tiền đã thu online vẫn là 0đ. API không chấp nhận body rỗng hoặc cờ `emailVerified`/`phoneVerified` tự khai thay cho chứng cứ phía server.
+
+Mọi lượt giữ mới, kể cả ca có cọc 0%, đều ở `HELD` trong khi khách hoàn tất thông tin/xác thực và chốt đơn. Ca 0% cọc cho thu tại sân dùng bước xác nhận không cọc có điều kiện; ca 0% cọc nhưng `ONLINE_REQUIRED` thanh toán đủ online. Vé không được cấp chỉ nhờ gọi API giữ sân.
+
+Nếu điều kiện đặt trực tiếp bị từ chối, hiển thị lý do và cho khách quay về đặt cọc/trả đủ online. Khi đã tạo giao dịch online, kể cả lần thử thất bại, không chuyển đơn đó sang xác nhận không cọc. Đơn trả tại sân vẫn đi qua quy trình biên nhận và kiểm tra tiền thực thu ở mục 3; cách hạch toán hoa hồng ở mục 4 không thay đổi.
 
 ## 2. Xác nhận tiền cọc hoặc số dư online
 

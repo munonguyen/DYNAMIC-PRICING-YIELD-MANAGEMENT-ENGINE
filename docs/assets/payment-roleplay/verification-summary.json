@@ -1,0 +1,183 @@
+{
+  "date": "2026-11-30",
+  "regressionTests": 92,
+  "regressionClasses": [
+    {
+      "class": "V3MarketplaceIntegrationTest",
+      "tests": 17,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "testBrdWorkedCancellationBoundaryAndVenueOverride",
+        "testReservationStateMachineAndKeyPurposeIsolation",
+        "testIdentityRbacBruteForceAndSoftDelete",
+        "testPostgresGistCommissionOverlapAndAppendOnlyTriggers",
+        "testEndToEndBookingDepositQrCheckInChatAndLedger",
+        "retiredCheckoutRoutesCannotWritePaymentState",
+        "momoQrIsPendingUntilTheRegisteredPaymentAttemptReceivesAnIpn",
+        "fullCardPaymentRefundStaysPayableUntilTheGatewaySettlement",
+        "noDepositBookingLeavesTheFullPricePayableAtTheVenue",
+        "vietQrReconcilesOnlyAuthenticatedMatchingDepositsAndRemembersBankReferences",
+        "venueDashboardReadsVerifiedMoneyAndWeeklyActivityWithinStaffScope",
+        "vietQrBalanceOnlySettlesTheOwnersOutstandingAmountAfterBankConfirmation",
+        "customerScheduleReadsOnlyOwnReservationsInsideTheVietnameseWeek",
+        "sameRentalFeeForFullDepositSmallDepositAndCash",
+        "commissionDebtOnlyClearsOnceAfterMatchingBankCredit",
+        "directBookingIsAnOwnerChoiceAndKeepsItsExposureUntilCheckout",
+        "weeklyRunReservesMatureFundsOnceAndKeepsNewRentalCreditsHeld"
+      ]
+    },
+    {
+      "class": "EscrowPaymentRulesAndMultiGatewayBalanceTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "venuePaymentProvidersAndFullPrepayPolicyAreEnforced",
+        "onlineRequiredBlocksCheckInUntilVnPayBalanceSettled"
+      ]
+    },
+    {
+      "class": "CheckoutContactVerificationIntegrationTest",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "resendInvalidatesTheOldCodeAndForeignUsersCannotReadTheGrant",
+        "zeroDepositHoldDoesNotIssueATicketBeforeVerification",
+        "oneCheckoutEmailVerifiesTheOrderWithoutChangingLoginOrVerifyingPhone",
+        "phoneOnlyVerificationAcceptsAnInternationalNumberAndCanCreateAnOnlinePayment",
+        "providerFailureIsCountedButCannotProduceVerificationOrExposeOtp",
+        "wrongAttemptCountersCommitAndLockOutEvenWhenHttpResponsesAreErrors",
+        "allPaymentAndDirectEndpointsRejectClientSideVerificationFlags",
+        "expiredVerifiedGrantCannotAuthorizeCheckout",
+        "editedTargetCannotReuseVerificationAndOnlyOneConcurrentVerificationSucceeds",
+        "profileOtpCanBeReusedAtCheckoutButCannotBeConsumedAsACheckoutOtp"
+      ]
+    },
+    {
+      "class": "ContactVerificationServiceTest",
+      "tests": 30,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "unavailableSmsNeverReturnsASandboxCode",
+        "rejectsInvalidOrPartiallyParsedPhoneNumbers(String)[1]",
+        "rejectsInvalidOrPartiallyParsedPhoneNumbers(String)[2]",
+        "rejectsInvalidOrPartiallyParsedPhoneNumbers(String)[3]",
+        "rejectsInvalidOrPartiallyParsedPhoneNumbers(String)[4]",
+        "rejectsInvalidOrPartiallyParsedPhoneNumbers(String)[5]",
+        "rejectsInvalidOrPartiallyParsedPhoneNumbers(String)[6]",
+        "rejectsInvalidOrPartiallyParsedPhoneNumbers(String)[7]",
+        "requiresAFullNameWithValidUnicodeWords(String)[1]",
+        "requiresAFullNameWithValidUnicodeWords(String)[2]",
+        "requiresAFullNameWithValidUnicodeWords(String)[3]",
+        "requiresAFullNameWithValidUnicodeWords(String)[4]",
+        "requiresAFullNameWithValidUnicodeWords(String)[5]",
+        "requiresAFullNameWithValidUnicodeWords(String)[6]",
+        "failedDeliveryKeepsANonUsableChallengeForRateLimiting",
+        "resendCooldownIsEnforcedBeforeDelivery",
+        "normalizesValidInternationalPhones(String, String, String)[1]",
+        "normalizesValidInternationalPhones(String, String, String)[2]",
+        "normalizesValidInternationalPhones(String, String, String)[3]",
+        "normalizesValidInternationalPhones(String, String, String)[4]",
+        "oneVerifiedEmailAllowsCheckoutWithAnUnverifiedPhoneAndStoresEvidence",
+        "oneVerifiedInternationalPhoneAllowsCheckoutWithAnUnverifiedEmail",
+        "otpCanBeUsedOnlyOnceAndDoesNotVerifyTheOtherChannel",
+        "acceptsNamesWithDiacriticsApostrophesAndHyphens",
+        "fiveWrongCodesRemainCountedAndCorrectCodeIsBlockedAfterTheLimit",
+        "rateLimitCannotBeResetByChangingTargetOrChannel",
+        "expiredSandboxOrCrossPurposeOtpNeverProducesAProof",
+        "profileVerificationIsReusableOnlyForTheSameCurrentTargetAndRealDelivery",
+        "checkoutOtpIsDeliveredHashedAndBoundToTheReservationWithoutChangingProfile",
+        "rejectsOtherOwnersAndExpiredHoldsBeforeSendingOtp"
+      ]
+    },
+    {
+      "class": "ContactOtpDeliveryServiceTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "sendsOtpThroughLocalSmtpWithTheProductionMailCompositionPath",
+        "missingMailAndSmsCredentialsFailClosedWithoutASandboxFallback"
+      ]
+    },
+    {
+      "class": "PaymentWorkflowValidationTest",
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "directBookingCannotBypassOnlineOnlyFrozenPolicy",
+        "directBookingDoesNotSaveContactOrConfirmWhenFinanceEligibilityFails",
+        "directBookingRejectsExistingVnPayAttempt",
+        "directBookingRejectsExpiredHold",
+        "directBookingRejectsExistingQrAttemptEvenIfFailed",
+        "directBookingStoresContactIssuesTicketAndDoesNotRecordOnlineCollection",
+        "directConfirmationRequiresVerifiedContactEvenIfNoDepositIsRequired",
+        "finalizesOnlyTheMoMoAttemptRegisteredToTheBooking",
+        "fullSettlementAndFairCancellationRefund",
+        "directBookingRejectsAnotherCustomer",
+        "qrCreationRejectsAnUnverifiedContactBeforeCreatingPayment",
+        "rejectsUnderpaymentAmountMismatch",
+        "failedWebhookDoesNotConfirmHold",
+        "recordsProviderConfirmationForCancelledOrderAsReviewRequired"
+      ]
+    },
+    {
+      "class": "VnPayPaymentServiceTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "handlesReturnCancellationAndTamperedSignature",
+        "enforcesAllVnPayIpnSpecificationRules",
+        "executesQueryDrAndRefundWithPipeDelimitedHmacSha512",
+        "createsSignedVnPayUrlAndPersistsPendingTransaction(String)[1]",
+        "createsSignedVnPayUrlAndPersistsPendingTransaction(String)[2]",
+        "createsSignedVnPayUrlAndPersistsPendingTransaction(String)[3]"
+      ]
+    },
+    {
+      "class": "AccountCenterServiceTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "skipsLegacyBookingNotificationsWithoutAnAccount",
+        "changePasswordRevokesSessionsAndRefreshesToken",
+        "notificationPreferenceGatesOperationalAlerts",
+        "changingEmailRequiresPasswordAndResetsVerification",
+        "accountVerificationReusesTheRealDeliveryVerificationService"
+      ]
+    },
+    {
+      "class": "CheckInPinSecurityTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "locksAfterFiveWrongPinAttemptsAndRejectsWrongPhone",
+        "allowsValidPinAndPhoneLast4ForStaffWithoutScanner"
+      ]
+    },
+    {
+      "class": "QrTicketEmailAndMoMoTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "sendsPinOnlyEmailWithoutQrForNoScannerVenue",
+        "sendsRealMimeQrTicketEmailToMunonguyen2005",
+        "verifiesMoMoHmacSignatureStrictly",
+        "parsesLiveMoMoHttpCreateResponseAndRejectsErrorResultCode"
+      ]
+    }
+  ],
+  "newApiGroups": 11,
+  "browserFlows": 5,
+  "moneyRows": 7,
+  "finalRegressionsPassed": true,
+  "note": "Final results from serial runs; the existing PIN fixture was corrected to return consistent paid/escrow aggregates and rerun successfully. Browser uses real React components + API/DB; banks and camera frames are synthetic."
+}

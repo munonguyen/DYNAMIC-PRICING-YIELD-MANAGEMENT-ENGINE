@@ -1,0 +1,36 @@
+{
+  "surface": "Isolated actual Staff React component; mocked dashboard boundary",
+  "cases": [
+    {
+      "case": "venue-complete-list",
+      "rows": 260,
+      "pages": [
+        {
+          "page": 0,
+          "size": 100
+        },
+        {
+          "page": 1,
+          "size": 100
+        },
+        {
+          "page": 2,
+          "size": 100
+        }
+      ],
+      "result": "PASS"
+    },
+    {
+      "case": "venue-repeated-page-guard",
+      "result": "PASS"
+    },
+    {
+      "case": "staff-online-counter-total",
+      "online": 90000,
+      "counter": 210000,
+      "total": 300000,
+      "result": "PASS"
+    }
+  ],
+  "runtimeExceptions": []
+}

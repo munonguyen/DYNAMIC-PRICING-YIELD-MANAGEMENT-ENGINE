@@ -1,0 +1,55 @@
+{
+  "completedRentals" : [ {
+    "case" : "LATE_BALANCE_AFTER_CASH",
+    "online" : 120000,
+    "reservationId" : "d74e2eaa-1bb3-4114-af52-8098a6ddc656",
+    "ownerNet" : 90000,
+    "commission" : 30000,
+    "counter" : 180000,
+    "result" : "PASS",
+    "lockedPrice" : 300000
+  } ],
+  "httpChecks" : [ {
+    "result" : "PASS",
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 201,
+    "path" : "/api/v1/payments/vietqr/create",
+    "test" : "pendingBalanceAndLateCreditCannotDoubleCollectWithCash",
+    "actualHttp" : 201
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/payments/vietqr/api/token_generate",
+    "test" : "pendingBalanceAndLateCreditCannotDoubleCollectWithCash",
+    "actualHttp" : 200
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/payments/vietqr/balance/d74e2eaa-1bb3-4114-af52-8098a6ddc656",
+    "test" : "pendingBalanceAndLateCreditCannotDoubleCollectWithCash",
+    "actualHttp" : 200
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "180000",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "pendingBalanceAndLateCreditCannotDoubleCollectWithCash",
+    "actualHttp" : 409
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "180000",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "pendingBalanceAndLateCreditCannotDoubleCollectWithCash",
+    "actualHttp" : 200
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/payments/vietqr/api/token_generate",
+    "test" : "pendingBalanceAndLateCreditCannotDoubleCollectWithCash",
+    "actualHttp" : 200
+  } ]
+}

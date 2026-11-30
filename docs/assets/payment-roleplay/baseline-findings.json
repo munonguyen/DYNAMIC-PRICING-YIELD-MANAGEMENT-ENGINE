@@ -1,0 +1,12 @@
+{
+  "date": "2026-11-30",
+  "testsRun": 8,
+  "skippedBrowser": 1,
+  "confirmedDefects": [
+    "Rotated QR nonce accepted by inspect",
+    "Signed QR tenant not compared with reservation tenant",
+    "Legacy reservation missing frozen commission rate could skip cash receipt"
+  ],
+  "harnessCorrection": "Expired QR correctly returns HTTP 410, not HTTP 400",
+  "fixedAfterReproduction": true
+}
