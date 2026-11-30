@@ -110,6 +110,7 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [simHoursBefore, setSimHoursBefore] = useState(14);
   const [venueCancelMode, setVenueCancelMode] = useState(false);
+  const [escrowRulesAccepted, setEscrowRulesAccepted] = useState(false);
   const [myTicket, setMyTicket] = useState<MyTicketRecord | null>(null);
   const [resendEmailStatus, setResendEmailStatus] = useState<string | null>(null);
   const [sendingEmail, setSendingEmail] = useState(false);
@@ -356,6 +357,10 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
   const validateAndSubmitPayment = async () => {
     setPaymentError(null);
     if (!canStartPayment || !matchingHold || !selectedProvider) return;
+    if (!escrowRulesAccepted) {
+      setPaymentError('Vui lòng đọc và tích xác nhận tuân thủ Quy luật Bảo lãnh Ký quỹ hai chiều (ArenaPulse Escrow) trước khi thanh toán.');
+      return;
+    }
     const cleanPhone = customerPhone.replace(/\s+/g, '');
     if (customerName.trim().split(/\s+/).length < 2) {
       setPaymentError('Vui lòng nhập đầy đủ họ tên người nhận sân (ít nhất 2 từ).');
@@ -839,6 +844,40 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
                   <strong>phần tiền cọc ({depositPct}%)</strong> được quyền chuyển cho chủ sân bù giữ chỗ; nếu bạn đã trả 100% online, phần tiền vượt cọc vẫn được hoàn về bạn.
                 </li>
               </ol>
+
+              <div
+                id="escrow-rules-confirm"
+                className={`mt-4 rounded-2xl border p-3.5 transition-colors ${
+                  escrowRulesAccepted || paymentLocked
+                    ? 'border-[#16422C]/35 bg-white'
+                    : 'border-amber-300 bg-amber-50/80'
+                }`}
+              >
+                <label className="flex items-start gap-3 cursor-pointer text-xs text-[#0F172A]">
+                  <input
+                    type="checkbox"
+                    name="escrowRulesAccepted"
+                    checked={escrowRulesAccepted || paymentLocked}
+                    disabled={paymentLocked}
+                    onChange={(e) => {
+                      setEscrowRulesAccepted(e.target.checked);
+                      if (e.target.checked) setPaymentError(null);
+                    }}
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#16422C]"
+                  />
+                  <span className="leading-relaxed">
+                    <strong>Tôi đã đọc kỹ và xác nhận tuân thủ</strong> 5 nguyên tắc Bảo lãnh Ký quỹ hai chiều (ArenaPulse Escrow),
+                    thời gian ân hạn check-in 15 phút và chính sách hoàn/hủy cọc áp dụng cho ca đặt sân này.
+                  </span>
+                </label>
+                <div className="mt-2 pl-7 text-[11px] font-semibold">
+                  {escrowRulesAccepted || paymentLocked ? (
+                    <span className="text-[#16422C]">✓ Đã xác nhận tuân thủ quy tắc Ký quỹ</span>
+                  ) : (
+                    <span className="text-amber-800">Bắt buộc tích xác nhận để mở khóa thanh toán / chốt đơn</span>
+                  )}
+                </div>
+              </div>
             </ScrollReveal>
 
             {/* BLOCK 4: Frozen Cancellation Policy & Refund Calculator */}
@@ -1142,8 +1181,22 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
                   </ActionButton>
                 )}
 
+                {!escrowRulesAccepted && matchingHold && !isHoldExpired && (canStartPayment || (balancePaymentMode === 'DIRECT_OPTIONAL' && state === 'NOT_STARTED')) && (
+                  <button
+                    type="button"
+                    onClick={() => document.getElementById('escrow-rules-confirm')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+                    className="w-full rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-left text-xs font-medium text-amber-900 hover:bg-amber-100/70 transition"
+                  >
+                    Vui lòng tích xác nhận tuân thủ <strong>Quy luật Bảo lãnh Ký quỹ (mục 3B)</strong> để tiếp tục →
+                  </button>
+                )}
+
                 {balancePaymentMode === 'DIRECT_OPTIONAL' && matchingHold && !isHoldExpired && state === 'NOT_STARTED' && (
-                  <ActionButton variant="outline" disabled={paymentBusy} onClick={async () => {
+                  <ActionButton variant="outline" disabled={paymentBusy || !escrowRulesAccepted} onClick={async () => {
+                    if (!escrowRulesAccepted) {
+                      setPaymentError('Vui lòng đọc và tích xác nhận tuân thủ Quy luật Bảo lãnh Ký quỹ hai chiều trước khi xác nhận giữ sân.');
+                      return;
+                    }
                     try {
                       await marketplaceApi.confirmPayAtVenue(matchingHold.reservationId);
                       setPaymentError(null);
@@ -1154,7 +1207,7 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
                   }}>Xác nhận giữ sân · Trả tại quầy {formatVnd(lockedPrice)}</ActionButton>
                 )}
                 {canStartPayment && (
-                  <ActionButton variant="forest" size="lg" fullWidth disabled={paymentBusy} onClick={validateAndSubmitPayment}>
+                  <ActionButton variant="forest" size="lg" fullWidth disabled={paymentBusy || !escrowRulesAccepted} onClick={validateAndSubmitPayment}>
                     {paymentBusy
                       ? 'Đang khởi tạo thanh toán…'
                       : shownProvider === 'VNPAY_ESCROW'

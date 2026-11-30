@@ -94,8 +94,8 @@ export function CheckoutPaymentQr({ qr, provider, amount, reference, isBalance =
             </div>
             <div>
               {transfer.lessorBankVerified
-                ? `Tiền tạm giữ tại Ký quỹ Sàn và chỉ giải ngân về STK đã KYC của đối tác (${transfer.lessorBankName || transfer.lessorBankCode}) sau khi bạn check-in nhận sân.`
-                : 'Tiền tạm giữ tại Tài khoản Ký quỹ Sàn để bảo vệ quyền hoàn cọc 100% nếu sân sự cố.'}
+                ? `Tiền chuyển vào STK Ký quỹ Hệ thống ArenaPulse bên dưới để tạm giữ an toàn; chỉ giải ngân về STK đã KYC của đối tác (${transfer.lessorBankName || transfer.lessorBankCode}) sau khi bạn check-in nhận sân.`
+                : 'Tiền chuyển vào Tài khoản Ký quỹ Hệ thống ArenaPulse bên dưới để bảo vệ quyền hoàn cọc 100% nếu sân sự cố.'}
             </div>
           </div>
           <div><dt className="text-neutral-600">Ngân hàng ký quỹ nhận</dt><dd>{transfer.bankName || transfer.bankCode}</dd></div>
