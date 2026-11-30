@@ -55,6 +55,8 @@ export const WebFooter: React.FC<WebFooterProps> = ({
               {t(`nav.${p.id}`, { defaultValue: p.label })}
             </button>
           ))}
+          <a href="/install.html" className="hover:text-[#0F172A]">Cài ArenaPulse</a>
+          <a href="/privacy-policy.html" className="hover:text-[#0F172A]">Quyền riêng tư</a>
         </div>
       </ScrollReveal>
     </footer>

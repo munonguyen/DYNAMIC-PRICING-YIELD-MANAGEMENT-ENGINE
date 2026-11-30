@@ -95,6 +95,12 @@ export const MobileHeaderDrawer: React.FC<MobileHeaderDrawerProps> = ({
           </button>
         )}
 
+        {!isInternalWorkspaceMode && (
+          <a href="/install.html" className="flex min-h-11 items-center rounded-xl bg-[#F4F8F4] px-3.5 text-sm font-semibold text-[#16422C]">
+            Cài ArenaPulse
+          </a>
+        )}
+
         <div className="flex items-center justify-between gap-2 border-t border-neutral-100 pt-2 sm:hidden">
           <span className="text-[11px] font-medium text-neutral-500">Ngôn ngữ</span>
           <LanguageSwitcher />

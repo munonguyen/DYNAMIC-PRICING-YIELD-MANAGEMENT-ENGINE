@@ -10,3 +10,6 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>
 );
 
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker.register('/arenapulse-sw.js').catch(() => {});
+}
