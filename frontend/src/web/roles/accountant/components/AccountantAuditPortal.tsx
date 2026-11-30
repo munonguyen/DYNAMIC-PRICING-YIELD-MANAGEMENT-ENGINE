@@ -299,6 +299,8 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
 
   // --- Partner Settlement Payout Modal State ---
   const [payoutModalPartner, setPayoutModalPartner] = useState<PartnerSettlementRow | null>(null);
+  const [disputes, setDisputes] = useState<Awaited<ReturnType<typeof marketplaceApi.pendingSettlementDisputes>>>([]);
+  const [payoutRequestId, setPayoutRequestId] = useState<string>();
   const [payoutAmount, setPayoutAmount] = useState<string>('');
   const [payoutBankRef, setPayoutBankRef] = useState<string>('');
   const [payoutPeriodLabel, setPayoutPeriodLabel] = useState<string>('');
@@ -454,6 +456,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
   );
 
   useEffect(() => {
+    void marketplaceApi.pendingSettlementDisputes().then(setDisputes).catch(error => setErrorBanner(error.message));
     void loadAllRevenueData(false);
   }, [loadAllRevenueData]);
 
@@ -556,11 +559,10 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
 
   // --- Handlers ---
   const openPartnerPayoutModal = (partner: PartnerSettlementRow) => {
-    const todayCompact = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    const randSuffix = String(Math.floor(1000 + Math.random() * 9000));
+    setPayoutRequestId(undefined);
     setPayoutModalPartner(partner);
-    setPayoutAmount(String(partner.remainingPayable > 0 ? partner.remainingPayable : 50000));
-    setPayoutBankRef(`UNC-${todayCompact}-${randSuffix}`);
+    setPayoutAmount(partner.remainingPayable > 0 ? String(partner.remainingPayable) : '');
+    setPayoutBankRef('');
     setPayoutPeriodLabel(`Quyết toán ${computedPeriodRange.label}`);
     setPayoutNote(`Giải ngân doanh thu đặt sân đối tác ${partner.tenantName}`);
   };
@@ -584,6 +586,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
       const receipt = await marketplaceApi.recordPartnerPayoutStrict({
         tenantId: payoutModalPartner.tenantId,
         amount: numericAmount,
+        requestId: payoutRequestId,
         bankTransferRef: payoutBankRef.trim(),
         settlementPeriodLabel: payoutPeriodLabel.trim(),
         note: payoutNote.trim(),
@@ -1999,6 +2002,19 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                     </div>
                   )}
 
+                  {disputes.map(item => (
+                    <div key={item.reservationId} className="my-2 rounded-xl border p-3">
+                      <strong>Khoản đang tranh chấp · {item.reservationId}</strong><p>{item.reason}</p>
+                      <button onClick={async () => {
+                        const reason = window.prompt('Ghi kết quả đối soát và căn cứ để mở khóa khoản phải trả');
+                        if (!reason?.trim()) return;
+                        try {
+                          await marketplaceApi.releaseDispute(item.reservationId, reason);
+                          setDisputes(await marketplaceApi.pendingSettlementDisputes());
+                        } catch (error) { setErrorBanner(error instanceof Error ? error.message : 'Chưa mở khóa được.'); }
+                      }}>Hoàn tất đối soát và mở khóa</button>
+                    </div>
+                  ))}
                   {(revenueReport.pendingPayoutRequests?.length ?? 0) > 0 && (
                     <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50/80 p-4 space-y-2.5">
                       <div className="text-xs font-extrabold uppercase tracking-wider text-amber-900">
@@ -2024,11 +2040,20 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                                   <span className="text-slate-500"> — "{req.note}"</span>
                                 )}
                               </div>
+                              <button className="rounded-xl border px-3 py-1.5" onClick={async () => {
+                                const note = window.prompt('Lý do trả lại yêu cầu giải ngân');
+                                if (!note?.trim()) return;
+                                try {
+                                  await marketplaceApi.rejectPayout(req.requestId, note.trim());
+                                  await loadAllRevenueData(true);
+                                } catch (error) { setErrorBanner(error instanceof Error ? error.message : 'Chưa xử lý được yêu cầu.'); }
+                              }}>Trả lại yêu cầu</button>
                               {matchedPartner && (
                                 <button
                                   type="button"
                                   onClick={() => {
                                     openPartnerPayoutModal(matchedPartner);
+                                    setPayoutRequestId(req.requestId);
                                     setPayoutAmount(String(req.requestedAmount));
                                     setPayoutNote(
                                       `Giải ngân theo yêu cầu ${req.requestCode} của chủ sân${req.note ? `: ${req.note}` : ''}`
@@ -2036,7 +2061,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                                   }}
                                   className="rounded-xl bg-[#16422C] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#1E563A] cursor-pointer"
                                 >
-                                  Duyệt & Lập UNC ngay →
+                                  Đối soát chuyển khoản
                                 </button>
                               )}
                             </div>
@@ -3477,7 +3502,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                 </button>
                 <ActionButton type="submit" disabled={payoutSubmitting}>
                   <Send className="h-4 w-4" />
-                  {payoutSubmitting ? 'Đang hạch toán Sổ cái...' : 'Xác nhận Giải ngân & Ghi Sổ cái'}
+                  {payoutSubmitting ? 'Đang hạch toán Sổ cái...' : 'Ghi sổ khoản ngân hàng đã chi'}
                 </ActionButton>
               </div>
             </motion.form>
