@@ -6,6 +6,7 @@ Hệ thống phục vụ vận hành đa vai trò cho cụm sân thể thao (Pic
 
 ### Tài liệu kỹ thuật liên quan
 
+- [Swagger UI công khai (https://swagger.arenapulse.online)](https://swagger.arenapulse.online)
 - [Hiện trạng hệ thống & thanh toán (30/11/2026)](docs/arena-current-system-2026-11-30.md)
 - [Luồng thanh toán, hoa hồng và quyết toán](docs/rental-payment-workflow.md)
 - [Xác thực liên hệ checkout & OTP](docs/checkout-contact-verification.md)
@@ -159,7 +160,9 @@ cd mobile && npm ci && npm start
 cd realtime && npm ci && node chat-socket-server.mjs
 ```
 
-Truy cập Swagger UI tại: [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)
+Truy cập Swagger UI tại:
+- Public: [https://swagger.arenapulse.online](https://swagger.arenapulse.online)
+- Local: [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)
 
 ---
 
