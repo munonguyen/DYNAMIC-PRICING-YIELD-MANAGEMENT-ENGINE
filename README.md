@@ -1,22 +1,35 @@
-# Dynamic Pricing & Yield Management Engine
+# ArenaPulse — Dynamic Pricing & Yield Management Engine
 
-> **Kiến trúc phân tầng N-Tier (Controller - Service - Repository) trên nền tảng Java 17, Spring Boot 3.3.x & PostgreSQL 16**
+> **Nền tảng đặt sân thể thao & tối ưu doanh thu tài sản hết hạn theo thời gian (*Perishable Inventory*) — Kiến trúc N-Tier (Java 17, Spring Boot 3.3.5, PostgreSQL 16, Redis 7, Elasticsearch 8, MongoDB tùy chọn, React 19 & Expo React Native).**
 
-Hệ thống tối ưu hóa doanh thu cho các tài sản có tính chất hết hạn theo thời gian (**Perishable Inventory**) như cụm sân thể thao (Pickleball, Cầu lông, bóng đá), phòng lưu trú hoặc phương tiện cho thuê.
+Hệ thống phục vụ vận hành đa vai trò cho cụm sân thể thao (Pickleball, Cầu lông, Bóng đá, Tennis, v.v.): định giá động theo thời gian thực, giữ chỗ ACID chống double-booking, thanh toán đa cổng có đối soát tự động, check-in QR/PIN tại sân và báo cáo tài chính sổ kép.
 
-[Mở danh mục nhánh theo trạng thái, hệ thống và chức năng](docs/feature-branches.md).
+### Tài liệu kỹ thuật liên quan
 
-[Hiện trạng deploy ArenaPulse và ghi nhớ thanh toán ngày 30/11/2026](docs/arena-current-system-2026-11-30.md) · [Luồng thanh toán, hoa hồng và quyết toán](docs/rental-payment-workflow.md).
+- [Hiện trạng hệ thống & thanh toán (30/11/2026)](docs/arena-current-system-2026-11-30.md)
+- [Luồng thanh toán, hoa hồng và quyết toán](docs/rental-payment-workflow.md)
+- [Xác thực liên hệ checkout & OTP](docs/checkout-contact-verification.md)
+- [Danh mục nhánh theo trạng thái và chức năng](docs/feature-branches.md)
+- [Ghi chú sẵn sàng phát hành Android / Google Play](docs/android-play-readiness-2026-12-01.md)
 
 ---
 
-## 1. Chuẩn Tham Chiếu Quốc Tế
+## 1. Chuẩn Tham Chiếu Quốc Tế & Kiến Trúc Dữ Liệu
 
 | Hệ thống Tham chiếu | Điểm Học hỏi Cốt lõi | Giải pháp Nghiệp vụ Áp dụng |
 | :--- | :--- | :--- |
-| **Kill Bill** *(Java Billing & Pricing)* | Bảng giá có hiệu lực theo thời gian và tính bất biến (*Immutability*) của lịch sử tính giá. | Không sửa trực tiếp giá gốc. Mỗi lần chốt giá sinh ra một `pricing_audit` (JSONB) lưu toàn bộ hệ số đã nhân để phục vụ kiểm toán. |
-| **Amadeus / Airline RM** *(EMSR-b Model)* | Quản trị tài sản hết hạn theo giờ và ma trận tốc độ lấp đầy theo thời gian chờ (*Booking Pace / Lead-Time Matrix*). | Áp dụng **Ma trận 2 chiều** (Occupancy % × Lead Time Hours) để tự động kích hoạt **Surge Pricing** khi khan hiếm hoặc **Flash Discount** phút chót. |
-| **Cal.com & Medusa.js** *(Scheduling & Commerce)* | Cơ chế giữ chỗ tạm thời (*Soft-Hold*) và cấp phát Price Quote Token khi sang bước thanh toán. | Tách biệt hoàn toàn luồng **Xem giá** (*Read-heavy, < 1ms*) và **Khóa sân** (*Write-contention*) bằng chữ ký điện tử HMAC-SHA256 có hạn 10 phút. |
+| **Kill Bill** *(Java Billing & Pricing)* | Bảng giá có hiệu lực theo thời gian và tính bất biến (*Immutability*) của lịch sử tính giá. | Không sửa trực tiếp giá gốc. Mỗi lần chốt giá sinh ra `pricing_audit` (JSONB) và khóa snapshot giá/tỷ lệ hoa hồng để phục vụ kiểm toán. |
+| **Amadeus / Airline RM** *(EMSR-b Model)* | Quản trị tài sản hết hạn theo giờ và ma trận tốc độ lấp đầy theo thời gian chờ (*Booking Pace / Lead-Time Matrix*). | Áp dụng **Ma trận 2 chiều** (`Occupancy %` × `Lead Time Hours`) để tự động kích hoạt **Surge Pricing** khi khan hiếm hoặc **Flash Discount** phút chót. |
+| **Cal.com & Medusa.js** *(Scheduling & Commerce)* | Cơ chế giữ chỗ tạm thời (*Soft-Hold*) và cấp phát Price Quote Token khi sang bước thanh toán. | Tách biệt hoàn toàn luồng **Xem giá** (*Cache-first / Read-heavy*) và **Khóa sân** (*Write-contention*) bằng chữ ký HMAC-SHA256 kèm `consumed_tokens` chống replay. |
+
+### Phân tầng lưu trữ đa kho (*Polyglot Persistence*)
+
+| Kho dữ liệu | Vai trò chính | Ghi chú triển khai |
+| :--- | :--- | :--- |
+| **PostgreSQL 16** | Hệ lõi ACID: tồn kho khung giờ, `reservations`, `unit_time_locks` (GiST + `FOR UPDATE SKIP LOCKED`), thanh toán, sổ cái kép, KYC & RBAC. | Quản lý schema qua **46 Flyway migrations** (`V1` → `V46`). Truy vấn tổng hợp tách về `*RepositoryCustomImpl`. |
+| **Redis 7 & Caffeine** | Cache báo giá/bộ dịch động và điều phối phiên/trạng thái nhanh. | Có thể dùng độc lập hoặc bật Redis cache theo cấu hình môi trường. |
+| **Elasticsearch 8.15** | Tìm kiếm & lọc cụm sân / phân tích CQRS tốc độ cao. | Bật/tắt qua `ELASTICSEARCH_ENABLED` (`true`/`false`). |
+| **MongoDB** *(Tùy chọn)* | Giảm tải dữ liệu tăng trưởng nhanh cho PostgreSQL: Chat (`chat_conversations`, `chat_messages`), `audit_logs`, `user_notifications`, `platform_announcements`, `announcement_reads`. | Bật qua `APP_MONGODB_ENABLED=true` + `SPRING_DATA_MONGODB_URI` (ví dụ MongoDB Atlas M0 Singapore `ap-southeast-1`); hỗ trợ backfill từ PostgreSQL qua `PostgresToMongoMigrator`. |
 
 ---
 
@@ -39,109 +52,139 @@ $$P_{\text{final}} = \min\left(P_{\text{max}}, \max\left(P_{\text{min}}, \text{r
 
 ---
 
-## 3. Cấu Trúc Dự Án Chuẩn Spring Boot Monolith
+## 3. Cấu Trúc Dự Án
 
-```
+```text
 DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/
-├── docker-compose.yml              # PostgreSQL 16 (btree_gist) + Redis 7
-├── pom.xml                         # Spring Boot 3.3.5, Java 17, Flyway, Caffeine, Lombok, Testcontainers
-├── src/main/resources/
-│   ├── application.yml             # Cấu hình Datasource, Cache, ThreadPool, Swagger
-│   ├── application-test.yml        # Cấu hình môi trường kiểm thử
-│   └── db/migration/
-│       ├── V1__init_schema.sql     # 7 bảng cốt lõi, GiST exclusion constraint, composite indexes
-│       └── V2__seed_default_yield_matrix.sql # Seed dữ liệu cụm 10 sân Pickleball & 16 ô ma trận
-└── src/main/java/com/yieldengine/
-    ├── YieldEngineApplication.java # Spring Boot Entry Point
-    ├── config/                     # CacheConfig, AsyncConfig, OpenApiConfig, PricingProperties
-    ├── controller/                 # TẦNG 1: PRESENTATION LAYER (REST)
-    │   ├── InventoryController.java
-    │   ├── PricingController.java
-    │   ├── BookingController.java
-    │   └── SimulationController.java
-    ├── service/                    # TẦNG 2: BUSINESS LOGIC LAYER
-    │   ├── InventoryService.java
-    │   ├── PricingEngineService.java
-    │   ├── PriceLockTokenService.java
-    │   ├── BookingOrchestratorService.java
-    │   ├── SimulationService.java
-    │   └── listener/
-    │       └── PriceRecalculationListener.java # @Async @TransactionalEventListener(AFTER_COMMIT)
-    ├── repository/                 # TẦNG 3: DATA ACCESS LAYER (Spring Data JPA)
-    │   ├── ResourceGroupRepository.java
-    │   ├── UnitRepository.java     # findAndLockFirstAvailableUnit (FOR UPDATE SKIP LOCKED)
-    │   ├── TimeSlotRepository.java
-    │   ├── YieldMatrixRuleRepository.java
-    │   ├── SlotPriceSnapshotRepository.java
-    │   ├── ReservationRepository.java
-    │   └── ConsumedTokenRepository.java
-    ├── entity/                     # TẦNG 4: JPA PERSISTENCE ENTITIES
-    │   ├── ResourceGroup.java
-    │   ├── Unit.java
-    │   ├── UnitStatus.java
-    │   ├── TimeSlot.java
-    │   ├── YieldMatrixRule.java
-    │   ├── SlotPriceSnapshot.java
-    │   ├── Reservation.java
-    │   ├── ReservationStatus.java
-    │   └── ConsumedToken.java
-    ├── dto/                        # Request, Response & Events DTOs
-    └── exception/                  # GlobalExceptionHandler (@RestControllerAdvice)
+├── docker-compose.yml                      # PostgreSQL 16 (cổng 5434), Redis 7 (6380), Elasticsearch 8.15 (9200)
+├── pom.xml                                 # Java 17, Spring Boot 3.3.5, JPA, Flyway, Redis, MongoDB, Testcontainers
+├── .env.example                            # Mẫu biến môi trường (DB, Redis, ES, MongoDB, Mail, MoMo, VietQR, VNPAY)
+├── frontend/                               # Web UI (React 19, Vite 6, Tailwind CSS 4, i18next, Socket.IO client)
+├── mobile/                                 # Mobile App (Expo ~52, React Native 0.76.5, TypeScript)
+├── realtime/                               # Chat Socket.IO server (chat-socket-server.mjs)
+├── docs/                                   # Tài liệu nghiệp vụ, quy trình thanh toán, audit & play readiness
+└── src/main/
+    ├── resources/
+    │   ├── application.yml                 # Cấu hình pool, JPA batching, hold TTL/grace, reconciliation, cache
+    │   ├── messages*.properties            # Chuỗi thông báo VI / EN
+    │   └── db/migration/                   # Flyway migrations V1__init_schema.sql → V46__db_scale_indexes_and_cleanup.sql
+    └── java/com/yieldengine/
+        ├── YieldEngineApplication.java
+        ├── controller/                     # REST Controllers tách theo domain & vai trò
+        │   ├── auth/                       # Đăng nhập, phiên, hồ sơ tài khoản, OTP/KYC cá nhân
+        │   ├── publicapi/                  # Tìm kiếm sân, báo giá, bài viết, xếp hạng, thông báo công khai
+        │   ├── customer/                   # Giữ chỗ, đặt sân theo tuần, thanh toán, lịch sử & đánh giá
+        │   ├── lessor/                     # Quản lý cụm sân, sơ đồ mặt bằng, bảng giá, ca sân, đối soát chủ sân
+        │   ├── staff/                      # Check-in QR/PIN, xác nhận thu tiền tại sân, no-show, chat quầy
+        │   ├── accountant/                 # Sổ cái kép, đối soát giao dịch lệch, duyệt chi & hoàn tiền
+        │   └── admin/                      # Quản trị nền tảng, duyệt chủ sân/KYC, cấu hình & kiểm duyệt
+        ├── service/
+        │   ├── BookingOrchestratorService.java
+        │   ├── PricingEngineService.java
+        │   ├── PriceLockTokenService.java
+        │   ├── FinanceLedgerService.java
+        │   ├── VnPayPaymentService.java / MoMoPaymentGatewayService.java / VietQrPaymentGatewayService.java
+        │   ├── UserNotificationService.java
+        │   └── worker/                     # Background Workers
+        │       ├── HoldExpirySweeper.java
+        │       ├── OutboxRelayScheduler.java
+        │       ├── DatabaseHousekeepingScheduler.java
+        │       └── PaymentAndLedgerReconciliationScheduler.java
+        ├── repository/
+        │   └── custom/                     # Custom Repository Implementations (tránh SQL inline trong Service)
+        ├── mongo/                          # config, document, repository, store & PostgresToMongoMigrator
+        ├── i18n/                           # DatabaseMessageSource, Messages, DynamicTranslationService (VI <-> EN)
+        ├── entity/ & dto/ & record/
+        └── exception/                      # GlobalExceptionHandler (chuẩn hóa HTTP 409/4xx/5xx đa ngôn ngữ)
 ```
 
 ---
 
-## 4. Hướng Dẫn Khởi Chạy
+## 4. Cơ Chế An Toàn Giao Dịch, Đa Ngôn Ngữ & Tự Động Đối Soát
 
-### 4.1. Khởi động PostgreSQL 16 & Redis
+1. **Chống tranh chấp đồng thời & Conflict Detection (`409 Conflict`):**
+   - Khóa sân vật lý bằng `FOR UPDATE SKIP LOCKED` kết hợp GiST exclusion constraint trên `unit_time_locks`, `@Version` optimistic locking và `consumed_tokens` chống dùng lại `PriceLockToken`.
+   - `GlobalExceptionHandler` chuẩn hóa `OptimisticLockingFailureException` (`OPTIMISTIC_LOCK`), `PessimisticLockingFailureException` (`LOCK_CONTENTION`) và `DataIntegrityViolationException` (`DATA_CONFLICT`) thành HTTP `409 Conflict` theo locale `VI`/`EN`.
+2. **Hold Grace Window & Automatic Reconciliation:**
+   - Khi callback/IPN thanh toán tới trễ sau lúc hold hết hạn, `BookingOrchestratorService` kiểm tra cửa sổ gia hạn `pricing.hold.regrant-grace-minutes` (mặc định `15` phút); nếu quá ngưỡng hoặc có slot không thể cấp lại (kèm rollback các slot đã cộng trước đó và xoá lock mồ côi), giao dịch được đưa sang `REVIEW_REQUIRED` thay vì ghi nhận sai.
+   - `PaymentAndLedgerReconciliationScheduler` tự động truy vấn `QueryDR` định kỳ cho các giao dịch VNPAY treo `PENDING`, chạy kiểm tra cân đối sổ cái kép & tồn đọng `REVIEW_REQUIRED` hàng ngày (`Asia/Ho_Chi_Minh`) và gửi `UserNotification` cảnh báo (`RECONCILIATION_ALERT`) tới `ACCOUNTANT`/`ADMIN`.
+3. **Dọn dẹp quy mô DB (`V46`) & Outbox Relay:**
+   - `V46__db_scale_indexes_and_cleanup.sql` bổ sung partial/composite index phục vụ quét tồn kho, outbox và đối soát; `DatabaseHousekeepingScheduler` định kỳ dọn token, idempotency key, outbox đã phát và thử thách OTP quá hạn theo batch.
+4. **Đa ngôn ngữ `VI ↔ EN` & Thông báo theo tài khoản:**
+   - `DynamicTranslationService` hỗ trợ chuyển ngữ động nội dung tạo mới giữa tiếng Việt và tiếng Anh (kèm cache Redis & JSONB localized fields).
+   - `UserNotificationService` chỉ phát thông báo riêng theo tài khoản đã đăng nhập (khách chưa đăng nhập không nhận thông báo cá nhân từ tài khoản khác).
+
+---
+
+## 5. Hướng Dẫn Khởi Chạy & Kiểm Thử
+
+### 5.1. Khởi động hạ tầng Docker (PostgreSQL 16, Redis 7, Elasticsearch 8)
+
 ```bash
+cp .env.example .env
 docker compose up -d
 ```
-*(Nếu bạn đã có sẵn PostgreSQL chạy trên cổng khác, có thể chỉnh sửa trong file `.env` hoặc `application.yml`)*
 
-### 4.2. Build và Chạy Kiểm Thử
+*(PostgreSQL mặc định ánh xạ cổng `5434`, Redis cổng `6380`, Elasticsearch cổng `9200`. Có thể chạy không cần Elasticsearch bằng `ELASTICSEARCH_ENABLED=false`.)*
+
+### 5.2. Chạy Kiểm Thử
+
+- **Chạy bộ unit test (không cần Docker/PostgreSQL):**
+
+```bash
+mvn test -Dtest=ConflictAndReconciliationTest,VnPayPaymentServiceTest,PaymentWorkflowValidationTest,HoldExpirySweeperAndHousekeepingTest,I18nMessagesAndErrorsTest,DynamicTranslationServiceTest,CheckInPinSecurityTest,AccountCenterServiceTest,PriceLockTokenServiceTest,PricingFormulaBoundaryTest,UtilsAndValidatorsUnitTest
+```
+
+- **Chạy toàn bộ kiểm thử (bao gồm `@SpringBootTest` & Testcontainers khi đã bật Docker/PostgreSQL):**
+
 ```bash
 mvn clean test
 ```
-Kiểm thử bao gồm:
-- **`PricingFormulaBoundaryTest`**: Kiểm chứng 200 tổ hợp biên đảm bảo bất biến:
-  $$P_{\text{min}} \le P_{\text{final}} \le P_{\text{max}}$$
-- **`PriceLockTokenServiceTest`**: Kiểm thử chữ ký HMAC-SHA256, chống sửa đổi payload, và phát hiện token hết hạn.
 
-### 4.3. Chạy Ứng Dụng
+*(Nếu dùng Docker Desktop mới trên macOS với Testcontainers, có thể cần `DOCKER_API_VERSION=1.44 mvn clean test`.)*
+
+### 5.3. Khởi chạy các thành phần ứng dụng
+
 ```bash
+# 1. Backend Spring Boot (mặc định http://localhost:8080)
 mvn spring-boot:run
+
+# 2. Web Frontend (Vite dev server)
+cd frontend && npm ci && npm run dev
+
+# 3. Mobile App (Expo - tùy chọn)
+cd mobile && npm ci && npm start
+
+# 4. Realtime Chat Socket.IO (tùy chọn)
+cd realtime && npm ci && node chat-socket-server.mjs
 ```
 
-Truy cập Swagger UI tại:
-[http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)
+Truy cập Swagger UI tại: [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)
 
 ---
 
-## 5. Các Endpoint API Chính
+## 6. Các Nhóm Endpoint & Luồng Thanh Toán QR Checkout
 
-| Method | Endpoint | Mô tả |
+### Nhóm API chính
+
+| Nhóm | Tiền tố / Endpoint tiêu biểu | Vai trò / Mục đích |
 | :--- | :--- | :--- |
-| `POST` | `/api/v1/inventory/groups` | Tạo cụm sân và tự động sinh các sân vật lý (`SAN_01` → `SAN_10`) |
-| `POST` | `/api/v1/inventory/slots` | Sinh khung giờ kinh doanh và snapshot giá động ban đầu |
-| `GET` | `/api/v1/pricing/quote?slotId={id}` | **Xem giá & Cấp PriceLockToken**: Phục vụ từ Cache (< 1ms, zero DB write) |
-| `POST` | `/api/v1/bookings/hold` | **Giữ sân (ACID)**: Xác thực HMAC-SHA256, bốc sân qua `FOR UPDATE SKIP LOCKED`, ghi `consumed_tokens` chống replay |
-| `GET` | `/api/v1/bookings/{id}/payment-status` | Người đặt đọc kết quả thanh toán đã ghi nhận |
-| `POST` | `/api/v1/bookings/{id}/cancel` | Hủy đặt sân, hoàn lại số đếm `reserved_count` |
-| `POST` | `/api/v1/simulations/run` | **Monte Carlo Simulation**: Giả lập 1.500 khách đặt 980 giờ sân (+35.8% RevPAR) |
+| **Auth & Account** | `/api/v1/auth/**`, `/api/v1/account/**` | Đăng nhập, xác thực OTP email checkout, KYC cá nhân, thông báo tài khoản |
+| **Public & Pricing** | `/api/v1/public/**`, `/api/v1/pricing/quote` | Tìm kiếm sân, xếp hạng, bài viết, xem giá & cấp `PriceLockToken` HMAC-SHA256 |
+| **Customer Bookings** | `/api/v1/bookings/hold`, `/api/v1/bookings/{id}/**`, `/api/v1/bookings/{id}/payment-status` | Giữ chỗ ACID, thanh toán đặt cọc/toàn phần/tại sân, hủy đơn, lấy vé QR |
+| **Payments & Webhook** | `/api/v1/payments/vnpay/**`, `/api/v1/payments/momo/**`, `/api/v1/payments/vietqr/**` | Tạo URL/QR cổng thanh toán, nhận IPN/callback ký số & đối soát |
+| **Lessor / Staff / Ops** | `/api/v1/lessor/**`, `/api/v1/staff/**`, `/api/v1/accountant/**`, `/api/v1/admin/**` | Vận hành cụm sân, check-in QR/PIN & thu tiền tại quầy, sổ cái kép, duyệt chi & KYC |
+| **Simulation** | `/api/v1/simulations/run` | Giả lập nhu cầu đặt sân & hiệu quả định giá động |
 
+### Thanh toán bằng QR trên checkout
 
-## 6. Thanh toán bằng QR trên checkout
+1. Tạo lượt giữ sân, chọn đặt cọc hoặc trả đủ tiền sân (hoặc trả tại sân nếu chính sách cho phép), chọn VietQR hoặc MoMo, nhập thông tin nhận vé rồi chọn **Tạo mã QR**.
+2. Backend yêu cầu mã theo đơn từ cổng đã chọn. Checkout hiển thị QR, số tiền và thời hạn giữ sân; tải lại trang vẫn lấy lại được QR của giao dịch còn chờ.
+3. Khách xác nhận trong ứng dụng ngân hàng hoặc MoMo. Checkout chỉ đọc trạng thái; backend chỉ cấp vé sau callback/IPN hợp lệ, khớp giao dịch, số tiền và điều kiện đơn đặt.
+4. Nếu lượt giữ hết hạn quá grace window và sân không còn, hoặc phát sinh thanh toán trùng/lệch, giao dịch có bằng chứng thu tiền được lưu vào trạng thái `REVIEW_REQUIRED` để đối soát kế toán.
+5. Đơn không yêu cầu cọc có trạng thái xác nhận đặt sân với số đã thu online bằng `0`; khi check-in tại sân, `STAFF` xác nhận đúng số tiền đã thu và hệ thống lưu biên nhận cùng nhân viên thực hiện.
 
-1. Tạo lượt giữ sân, chọn đặt cọc hoặc trả đủ tiền sân, chọn VietQR hoặc MoMo, nhập thông tin nhận vé rồi chọn **Tạo mã QR**.
-2. Backend yêu cầu mã theo đơn từ cổng đã chọn. Checkout hiển thị QR, số tiền và thời hạn giữ sân. Tải lại trang vẫn lấy được QR của giao dịch còn chờ.
-3. Khách xác nhận trong ứng dụng ngân hàng hoặc MoMo. Checkout chỉ đọc trạng thái. Backend cấp vé sau callback đã xác thực, khớp giao dịch, số tiền và đơn đặt còn đáp ứng điều kiện.
-4. Nếu lượt giữ hết hạn và sân không còn, hoặc phát sinh thanh toán trùng, giao dịch có bằng chứng thu tiền được lưu để đối soát. Hệ thống không tự ghi đã hoàn tiền.
-5. Đơn cũ thiếu xác nhận từ cổng được hiển thị là cần đối soát. Với giao dịch VNPay cũ có mã giao dịch trùng khớp, IPN hợp lệ có thể bổ sung bằng chứng. Đơn không yêu cầu cọc có trạng thái xác nhận đặt sân và thanh toán tại quầy.
-
-Để thử mà không phát sinh tiền thật, dùng `MOMO_ENDPOINT=https://test-payment.momo.vn/v2/gateway/api/create`, các biến `MOMO_PARTNER_CODE`, `MOMO_ACCESS_KEY`, `MOMO_SECRET_KEY` do MoMo cấp cho sandbox và ứng dụng **MoMo Test**. Đặt `MOMO_IPN_URL` là địa chỉ HTTPS công khai trỏ tới `/api/v1/payments/momo/ipn`. Trên production, merchant cần được MoMo cấp quyền sử dụng `qrCodeUrl`.
-
-Checkout hỗ trợ QR VietQR và QR MoMo khi từng cổng đã được cấu hình. API chuyển trang VNPay hiện tại vẫn tiếp nhận IPN và hỗ trợ tra cứu cho giao dịch VNPay. Mobile mở checkout web qua biến Expo `EXPO_PUBLIC_WEB_CHECKOUT_URL`.
+Để thử MoMo sandbox mà không phát sinh tiền thật, dùng `MOMO_ENDPOINT=https://test-payment.momo.vn/v2/gateway/api/create`, các biến `MOMO_PARTNER_CODE`, `MOMO_ACCESS_KEY`, `MOMO_SECRET_KEY` do MoMo cấp và ứng dụng **MoMo Test**. Đặt `MOMO_IPN_URL` trỏ tới `/api/v1/payments/momo/ipn`.
 
 - [Phân biệt Return URL và IPN của VNPay](https://sandbox.vnpayment.vn/apis/docs/faqs/)
 - [QR tích hợp trên checkout MoMo](https://developers.momo.vn/v3/vi/docs/payment/api/wallet/onetime/)
@@ -151,22 +194,24 @@ Checkout hỗ trợ QR VietQR và QR MoMo khi từng cổng đã được cấu 
 ### Kiểm tra các phương thức khác
 
 | Phương thức | Luồng hiện tại |
-| --- | --- |
-| VNPay QR, thẻ nội địa, thẻ quốc tế | API tạo URL cổng bằng `VNPAYQR`, `VNBANK`, `INTCARD`. Checkout trực tiếp dùng QR VietQR hoặc QR MoMo. VNPay chỉ xác nhận thu tiền qua IPN hợp lệ. |
-| VietQR chuyển khoản trực tiếp | VietQR.vn sinh mã động theo đơn và gửi biến động số dư đã xác thực. Giao dịch lệch chuyển sang đối soát. |
-| Thanh toán tại sân | Với ca đủ điều kiện không cọc hoặc khách chọn trả tại sân theo chính sách, hệ thống xác nhận lịch và giữ số đã thu online bằng 0. Khi check-in, staff phải xác nhận đúng tiền còn thiếu; V44 lưu biên nhận cùng nhân viên thực hiện. Hoa hồng đơn mới tính trên giá thuê và tỷ lệ đã khóa. |
-| Hủy đơn có tiền đã xác minh | Tính khoản hoàn theo chính sách. Tiền chờ hoàn nằm ở tài khoản công nợ khách hàng. Với VNPay, API hoàn của kế toán cần khớp khoản đó và xác minh kết quả từ cổng trước khi chuyển sang đã hoàn. |
+| :--- | :--- |
+| **VNPay QR, thẻ nội địa, thẻ quốc tế** | Tạo URL cổng bằng `VNPAYQR`, `VNBANK`, `INTCARD`. Chỉ xác nhận thu tiền qua IPN hợp lệ hoặc tác vụ `QueryDR` tự động đối với giao dịch treo `PENDING`. |
+| **VietQR chuyển khoản trực tiếp** | VietQR.vn sinh mã động theo đơn và gửi callback biến động số dư đã xác thực. Giao dịch lệch số tiền hoặc sai nội dung chuyển sang `REVIEW_REQUIRED`. |
+| **Thanh toán tại sân** | Hệ thống xác nhận lịch với số thu online bằng `0`; hiển thị đầy đủ giá thuê đã khóa. Khi check-in, `STAFF` bắt buộc xác nhận thu đủ phần còn thiếu theo biên nhận. |
+| **Hủy đơn có tiền đã xác minh** | Tính khoản hoàn theo chính sách. Với VNPay, API hoàn của kế toán đối khớp và xác minh kết quả từ cổng trước khi chuyển sang đã hoàn. |
 
-Phản hồi VNPay đang xử lý, mất kết nối hoặc thiếu chữ ký hợp lệ vẫn ở trạng thái chờ đối soát. Hệ thống giữ mã yêu cầu hoàn và chặn việc gửi trùng. Tác vụ tự động đối soát các yêu cầu này và hoàn tiền qua MoMo chưa được tích hợp. Báo cáo **Hoàn tiền đã xác minh** chỉ tính các bút toán có bằng chứng hoàn hợp lệ. Dữ liệu đã hạch toán trước đây thiếu xác nhận cần được rà soát riêng.
+Phản hồi VNPay đang xử lý, mất kết nối hoặc thiếu chữ ký hợp lệ vẫn ở trạng thái chờ đối soát. `PaymentAndLedgerReconciliationScheduler` đã hỗ trợ tự động truy vấn `QueryDR` cho giao dịch VNPAY treo `PENDING` và rà soát cân đối sổ cái hàng ngày; tác vụ tự động đối soát trạng thái hoàn tiền VNPay và hoàn tiền tự động qua MoMo chưa được tích hợp. Báo cáo **Hoàn tiền đã xác minh** chỉ tính các bút toán có bằng chứng hoàn hợp lệ.
 
 - [Mã phương thức và xác thực IPN VNPay](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html)
 - [Chữ ký và trạng thái QueryDR, hoàn tiền VNPay](https://sandbox.vnpayment.vn/apis/docs/truy-van-hoan-tien/querydr%26refund.html)
+
+---
 
 ## 7. Thử VietQR trên checkout
 
 ### Phương án 1. Thử tự động với PostgreSQL và Redis
 
-Chạy từ thư mục gốc. Bộ kiểm thử dùng máy chủ VietQR mô phỏng trên loopback và xác minh callback qua HTTP. Không cần merchant hoặc tài khoản ngân hàng.
+Chạy từ thư mục gốc. Bộ kiểm thử dùng máy chủ VietQR mô phỏng trên loopback và xác minh callback qua HTTP, không cần merchant hoặc tài khoản ngân hàng thật.
 
 ```sh
 docker compose up -d postgres redis
@@ -175,15 +220,15 @@ ELASTICSEARCH_ENABLED=false mvn -Dtest=V3MarketplaceIntegrationTest test
 
 ### Phương án 2. Tự thao tác trên web với VietQR mô phỏng
 
-Dùng cơ sở dữ liệu thử riêng. Mở ba cửa sổ Terminal và chạy từ thư mục gốc.
+Dùng cơ sở dữ liệu thử riêng, mở ba cửa sổ Terminal từ thư mục gốc.
 
-**Terminal 1** mở cổng mô phỏng bằng Node.js 18 trở lên.
+**Terminal 1** mở cổng mô phỏng bằng Node.js 18+:
 
 ```sh
 node src/test/fixtures/vietqr-sandbox.mjs
 ```
 
-**Terminal 2** mở backend với tài khoản và khóa giả lập.
+**Terminal 2** mở backend với tài khoản và khóa giả lập:
 
 ```sh
 VIETQR_ENABLED=true \
@@ -199,7 +244,7 @@ VIETQR_ACCOUNT_NAME='ARENA TEST' \
 ELASTICSEARCH_ENABLED=false mvn spring-boot:run
 ```
 
-**Terminal 3** mở frontend tại `http://localhost:5174`.
+**Terminal 3** mở frontend:
 
 ```sh
 cd frontend
@@ -207,7 +252,7 @@ npm ci
 VITE_API_TARGET=http://127.0.0.1:8080 npm run dev
 ```
 
-Đăng nhập, giữ sân, chọn **Chuyển khoản VietQR**, nhập thông tin nhận vé và bấm **Tạo mã QR**. Sao chép **Mã giao dịch** trên checkout vào `orderId`.
+Đăng nhập, giữ sân, chọn **Chuyển khoản VietQR**, nhập thông tin nhận vé và bấm **Tạo mã QR**. Sao chép **Mã giao dịch** trên checkout vào `orderId`:
 
 ```sh
 curl -sS http://127.0.0.1:18121/simulate \
@@ -216,34 +261,30 @@ curl -sS http://127.0.0.1:18121/simulate \
 ```
 
 | Kiểm thử | Thao tác | Kết quả mong đợi |
-| --- | --- | --- |
+| :--- | :--- | :--- |
 | Chưa có tiền | Tạo mã, tải lại trang | Vẫn hiện QR và trạng thái chờ. Vé chưa phát hành. |
 | Đúng tiền | Gửi `exact` | Ghi nhận tiền cọc hoặc toàn bộ tiền sân và cấp vé. |
 | Gửi lặp | Gửi lại cùng `orderId` và `eventId` | Cùng mã tiếp nhận. Chỉ một bút toán và một vé cho đơn. |
-| Thiếu, dư, sai nội dung | Dùng `short`, `over` hoặc `wrong-content` với `eventId` mới | Vào danh sách đối soát. Khoản sai không xác nhận đơn. |
+| Thiếu, dư, sai nội dung | Dùng `short`, `over` hoặc `wrong-content` với `eventId` mới | Vào danh sách đối soát (`REVIEW_REQUIRED`). Khoản sai không xác nhận đơn. |
 | Tiền đến lần nữa | Sau khi đã xác nhận, gửi `exact` với `eventId` mới | Giữ nguyên biên lai và vé, đưa khoản chuyển thêm vào đối soát. |
 | Token sai hoặc giao dịch đi | Dùng `bad-token` hoặc `outgoing` | Token sai bị từ chối. Giao dịch ghi nợ không xác nhận đơn. |
 
 #### Thử thanh toán phần còn lại
 
-Sau khi callback xác nhận tiền cọc, khách chọn **Thanh toán phần còn lại** trên checkout hoặc mở đơn trong **Lịch sử Thanh toán & Vé QR**. Backend tính số tiền còn thiếu và tạo mã VietQR mới gửi đến tài khoản nhận đã đăng ký trong cấu hình `VIETQR_BANK_CODE`, `VIETQR_BANK_ACCOUNT` và `VIETQR_ACCOUNT_NAME`. Với bộ mô phỏng local, dùng lại lệnh `/simulate` ở trên với **Mã giao dịch của mã QR mới** và một `eventId` mới. Đơn chỉ hiển thị đã trả đủ sau callback hợp lệ. Soát vé nhận sân vẫn là bước riêng.
-
-Giao dịch sai số tiền hoặc đến sau khi đơn không còn nhận thanh toán được đưa vào hàng đợi đối soát. Khoản hoàn của đơn đã thu qua nhiều cổng được xử lý qua đối soát kế toán.
+Sau khi callback xác nhận tiền cọc, khách chọn **Thanh toán phần còn lại** trên checkout hoặc mở đơn trong **Lịch sử Thanh toán & Vé QR**. Backend tính số tiền còn thiếu và tạo mã VietQR mới gửi đến tài khoản nhận đã đăng ký trong cấu hình `VIETQR_BANK_CODE`, `VIETQR_BANK_ACCOUNT` và `VIETQR_ACCOUNT_NAME`. Với bộ mô phỏng local, dùng lại lệnh `/simulate` ở trên với **Mã giao dịch của mã QR mới** và một `eventId` mới. Đơn chỉ hiển thị đã trả đủ sau callback hợp lệ; soát vé nhận sân tại quầy vẫn là bước riêng.
 
 ### Phương án 3. Thử qua sandbox VietQR.vn
 
 1. Dùng thông tin merchant sandbox do VietQR.vn cấp, điền tài khoản nhận test và thông tin `VIETQR_CALLBACK_*` riêng theo `.env.example`. Đặt `VIETQR_MODE=SANDBOX`, `VIETQR_ENABLED=true` và `VIETQR_SANDBOX_BASE_URL=https://dev.vietqr.org`.
-2. Cấu hình hai URL HTTPS công khai cho VietQR. ArenaPulse cấp token với cặp Basic Auth `VIETQR_CALLBACK_USERNAME` và `VIETQR_CALLBACK_PASSWORD`; callback gửi token đó qua Bearer Auth.
+2. Cấu hình hai URL HTTPS công khai cho VietQR (ArenaPulse cấp token qua Basic Auth `VIETQR_CALLBACK_USERNAME` / `VIETQR_CALLBACK_PASSWORD`, callback gửi Bearer Auth):
 
    | Chức năng | Đường dẫn sau tên miền backend |
-   | --- | --- |
+   | :--- | :--- |
    | Cấp token cho VietQR | `/api/v1/payments/vietqr/api/token_generate` |
    | Nhận thông báo giao dịch | `/api/v1/payments/vietqr/bank/api/transaction-sync` |
 
-3. Tạo một QR động từ checkout. Dùng **Test Callback** của VietQR với token merchant sandbox và `bankCode`, `bankAccount`, `amount`, `content` trả về từ giao dịch tạo mã, cùng `transType=C`. `content` cần lấy đúng nội dung đã trả về, gồm tiền tố VietQR thêm vào nếu có. Chờ checkout nhận xác nhận rồi kiểm tra vé.
-4. Đăng nhập bằng tài khoản ADMIN hoặc ACCOUNTANT và vào phần **Sổ cái & Đối soát** để xem giao dịch lệch. Ghi kết quả đã đối soát để đóng hồ sơ. Thao tác này lưu ghi chú, người xử lý và thời gian, không phát hành vé hay chuyển tiền.
-
-Khi go-live, dùng cấu hình và khóa riêng cho `LIVE` trên môi trường production. Endpoint live được chọn sẵn từ cấu hình chế độ. VietQR Sandbox dùng giao dịch giả lập; hoàn tiền VietQR còn được xử lý thủ công sau đối soát.
+3. Tạo một QR động từ checkout. Dùng **Test Callback** của VietQR với `bankCode`, `bankAccount`, `amount`, `content` trả về từ giao dịch tạo mã và `transType=C`, sau đó kiểm tra trạng thái đơn và vé trên checkout.
+4. Đăng nhập bằng tài khoản `ADMIN` hoặc `ACCOUNTANT` vào phần **Sổ cái & Đối soát** để xử lý giao dịch lệch (lưu ghi chú, người xử lý và thời gian; không tự phát hành vé hay chuyển tiền).
 
 - [Sinh mã VietQR động](https://api.vietqr.vn/vi/api-vietqr-callback/goi-api-generate-vietqr-code)
 - [API Test Callback](https://api.vietqr.vn/vi/api-vietqr-callback/goi-api-test-callback)
