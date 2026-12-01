@@ -32,6 +32,7 @@ spring:
         format_sql: false
         jdbc:
           batch_size: 50
+          batch_versioned_data: true
         order_inserts: true
         order_updates: true
 
@@ -163,6 +164,12 @@ pricing:
   hold:
     ttl-minutes: 10
     sweep-ms: 15000
+    regrant-grace-minutes: ${HOLD_REGRANT_GRACE_MINUTES:15}
+  reconciliation:
+    enabled: ${RECONCILIATION_ENABLED:true}
+    pending-poll-ms: ${RECONCILIATION_PENDING_POLL_MS:180000}
+    pending-age-minutes: ${RECONCILIATION_PENDING_AGE_MINUTES:5}
+    ledger-cron: ${RECONCILIATION_LEDGER_CRON:0 15 2 * * *}
   outbox:
     poll-ms: 5000
   cache:

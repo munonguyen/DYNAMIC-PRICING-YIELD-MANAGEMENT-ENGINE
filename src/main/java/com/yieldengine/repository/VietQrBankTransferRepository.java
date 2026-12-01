@@ -77,5 +77,6 @@ public interface VietQrBankTransferRepository extends JpaRepository<VietQrBankTr
             @Param("resolutionNote") String resolutionNote,
             @Param("mode") String mode
     );
+    long countByStatus(String status);
 }
 

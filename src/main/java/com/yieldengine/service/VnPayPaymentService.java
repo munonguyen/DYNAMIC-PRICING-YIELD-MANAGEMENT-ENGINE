@@ -355,16 +355,88 @@ public class VnPayPaymentService {
                 && cryptoCodec.verifyCallbackSignature(params, properties.getHashSecret());
     }
 
+    public boolean isMerchantApiConfigured() {
+        return isConfigured() && hasText(properties.getApiUrl());
+    }
+
+    @Transactional
+    public String reconcilePendingTransaction(String txnRef) {
+        if (!isMerchantApiConfigured() || !hasText(txnRef)) {
+            return "SKIPPED";
+        }
+        VnPayTransaction txn = txnRepository.lockByTxnRef(txnRef).orElse(null);
+        if (txn == null || txn.getStatus().isFinalized()) {
+            return "SKIPPED";
+        }
+        JsonNode root = executeVerifiedQueryDr(txn, "Auto reconcile VNPAY " + txn.getTxnRef(), "127.0.0.1");
+        String respCode = field(root, "vnp_ResponseCode");
+        String txnStatus = field(root, "vnp_TransactionStatus");
+        if (!"00".equals(respCode)) {
+            if ("91".equals(respCode) && txn.getCreatedAt() != null
+                    && txn.getCreatedAt().plus(Duration.ofMinutes(Math.max(15, properties.getExpireMinutes()) + 5L)).isBefore(Instant.now())) {
+                Map<String, String> notFoundParams = new LinkedHashMap<>();
+                notFoundParams.put("vnp_ResponseCode", "91");
+                notFoundParams.put("vnp_TransactionStatus", "02");
+                notFoundParams.put("vnp_TransactionNo", "0");
+                notFoundParams.put("vnp_BankCode", field(root, "vnp_BankCode"));
+                notFoundParams.put("vnp_PayDate", field(root, "vnp_PayDate"));
+                applyGatewayOutcome(txn, notFoundParams);
+                return "RECONCILED_EXPIRED";
+            }
+            return "PENDING";
+        }
+        if ("01".equals(txnStatus) || !hasText(txnStatus)) {
+            return "PENDING";
+        }
+        if ("00".equals(txnStatus) && parseLongSafe(field(root, "vnp_TransactionNo"), 0) <= 0) {
+            return "PENDING";
+        }
+
+        Map<String, String> queryParams = new LinkedHashMap<>();
+        queryParams.put("vnp_ResponseCode", "00".equals(txnStatus) ? "00" : txnStatus);
+        queryParams.put("vnp_TransactionStatus", txnStatus);
+        queryParams.put("vnp_TransactionNo", field(root, "vnp_TransactionNo"));
+        queryParams.put("vnp_BankCode", field(root, "vnp_BankCode"));
+        queryParams.put("vnp_PayDate", field(root, "vnp_PayDate"));
+        queryParams.put("vnp_CardType", field(root, "vnp_CardType"));
+        queryParams.put("vnp_TxnRef", txn.getTxnRef());
+        queryParams.put("vnp_Amount", String.valueOf(txn.getVnpAmount()));
+
+        Reservation updated = applyGatewayOutcome(txn, queryParams);
+        if ("REVIEW_REQUIRED".equalsIgnoreCase(txn.getPayment() != null ? txn.getPayment().getStatus() : "")) {
+            return "RECONCILED_REVIEW_REQUIRED";
+        }
+        return txn.getStatus() == VnPayTransactionStatus.SUCCESS
+                ? "RECONCILED_SUCCESS:" + updated.getStatus()
+                : "RECONCILED_FAILED";
+    }
+
     @Transactional
     public VnPayQueryDrResponse queryTransactionStatus(VnPayQueryDrRequest request, String clientIp) {
         requireMerchantApi();
         VnPayTransaction txn = findByTxnRefOrThrow(request.txnRef());
+        JsonNode root = executeVerifiedQueryDr(txn, request.orderInfo(), clientIp);
+
+        return new VnPayQueryDrResponse(
+                txn.getTxnRef(),
+                root.path("vnp_ResponseCode").asText("99"),
+                root.path("vnp_Message").asText("Không rõ phản hồi QueryDR từ VNPAY"),
+                root.path("vnp_TransactionNo").asText(txn.getTransactionNo()),
+                root.path("vnp_TransactionStatus").asText(txn.getTransactionStatus()),
+                parseLongSafe(root.path("vnp_Amount").asText("0"), 0L) / 100L,
+                root.path("vnp_BankCode").asText(txn.getBankCode()),
+                root.path("vnp_PayDate").asText(txn.getPayDate()),
+                true
+        );
+    }
+
+    private JsonNode executeVerifiedQueryDr(VnPayTransaction txn, String requestedOrderInfo, String clientIp) {
         String requestId = UUID.randomUUID().toString().replace("-", "").substring(0, 16);
         String command = "querydr";
         String createDate = cryptoCodec.formatTimestamp(Instant.now());
         String resolvedIp = hasText(clientIp) ? clientIp : "127.0.0.1";
         String orderInfo = cryptoCodec.sanitizeOrderInfo(
-                request.orderInfo(),
+                requestedOrderInfo,
                 "Truy van giao dich VNPAY " + txn.getTxnRef()
         );
 
@@ -405,18 +477,7 @@ public class VnPayPaymentService {
                 new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {}
         ));
         txnRepository.save(txn);
-
-        return new VnPayQueryDrResponse(
-                txn.getTxnRef(),
-                root.path("vnp_ResponseCode").asText("99"),
-                root.path("vnp_Message").asText("Không rõ phản hồi QueryDR từ VNPAY"),
-                root.path("vnp_TransactionNo").asText(txn.getTransactionNo()),
-                root.path("vnp_TransactionStatus").asText(txn.getTransactionStatus()),
-                parseLongSafe(root.path("vnp_Amount").asText("0"), 0L) / 100L,
-                root.path("vnp_BankCode").asText(txn.getBankCode()),
-                root.path("vnp_PayDate").asText(txn.getPayDate()),
-                true
-        );
+        return root;
     }
 
     public VnPayRefundResponse refundTransaction(VnPayRefundRequest request, String clientIp) {

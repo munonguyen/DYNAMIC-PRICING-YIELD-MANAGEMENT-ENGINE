@@ -30,6 +30,7 @@ import com.yieldengine.utils.TimeAndRangeUtils;
 import com.yieldengine.validate.BookingAndOpsValidator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -72,6 +73,9 @@ public class BookingOrchestratorService {
     private final DbClockRepositoryCustom dbClockRepository;
     private final ObjectMapper objectMapper;
     private final ContactVerificationService contactVerification;
+
+    @Value("${pricing.hold.regrant-grace-minutes:15}")
+    private int regrantGraceMinutes = 15;
 
     @Autowired
     public BookingOrchestratorService(
@@ -503,7 +507,9 @@ public class BookingOrchestratorService {
         if (state == ReservationStatus.HELD && reservation.getSlotStart().isAfter(now)) {
             confirmActiveHold(reservation, booking, group, now);
             confirmed = true;
-        } else if (state == ReservationStatus.EXPIRED && reservation.getSlotStart().isAfter(now)) {
+        } else if (state == ReservationStatus.EXPIRED
+                && reservation.getSlotStart().isAfter(now)
+                && isWithinRegrantGrace(reservation, now)) {
             if (tryRegrantExpiredHold(reservation, group, now)) {
                 booking.setStatus("CONFIRMED");
                 bookingRepository.save(booking);
@@ -825,6 +831,14 @@ public class BookingOrchestratorService {
         }
     }
 
+    private boolean isWithinRegrantGrace(Reservation reservation, Instant now) {
+        if (reservation.getHoldExpiresAt() == null) {
+            return true;
+        }
+        int grace = Math.max(1, regrantGraceMinutes);
+        return !now.isAfter(reservation.getHoldExpiresAt().plus(Duration.ofMinutes(grace)));
+    }
+
     private boolean tryRegrantExpiredHold(Reservation reservation, ResourceGroup group, Instant now) {
         UUID unitId = reservation.getUnit().getId();
         unitTimeLockRepository.deleteExpiredHoldLocksForUnit(unitId);
@@ -839,10 +853,18 @@ public class BookingOrchestratorService {
                 reservation.getSlotStart(), period, reservation.getReservationId()) == 0) {
             return false;
         }
+        List<Instant> incrementedSlots = new java.util.ArrayList<>(covered.size());
         for (Instant slotStart : covered) {
             if (slotInventoryRepository.incrementConfirmedCountIfAvailable(reservation.getGroupId(), slotStart) == 0) {
-                throw new SlotUnavailableException("Khung giờ đã hết sân khi gia hạn vé.");
+                for (Instant rollbackSlot : incrementedSlots) {
+                    slotInventoryRepository.releaseConfirmed(reservation.getGroupId(), rollbackSlot);
+                }
+                unitTimeLockRepository.findByReservationId(reservation.getReservationId())
+                        .ifPresent(unitTimeLockRepository::delete);
+                unitTimeLockRepository.flush();
+                return false;
             }
+            incrementedSlots.add(slotStart);
         }
         reservation.setStatus(ReservationStatus.CONFIRMED.name());
         reservation.setConfirmedAt(now);

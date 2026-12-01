@@ -39,5 +39,13 @@ public interface UserRoleRepository extends JpaRepository<UserRole, UUID> {
           AND ur.user.status = 'ACTIVE'
         """)
     long countActiveAdmins();
+
+    @Query("""
+        SELECT DISTINCT ur.user.id FROM UserRole ur
+        WHERE ur.role.code IN :roleCodes
+          AND ur.revokedAt IS NULL
+          AND ur.user.status = 'ACTIVE'
+        """)
+    List<UUID> findActiveUserIdsByRoleCodes(@Param("roleCodes") List<String> roleCodes);
 }
 

@@ -57,4 +57,5 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
               AND p.gatewayVerifiedAt IS NOT NULL
             """)
     long sumSuccessfulEscrowByBookingId(@Param("bookingId") UUID bookingId);
+    long countByStatus(String status);
 }
