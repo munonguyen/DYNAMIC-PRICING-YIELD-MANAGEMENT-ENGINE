@@ -1,0 +1,133 @@
+{
+  "dateVietnam": "2026-12-03",
+  "baselineCommit": "b5b4c2de4e29115dd0e2b2faf9533fd2ea3c6f46",
+  "conclusion": "NOT_FULLY_ACCEPTED",
+  "applicationChanges": false,
+  "productionBusinessWrites": false,
+  "roleEndpointChecksPassed": 72,
+  "foreignTenantChecksPassed": 8,
+  "auditExpectationResults": {
+    "PASS": 101,
+    "FAIL": 10
+  },
+  "auditFailedExpectations": [
+    {
+      "expected": 400,
+      "metric": "unknown decision must not dismiss report",
+      "id": "MOD-UNKNOWN-ACTION",
+      "role": "MODERATOR",
+      "result": "FAIL",
+      "storedStatus": "DISMISSED",
+      "actual": 200
+    },
+    {
+      "id": "NEW-MOD-01",
+      "actual": 2,
+      "metric": "author approved post count after repeated approval of one post",
+      "role": "MODERATOR/ADMIN",
+      "result": "FAIL",
+      "expected": 1
+    },
+    {
+      "expected": 400,
+      "metric": "POST /api/v1/account/social-profile/media/AVATAR",
+      "id": "HTTP-84",
+      "role": "USER",
+      "result": "FAIL",
+      "errorCode": "INTERNAL_ERROR",
+      "actual": 500
+    },
+    {
+      "id": "MOD-HTTP-DB",
+      "actual": 2,
+      "metric": "approved count for same post after two HTTP approvals",
+      "role": "MODERATOR",
+      "result": "FAIL",
+      "expected": 1
+    },
+    {
+      "expected": 404,
+      "metric": "POST /api/v1/finance/settlements/payout",
+      "id": "HTTP-97",
+      "role": "ACCOUNTANT",
+      "result": "FAIL",
+      "errorCode": "DB_UNAVAILABLE",
+      "actual": 503
+    },
+    {
+      "expected": 404,
+      "metric": "POST /api/v1/tenants/c1a299dd-be2f-4a62-ba46-754194d68827/payout-requests",
+      "id": "HTTP-98",
+      "role": "ADMIN",
+      "result": "FAIL",
+      "errorCode": "DB_UNAVAILABLE",
+      "actual": 503
+    },
+    {
+      "id": "NEW-ACC-02",
+      "actual": 90000,
+      "metric": "gateway collected without gateway proof",
+      "role": "ACCOUNTANT",
+      "result": "FAIL",
+      "expected": 0
+    },
+    {
+      "id": "NEW-ACC-01",
+      "actual": 0,
+      "metric": "gateway FULL_SETTLEMENT collection vs verified total",
+      "role": "ACCOUNTANT",
+      "result": "FAIL",
+      "expected": 300000
+    },
+    {
+      "id": "NEW-ACC-03",
+      "actual": 10000,
+      "metric": "gateway refund without gateway proof",
+      "role": "ACCOUNTANT",
+      "result": "FAIL",
+      "expected": 0
+    },
+    {
+      "id": "NEW-ADM-01",
+      "actual": 200,
+      "metric": "filtered account directory rows with 205 matching accounts",
+      "role": "ADMIN/ACCOUNTANT",
+      "result": "FAIL",
+      "expected": 205
+    }
+  ],
+  "phaseResults": {
+    "role-http-business": {
+      "tests": 13,
+      "failures": 9,
+      "errors": 0,
+      "skipped": 0
+    },
+    "payment-roleplay": {
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    "role-domain-regression": {
+      "tests": 15,
+      "failures": 1,
+      "errors": 1,
+      "skipped": 0
+    },
+    "corrected-role-domain-regression": {
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "limitations": [
+    "Unmodified full test-compile fails in three OTP adapter classes; explicitly excluded only in disposable copy",
+    "Explicit SMS provider SPEEDSMS for integration audit; not default/BREVO startup acceptance",
+    "UI review is source trace, not authenticated browser or device roleplay",
+    "External bank and OTP delivery not exercised",
+    "Known fixture corrections and overlapping assertions retained separately"
+  ],
+  "report": "docs/role-http-business-audit-2026-12-03.md"
+}

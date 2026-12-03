@@ -1,0 +1,9 @@
+{
+  "reason": "Existing constructor mismatches prevent full test compilation. Only these test sources are excluded from isolated audit; not counted as pass.",
+  "paths": [
+    "src/test/java/com/yieldengine/service/ContactOtpDeliveryServiceTest.java",
+    "src/test/java/com/yieldengine/service/SmtpOtpEmailSenderTest.java",
+    "src/test/java/com/yieldengine/service/SpeedSmsOtpSenderTest.java"
+  ],
+  "committedBaseline": "b5b4c2de4e29115dd0e2b2faf9533fd2ea3c6f46"
+}

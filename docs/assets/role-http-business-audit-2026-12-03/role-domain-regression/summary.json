@@ -1,0 +1,72 @@
+{
+  "phase": "role-domain-regression",
+  "exitCode": 1,
+  "classes": [
+    {
+      "name": "com.yieldengine.controller.AdminPlatformControllerAndServiceTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.BankAndIdentityKycIntegrationTest",
+      "tests": "1",
+      "failures": "1",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": [
+        {
+          "test": "lessorSubmitsBankSettingAndModeratorVerifiesBeforeActivatingOnWalletAndTransfers",
+          "type": "java.lang.AssertionError",
+          "message": "JSON path \"$.acceptedPaymentProviders\"\nExpected: (a collection containing \"VIETQR_NAPAS\" and a collection containing \"MOMO_WALLET\" and a collection containing \"VNPAY_ESCROW\")\n     but: a collection containing \"VIETQR_NAPAS\" mismatches were: [was \"PAYOS\"]"
+        }
+      ]
+    },
+    {
+      "name": "com.yieldengine.controller.StaffCourtStatusIntegrationTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.PasswordResetControllerTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.CommunityAndReviewIntegrationTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "1",
+      "skipped": "0",
+      "failedCases": [
+        {
+          "test": "verifiesBookingEligibilityForShopeeReviewAndRecomputesRatingSummary",
+          "type": "org.springframework.dao.EmptyResultDataAccessException",
+          "message": "Incorrect result size: expected 1, actual 0"
+        }
+      ]
+    },
+    {
+      "name": "com.yieldengine.controller.RegistrationControllerTest",
+      "tests": "7",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    }
+  ],
+  "totals": {
+    "tests": 15,
+    "failures": 1,
+    "errors": 1,
+    "skipped": 0
+  }
+}

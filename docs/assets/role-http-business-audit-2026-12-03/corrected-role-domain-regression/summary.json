@@ -1,0 +1,28 @@
+{
+  "phase": "corrected-role-domain-regression",
+  "exitCode": 0,
+  "classes": [
+    {
+      "name": "com.yieldengine.controller.BankAndIdentityKycIntegrationTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.CommunityAndReviewIntegrationTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    }
+  ],
+  "totals": {
+    "tests": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  }
+}

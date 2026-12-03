@@ -1,0 +1,409 @@
+{
+  "httpChecks" : [ {
+    "result" : "PASS",
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 201,
+    "path" : "/api/v1/payments/payos/create",
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "actualHttp" : 201
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "180000",
+    "expectedHttp" : 400,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "actualHttp" : 400
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "actualHttp" : 409
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "179999",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "actualHttp" : 409
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "180001",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "actualHttp" : 409
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "180000",
+    "expectedHttp" : 400,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "actualHttp" : 400
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "180000",
+    "expectedHttp" : 403,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "actualHttp" : 403
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "180000",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "actualHttp" : 200
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "180000",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "actualHttp" : 409
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 204,
+    "path" : "/api/v1/bookings/5c5328c6-b862-4eeb-90b0-8c2d4a387a8a/confirm-at-venue",
+    "test" : "directCounterStillNeedsPassAndReceipt",
+    "actualHttp" : 204
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "directCounterStillNeedsPassAndReceipt",
+    "actualHttp" : 409
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "300000",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "directCounterStillNeedsPassAndReceipt",
+    "actualHttp" : 200
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 201,
+    "path" : "/api/v1/payments/payos/create",
+    "test" : "configuredDeposit35Small5AndEqual10",
+    "actualHttp" : 201
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "195000",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "configuredDeposit35Small5AndEqual10",
+    "actualHttp" : 200
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 201,
+    "path" : "/api/v1/payments/payos/create",
+    "test" : "configuredDeposit35Small5AndEqual10",
+    "actualHttp" : 201
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "285000",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "configuredDeposit35Small5AndEqual10",
+    "actualHttp" : 200
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 201,
+    "path" : "/api/v1/payments/payos/create",
+    "test" : "configuredDeposit35Small5AndEqual10",
+    "actualHttp" : 201
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "270000",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "configuredDeposit35Small5AndEqual10",
+    "actualHttp" : 200
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 201,
+    "path" : "/api/v1/payments/payos/create",
+    "test" : "revokedTicketIsRejectedWithoutConsumingPass",
+    "actualHttp" : 201
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/checkins/inspect",
+    "test" : "revokedTicketIsRejectedWithoutConsumingPass",
+    "actualHttp" : 200
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "180000",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "revokedTicketIsRejectedWithoutConsumingPass",
+    "actualHttp" : 409
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "180000",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "revokedTicketIsRejectedWithoutConsumingPass",
+    "actualHttp" : 200
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 201,
+    "path" : "/api/v1/payments/payos/create",
+    "test" : "legacyReservationCannotSkipReceipt",
+    "actualHttp" : 201
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "legacyReservationCannotSkipReceipt",
+    "actualHttp" : 409
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "180000",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "legacyReservationCannotSkipReceipt",
+    "actualHttp" : 200
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 201,
+    "path" : "/api/v1/payments/payos/create",
+    "test" : "wrongVenueExpiredCancelledAndPhoneCannotOpenCourt",
+    "actualHttp" : 201
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "180000",
+    "expectedHttp" : 403,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "wrongVenueExpiredCancelledAndPhoneCannotOpenCourt",
+    "actualHttp" : 403
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "180000",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "wrongVenueExpiredCancelledAndPhoneCannotOpenCourt",
+    "actualHttp" : 409
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "180000",
+    "expectedHttp" : 410,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "wrongVenueExpiredCancelledAndPhoneCannotOpenCourt",
+    "actualHttp" : 410
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "180000",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "wrongVenueExpiredCancelledAndPhoneCannotOpenCourt",
+    "actualHttp" : 409
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 201,
+    "path" : "/api/v1/payments/payos/create",
+    "test" : "crossTenantSignedPayloadCannotSubstituteStoredTenant",
+    "actualHttp" : 201
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "180000",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "crossTenantSignedPayloadCannotSubstituteStoredTenant",
+    "actualHttp" : 409
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 201,
+    "path" : "/api/v1/payments/payos/create",
+    "test" : "simultaneousScansWriteOneCheckinReceiptAndJournal",
+    "actualHttp" : 201
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 201,
+    "path" : "/api/v1/payments/payos/create",
+    "test" : "ambiguousExpiredBalanceCannotAlsoBeCollectedInCash",
+    "actualHttp" : 201
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/payments/balance/52ac1a3b-5a4c-4ade-8939-1c3c984101fb/payos",
+    "test" : "ambiguousExpiredBalanceCannotAlsoBeCollectedInCash",
+    "actualHttp" : 200
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "180000",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "ambiguousExpiredBalanceCannotAlsoBeCollectedInCash",
+    "actualHttp" : 409
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "180000",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "ambiguousExpiredBalanceCannotAlsoBeCollectedInCash",
+    "actualHttp" : 409
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 204,
+    "path" : "/api/v1/bookings/b4f4b9df-45db-4490-908b-ad7ca2bff2c6/confirm-at-venue",
+    "test" : "zeroDepositAndFrozenPolicyAreEnforced",
+    "actualHttp" : 204
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "zeroDepositAndFrozenPolicyAreEnforced",
+    "actualHttp" : 409
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "300000",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "zeroDepositAndFrozenPolicyAreEnforced",
+    "actualHttp" : 200
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 201,
+    "path" : "/api/v1/payments/payos/create",
+    "test" : "zeroDepositAndFrozenPolicyAreEnforced",
+    "actualHttp" : 201
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "180000",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "zeroDepositAndFrozenPolicyAreEnforced",
+    "actualHttp" : 200
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 201,
+    "path" : "/api/v1/payments/payos/create",
+    "test" : "commissionRateFrozenBeforeNewRule",
+    "actualHttp" : 201
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "180000",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "commissionRateFrozenBeforeNewRule",
+    "actualHttp" : 200
+  }, {
+    "result" : "PASS",
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/bookings/hold",
+    "test" : "configuredVenueHoursFilterListingsAndRejectDirectHoldsWithoutCancellingOldHolds",
+    "actualHttp" : 409
+  } ],
+  "completedRentals" : [ {
+    "online" : 120000,
+    "reservationId" : "5b2f1de8-d389-4804-a6b2-de1481a356b7",
+    "ownerNet" : 90000,
+    "commission" : 30000,
+    "counter" : 180000,
+    "result" : "PASS",
+    "lockedPrice" : 300000,
+    "case" : "DEPOSIT_40_COUNTER"
+  }, {
+    "online" : 0,
+    "reservationId" : "5c5328c6-b862-4eeb-90b0-8c2d4a387a8a",
+    "ownerNet" : -30000,
+    "commission" : 30000,
+    "counter" : 300000,
+    "result" : "PASS",
+    "lockedPrice" : 300000,
+    "case" : "DIRECT_COUNTER"
+  }, {
+    "online" : 105000,
+    "reservationId" : "efdd6058-949b-4980-b5fb-b1cc10bfc21a",
+    "ownerNet" : 75000,
+    "commission" : 30000,
+    "counter" : 195000,
+    "result" : "PASS",
+    "lockedPrice" : 300000,
+    "case" : "DEPOSIT_35_COUNTER"
+  }, {
+    "online" : 15000,
+    "reservationId" : "4d898243-ac0a-42ae-b720-6970b0c86aff",
+    "ownerNet" : -15000,
+    "commission" : 30000,
+    "counter" : 285000,
+    "result" : "PASS",
+    "lockedPrice" : 300000,
+    "case" : "DEPOSIT_5_COUNTER"
+  }, {
+    "online" : 30000,
+    "reservationId" : "3a9f5610-0c42-481c-9019-4b9b21da619b",
+    "ownerNet" : 0,
+    "commission" : 30000,
+    "counter" : 270000,
+    "result" : "PASS",
+    "lockedPrice" : 300000,
+    "case" : "DEPOSIT_10_COUNTER"
+  }, {
+    "online" : 120000,
+    "reservationId" : "a4919eab-e78a-4c99-bf98-78038c9115c8",
+    "ownerNet" : 90000,
+    "commission" : 30000,
+    "counter" : 180000,
+    "result" : "PASS",
+    "lockedPrice" : 300000,
+    "case" : "ROTATED_QR"
+  }, {
+    "online" : 120000,
+    "reservationId" : "8eea3432-7747-4c8c-97c5-35f1c908f3e3",
+    "ownerNet" : 90000,
+    "commission" : 30000,
+    "counter" : 180000,
+    "result" : "PASS",
+    "lockedPrice" : 300000,
+    "case" : "CONCURRENT_SCANS"
+  }, {
+    "online" : 0,
+    "reservationId" : "b4f4b9df-45db-4490-908b-ad7ca2bff2c6",
+    "ownerNet" : -30000,
+    "commission" : 30000,
+    "counter" : 300000,
+    "result" : "PASS",
+    "lockedPrice" : 300000,
+    "case" : "ZERO_DEPOSIT_COUNTER"
+  }, {
+    "online" : 120000,
+    "reservationId" : "ccd96395-e3b9-4eba-b706-9c0d79afb643",
+    "ownerNet" : 90000,
+    "commission" : 30000,
+    "counter" : 180000,
+    "result" : "PASS",
+    "lockedPrice" : 300000,
+    "case" : "FROZEN_PRICE_AND_POLICY"
+  }, {
+    "online" : 120000,
+    "reservationId" : "efeaa92d-4e87-470d-8851-c3f22e9ea978",
+    "ownerNet" : 90000,
+    "commission" : 30000,
+    "counter" : 180000,
+    "result" : "PASS",
+    "lockedPrice" : 300000,
+    "case" : "FROZEN_COMMISSION_10_DESPITE_NEW_RULE_25"
+  } ]
+}

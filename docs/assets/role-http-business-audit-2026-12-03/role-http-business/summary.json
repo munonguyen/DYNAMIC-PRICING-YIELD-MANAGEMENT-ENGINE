@@ -1,0 +1,66 @@
+{
+  "phase": "role-http-business",
+  "exitCode": 1,
+  "classes": [
+    {
+      "name": "com.yieldengine.RoleHttpBusinessAuditTest",
+      "tests": "13",
+      "failures": "9",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": [
+        {
+          "test": "unknownModerationActionMustNotDismissReport",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "expected: <400> but was: <200>"
+        },
+        {
+          "test": "approvingTheSamePostTwiceMustNotDoubleCountAuthorStats",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "NEW-MOD-01 author approved post count after repeated approval of one post ==> expected: <1> but was: <2>"
+        },
+        {
+          "test": "httpContractMatrix",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "See role-http-business-audit.json for mismatches ==> expected: <true> but was: <false>"
+        },
+        {
+          "test": "repeatedModerationViaHttpMustNotInflateCount",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "MOD-HTTP-DB approved count for same post after two HTTP approvals ==> expected: <1> but was: <2>"
+        },
+        {
+          "test": "missingPayoutTenantsMustReturn404RatherThanDatabaseUnavailable",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "Missing tenant HTTP response is misclassified; see evidence ==> expected: <true> but was: <false>"
+        },
+        {
+          "test": "gatewayMustNotCountUnverifiedCollection",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "NEW-ACC-02 gateway collected without gateway proof ==> expected: <0> but was: <90000>"
+        },
+        {
+          "test": "gatewayFullSettlementMustMatchAuthoritativeCollectedTotal",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "NEW-ACC-01 gateway FULL_SETTLEMENT collection vs verified total ==> expected: <300000> but was: <0>"
+        },
+        {
+          "test": "gatewayMustNotCountUnverifiedRefund",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "NEW-ACC-03 gateway refund without gateway proof ==> expected: <0> but was: <10000>"
+        },
+        {
+          "test": "adminDirectoryMustNotSilentlyDropAccountsAbove200",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "NEW-ADM-01 filtered account directory rows with 205 matching accounts ==> expected: <205> but was: <200>"
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "tests": 13,
+    "failures": 9,
+    "errors": 0,
+    "skipped": 0
+  }
+}

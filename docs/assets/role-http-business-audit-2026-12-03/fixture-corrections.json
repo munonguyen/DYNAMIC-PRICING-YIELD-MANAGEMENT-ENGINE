@@ -1,0 +1,13 @@
+{
+  "changes": [
+    {
+      "test": "BankAndIdentityKycIntegrationTest",
+      "reason": "Old expectation requires retired payment providers; current documented provider is PAYOS only. Update isolated assertion only, preserve bank/account/role/status checks."
+    },
+    {
+      "test": "CommunityAndReviewIntegrationTest",
+      "reason": "Requires an already seeded account, but fresh database has none. Create isolated active fixture user per role instead."
+    }
+  ],
+  "mainSourceChanges": false
+}

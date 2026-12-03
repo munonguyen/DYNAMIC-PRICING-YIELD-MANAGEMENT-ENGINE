@@ -1,0 +1,29 @@
+{
+  "baselineCommit": "b5b4c2de4e29115dd0e2b2faf9533fd2ea3c6f46",
+  "sourceSnapshotCreatedBeforeCommits": true,
+  "committedSourceMatchesSnapshot": true,
+  "driftPaths": [],
+  "surface": "Current committed application source in isolated PostgreSQL 18; MockMvc and local HTTP. Not production deployment acceptance.",
+  "explicitConfiguration": [
+    "SMS provider SPEEDSMS selects a single adapter; no provider credentials",
+    "Turnstile flags false for isolated role flows; registration protection covered by standalone controller tests",
+    "No .env imported; loopback PostgreSQL, mail and Redis only"
+  ],
+  "baselineCommits": [
+    "cab739c feat(backend): consolidate payOS, verified contacts and rental services",
+    "a8c5c15 feat(web): integrate protected auth, role portals and refreshed ArenaPulse UI",
+    "d772ef8 feat(mobile): align native role workflows, auth and booking interfaces",
+    "7eda8c8 test(qa): add role audits, acceptance runners and agent coordination",
+    "62ba12f docs(product): preserve workflow designs and local validation evidence",
+    "e9cf679 docs(releases): record deployed artifact manifests and acceptance evidence",
+    "96514cd docs(project): refresh ArenaPulse handoff and coordination instructions",
+    "b5b4c2d docs(qa): capture cancellation and refund audit evidence"
+  ],
+  "secretPreflight": {
+    "localSecretValuesCompared": 7,
+    "matches": 0,
+    "note": "Heuristic scan plus local credential exact-match comparison; not a guarantee of all possible secrets"
+  },
+  "externalBusinessWrites": false,
+  "implementationChanges": false
+}
