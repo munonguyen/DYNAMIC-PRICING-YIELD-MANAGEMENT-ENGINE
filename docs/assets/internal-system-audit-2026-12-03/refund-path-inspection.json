@@ -1,0 +1,16 @@
+{
+  "scope": "Application bytecode constant references, plus source controller/service/worker review; no external refund requests",
+  "references": {
+    "recordRefundPaid": [
+      "BOOT-INF/classes/com/yieldengine/service/FinanceLedgerService.class"
+    ],
+    "PLATFORM_REFUND": [
+      "BOOT-INF/classes/com/yieldengine/service/CheckoutPaymentService.class",
+      "BOOT-INF/classes/com/yieldengine/service/BookingOrchestratorService.class"
+    ],
+    "REFUND_PAID:": [
+      "BOOT-INF/classes/com/yieldengine/service/FinanceLedgerService.class"
+    ]
+  },
+  "conclusion": "Cancellation creates a pending refund obligation. No application caller of recordRefundPaid or implemented refund execution/confirmation flow was found. This does not inspect external manual processes."
+}

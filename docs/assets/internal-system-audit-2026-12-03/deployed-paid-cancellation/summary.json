@@ -1,0 +1,20 @@
+{
+  "phase": "deployed-paid-cancellation",
+  "exitCode": 0,
+  "classes": [
+    {
+      "name": "com.yieldengine.controller.PaidCancellationAuditTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    }
+  ],
+  "totals": {
+    "tests": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  }
+}
