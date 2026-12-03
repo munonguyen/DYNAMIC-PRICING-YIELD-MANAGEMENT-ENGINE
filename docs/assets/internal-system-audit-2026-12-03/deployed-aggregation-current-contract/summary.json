@@ -1,0 +1,20 @@
+{
+  "phase": "deployed-aggregation-current-contract",
+  "exitCode": 0,
+  "classes": [
+    {
+      "name": "com.yieldengine.InternalRoleAggregationAuditTest",
+      "tests": "22",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    }
+  ],
+  "totals": {
+    "tests": 22,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  }
+}

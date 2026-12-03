@@ -1,0 +1,77 @@
+{
+  "status": "PASS",
+  "verifiedAt": "2026-12-03T14:04:46.540758+07:00",
+  "checks": [
+    {
+      "origin": "https://arenapulse.online",
+      "check": "both-gates-enabled-secret-not-exposed",
+      "status": "PASS"
+    },
+    {
+      "origin": "https://arenapulse.online",
+      "check": "exact-published-index",
+      "status": "PASS"
+    },
+    {
+      "origin": "https://arenapulse.online",
+      "check": "/api/v1/auth/register missing proof rejected before identity/email flow",
+      "status": "PASS"
+    },
+    {
+      "origin": "https://arenapulse.online",
+      "check": "/api/v1/auth/login missing proof rejected before identity/email flow",
+      "status": "PASS"
+    },
+    {
+      "origin": "https://arenapulse.online",
+      "check": "/api/v1/auth/email/challenge missing proof rejected before identity/email flow",
+      "status": "PASS"
+    },
+    {
+      "origin": "https://arenapulse.online",
+      "check": "invalid registration token rejected",
+      "status": "PASS"
+    },
+    {
+      "origin": "https://arenapulse.online",
+      "check": "google-and-payos-contracts-preserved",
+      "status": "PASS"
+    },
+    {
+      "origin": "https://www.arenapulse.online",
+      "check": "both-gates-enabled-secret-not-exposed",
+      "status": "PASS"
+    },
+    {
+      "origin": "https://www.arenapulse.online",
+      "check": "exact-published-index",
+      "status": "PASS"
+    },
+    {
+      "origin": "https://www.arenapulse.online",
+      "check": "/api/v1/auth/register missing proof rejected before identity/email flow",
+      "status": "PASS"
+    },
+    {
+      "origin": "https://www.arenapulse.online",
+      "check": "/api/v1/auth/login missing proof rejected before identity/email flow",
+      "status": "PASS"
+    },
+    {
+      "origin": "https://www.arenapulse.online",
+      "check": "/api/v1/auth/email/challenge missing proof rejected before identity/email flow",
+      "status": "PASS"
+    },
+    {
+      "origin": "https://www.arenapulse.online",
+      "check": "invalid registration token rejected",
+      "status": "PASS"
+    },
+    {
+      "origin": "https://www.arenapulse.online",
+      "check": "google-and-payos-contracts-preserved",
+      "status": "PASS"
+    }
+  ],
+  "scope": "Real public policies/index and deliberate invalid-proof negative requests only. No successful account creation, OTP sends, passwords for real users or payment writes."
+}

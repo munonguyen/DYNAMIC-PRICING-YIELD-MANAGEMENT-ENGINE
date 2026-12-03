@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "existingSecretAndOtherSettingsPreserved": true,
+  "removedLocalConfigKeys": [],
+  "addedLocalConfigKeys": [
+    "SPEEDSMS_ENABLED"
+  ],
+  "explicitSmsEnableDefault": false,
+  "providerAndSmtpCredentialsPrinted": false,
+  "productionConfigurationChanged": false
+}

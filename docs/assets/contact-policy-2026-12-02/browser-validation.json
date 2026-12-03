@@ -1,0 +1,135 @@
+{
+  "passed": 22,
+  "checks": [
+    {
+      "name": "checkout both",
+      "passed": true,
+      "detail": {
+        "verified": "ready"
+      }
+    },
+    {
+      "name": "profile email shown despite empty parent email prop",
+      "passed": true
+    },
+    {
+      "name": "both verified has no OTP send action",
+      "passed": true
+    },
+    {
+      "name": "checkout phone_only",
+      "passed": true,
+      "detail": {
+        "verified": "otp-required"
+      }
+    },
+    {
+      "name": "checkout email_only",
+      "passed": true,
+      "detail": {
+        "verified": "otp-required"
+      }
+    },
+    {
+      "name": "checkout changed",
+      "passed": true,
+      "detail": {
+        "verified": "otp-required"
+      }
+    },
+    {
+      "name": "edited phone explicitly requires new SMS OTP",
+      "passed": true,
+      "detail": "Xác thực số điện thoại để tiếp tục thanh toán\n\nBạn vừa đổi sang SĐT khác hồ sơ. Cần xác thực OTP SMS cho số mới trước khi thanh toán.\n\nGửi mã OTP qua SMS\n+14155552671"
+    },
+    {
+      "name": "checkout grant",
+      "passed": true,
+      "detail": {
+        "verified": "ready"
+      }
+    },
+    {
+      "name": "checkout expired_grant",
+      "passed": true,
+      "detail": {
+        "verified": "otp-required"
+      }
+    },
+    {
+      "name": "checkout unavailable",
+      "passed": true,
+      "detail": {
+        "verified": "otp-required"
+      }
+    },
+    {
+      "name": "unconfigured SMS is disabled",
+      "passed": true
+    },
+    {
+      "name": "checkout profile_error",
+      "passed": true,
+      "detail": {
+        "verified": "otp-required"
+      }
+    },
+    {
+      "name": "mobile layout both vi",
+      "passed": true,
+      "detail": {
+        "viewport": 390,
+        "width": 390
+      }
+    },
+    {
+      "name": "mobile layout phone_only vi",
+      "passed": true,
+      "detail": {
+        "viewport": 390,
+        "width": 390
+      }
+    },
+    {
+      "name": "mobile layout both en",
+      "passed": true,
+      "detail": {
+        "viewport": 390,
+        "width": 390
+      }
+    },
+    {
+      "name": "checkout sends PHONE only and accepts matching grant",
+      "passed": true
+    },
+    {
+      "name": "sandbox or undelivered OTP cannot authorize checkout",
+      "passed": true
+    },
+    {
+      "name": "registration double-click sends once and starts cooldown",
+      "passed": true
+    },
+    {
+      "name": "expired registration OTP disables submission and enables resend",
+      "passed": true
+    },
+    {
+      "name": "cancelled registration ignores late send response",
+      "passed": true
+    },
+    {
+      "name": "successful OTP accepts a single session after verification",
+      "passed": true
+    },
+    {
+      "name": "no browser runtime exceptions",
+      "passed": true,
+      "detail": []
+    }
+  ],
+  "appExceptions": [],
+  "surface": "actual React components in isolated local fixture",
+  "delivery": "mocked; no real email/SMS/payment",
+  "profile": "throwaway Chrome; no personal browser attached"
+}

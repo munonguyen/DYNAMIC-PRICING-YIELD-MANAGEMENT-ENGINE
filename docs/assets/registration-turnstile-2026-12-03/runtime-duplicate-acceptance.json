@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "runtimeDirectory": "/tmp/arena-ts-runtime-loa18cdd",
+  "scope": "Exact scoped executable JAR; disposable PostgreSQL/Redis; synthetic users. No production application or real provider requests.",
+  "cases": [
+    {
+      "name": "duplicate_does_not_mint_credential_bound_email_permission_actual_namespace",
+      "status": "PASS"
+    }
+  ],
+  "passed": 1,
+  "baselineSchema": "55"
+}

@@ -1,0 +1,55 @@
+{
+  "mavenExit": 1,
+  "environment": "Disposable loopback PostgreSQL 18; mocked payOS HTTP, SMS, SMTP; no production credentials or .env",
+  "classes": [
+    {
+      "name": "com.yieldengine.service.payos.PayOsSignatureTest",
+      "tests": "11",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.yieldengine.controller.PayOsCollectionIntegrationTest",
+      "tests": "27",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.yieldengine.service.PaymentWorkflowValidationTest",
+      "tests": "14",
+      "failures": "1",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.yieldengine.service.VnPayPaymentServiceTest",
+      "tests": "6",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.yieldengine.config.VietQrPropertiesTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.yieldengine.service.VietQrPayloadBuilderTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.yieldengine.service.VietQrTransferReferenceTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    }
+  ]
+}

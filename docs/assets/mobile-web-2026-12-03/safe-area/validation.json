@@ -1,0 +1,89 @@
+{
+  "status": "PASS",
+  "origin": "http://127.0.0.1:5179",
+  "widths": [],
+  "languages": [
+    "vi",
+    "en"
+  ],
+  "routes": [
+    "/",
+    "/courts",
+    "/community",
+    "/rankings",
+    "/news",
+    "/schedule",
+    "/account",
+    "/login",
+    "/checkout",
+    "/governance"
+  ],
+  "passed": 6,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "notched phone header clears47px top inset",
+      "passed": true,
+      "details": {
+        "headerTop": 47,
+        "headerBottom": 109,
+        "navTop": 742,
+        "navBottom": 844,
+        "navPadding": "34px",
+        "contentPadding": "47px",
+        "heroTop": 47
+      }
+    },
+    {
+      "name": "notched phone nav reserves34px home indicator",
+      "passed": true,
+      "details": {
+        "headerTop": 47,
+        "headerBottom": 109,
+        "navTop": 742,
+        "navBottom": 844,
+        "navPadding": "34px",
+        "contentPadding": "47px",
+        "heroTop": 47
+      }
+    },
+    {
+      "name": "notched phone content reserves top inset",
+      "passed": true,
+      "details": {
+        "headerTop": 47,
+        "headerBottom": 109,
+        "navTop": 742,
+        "navBottom": 844,
+        "navPadding": "34px",
+        "contentPadding": "47px",
+        "heroTop": 47
+      }
+    },
+    {
+      "name": "notched phone open menu clears bottom nav",
+      "passed": true,
+      "details": {
+        "top": 119,
+        "bottom": 474
+      }
+    },
+    {
+      "name": "no unhandled application exceptions",
+      "passed": true,
+      "details": []
+    },
+    {
+      "name": "no business write requests attempted",
+      "passed": true,
+      "details": []
+    }
+  ],
+  "exceptions": [],
+  "httpFailures": [],
+  "blockedWrites": [],
+  "screenshots": [
+    "safe-area-navigation-390.png"
+  ],
+  "scope": "Guest public pages on local source; isolated Chrome; no authentication or booking/payment writes. HTTP failures listed separately from layout checks."
+}

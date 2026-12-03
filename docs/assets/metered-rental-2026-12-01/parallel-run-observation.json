@@ -1,0 +1,15 @@
+{
+  "observed_at": "2026-12-01T21:46:35.428327+07:00",
+  "codex_work": "contracts and arithmetic/reference QA",
+  "antigravity_work": "Web/Native START fixture correction",
+  "boundary": "development fixture only; no production requests",
+  "processes": [
+    "10191 10187       00:18 /Users/munonguyen/.gemini/bin/agy",
+    "27136 27131 01-04:14:46 /Users/munonguyen/.gemini/bin/agy"
+  ],
+  "review_handoff_at": "2026-12-01T21:49:17.544106+07:00",
+  "arithmetic": "11 reference scenarios PASS",
+  "ui_start_fix": "OPEN: source still sets START elapsed=10800; no successful Antigravity edit receipt",
+  "antigravity_command_blocker": "Headless run auto-denied command permission; sandbox read-only retry also denied. No further command retry.",
+  "next": "Hand off open UI START issue; Codex scopes move to parallel runner. Antigravity receives independent read-only source review."
+}

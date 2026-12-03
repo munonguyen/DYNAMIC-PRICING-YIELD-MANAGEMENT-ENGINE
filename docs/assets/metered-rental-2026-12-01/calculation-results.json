@@ -1,0 +1,351 @@
+{
+  "boundary": "Research arithmetic/reference examples only. No DB, gateway, QR or production API exercised.",
+  "rounding": "ceil to minute; final VND HALF_UP once; selected provisional policy",
+  "cases": [
+    {
+      "name": "three_hours",
+      "inputs": {
+        "hourly_rate": 100000,
+        "elapsed_seconds": 10800,
+        "prepaid": 400000
+      },
+      "expected": {
+        "billableSeconds": 10800,
+        "grossAmount": 300000,
+        "discountAmount": 0,
+        "amountDue": 300000,
+        "additionalDue": 0,
+        "refundDue": 100000
+      },
+      "actual": {
+        "billableSeconds": 10800,
+        "grossAmount": 300000,
+        "discountAmount": 0,
+        "amountDue": 300000,
+        "appliedPrepayment": 300000,
+        "additionalDue": 0,
+        "refundDue": 100000
+      },
+      "result": "PASS"
+    },
+    {
+      "name": "three_hours_voucher",
+      "inputs": {
+        "hourly_rate": 100000,
+        "elapsed_seconds": 10800,
+        "prepaid": 400000,
+        "voucher": {
+          "kind": "FIXED",
+          "value": 50000,
+          "minimumSpend": 200000,
+          "maximumDiscount": 50000
+        }
+      },
+      "expected": {
+        "grossAmount": 300000,
+        "discountAmount": 50000,
+        "amountDue": 250000,
+        "refundDue": 150000
+      },
+      "actual": {
+        "billableSeconds": 10800,
+        "grossAmount": 300000,
+        "discountAmount": 50000,
+        "amountDue": 250000,
+        "appliedPrepayment": 250000,
+        "additionalDue": 0,
+        "refundDue": 150000
+      },
+      "result": "PASS"
+    },
+    {
+      "name": "three_and_half_hours_voucher",
+      "inputs": {
+        "hourly_rate": 100000,
+        "elapsed_seconds": 12600,
+        "prepaid": 400000,
+        "voucher": {
+          "kind": "FIXED",
+          "value": 50000,
+          "minimumSpend": 200000,
+          "maximumDiscount": 50000
+        }
+      },
+      "expected": {
+        "billableSeconds": 12600,
+        "grossAmount": 350000,
+        "discountAmount": 50000,
+        "amountDue": 300000,
+        "refundDue": 100000
+      },
+      "actual": {
+        "billableSeconds": 12600,
+        "grossAmount": 350000,
+        "discountAmount": 50000,
+        "amountDue": 300000,
+        "appliedPrepayment": 300000,
+        "additionalDue": 0,
+        "refundDue": 100000
+      },
+      "result": "PASS"
+    },
+    {
+      "name": "immediate_stop_minimum",
+      "inputs": {
+        "hourly_rate": 100000,
+        "elapsed_seconds": 0,
+        "prepaid": 400000,
+        "voucher": {
+          "kind": "FIXED",
+          "value": 50000,
+          "minimumSpend": 200000,
+          "maximumDiscount": 50000
+        }
+      },
+      "expected": {
+        "billableSeconds": 60,
+        "grossAmount": 1667,
+        "discountAmount": 0,
+        "amountDue": 1667,
+        "refundDue": 398333
+      },
+      "actual": {
+        "billableSeconds": 60,
+        "grossAmount": 1667,
+        "discountAmount": 0,
+        "amountDue": 1667,
+        "appliedPrepayment": 1667,
+        "additionalDue": 0,
+        "refundDue": 398333
+      },
+      "result": "PASS"
+    },
+    {
+      "name": "ninety_minutes",
+      "inputs": {
+        "hourly_rate": 100000,
+        "elapsed_seconds": 5400,
+        "prepaid": 400000
+      },
+      "expected": {
+        "grossAmount": 150000,
+        "refundDue": 250000
+      },
+      "actual": {
+        "billableSeconds": 5400,
+        "grossAmount": 150000,
+        "discountAmount": 0,
+        "amountDue": 150000,
+        "appliedPrepayment": 150000,
+        "additionalDue": 0,
+        "refundDue": 250000
+      },
+      "result": "PASS"
+    },
+    {
+      "name": "partial_minute",
+      "inputs": {
+        "hourly_rate": 100000,
+        "elapsed_seconds": 10801,
+        "prepaid": 400000
+      },
+      "expected": {
+        "billableSeconds": 10860,
+        "grossAmount": 301667,
+        "refundDue": 98333
+      },
+      "actual": {
+        "billableSeconds": 10860,
+        "grossAmount": 301667,
+        "discountAmount": 0,
+        "amountDue": 301667,
+        "appliedPrepayment": 301667,
+        "additionalDue": 0,
+        "refundDue": 98333
+      },
+      "result": "PASS"
+    },
+    {
+      "name": "minimum_unit",
+      "inputs": {
+        "hourly_rate": 100000,
+        "elapsed_seconds": 1,
+        "prepaid": 400000
+      },
+      "expected": {
+        "billableSeconds": 60,
+        "grossAmount": 1667,
+        "refundDue": 398333
+      },
+      "actual": {
+        "billableSeconds": 60,
+        "grossAmount": 1667,
+        "discountAmount": 0,
+        "amountDue": 1667,
+        "appliedPrepayment": 1667,
+        "additionalDue": 0,
+        "refundDue": 398333
+      },
+      "result": "PASS"
+    },
+    {
+      "name": "minimum_not_met",
+      "inputs": {
+        "hourly_rate": 100000,
+        "elapsed_seconds": 3600,
+        "prepaid": 400000,
+        "voucher": {
+          "kind": "FIXED",
+          "value": 50000,
+          "minimumSpend": 200000,
+          "maximumDiscount": 50000
+        }
+      },
+      "expected": {
+        "discountAmount": 0,
+        "amountDue": 100000,
+        "refundDue": 300000
+      },
+      "actual": {
+        "billableSeconds": 3600,
+        "grossAmount": 100000,
+        "discountAmount": 0,
+        "amountDue": 100000,
+        "appliedPrepayment": 100000,
+        "additionalDue": 0,
+        "refundDue": 300000
+      },
+      "result": "PASS"
+    },
+    {
+      "name": "zero_net",
+      "inputs": {
+        "hourly_rate": 100000,
+        "elapsed_seconds": 3600,
+        "prepaid": 400000,
+        "voucher": {
+          "kind": "FIXED",
+          "value": 200000,
+          "minimumSpend": 0,
+          "maximumDiscount": 200000
+        }
+      },
+      "expected": {
+        "discountAmount": 100000,
+        "amountDue": 0,
+        "refundDue": 400000
+      },
+      "actual": {
+        "billableSeconds": 3600,
+        "grossAmount": 100000,
+        "discountAmount": 100000,
+        "amountDue": 0,
+        "appliedPrepayment": 0,
+        "additionalDue": 0,
+        "refundDue": 400000
+      },
+      "result": "PASS"
+    },
+    {
+      "name": "topup_shortfall",
+      "inputs": {
+        "hourly_rate": 100000,
+        "elapsed_seconds": 10800,
+        "prepaid": 200000
+      },
+      "expected": {
+        "amountDue": 300000,
+        "additionalDue": 100000,
+        "refundDue": 0
+      },
+      "actual": {
+        "billableSeconds": 10800,
+        "grossAmount": 300000,
+        "discountAmount": 0,
+        "amountDue": 300000,
+        "appliedPrepayment": 200000,
+        "additionalDue": 100000,
+        "refundDue": 0
+      },
+      "result": "PASS"
+    },
+    {
+      "name": "percentage_cap",
+      "inputs": {
+        "hourly_rate": 100000,
+        "elapsed_seconds": 10800,
+        "prepaid": 400000,
+        "voucher": {
+          "kind": "PERCENT",
+          "value": 20,
+          "minimumSpend": 0,
+          "maximumDiscount": 50000
+        }
+      },
+      "expected": {
+        "discountAmount": 50000,
+        "amountDue": 250000,
+        "refundDue": 150000
+      },
+      "actual": {
+        "billableSeconds": 10800,
+        "grossAmount": 300000,
+        "discountAmount": 50000,
+        "amountDue": 250000,
+        "appliedPrepayment": 250000,
+        "additionalDue": 0,
+        "refundDue": 150000
+      },
+      "result": "PASS"
+    },
+    {
+      "name": "voucher_removed",
+      "inputs": {
+        "hourly_rate": 100000,
+        "elapsed_seconds": 10800,
+        "prepaid": 400000,
+        "voucher": null
+      },
+      "expected": {
+        "discountAmount": 0,
+        "amountDue": 300000,
+        "refundDue": 100000
+      },
+      "actual": {
+        "billableSeconds": 10800,
+        "grossAmount": 300000,
+        "discountAmount": 0,
+        "amountDue": 300000,
+        "appliedPrepayment": 300000,
+        "additionalDue": 0,
+        "refundDue": 100000
+      },
+      "result": "PASS"
+    },
+    {
+      "name": "small_refund",
+      "inputs": {
+        "hourly_rate": 100000,
+        "elapsed_seconds": 60,
+        "prepaid": 2000
+      },
+      "expected": {
+        "grossAmount": 1667,
+        "refundDue": 333
+      },
+      "actual": {
+        "billableSeconds": 60,
+        "grossAmount": 1667,
+        "discountAmount": 0,
+        "amountDue": 1667,
+        "appliedPrepayment": 1667,
+        "additionalDue": 0,
+        "refundDue": 333
+      },
+      "result": "PASS"
+    }
+  ],
+  "crossMidnight": "PASS",
+  "negativeInputs": "PASS",
+  "smallRefundNote": "333 VND remains payable; provider minimum must not silently erase it."
+}

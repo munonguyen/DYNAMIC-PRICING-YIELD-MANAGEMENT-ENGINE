@@ -1,0 +1,215 @@
+{
+  "status": "PASS",
+  "passed": 52,
+  "checks": [
+    {
+      "name": "native proof remains bound to exact challenge ID",
+      "passed": true
+    },
+    {
+      "name": "native opens only challenge URL, never proof/password",
+      "passed": true
+    },
+    {
+      "name": "native polls after opening then yields verified proof",
+      "passed": true
+    },
+    {
+      "name": "native rejects external origin URL",
+      "passed": true
+    },
+    {
+      "name": "native rejects HTTP URL",
+      "passed": true
+    },
+    {
+      "name": "native rejects different path URL",
+      "passed": true
+    },
+    {
+      "name": "native rejects query URL",
+      "passed": true
+    },
+    {
+      "name": "native rejects extra fragment URL",
+      "passed": true
+    },
+    {
+      "name": "native rejects different challenge URL",
+      "passed": true
+    },
+    {
+      "name": "native rejects missing ticket format",
+      "passed": true
+    },
+    {
+      "name": "native rejects empty ticket format",
+      "passed": true
+    },
+    {
+      "name": "native rejects unsigned ticket format",
+      "passed": true
+    },
+    {
+      "name": "native rejects empty signature format",
+      "passed": true
+    },
+    {
+      "name": "native rejects extra signature component format",
+      "passed": true
+    },
+    {
+      "name": "native rejects invalid padding format",
+      "passed": true
+    },
+    {
+      "name": "native rejects duplicate ticket format",
+      "passed": true
+    },
+    {
+      "name": "native rejects duplicate challenge format",
+      "passed": true
+    },
+    {
+      "name": "native rejects encoded ticket separator format",
+      "passed": true
+    },
+    {
+      "name": "native rejects oversized ticket format",
+      "passed": true
+    },
+    {
+      "name": "native browser failure is localized",
+      "passed": true
+    },
+    {
+      "name": "native waiting ends at300 seconds",
+      "passed": true
+    },
+    {
+      "name": "native rejects expired verified status",
+      "passed": true
+    },
+    {
+      "name": "native rejects malformed verification flag",
+      "passed": true
+    },
+    {
+      "name": "native tolerates bounded transient network failure",
+      "passed": true
+    },
+    {
+      "name": "ordinary login does not create/open challenge",
+      "passed": true
+    },
+    {
+      "name": "required challenge retries credentials once with proof",
+      "passed": true
+    },
+    {
+      "name": "invalid credentials never trigger challenge fallback",
+      "passed": true
+    },
+    {
+      "name": "second challenge rejection does not recurse/retry again",
+      "passed": true
+    },
+    {
+      "name": "native page renders compact widget below300px",
+      "passed": true
+    },
+    {
+      "name": "native page binds action and UUID as cData",
+      "passed": true
+    },
+    {
+      "name": "native page only becomes complete after server204",
+      "passed": true
+    },
+    {
+      "name": "browser completion carries UUID, signed ticket and widget token only",
+      "passed": true
+    },
+    {
+      "name": "native page uses flexible widget on wider card",
+      "passed": true
+    },
+    {
+      "name": "disabled config renders no fake widget or completion",
+      "passed": true
+    },
+    {
+      "name": "invalid fragment sends no API/provider request",
+      "passed": true
+    },
+    {
+      "name": "browser page rejects missing ticket before API/provider calls",
+      "passed": true
+    },
+    {
+      "name": "browser page rejects empty ticket before API/provider calls",
+      "passed": true
+    },
+    {
+      "name": "browser page rejects unsigned ticket before API/provider calls",
+      "passed": true
+    },
+    {
+      "name": "browser page rejects empty signature before API/provider calls",
+      "passed": true
+    },
+    {
+      "name": "browser page rejects extra signature component before API/provider calls",
+      "passed": true
+    },
+    {
+      "name": "browser page rejects invalid padding before API/provider calls",
+      "passed": true
+    },
+    {
+      "name": "browser page rejects duplicate ticket before API/provider calls",
+      "passed": true
+    },
+    {
+      "name": "browser page rejects duplicate challenge before API/provider calls",
+      "passed": true
+    },
+    {
+      "name": "browser page rejects encoded ticket separator before API/provider calls",
+      "passed": true
+    },
+    {
+      "name": "browser page rejects oversized ticket before API/provider calls",
+      "passed": true
+    },
+    {
+      "name": "browser page rejects query before API/provider calls",
+      "passed": true
+    },
+    {
+      "name": "rejected completion keeps page unverified and resets token",
+      "passed": true
+    },
+    {
+      "name": "fresh challenge can complete after a rejection",
+      "passed": true
+    },
+    {
+      "name": "expired widget never shows success",
+      "passed": true
+    },
+    {
+      "name": "retry re-renders widget without duplicate provider script",
+      "passed": true
+    },
+    {
+      "name": "stale-generation widget callback cannot submit",
+      "passed": true
+    },
+    {
+      "name": "native page can switch to English",
+      "passed": true
+    }
+  ],
+  "scope": "Isolated native helper/API and signed-ticket browser-page logic fixtures. Client checks format only; ticket MAC is verified only by the backend. No live Cloudflare token, browser app opening or production writes"
+}

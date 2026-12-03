@@ -1,0 +1,17 @@
+{
+  "status": "PASS",
+  "runtimeDirectory": "/tmp/arena-ts-runtime-dw99ce8q",
+  "scope": "Exact scoped executable JAR; disposable PostgreSQL/Redis; synthetic users. No production application or real provider requests.",
+  "cases": [
+    {
+      "name": "continuation_store_failure_rolls_back_created_account",
+      "status": "PASS"
+    },
+    {
+      "name": "dedicated_redis_failure_blocks_login_before_provider_call",
+      "status": "PASS"
+    }
+  ],
+  "passed": 2,
+  "baselineSchema": "55"
+}

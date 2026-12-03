@@ -1,0 +1,20 @@
+{
+  "phase": "deployed-contact-isolated",
+  "exitCode": 0,
+  "classes": [
+    {
+      "name": "com.yieldengine.controller.CheckoutContactVerificationIntegrationTest",
+      "tests": "18",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    }
+  ],
+  "totals": {
+    "tests": 18,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "scope": "Dev fixture UI in isolated headless Chrome; not real payment or native device/camera QA",
+  "checks": [
+    {
+      "name": "preview disclaimer",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "initial final amounts",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow Khách hàng 1440",
+      "pass": true,
+      "detail": "{\"viewport\":1440,\"document\":1440}"
+    },
+    {
+      "name": "no horizontal overflow Nhân viên START/STOP 1440",
+      "pass": true,
+      "detail": "{\"viewport\":1440,\"document\":1440}"
+    },
+    {
+      "name": "no horizontal overflow Chủ sân Settings 1440",
+      "pass": true,
+      "detail": "{\"viewport\":1440,\"document\":1440}"
+    },
+    {
+      "name": "no horizontal overflow Khách hàng 390",
+      "pass": true,
+      "detail": "{\"viewport\":390,\"document\":390}"
+    },
+    {
+      "name": "no horizontal overflow Nhân viên START/STOP 390",
+      "pass": true,
+      "detail": "{\"viewport\":390,\"document\":390}"
+    },
+    {
+      "name": "no horizontal overflow Chủ sân Settings 390",
+      "pass": true,
+      "detail": "{\"viewport\":390,\"document\":390}"
+    },
+    {
+      "name": "no horizontal overflow Khách hàng 360",
+      "pass": true,
+      "detail": "{\"viewport\":360,\"document\":360}"
+    },
+    {
+      "name": "no horizontal overflow Nhân viên START/STOP 360",
+      "pass": true,
+      "detail": "{\"viewport\":360,\"document\":360}"
+    },
+    {
+      "name": "no horizontal overflow Chủ sân Settings 360",
+      "pass": true,
+      "detail": "{\"viewport\":360,\"document\":360}"
+    },
+    {
+      "name": "settled voucher immutable",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settled cap immutable",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "expired voucher feedback",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "invalid voucher feedback",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "offline blocks staff actions",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "STOP uses current voucher state",
+      "pass": true,
+      "detail": "Xác nhận Kết thúc thuê (STOP) — Bảng kê từ máy chủ\nChờ hoàn\nBắt đầu / Kết thúc (UTC+7)\n21:00:00 01/12/2026 → 00:00:00 02/12/2026\nThời lượng tính phí\n3 giờ (180 phút)\nTiền thuê trước voucher\n300.000₫\nVoucher (Không có) — Áp dụng chốt\n0₫\nTổng phải trả cuối kỳ\n300.000₫\nĐã trả trước xác thực\n400.000₫\nThu thêm / Chờ hoàn\nHoàn lại 100.000₫ (Chờ hoàn)\n\nLưu ý: Bấm xác nhận STOP sẽ chốt phiên và tạo khoản Chờ hoàn (100.000₫), không đồng nghĩa tiền đã hoàn ngay về tài khoản khách.\n\nXác nhận Kết thúc thuê (STOP)\nQuay lại kiểm tra"
+    },
+    {
+      "name": "no uncaught browser exception",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "preview makes no payment/application API requests",
+      "pass": true,
+      "detail": "[]"
+    }
+  ],
+  "errors": [],
+  "apiRequests": [],
+  "screenshots": [
+    "/Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/docs/assets/metered-rental-2026-12-01/web-0-1440.png",
+    "/Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/docs/assets/metered-rental-2026-12-01/web-1-1440.png",
+    "/Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/docs/assets/metered-rental-2026-12-01/web-2-1440.png",
+    "/Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/docs/assets/metered-rental-2026-12-01/web-0-390.png",
+    "/Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/docs/assets/metered-rental-2026-12-01/web-1-390.png",
+    "/Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/docs/assets/metered-rental-2026-12-01/web-2-390.png",
+    "/Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/docs/assets/metered-rental-2026-12-01/web-0-360.png",
+    "/Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/docs/assets/metered-rental-2026-12-01/web-1-360.png",
+    "/Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/docs/assets/metered-rental-2026-12-01/web-2-360.png",
+    "/Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/docs/assets/metered-rental-2026-12-01/stop-no-voucher-390.png"
+  ]
+}

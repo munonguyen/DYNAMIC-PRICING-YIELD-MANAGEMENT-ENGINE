@@ -1,0 +1,60 @@
+{
+  "at": "2026-12-02T13:46:32+07:00",
+  "delivery": "Local source and exported assets; no deploy, payOS account write, AAB/IPA or device visual test",
+  "checks": [
+    {
+      "command": "node node_modules/typescript/bin/tsc --noEmit (frontend)",
+      "result": "PASS"
+    },
+    {
+      "command": "node node_modules/vite/bin/vite.js build --outDir /tmp/arenapulse-brand-20261202/web-dist",
+      "result": "PASS",
+      "note": "Existing chunk-size advisory"
+    },
+    {
+      "command": "node node_modules/typescript/bin/tsc --noEmit (mobile)",
+      "result": "PASS"
+    },
+    {
+      "command": "CI=1 node node_modules/expo/bin/cli export --platform android --platform ios --output-dir /tmp/arenapulse-brand-20261202/mobile-dist",
+      "result": "PASS; Android and iOS Hermes bundles"
+    },
+    {
+      "command": "node node_modules/expo/bin/cli config --type public --json",
+      "result": "PASS; icon/adaptiveIcon/monochromeImage resolve"
+    },
+    {
+      "command": "mvn -q -Dtest=QrTicketEmailAndMoMoTest test (isolated source snapshot; local GreenMail, mocked gateway transport)",
+      "result": {
+        "tests": "5",
+        "failures": "0",
+        "errors": "0",
+        "skipped": "0"
+      }
+    },
+    {
+      "command": "Asset SHA-256, PNG decode/alpha and native config path checks",
+      "result": "PASS: 14 assets"
+    },
+    {
+      "command": "Isolated Chrome: local Web production build and actual shared component",
+      "result": "PASS: no horizontal overflow/runtime exceptions in reviewed views; one visible login logo per breakpoint",
+      "evidence": "browser-checks.json",
+      "limitations": "No backend/device; homepage unrelated media unavailable"
+    },
+    {
+      "command": "git diff --check (brand tracked paths)",
+      "result": "PASS"
+    }
+  ],
+  "source_sha256": {
+    "frontend/src/shared/components/ui/ArenaPulseLogo.tsx": "3b053888b1b3ad09d07b1ab728ea75be8d5b5f692f897f056355eb87166ed740",
+    "mobile/src/components/common/ArenaPulseLogo.tsx": "959c135c5785ed786c710996993b747412d8aea3ec0529b912aa2080717b4bb7",
+    "frontend/index.html": "86802ea53f560f3d1ead69b3720cb1adfb764c21e0610a66926731f22092adbf",
+    "frontend/public/auth/google/mobile.html": "cf23ab3e10dc41e247370fd72e3f280143837e8b30020fb7290ea85b2ab8045a",
+    "mobile/app.json": "83e61da0452179ca8d8e34cf4f1d09f89324b86283e93f717733e20100a56a18",
+    "src/main/java/com/yieldengine/service/QrTicketEmailService.java": "79c4db273f210971727538ff01c9d38d259f71626fe5944a9001e6a0e635c9ae",
+    "src/main/resources/templates/email/booking-ticket-pass.html": "35fde69cd1d2440f592f5733373b2b4312c5a7522c18335f77de2774f048f6da",
+    "src/test/java/com/yieldengine/service/QrTicketEmailAndMoMoTest.java": "552104632f7eeae35c3458ee8317f5a4956dbc92d86819f4e98b98e57ee89ac2"
+  }
+}

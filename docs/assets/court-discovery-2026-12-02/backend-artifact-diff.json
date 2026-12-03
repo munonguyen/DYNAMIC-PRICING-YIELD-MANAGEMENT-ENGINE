@@ -1,0 +1,31 @@
+{
+  "baselineSha256": "8770da31bd3264cc26a1c4d7f8d9fbcc11a80547daa0f6c0729f8ea944d1f7b5",
+  "candidateSha256": "429f64a487838ad655f9b2647b4705e367a2ace869ea0d212da81bd833ce55c7",
+  "changedRuntimeEntries": [
+    "BOOT-INF/classes/catalogue/",
+    "BOOT-INF/classes/catalogue/court-formats.json",
+    "BOOT-INF/classes/com/yieldengine/controller/lessor/CourtPlayProfileController.class",
+    "BOOT-INF/classes/com/yieldengine/controller/publicapi/PublicCatalogueController.class",
+    "BOOT-INF/classes/com/yieldengine/record/discovery/",
+    "BOOT-INF/classes/com/yieldengine/record/discovery/CourtDiscoverySearchResponse$Hit.class",
+    "BOOT-INF/classes/com/yieldengine/record/discovery/CourtDiscoverySearchResponse.class",
+    "BOOT-INF/classes/com/yieldengine/record/discovery/CourtFormatCatalogue.class",
+    "BOOT-INF/classes/com/yieldengine/record/discovery/CourtFormatOption.class",
+    "BOOT-INF/classes/com/yieldengine/record/discovery/CourtPlayProfileRequest.class",
+    "BOOT-INF/classes/com/yieldengine/record/discovery/CourtPlayProfileResponse.class",
+    "BOOT-INF/classes/com/yieldengine/repository/CourtDiscoveryRepository$Row.class",
+    "BOOT-INF/classes/com/yieldengine/repository/CourtDiscoveryRepository$SearchRows.class",
+    "BOOT-INF/classes/com/yieldengine/repository/CourtDiscoveryRepository.class",
+    "BOOT-INF/classes/com/yieldengine/service/CourtDiscoveryService$1.class",
+    "BOOT-INF/classes/com/yieldengine/service/CourtDiscoveryService.class",
+    "BOOT-INF/classes/db/migration/V55__court_play_profiles.sql"
+  ],
+  "removedEntries": [],
+  "allOtherExistingEntriesByteIdentical": true,
+  "preservedExistingEntries": 1141,
+  "preservedSmsRuntimeEntries": [
+    "BOOT-INF/classes/application.yml",
+    "BOOT-INF/classes/com/yieldengine/service/ContactOtpDeliveryService.class",
+    "BOOT-INF/classes/com/yieldengine/service/SpeedSmsOtpSender.class"
+  ]
+}

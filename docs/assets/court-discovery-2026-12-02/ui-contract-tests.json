@@ -1,0 +1,87 @@
+{
+  "status": "PASS",
+  "tests": 20,
+  "checks": [
+    {
+      "name": "sample billable minutes 0",
+      "status": "PASS"
+    },
+    {
+      "name": "sample billable minutes 1",
+      "status": "PASS"
+    },
+    {
+      "name": "sample billable minutes 15",
+      "status": "PASS"
+    },
+    {
+      "name": "sample billable minutes 16",
+      "status": "PASS"
+    },
+    {
+      "name": "sample billable minutes 30",
+      "status": "PASS"
+    },
+    {
+      "name": "sample billable minutes 31",
+      "status": "PASS"
+    },
+    {
+      "name": "sample billable minutes 60",
+      "status": "PASS"
+    },
+    {
+      "name": "sample billable minutes 125",
+      "status": "PASS"
+    },
+    {
+      "name": "sample billable minutes 240",
+      "status": "PASS"
+    },
+    {
+      "name": "sample billable minutes 300",
+      "status": "PASS"
+    },
+    {
+      "name": "31 minute illustration is 75000 VND and not a transfer",
+      "status": "PASS"
+    },
+    {
+      "name": "invalid sample inputs are rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "physical court count never substitutes for player count",
+      "status": "PASS"
+    },
+    {
+      "name": "a declared doubles court supports four simultaneous players",
+      "status": "PASS"
+    },
+    {
+      "name": "declared doubles does not imply a singles format",
+      "status": "PASS"
+    },
+    {
+      "name": "both format and player count must match the same supported option",
+      "status": "PASS"
+    },
+    {
+      "name": "seven-a-side football has fourteen active players",
+      "status": "PASS"
+    },
+    {
+      "name": "billing model is an independent filter",
+      "status": "PASS"
+    },
+    {
+      "name": "Vietnamese format search handles diacritics",
+      "status": "PASS"
+    },
+    {
+      "name": "all catalogue player counts include both sides",
+      "status": "PASS"
+    }
+  ],
+  "scope": "Pure UI filtering and illustrative billing; no server, booking, OTP or payment calls"
+}

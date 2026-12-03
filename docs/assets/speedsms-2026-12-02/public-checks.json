@@ -1,0 +1,22 @@
+{
+  "checkedAt": "2026-12-02T17:12:16.814403+07:00",
+  "checks": {
+    "/api/v1/auth/google/status": {
+      "http": 200,
+      "value": {
+        "enabled": true
+      }
+    },
+    "/api/v1/payments/providers": {
+      "http": 200,
+      "value": [
+        "PAYOS"
+      ]
+    },
+    "/api/v1/search/courts?q=readiness-check": {
+      "http": 200,
+      "value": "Valid JSON; response data omitted"
+    }
+  },
+  "realSmsSent": false
+}

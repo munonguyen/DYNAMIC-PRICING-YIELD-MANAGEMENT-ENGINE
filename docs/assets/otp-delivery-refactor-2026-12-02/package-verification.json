@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "packageExit": 0,
+  "artifactPath": "/tmp/arena-auth-metered-validation-6ev_berc/build/target/yield-pricing-engine-1.0.0-SNAPSHOT.jar",
+  "sha256": "67545a5286e6be016a574aea3c22d126eed39955b7bb2c81d239eb9475badb2a",
+  "zipCrcPassed": true,
+  "sourceValidation": "targeted-tests.json",
+  "purpose": "Full source test artifact; scoped current-JAR release overlay is verified separately."
+}

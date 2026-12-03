@@ -1,0 +1,14 @@
+{
+  "phase": "registration-enabled",
+  "backendSha256": "0ec0fe5150a73de310256033fdd3b880df23b89825737801fb3b0615770a1990",
+  "serviceActive": "active",
+  "configurationMode": "0o600",
+  "policy": {
+    "enabled": true,
+    "action": "login",
+    "registrationEnabled": true
+  },
+  "backupDirectory": "/opt/arenapulse/releases/arena-registration-20261203-135704/backup",
+  "backupDatabaseValidated": true,
+  "unrelatedConfigurationPreserved": true
+}

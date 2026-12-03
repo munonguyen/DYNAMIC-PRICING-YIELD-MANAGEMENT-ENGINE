@@ -1,0 +1,235 @@
+{
+  "status": "PASS",
+  "backend": {
+    "tests": 43,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "status": "PASS"
+  },
+  "nativeChecks": 58,
+  "browser": {
+    "passed": 31,
+    "checks": [
+      {
+        "name": "disabled config leaves password submit ungated",
+        "passed": true
+      },
+      {
+        "name": "disabled config creates no widget",
+        "passed": true
+      },
+      {
+        "name": "config failure blocks password form",
+        "passed": true
+      },
+      {
+        "name": "config failure presents retry",
+        "passed": true
+      },
+      {
+        "name": "Google stays independent of password security failure",
+        "passed": true
+      },
+      {
+        "name": "config retry recovers disabled policy",
+        "passed": true
+      },
+      {
+        "name": "malformed config is rejected instead of fail open",
+        "passed": true
+      },
+      {
+        "name": "enabled config blocks unsolved challenge",
+        "passed": true
+      },
+      {
+        "name": "360px widget keeps flexible horizontal layout",
+        "passed": true
+      },
+      {
+        "name": "360px layout does not overflow",
+        "passed": true
+      },
+      {
+        "name": "StrictMode has exactly one active widget",
+        "passed": true
+      },
+      {
+        "name": "completed challenge enables password submit",
+        "passed": true
+      },
+      {
+        "name": "expiry invalidates token and shows retry",
+        "passed": true
+      },
+      {
+        "name": "provider error invalidates token",
+        "passed": true
+      },
+      {
+        "name": "interactive timeout invalidates token",
+        "passed": true
+      },
+      {
+        "name": "password request contains verification token",
+        "passed": true,
+        "details": [
+          {
+            "path": "/api/v1/auth/login",
+            "hasToken": true,
+            "matchesFixtureToken": true
+          },
+          {
+            "path": "/api/v1/auth/register",
+            "hasToken": true,
+            "matchesFixtureToken": true
+          }
+        ]
+      },
+      {
+        "name": "failed credentials reset widget once and block replay",
+        "passed": true
+      },
+      {
+        "name": "forced second submit does not reuse consumed token",
+        "passed": true,
+        "details": [
+          {
+            "path": "/api/v1/auth/login",
+            "hasToken": true,
+            "matchesFixtureToken": true
+          },
+          {
+            "path": "/api/v1/auth/register",
+            "hasToken": true,
+            "matchesFixtureToken": true
+          }
+        ]
+      },
+      {
+        "name": "leaving password form removes widget",
+        "passed": true
+      },
+      {
+        "name": "unmounted widget callback cannot restore stale token",
+        "passed": true
+      },
+      {
+        "name": "390px widget uses flexible without overflow",
+        "passed": true
+      },
+      {
+        "name": "English security state is localized",
+        "passed": true
+      },
+      {
+        "name": "script failure blocks submit with retry",
+        "passed": true
+      },
+      {
+        "name": "script retry creates one active widget",
+        "passed": true
+      },
+      {
+        "name": "signup tab selects register purpose and clears prior token",
+        "passed": true
+      },
+      {
+        "name": "signup opens email onboarding without logging in",
+        "passed": true
+      },
+      {
+        "name": "one solve moves signup directly to email OTP without password login",
+        "passed": true,
+        "details": [
+          {
+            "path": "/api/v1/auth/register",
+            "hasToken": true,
+            "matchesFixtureToken": true
+          },
+          {
+            "path": "/api/v1/auth/email/challenge"
+          }
+        ]
+      },
+      {
+        "name": "signup request carries its own token",
+        "passed": true
+      },
+      {
+        "name": "OTP step disposes widget and keeps 360px layout",
+        "passed": true
+      },
+      {
+        "name": "staged rollout preserves legacy login widget purpose",
+        "passed": true
+      },
+      {
+        "name": "no unhandled browser application errors",
+        "passed": true,
+        "details": []
+      }
+    ]
+  },
+  "actualJarRuntime": {
+    "passed": 12,
+    "cases": [
+      {
+        "name": "production_baseline_boot_and_fixture_login",
+        "status": "PASS",
+        "schema": "55"
+      },
+      {
+        "name": "disabled_policy_preserves_existing_login_and_redis_sessions",
+        "status": "PASS"
+      },
+      {
+        "name": "enabled_policy_blocks_password_and_email_oracle_preserves_existing_sessions",
+        "status": "PASS"
+      },
+      {
+        "name": "native_signed_challenge_wiring_and_atomic_single_use",
+        "status": "PASS",
+        "cloudflareResult": "Seeded isolated verified state; provider verification separately unit-tested"
+      },
+      {
+        "name": "legacy_pending_login_email_continuation_and_actual_fixture_SMTP_activation",
+        "status": "PASS"
+      },
+      {
+        "name": "protected_registration_rejects_missing_proof_before_database_write",
+        "status": "PASS"
+      },
+      {
+        "name": "single_registration_solve_to_fixture_SMTP_verification_without_login_or_replay",
+        "status": "PASS"
+      },
+      {
+        "name": "database_failure_rolls_back_pending_account_without_email_permission",
+        "status": "PASS"
+      },
+      {
+        "name": "existing_schema_google_reset_and_provider_contracts_preserved",
+        "status": "PASS",
+        "schema": "55"
+      },
+      {
+        "name": "continuation_store_failure_rolls_back_created_account",
+        "status": "PASS"
+      },
+      {
+        "name": "dedicated_redis_failure_blocks_login_before_provider_call",
+        "status": "PASS"
+      },
+      {
+        "name": "duplicate_does_not_mint_credential_bound_email_permission_actual_namespace",
+        "status": "PASS"
+      }
+    ]
+  },
+  "artifactSha256": "0ec0fe5150a73de310256033fdd3b880df23b89825737801fb3b0615770a1990",
+  "webIndexSha256": "bf1c8564e6012e4aae964dd47e1d8d77b6b9d2cdc7b330a601586e216e143fe0",
+  "scope": "Disposable PostgreSQL/Redis/SMTP, provider fixtures and frozen Web. No real Cloudflare solve or production identity/OTP/payment writes.",
+  "fixtureCorrections": "The completed checks are consolidated across targeted runs. Fixture expectations were corrected for existing HTTP503 DB error mapping, manual OTP send, widget reset vs remount, and Redis email-key namespace. A packaging omission of LoginRequest was found and fixed before the passing actual-JAR checks."
+}

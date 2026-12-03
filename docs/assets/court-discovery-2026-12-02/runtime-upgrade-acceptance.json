@@ -1,0 +1,47 @@
+{
+  "status": "PASS",
+  "runtimeDirectory": "/tmp/arena-release-upgrade-us9_wjc9",
+  "releaseJarSha256": "429f64a487838ad655f9b2647b4705e367a2ace869ea0d212da81bd833ce55c7",
+  "scope": "Actual deployed V54 JAR to exact 126-test V55 JAR; disposable loopback PostgreSQL; synthetic fixtures only",
+  "cases": [
+    {
+      "name": "V54 baseline real session and existing court",
+      "status": "PASS",
+      "details": {
+        "schema": 54,
+        "syntheticOwnerSession": true
+      }
+    },
+    {
+      "name": "actual V54 to V55 migration leaves all prior checksums and metadata untouched",
+      "status": "PASS",
+      "details": {
+        "schema": 55,
+        "emptyDeclarationTable": true
+      }
+    },
+    {
+      "name": "executable JAR HTTP owner declaration CAS filters pagination and auth guards",
+      "status": "PASS",
+      "details": {
+        "formats": 11,
+        "football7Total": 14,
+        "staleWrite409": true,
+        "crossSport400": true,
+        "anonymous401": true,
+        "filterBeforePagination": true
+      }
+    },
+    {
+      "name": "existing payment auth and rental configuration preserved",
+      "status": "PASS",
+      "details": {
+        "providers": [
+          "PAYOS"
+        ],
+        "realProviderCalls": 0,
+        "existingPriceAndModeUnchanged": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "test": "PaymentWorkflowValidationTest.rejectsUnderpaymentAmountMismatch",
+  "isolatedRerun": "FAIL: assertion expects a Vietnamese message fragment; expected IllegalArgumentException is thrown",
+  "source_modified_by_this_task": false
+}

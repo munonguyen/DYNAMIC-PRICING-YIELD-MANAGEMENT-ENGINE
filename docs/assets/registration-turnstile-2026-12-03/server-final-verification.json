@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "effectiveProcessLoginGate": true,
+  "effectiveProcessRegistrationGate": true,
+  "existingTurnstileSettingsAndSecretPreserved": true,
+  "schemaVersion": 55,
+  "failedMigrations": 0
+}

@@ -1,0 +1,166 @@
+{
+  "date": "2026-12-02",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "status": "local_source_verified_for_contact_policy",
+  "deployed": false,
+  "policy": {
+    "checkout_otp_channel": "PHONE",
+    "skip_checkout_otp": "Both current profile contacts genuinely verified and normalized checkout phone matches saved verified phone",
+    "email_verification": "Independent profile and registration flow; new email must be reverified",
+    "ticket_email_recipient": "Current verified profile email only"
+  },
+  "critical_backend": {
+    "passed": 98,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1,
+    "suites": [
+      {
+        "suite": "GoogleOAuthServiceTest",
+        "tests": 20,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 20
+      },
+      {
+        "suite": "GoogleAuthControllerTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 1
+      },
+      {
+        "suite": "GoogleOAuth2StateStoreTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 3
+      },
+      {
+        "suite": "ContactVerificationServiceTest",
+        "tests": 27,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 27
+      },
+      {
+        "suite": "AccountCenterServiceTest",
+        "tests": 8,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 8
+      },
+      {
+        "suite": "QrTicketEmailAndMoMoTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 5
+      },
+      {
+        "suite": "CheckoutContactVerificationIntegrationTest",
+        "tests": 18,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 18
+      },
+      {
+        "suite": "CourtUnitSelectionIntegrationTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 3
+      },
+      {
+        "suite": "PaymentRolePlayAcceptanceTest",
+        "tests": 14,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 1,
+        "passed": 13
+      }
+    ]
+  },
+  "extended_marketplace_regression": {
+    "suite": "V3MarketplaceIntegrationTest",
+    "tests": 17,
+    "failures": 0,
+    "errors": 7,
+    "skipped": 0,
+    "issues": [
+      {
+        "test": "testEndToEndBookingDepositQrCheckInChatAndLedger",
+        "cause": "JDBC query parameter binding: No value specified for parameter 4"
+      },
+      {
+        "test": "vietQrReconcilesOnlyAuthenticatedMatchingDepositsAndRemembersBankReferences",
+        "cause": "Existing marketplace slot fixture is filtered outside the venue opening hours"
+      },
+      {
+        "test": "venueDashboardReadsVerifiedMoneyAndWeeklyActivityWithinStaffScope",
+        "cause": "Existing marketplace slot fixture is filtered outside the venue opening hours"
+      },
+      {
+        "test": "vietQrBalanceOnlySettlesTheOwnersOutstandingAmountAfterBankConfirmation",
+        "cause": "Existing marketplace slot fixture is filtered outside the venue opening hours"
+      },
+      {
+        "test": "customerScheduleReadsOnlyOwnReservationsInsideTheVietnameseWeek",
+        "cause": "Existing marketplace slot fixture is filtered outside the venue opening hours"
+      },
+      {
+        "test": "commissionDebtOnlyClearsOnceAfterMatchingBankCredit",
+        "cause": "JDBC query parameter binding: No value specified for parameter 4"
+      },
+      {
+        "test": "weeklyRunReservesMatureFundsOnceAndKeepsNewRentalCreditsHeld",
+        "cause": "JDBC query parameter binding: No value specified for parameter 4"
+      }
+    ],
+    "passed": 10,
+    "status": "not_all_passed",
+    "production_finance_code_changed_for_these_issues": false,
+    "unchanged_finance_source": {
+      "path": "src/main/java/com/yieldengine/repository/PartnerSettlementRepository.java",
+      "sha256": "902e176959573873cce49fee0310972788366ca7c3a63c4d611d48f0dff333b3"
+    }
+  },
+  "frontend_build": {
+    "exit": 0,
+    "existing_large_bundle_warning": true
+  },
+  "native_typecheck": {
+    "exit": 0,
+    "physical_device_tested": false
+  },
+  "browser": {
+    "passed": 22,
+    "runtime_exceptions": 0,
+    "width_tested": 390,
+    "fixture": true,
+    "real_delivery": false,
+    "screenshots": "Sibling PNG files; actual components with isolated local mock data, not production screenshots"
+  },
+  "infrastructure": "Disposable loopback PostgreSQL 18; SMTP GreenMail and mocked SMS/gateway fixtures; no production callbacks",
+  "antigravity": {
+    "edit_run": "28138c59-2090-47a0-a132-586770286480",
+    "edit_status": "blocked_by_Bash_permission",
+    "design_run": "09f5085e-f2a0-4c3a-ba45-1adc7d397152",
+    "design_status": "completed_no_denied_actions",
+    "direct_file_edits": false,
+    "integration": "Codex reviewed the returned patch, guarded exact source hunks and locale keys, integrated and validated while preserving unrelated work"
+  },
+  "limitations": [
+    "No live SMS/email OTP delivery has been established by these tests.",
+    "Broader V3 suite still has seven existing query/slot-fixture errors outside the contact implementation; this is not a claim that the whole worktree passes.",
+    "No commit, push, S3 or EC2 deployment for this business-policy change."
+  ]
+}

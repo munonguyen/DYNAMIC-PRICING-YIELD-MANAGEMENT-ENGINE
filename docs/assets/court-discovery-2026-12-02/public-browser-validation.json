@@ -1,0 +1,138 @@
+{
+  "status": "PASS",
+  "passed": 32,
+  "checks": [
+    {
+      "name": "exact published entry 1440-vi",
+      "passed": true
+    },
+    {
+      "name": "31minutes billed45 costs75000 1440-vi",
+      "passed": true
+    },
+    {
+      "name": "three structured filters 1440-vi",
+      "passed": true
+    },
+    {
+      "name": "no horizontal overflow 1440-vi",
+      "passed": true
+    },
+    {
+      "name": "125minutes billed135 costs225000 1440-vi",
+      "passed": true
+    },
+    {
+      "name": "football7 sets14total 1440-vi",
+      "passed": true
+    },
+    {
+      "name": "sample remains independently visible 1440-vi",
+      "passed": true
+    },
+    {
+      "name": "exact published entry 1440-en",
+      "passed": true
+    },
+    {
+      "name": "31minutes billed45 costs75000 1440-en",
+      "passed": true
+    },
+    {
+      "name": "three structured filters 1440-en",
+      "passed": true
+    },
+    {
+      "name": "no horizontal overflow 1440-en",
+      "passed": true
+    },
+    {
+      "name": "125minutes billed135 costs225000 1440-en",
+      "passed": true
+    },
+    {
+      "name": "football7 sets14total 1440-en",
+      "passed": true
+    },
+    {
+      "name": "sample remains independently visible 1440-en",
+      "passed": true
+    },
+    {
+      "name": "exact published entry 390-vi",
+      "passed": true
+    },
+    {
+      "name": "31minutes billed45 costs75000 390-vi",
+      "passed": true
+    },
+    {
+      "name": "three structured filters 390-vi",
+      "passed": true
+    },
+    {
+      "name": "no horizontal overflow 390-vi",
+      "passed": true
+    },
+    {
+      "name": "125minutes billed135 costs225000 390-vi",
+      "passed": true
+    },
+    {
+      "name": "football7 sets14total 390-vi",
+      "passed": true
+    },
+    {
+      "name": "sample remains independently visible 390-vi",
+      "passed": true
+    },
+    {
+      "name": "exact published entry 390-en",
+      "passed": true
+    },
+    {
+      "name": "31minutes billed45 costs75000 390-en",
+      "passed": true
+    },
+    {
+      "name": "three structured filters 390-en",
+      "passed": true
+    },
+    {
+      "name": "no horizontal overflow 390-en",
+      "passed": true
+    },
+    {
+      "name": "125minutes billed135 costs225000 390-en",
+      "passed": true
+    },
+    {
+      "name": "football7 sets14total 390-en",
+      "passed": true
+    },
+    {
+      "name": "sample remains independently visible 390-en",
+      "passed": true
+    },
+    {
+      "name": "live federation format catalogue11",
+      "passed": true
+    },
+    {
+      "name": "no unhandled app exceptions",
+      "passed": true
+    },
+    {
+      "name": "no business writes attempted",
+      "passed": true
+    },
+    {
+      "name": "no failed HTTP responses",
+      "passed": true
+    }
+  ],
+  "exceptions": [],
+  "blockedBusinessWrites": [],
+  "httpFailures": [],
+  "scope": "Public production read-only navigation at1440/390px inVI/EN; fresh throwaway Chrome profile; no login, OTP, payment, booking or owner write"
+}

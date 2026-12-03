@@ -1,0 +1,64 @@
+{
+  "completedAt": "2026-12-01T22:16:00+07:00",
+  "scope": "Research, design, dev-preview UI and independent acceptance; no live checkout integration",
+  "antigravity": {
+    "finalReview": "accepted",
+    "blockingFindings": 0,
+    "checksRun": "read-only review only in final turn",
+    "patch": "antigravity-final-ui-patch.json"
+  },
+  "codex": {
+    "arithmetic": {
+      "command": "python3 scripts/qa/metered-rental-acceptance.py",
+      "status": "PASS",
+      "cases": 13
+    },
+    "web": {
+      "command": "frontend: npm run build",
+      "status": "PASS",
+      "warning": "existing large bundle warning",
+      "log": "codex-final-web-build.log"
+    },
+    "mobileTypecheck": {
+      "command": "mobile: npm run typecheck",
+      "status": "PASS",
+      "log": "codex-final-mobile-typecheck.log"
+    },
+    "nativeExport": {
+      "command": "EXPO_NO_TELEMETRY=1 EXPO_PUBLIC_METERED_RENTAL_PREVIEW=1 npx expo export --dev --platform ios --platform android --output-dir /tmp/arena-metered-preview-dev-final",
+      "status": "PASS",
+      "meaning": "iOS/Android Metro bundles only",
+      "log": "codex-final-native-export.log"
+    },
+    "webBrowser": {
+      "command": "node docs/assets/metered-rental-2026-12-01/browser-qa.mjs",
+      "status": "PASS",
+      "checks": 41,
+      "viewports": [
+        1440,
+        390,
+        360
+      ],
+      "roles": [
+        "customer",
+        "staff",
+        "lessor"
+      ],
+      "screenshots": 13,
+      "exceptions": 0,
+      "apiRequests": 0,
+      "json": "final-ui/browser-results.json"
+    }
+  },
+  "deviceTesting": {
+    "ios": "not run; simctl unavailable",
+    "android": "not run; Android SDK/emulator unavailable"
+  },
+  "production": {
+    "meteredBackend": false,
+    "voucherBackend": false,
+    "paymentAndRefund": false,
+    "liveQr": false,
+    "deployment": false
+  }
+}

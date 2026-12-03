@@ -1,0 +1,85 @@
+BẢN XEM TRƯỚC — chưa kết nối thanh toán • Thuê sân theo giờ thực tế & Voucher (Fixture-only)
+DEV PREVIEW ONLY
+ArenaPulse • Giao diện Thuê theo giờ thực tế & Voucher
+
+Kiểm tra tương tác đầy đủ luồng Khách hàng, Nhân viên quầy (START/STOP tách biệt) và Chủ sân trên Desktop & Mobile. Đồng hồ đang chạy chỉ hiển thị ước tính; lệnh STOP của preview tính theo mốc serverTime - startedAt trong fixture, còn bản thật lấy máy chủ làm chuẩn.
+
+Tất cả 3 vai trò
+Khách hàng
+Nhân viên START/STOP
+Chủ sân Settings
+Chọn kịch bản fixture để kiểm chứng từng trạng thái máy chủ:
+1. Đặt trần 4h · 400k
+2. READY chờ quét
+3. ACTIVE cảnh báo trần
+4. 3h=300k / 50k / Hoàn 150k (Chờ hoàn)
+5. Đang hoàn 150k
+6. Đã hoàn có xác nhận
+7. Cần đối soát
+Thuê theo giờ thực tế
+Đã kết thúc phiên thuê
+Sân Pickleball A1 • ArenaPulse Thảo Điền
+
+Mã giữ sân: MTR-20261201-01 • Bắt đầu dự kiến 21:00 (giờ Việt Nam UTC+7)
+
+Đơn giá áp dụng
+100.000₫ / giờ
+Chọn trần thời lượng giữ sân & mức trả trước
+Đã xác thực tiền trả trước
+2 giờ (21:00 → 23:00)
+Tạm giữ: 200.000₫
+3 giờ (21:00 → 00:00)
+Tạm giữ: 300.000₫
+4 giờ (21:00 → 01:00)
+Tạm giữ: 400.000₫
+
+Trần giữ chỗ đã được khóa theo giao dịch trả trước xác thực (4 giờ).
+
+Trả trước tạm giữ theo trần (4 giờ)
+400.000₫
+Đã xác thực thực tế: 400.000₫
+Tiền thuê trước voucher
+300.000₫
+Sau voucher: 250.000₫
+Chênh lệch / Hoàn dự kiến
+150.000₫ (Chờ hoàn)
+Chỉ chốt khi nhân viên quét STOP & đối soát
+Quy tắc tính giờ & chính sách hoàn tiền
+
+• Đơn vị tính: 60 giây (làm tròn lên theo từng phút hoàn tất, quy tắc HALF_UP). Tối thiểu: 60 giây khi đã quét bắt đầu.
+
+• Khoản trả trước (400.000₫ cho trần 4 giờ) không phải phí cố định mất trắng nếu về sớm: phần dư sau khi trừ tiền sân thực tế (và voucher hợp lệ) sẽ chuyển sang hàng đợi hoàn tiền đối soát.
+
+Mã ưu đãi / Voucher thuê sân
+
+Bảng kê đã chốt sau khi STOP — voucher được khóa nguyên trạng.
+
+Đã áp dụng vào bảng kê
+Nhập mã voucher thuê sân
+Áp dụng
+Gỡ mã
+ARENA50 • Sàn ArenaPulse tài trợ
+Đã trừ 50.000₫
+
+Đã áp dụng ARENA50 (-50.000₫) cho tiền thuê sân 300.000₫.
+
+Phạm vi mẫu ARENA50: Giảm 50.000₫ cho đơn thuê sân từ 200.000₫, không cộng dồn, không áp dụng dịch vụ phụ tại quầy.
+
+Bảng kê kết thúc phiên & hoàn tiền
+
+21:00 → 00:00 • Thời lượng tính phí: 3 giờ (180 phút)
+
+Chờ hoàn
+Tiền thuê sân trước voucher
+300.000₫
+Ưu đãi voucher (ARENA50)
+-50.000₫
+Tổng tiền thuê sau giảm giá
+250.000₫
+Đã trả trước xác thực
+400.000₫
+Số tiền chênh lệch hoàn lại
+150.000₫
+Trạng thái hoàn tiền: Chờ hoàn
+
+Khoản chênh lệch đã được ghi nhận chờ hoàn. Dừng phiên chưa đồng nghĩa tiền đã hoàn về tài khoản.

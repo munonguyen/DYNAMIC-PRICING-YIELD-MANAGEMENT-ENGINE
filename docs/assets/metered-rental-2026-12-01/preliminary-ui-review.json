@@ -1,0 +1,47 @@
+{
+  "stage": "preliminary source review while Antigravity is still implementing; not final findings",
+  "findings": [
+    {
+      "id": "UI-01",
+      "severity": "high",
+      "finding": "cap changes after verified funding overwrite prepaidAmount instead of showing funding requirement; end cap timestamp not updated",
+      "required": "only edit cap prebooking, update reservedUntil/pending requirement, never mutate verified prepayment from selection"
+    },
+    {
+      "id": "UI-02",
+      "severity": "high",
+      "finding": "voucher edit/apply/remove remains possible in completed/refund-verified state and changes settled amounts",
+      "required": "settled statement immutable, disable voucher edits once stopped/settled; draft edits must not mutate verified refund"
+    },
+    {
+      "id": "UI-03",
+      "severity": "high",
+      "finding": "STOP handler copies canonical statement including 50k voucher and 150k refund even when voucher removed/invalid or prepaid changed",
+      "required": "derive fixture stop statement from current validated/reserved voucher, rate and elapsed, conserving funds"
+    },
+    {
+      "id": "UI-04",
+      "severity": "medium",
+      "finding": "contactVerified !== false permits START without explicit verified proof; offlineError not part of canStart/canStop or confirmation guard",
+      "required": "explicit contactVerified===true, recheck phase/funding/venue/offline before action and confirm"
+    },
+    {
+      "id": "UI-05",
+      "severity": "medium",
+      "finding": "web preview entry lacks import.meta.env.DEV guard at current snapshot",
+      "required": "fail closed outside development and preserve existing app entry"
+    },
+    {
+      "id": "UI-06",
+      "severity": "medium",
+      "finding": "amount mutation timers may apply after scenario/context change",
+      "required": "invalidate pending voucher/action request epochs on scenario changes; do not turn ready settlement fixture into real funds"
+    },
+    {
+      "id": "UI-07",
+      "severity": "high",
+      "finding": "STOP fixture at00:00 truncates ACTIVE serverTime00:30 to3h; START fixture initially creates3h of consumption",
+      "required": "Use fixture serverTime/start difference, no backwards stop or invented start duration; preserve separate static3h completed example"
+    }
+  ]
+}

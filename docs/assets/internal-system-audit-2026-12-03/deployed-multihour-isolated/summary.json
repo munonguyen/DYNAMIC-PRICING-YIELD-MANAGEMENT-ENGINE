@@ -1,0 +1,26 @@
+{
+  "phase": "deployed-multihour-isolated",
+  "exitCode": 1,
+  "classes": [
+    {
+      "name": "com.yieldengine.controller.MultiHourBookingAndHorizonIntegrationTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "1",
+      "skipped": "0",
+      "failedCases": [
+        {
+          "test": "enforcesLessorBookingHorizonAndMultiHourUnitContinuity",
+          "type": "org.springframework.dao.EmptyResultDataAccessException",
+          "message": "Incorrect result size: expected 1, actual 0"
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "tests": 1,
+    "failures": 0,
+    "errors": 1,
+    "skipped": 0
+  }
+}

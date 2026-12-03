@@ -1,0 +1,102 @@
+{
+  "at": "2026-12-02T15:35:08+07:00",
+  "status": "Implemented and validated in local source; not deployed or live-bank verified",
+  "provider": "PAYOS",
+  "counts": {
+    "passed": 111,
+    "skipped": 1,
+    "failures": 0,
+    "errors": 0
+  },
+  "successful_backend_reports": [
+    {
+      "path": "test-summary.json",
+      "at": "2026-12-02T15:27:41+07:00",
+      "metrics": {
+        "tests": 86,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 86
+      },
+      "mavenExit": 0,
+      "packageExit": 0
+    },
+    {
+      "path": "marketplace-test-summary.json",
+      "at": "2026-12-02T15:32:14+07:00",
+      "metrics": {
+        "tests": 12,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 12
+      },
+      "mavenExit": 0,
+      "packageExit": 0
+    },
+    {
+      "path": "roleplay-test-summary.json",
+      "at": "2026-12-02T15:33:03+07:00",
+      "metrics": {
+        "tests": 14,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 1,
+        "passed": 13
+      },
+      "mavenExit": 0,
+      "packageExit": 0
+    }
+  ],
+  "main_source_matches_successful_snapshots": true,
+  "active_source_clean_test_compile": true,
+  "web_build": "Passed: TypeScript project build and Vite production build after retired-asset removal; existing chunk-size warning only",
+  "native_typecheck": "Passed: TypeScript --noEmit",
+  "retired_runtime_files": 43,
+  "retired_ui_assets": 3,
+  "deployment": false,
+  "real_provider_api_calls": false,
+  "webhook_registered": false,
+  "automatic_payouts_or_refunds": false,
+  "private_env_modified": false,
+  "known_follow_up": {
+    "suite": "MeteredRentalServiceTest",
+    "tests": 3,
+    "passed": 2,
+    "errors": 1,
+    "reason": "Mockito UnnecessaryStubbingException: unused resourceGroupRepository.findById stub at line 144 in the separately owned metered-rental test",
+    "owner_notified": true,
+    "source_or_test_edited_by_this_task": false
+  },
+  "skipped_acceptance": "One opt-in browser role-play case was skipped; physical bank and camera acceptance remain separate.",
+  "historical_diagnostics": [
+    "baseline-assertion.json",
+    "broader-regression-summary.json",
+    "contract-preview-test-summary.json",
+    "marketplace-metered-test-summary.json"
+  ],
+  "shared_dependency_repair": {
+    "files": [
+      "src/main/java/com/yieldengine/service/BookingOrchestratorService.java",
+      "src/main/java/com/yieldengine/service/CheckInService.java",
+      "src/main/java/com/yieldengine/service/InventoryService.java",
+      "src/main/java/com/yieldengine/repository/PaymentRepository.java"
+    ],
+    "preimages": {
+      "src/main/java/com/yieldengine/service/BookingOrchestratorService.java": "e593d0203016d78bb5da3cb0267754105a9426a3687af6d152b7dde20db4f792",
+      "src/main/java/com/yieldengine/service/CheckInService.java": "c58a10ceae34f9561172dde9a4b064a9452fb2e2e6da56f4bcc9aca177dba1b9",
+      "src/main/java/com/yieldengine/service/InventoryService.java": "531daa134eca9dcffc365741e1768d411186e714ee6cc9baed5a12e9eea525fd",
+      "src/main/java/com/yieldengine/repository/PaymentRepository.java": "565f81d5a2bb30e904b61e85a831163e321c2307f5c2d78c5d317ba49db711af"
+    },
+    "peer_record": "codex",
+    "peer_ack_received": false,
+    "reason": "Both tasks blocked at the same dependency boundary; current user explicitly requested gateway retirement. Applied only reviewed provider/dependency contract hunks after preview compilation and unchanged-preimage checks; no metered behavior or peer reservation was altered."
+  },
+  "limitations": [
+    "No live authentication, real bank settlement, production deployment, physical bank-app or camera verification.",
+    "Other uncommitted worktree changes are not a release manifest."
+  ],
+  "packaged_legacy_runtime_classes": 0,
+  "completed_at": "2026-12-02T15:36:57+07:00"
+}

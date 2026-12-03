@@ -1,0 +1,25 @@
+{
+  "status": "DEPLOYED",
+  "releaseId": "arena-court-discovery-20261202-1805",
+  "jarSha256": "429f64a487838ad655f9b2647b4705e367a2ace869ea0d212da81bd833ce55c7",
+  "backupDirectory": "/opt/arenapulse/releases/arena-court-discovery-20261202-1805/backup",
+  "configurationFilesUnchanged": true,
+  "allPriorMigrationChecksumsUnchanged": true,
+  "schema": [
+    {
+      "schema": 55,
+      "failedMigrations": 0
+    },
+    {
+      "declaredPlayProfiles": 0,
+      "enabledMeteredGroups": 0
+    }
+  ],
+  "paymentRowsUnchangedDuringRollout": true,
+  "paymentCountsBeforeAfter": [
+    39,
+    39
+  ],
+  "realSmsOtpPaymentBookingCalls": 0,
+  "at": "2026-12-02T11:09:36.314180+00:00"
+}

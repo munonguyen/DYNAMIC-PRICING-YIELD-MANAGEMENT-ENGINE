@@ -1,0 +1,227 @@
+{
+  "scope": "Dev fixture UI in isolated headless Chrome; not real payment or native device/camera QA",
+  "checks": [
+    {
+      "name": "preview disclaimer",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "initial final amounts",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow Khách hàng 1440",
+      "pass": true,
+      "detail": "{\"viewport\":1440,\"document\":1440}"
+    },
+    {
+      "name": "controls inside viewport Khách hàng 1440",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "no horizontal overflow Nhân viên START/STOP 1440",
+      "pass": true,
+      "detail": "{\"viewport\":1440,\"document\":1440}"
+    },
+    {
+      "name": "controls inside viewport Nhân viên START/STOP 1440",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "no horizontal overflow Chủ sân Settings 1440",
+      "pass": true,
+      "detail": "{\"viewport\":1440,\"document\":1440}"
+    },
+    {
+      "name": "controls inside viewport Chủ sân Settings 1440",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "no horizontal overflow Khách hàng 390",
+      "pass": true,
+      "detail": "{\"viewport\":390,\"document\":390}"
+    },
+    {
+      "name": "controls inside viewport Khách hàng 390",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "no horizontal overflow Nhân viên START/STOP 390",
+      "pass": true,
+      "detail": "{\"viewport\":390,\"document\":390}"
+    },
+    {
+      "name": "controls inside viewport Nhân viên START/STOP 390",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "no horizontal overflow Chủ sân Settings 390",
+      "pass": true,
+      "detail": "{\"viewport\":390,\"document\":390}"
+    },
+    {
+      "name": "controls inside viewport Chủ sân Settings 390",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "no horizontal overflow Khách hàng 360",
+      "pass": true,
+      "detail": "{\"viewport\":360,\"document\":360}"
+    },
+    {
+      "name": "controls inside viewport Khách hàng 360",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "no horizontal overflow Nhân viên START/STOP 360",
+      "pass": true,
+      "detail": "{\"viewport\":360,\"document\":360}"
+    },
+    {
+      "name": "controls inside viewport Nhân viên START/STOP 360",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "no horizontal overflow Chủ sân Settings 360",
+      "pass": true,
+      "detail": "{\"viewport\":360,\"document\":360}"
+    },
+    {
+      "name": "controls inside viewport Chủ sân Settings 360",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "settled voucher immutable",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settled cap immutable",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "expired voucher feedback",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "invalid voucher feedback",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "START requires explicit confirmation",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "START cannot repeat",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "START begins at zero elapsed and 21h",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "immediate STOP respects minimum minute and voucher threshold",
+      "pass": true,
+      "detail": "Xác nhận Kết thúc thuê (STOP) — Bảng kê từ máy chủ\nChờ hoàn\nBắt đầu / Kết thúc (UTC+7)\n21:00:00 01/12/2026 → 21:00:00 01/12/2026\nThời lượng tính phí\n1 phút\nTiền thuê trước voucher\n1.667₫\nVoucher (ARENA50) — Không đủ điều kiện\n0₫\nTổng phải trả cuối kỳ\n1.667₫\nĐã trả trước xác thực\n400.000₫\nThu thêm / Chờ hoàn\nHoàn lại 398.333₫ (Chờ hoàn)\n\nLưu ý: Bấm xác nhận STOP sẽ chốt phiên và tạo khoản Chờ hoàn (398.333₫), không đồng nghĩa tiền đã hoàn ngay về tài khoản khách.\n\nXác nhận Kết thúc thuê (STOP)\nQuay lại kiểm tra"
+    },
+    {
+      "name": "immediate STOP labels min-spend voucher ineligible",
+      "pass": true,
+      "detail": "Xác nhận Kết thúc thuê (STOP) — Bảng kê từ máy chủ\nChờ hoàn\nBắt đầu / Kết thúc (UTC+7)\n21:00:00 01/12/2026 → 21:00:00 01/12/2026\nThời lượng tính phí\n1 phút\nTiền thuê trước voucher\n1.667₫\nVoucher (ARENA50) — Không đủ điều kiện\n0₫\nTổng phải trả cuối kỳ\n1.667₫\nĐã trả trước xác thực\n400.000₫\nThu thêm / Chờ hoàn\nHoàn lại 398.333₫ (Chờ hoàn)\n\nLưu ý: Bấm xác nhận STOP sẽ chốt phiên và tạo khoản Chờ hoàn (398.333₫), không đồng nghĩa tiền đã hoàn ngay về tài khoản khách.\n\nXác nhận Kết thúc thuê (STOP)\nQuay lại kiểm tra"
+    },
+    {
+      "name": "STOP cannot repeat or restart",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "insufficient funding blocks START",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "CLEAR restores actual fixture funding",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "offline blocks staff actions",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "STOP uses 3h30 server time across midnight",
+      "pass": true,
+      "detail": "Xác nhận Kết thúc thuê (STOP) — Bảng kê từ máy chủ\nChờ hoàn\nBắt đầu / Kết thúc (UTC+7)\n21:00:00 01/12/2026 → 00:30:00 02/12/2026\nThời lượng tính phí\n3 giờ 30 phút (210 phút)\nTiền thuê trước voucher\n350.000₫\nVoucher (ARENA50) — Đã áp dụng\n-50.000₫\nTổng phải trả cuối kỳ\n300.000₫\nĐã trả trước xác thực\n400.000₫\nThu thêm / Chờ hoàn\nHoàn lại 100.000₫ (Chờ hoàn)\n\nLưu ý: Bấm xác nhận STOP sẽ chốt phiên và tạo khoản Chờ hoàn (100.000₫), không đồng nghĩa tiền đã hoàn ngay về tài khoản khách.\n\nXác nhận Kết thúc thuê (STOP)\nQuay lại kiểm tra"
+    },
+    {
+      "name": "STOP leaves refund due without claiming paid",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "STOP uses current voucher state",
+      "pass": true,
+      "detail": "Xác nhận Kết thúc thuê (STOP) — Bảng kê từ máy chủ\nChờ hoàn\nBắt đầu / Kết thúc (UTC+7)\n21:00:00 01/12/2026 → 00:30:00 02/12/2026\nThời lượng tính phí\n3 giờ 30 phút (210 phút)\nTiền thuê trước voucher\n350.000₫\nVoucher (Không có) — Đã áp dụng\n0₫\nTổng phải trả cuối kỳ\n350.000₫\nĐã trả trước xác thực\n400.000₫\nThu thêm / Chờ hoàn\nHoàn lại 50.000₫ (Chờ hoàn)\n\nLưu ý: Bấm xác nhận STOP sẽ chốt phiên và tạo khoản Chờ hoàn (50.000₫), không đồng nghĩa tiền đã hoàn ngay về tài khoản khách.\n\nXác nhận Kết thúc thuê (STOP)\nQuay lại kiểm tra"
+    },
+    {
+      "name": "STOP statement values inside mobile viewport",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "cap change preserves pending versus verified funds",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "old voucher response cannot change completed scenario",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "no uncaught browser exception",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "preview makes no payment/application API requests",
+      "pass": true,
+      "detail": "[]"
+    }
+  ],
+  "errors": [],
+  "apiRequests": [],
+  "screenshots": [
+    "/Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/docs/assets/metered-rental-2026-12-01/final-ui/web-0-1440.png",
+    "/Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/docs/assets/metered-rental-2026-12-01/final-ui/web-1-1440.png",
+    "/Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/docs/assets/metered-rental-2026-12-01/final-ui/web-2-1440.png",
+    "/Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/docs/assets/metered-rental-2026-12-01/final-ui/web-0-390.png",
+    "/Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/docs/assets/metered-rental-2026-12-01/final-ui/web-1-390.png",
+    "/Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/docs/assets/metered-rental-2026-12-01/final-ui/web-2-390.png",
+    "/Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/docs/assets/metered-rental-2026-12-01/final-ui/web-0-360.png",
+    "/Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/docs/assets/metered-rental-2026-12-01/final-ui/web-1-360.png",
+    "/Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/docs/assets/metered-rental-2026-12-01/final-ui/web-2-360.png",
+    "/Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/docs/assets/metered-rental-2026-12-01/final-ui/started-zero-390.png",
+    "/Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/docs/assets/metered-rental-2026-12-01/final-ui/stop-immediate-390.png",
+    "/Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/docs/assets/metered-rental-2026-12-01/final-ui/stop-3h30-voucher-390.png",
+    "/Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/docs/assets/metered-rental-2026-12-01/final-ui/stop-no-voucher-390.png"
+  ]
+}

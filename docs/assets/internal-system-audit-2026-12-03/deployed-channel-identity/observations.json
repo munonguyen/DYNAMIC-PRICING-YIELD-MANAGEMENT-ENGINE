@@ -1,0 +1,12 @@
+{
+  "surface" : "Isolated PostgreSQL with real repositories/services and MockMvc; expected failures expose current implementation discrepancies",
+  "executedAt" : "2026-12-03T07:31:18.672842Z",
+  "checks" : [ {
+    "id" : "NEW-AGG-01",
+    "actual" : true,
+    "metric" : "paid payOS channel label",
+    "role" : "MANAGER/ADMIN",
+    "result" : "PASS",
+    "expected" : true
+  } ]
+}

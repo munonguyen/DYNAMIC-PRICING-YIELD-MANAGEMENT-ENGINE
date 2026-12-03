@@ -1,0 +1,102 @@
+[
+  {
+    "text": "Tất cả 3 vai trò",
+    "disabled": false
+  },
+  {
+    "text": "Khách hàng",
+    "disabled": false
+  },
+  {
+    "text": "Nhân viên START/STOP",
+    "disabled": false
+  },
+  {
+    "text": "Chủ sân Settings",
+    "disabled": false
+  },
+  {
+    "text": "1. Đặt trần 4h · 400k",
+    "disabled": false
+  },
+  {
+    "text": "2. READY chờ quét",
+    "disabled": false
+  },
+  {
+    "text": "3. ACTIVE cảnh báo trần",
+    "disabled": false
+  },
+  {
+    "text": "4. 3h=300k / 50k / Hoàn 150k (Chờ hoàn)",
+    "disabled": false
+  },
+  {
+    "text": "5. Đang hoàn 150k",
+    "disabled": false
+  },
+  {
+    "text": "6. Đã hoàn có xác nhận",
+    "disabled": false
+  },
+  {
+    "text": "7. Cần đối soát",
+    "disabled": false
+  },
+  {
+    "text": "2 giờ (21:00 → 23:00)Tạm giữ: 200.000₫",
+    "disabled": true
+  },
+  {
+    "text": "3 giờ (21:00 → 00:00)Tạm giữ: 300.000₫",
+    "disabled": true
+  },
+  {
+    "text": "4 giờ (21:00 → 01:00)Tạm giữ: 400.000₫",
+    "disabled": true
+  },
+  {
+    "text": "Áp dụng",
+    "disabled": true
+  },
+  {
+    "text": "Gỡ mã",
+    "disabled": true
+  },
+  {
+    "text": "Bắt đầu thuê (START)",
+    "disabled": true
+  },
+  {
+    "text": "Kết thúc thuê (STOP)",
+    "disabled": true
+  },
+  {
+    "text": "Mô phỏng thiếu tiền trả trước",
+    "disabled": false
+  },
+  {
+    "text": "Mô phỏng sai cơ sở",
+    "disabled": false
+  },
+  {
+    "text": "Mô phỏng mất mạng",
+    "disabled": false
+  },
+  {
+    "text": "Mô phỏng quét lặp",
+    "disabled": false
+  },
+  {
+    "text": "Xóa cảnh báo",
+    "disabled": false
+  },
+  {
+    "text": "FIXED_SLOT · Ca cố địnhĐang dùngGiữ nguyên chính sách ca 60 phút, đặt cọc hoặc trả tại sân hiện hành. Không ảnh hưởng các đơn cũ.",
+    "disabled": false
+  },
+  {
+    "text": "METERED · Theo giờ thực tếĐề xuất mớiTính cước theo block giây từ lúc nhân viên quét START đến STOP; yêu cầu tạm giữ trả trước theo trần giờ.",
+    "disabled": false
+  }
+]

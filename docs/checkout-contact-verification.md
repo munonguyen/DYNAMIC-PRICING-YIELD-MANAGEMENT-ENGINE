@@ -1,5 +1,40 @@
 # Xác thực liên hệ tại checkout
 
+> **Chính sách source hiện hành — 02/12/2026 (UTC+7), chưa phát hành:** yêu cầu mới của chủ dự án thay thế quy tắc chỉ dùng email ở các ghi chú lịch sử bên dưới. Không dùng mô tả source này để suy ra hành vi production V45.
+
+## Chính sách hiện hành: hồ sơ riêng, thanh toán theo SĐT
+
+- Đăng ký bằng mật khẩu tạo tài khoản `PENDING_VERIFICATION`; phải xác thực email đăng ký bằng OTP gửi thực tế trước khi nhận phiên đăng nhập đầy đủ. Google đăng nhập dùng chứng cứ email đã được OIDC kiểm tra, không coi một timestamp cũ là Google proof.
+- Hồ sơ cho sửa email, SĐT và mật khẩu. Đổi liên hệ cần mật khẩu hiện tại hoặc một phiên Google được backend xác nhận vừa đăng nhập trong 5 phút. Thay đổi email/SĐT xoá chứng cứ xác thực của đúng thông tin đó và hết hạn mã còn chờ; phải xác thực giá trị mới. Email và SĐT được xác thực độc lập.
+- **Không nhập lại OTP khi thanh toán nếu cả email và SĐT đang lưu trong hồ sơ đều có chứng cứ xác thực thật, đồng thời SĐT nhận sân chuẩn E.164 trùng SĐT đã xác thực.** Chỉ một trong hai thông tin được xác thực chưa đủ để miễn OTP. Chứng cứ hồ sơ dùng lại cho các lần đặt tiếp theo cho đến khi liên hệ thay đổi.
+- Các trường hợp còn lại dùng **OTP SMS gửi tới SĐT nhận sân**, gắn với đúng người dùng và reservation. Sửa số nhận sân làm mất điều kiện dùng lại chứng cứ cũ. Checkout không gửi OTP email và không yêu cầu xác thực email trước khi xác thực SĐT.
+- Email nhận vé/QR lấy từ **email hiện tại đã xác thực trong hồ sơ**. Trường email ở checkout chỉ đọc và không bắt buộc để thanh toán; dữ liệu email tuỳ ý do client gửi không được dùng làm người nhận. Chưa có email hợp lệ thì không xếp hàng gửi email, vé trong tài khoản vẫn theo quyền/chính sách thanh toán như trước. Khi gửi lại, backend kiểm tra email hồ sơ hiện tại; đổi sang email chưa xác thực không được nhận vé.
+- Backend tự kiểm tra mọi điều kiện; các cờ `emailVerified`, `phoneVerified` tự khai không có giá trị cấp quyền. Các cổng VietQR/MoMo/VNPAY và xác nhận trả tại sân dùng chung guard.
+
+## Chứng cứ, API và chống tranh chấp
+
+`ContactVerificationService` chấp nhận hồ sơ có OTP `PROFILE`/`REGISTRATION` khớp người dùng, kênh, giá trị hiện tại, thời điểm verified và `externally_delivered=true`; email Google cần nguồn `GOOGLE_OIDC` do backend ghi sau kiểm tra OIDC. Migration V48 không nâng timestamp legacy/sandbox thành chứng cứ thật.
+
+OTP có hiệu lực 5 phút, chờ ít nhất 60 giây khi gửi lại, tối đa 5 yêu cầu/15 phút theo tài khoản và đích nhận, tối đa 5 lần thử mỗi mã. Lưu BCrypt, không trả OTP trong response. Chứng cứ checkout có hiệu lực 30 phút, đúng PHONE và reservation/đích nhận; chỉ dùng một lần để xác thực mã. Bản chốt đơn lưu nguồn `PROFILE` hoặc `CHECKOUT` trong `policy_snapshot.contactVerification`; đơn đã xác nhận giữ chứng cứ liên hệ đã chốt cho lần thanh toán số dư, không tự chuyển chứng cứ sang đơn khác.
+
+| API | Mục đích |
+| --- | --- |
+| `POST /api/v1/auth/email/challenge` | Kiểm tra username/password tài khoản pending rồi gửi OTP email đăng ký |
+| `POST /api/v1/auth/email/verify` | Xác thực email, kích hoạt tài khoản và cấp session; chống dùng lại |
+| `POST /api/v1/account/verification/request` và `/verify` | Xác thực EMAIL hoặc PHONE hiện tại đã lưu ở hồ sơ |
+| `POST /api/v1/bookings/{id}/contact-verification/request` và `/verify` | PHONE OTP cho một đơn đang `HELD` |
+| `GET /api/v1/account/checkout-contact` | Liên hệ và trạng thái xác thực do backend kiểm chứng để tự điền |
+
+Lock giao dịch thuộc backend: chọn sân vật lý có khoá hàng, ràng buộc PostgreSQL chống khoảng thuê chồng nhau, cập nhật tồn nguyên tử và idempotency. Không giữ transaction DB trong lúc khách nhập OTP hoặc thao tác ngân hàng. Giao diện mô tả khả dụng/phiên đặt đã hết hạn/thử khung giờ khác; không trình bày lock kỹ thuật như thao tác của khách. Không thay đổi điều kiện thu tiền, callback, staff receipt, giá thuê/hoa hồng đã chụp hoặc chính sách cấp vé.
+
+## Xác minh và giới hạn của lần sửa 02/12/2026
+
+Các kiểm thử dùng PostgreSQL tạm, SMTP GreenMail cục bộ và bộ gửi SMS giả lập; không gửi OTP thật, không gọi callback ngân hàng production. Backend migration/source và Web/Native phải phát hành tương thích. Chưa có bằng chứng kênh SMS/SMTP production gửi-nhận được hoặc lần sửa này đã lên S3/EC2. Nếu chưa cấu hình được kênh thật, hệ thống báo chưa sẵn sàng và không tạo chứng cứ giả để vượt bước xác thực.
+
+[Kết quả kiểm chứng cuối](assets/contact-policy-2026-12-02/validation.json): 98 kiểm thử backend trọng tâm đạt, một ca browser của bộ payment được bỏ qua; 22 kiểm tra React/browser fixture đạt; Web build và Native typecheck đạt. Bộ V3 Marketplace mở rộng đạt 10/17 và còn 7 lỗi query binding/fixture giờ sân, được ghi rõ trong báo cáo; không tuyên bố toàn bộ worktree đạt. [Desktop hồ sơ đã xác thực](assets/contact-policy-2026-12-02/desktop-profile-verified.png), [mobile cần SMS OTP](assets/contact-policy-2026-12-02/mobile-phone_only-vi.png), [đăng ký email OTP](assets/contact-policy-2026-12-02/mobile-registration-otp.png). Bằng chứng browser cũ bên dưới mô tả bản cũ, không chứng minh giao diện hoặc OTP hiện tại đã phát hành.
+
+## Lịch sử trước yêu cầu 02/12/2026 — không dùng làm chính sách hiện hành
+
 Đã triển khai mã ngày **30/11/2026**; xem [biên bản deploy](deployment-2026-11-30.md). **Kênh gửi OTP thật trên server chưa có cấu hình** nên chưa thể coi luồng OTP production đã sẵn sàng. Áp dụng cùng luồng trả cọc, trả đủ online và xác nhận trả tại sân. Tham chiếu [thanh toán/quyết toán](rental-payment-workflow.md).
 
 ## Trải nghiệm đã triển khai

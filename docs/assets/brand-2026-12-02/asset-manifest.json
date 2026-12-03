@@ -1,0 +1,103 @@
+{
+  "figma": "https://www.figma.com/design/3rt9Qgwlg5eMLu1XSgqAHt",
+  "approved_source_node": "1:2",
+  "assets": [
+    {
+      "path": "frontend/public/apple-touch-icon.png",
+      "sha256": "81e9ee55b8d6393cf6c3211280ae1cb98add807f62533c78880c93c26ab2f3c2",
+      "bytes": 5461,
+      "width": 180,
+      "height": 180,
+      "mode": "RGB"
+    },
+    {
+      "path": "frontend/public/brand/arenapulse-logo-light.png",
+      "sha256": "88e406482d77c57c925401c80bd281d9340845cbfd8a5a24b7d849330284641a",
+      "bytes": 11224,
+      "width": 1392,
+      "height": 264,
+      "mode": "RGBA"
+    },
+    {
+      "path": "frontend/public/brand/arenapulse-logo-light.svg",
+      "sha256": "93fdb952c795552a442faff8c8634c8f385c1a25ea157b5a95eb0a7b4932e735",
+      "bytes": 8819
+    },
+    {
+      "path": "frontend/public/brand/arenapulse-logo.png",
+      "sha256": "8f1fedd38e28b0f069e9ee5820f8d410c60e57b14478241a25a32e5b9b341a81",
+      "bytes": 11759,
+      "width": 1392,
+      "height": 264,
+      "mode": "RGBA"
+    },
+    {
+      "path": "frontend/public/brand/arenapulse-logo.svg",
+      "sha256": "f0956328ee001f72d2c65cca204462437d5478944fc314745f65c8705d7ce36b",
+      "bytes": 8826
+    },
+    {
+      "path": "frontend/public/brand/arenapulse-mark-light.svg",
+      "sha256": "896d73e6c7fe7c2daf704c96a9ca33a08647a6fa0b8e5401991ba1d93588bfd5",
+      "bytes": 321
+    },
+    {
+      "path": "frontend/public/brand/arenapulse-mark.png",
+      "sha256": "131cd77c00e7ebacf255063e0476b0ebc720a37b9c97633e7e621685586a25c3",
+      "bytes": 16613,
+      "width": 1024,
+      "height": 1024,
+      "mode": "RGBA"
+    },
+    {
+      "path": "frontend/public/brand/arenapulse-mark.svg",
+      "sha256": "77da3df7ed03b0ff50ba09f726bfd10a5c790977e9f1a85df5b09d8811887b70",
+      "bytes": 321
+    },
+    {
+      "path": "frontend/public/brand/arenapulse-payos.png",
+      "sha256": "b438eb1f2788e4a5b82d8085bee2d8b678697fcbd753d87125eeef2380ef21cd",
+      "bytes": 12821,
+      "width": 1024,
+      "height": 1024,
+      "mode": "RGB"
+    },
+    {
+      "path": "frontend/public/favicon.svg",
+      "sha256": "b3108d8e9d3e90bc5a63cc107c561788d5ea2ec753b00a0be4a1d1c251426920",
+      "bytes": 405
+    },
+    {
+      "path": "mobile/assets/arenapulse-icon.png",
+      "sha256": "e7fea9d128edb5d7cfa9d1a96af706b1cc83e38a475f2eea298739085545a8ae",
+      "bytes": 11472,
+      "width": 1024,
+      "height": 1024,
+      "mode": "RGB"
+    },
+    {
+      "path": "mobile/assets/brand/adaptive-icon.png",
+      "sha256": "6e5e55e95be4784cff892e38d6e61bbd295252bb0ac6d6390b180156eeb13f4d",
+      "bytes": 12088,
+      "width": 1024,
+      "height": 1024,
+      "mode": "RGBA"
+    },
+    {
+      "path": "mobile/assets/brand/monochrome-icon.png",
+      "sha256": "fb9ebeccb03f8af6dd3d59a7a0b29044293e1866088a8af37da34d2c06ab9567",
+      "bytes": 11499,
+      "width": 1024,
+      "height": 1024,
+      "mode": "RGBA"
+    },
+    {
+      "path": "src/main/resources/brand/arenapulse-logo-light.png",
+      "sha256": "88e406482d77c57c925401c80bd281d9340845cbfd8a5a24b7d849330284641a",
+      "bytes": 11224,
+      "width": 1392,
+      "height": 264,
+      "mode": "RGBA"
+    }
+  ]
+}

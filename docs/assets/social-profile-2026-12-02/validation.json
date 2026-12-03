@@ -1,0 +1,270 @@
+{
+  "date": "2026-12-02",
+  "status": "applied_verified_profile_checks_passed_native_main_blocked_in_separate_checkout_scope",
+  "backend": [
+    {
+      "name": "com.yieldengine.service.AccountCenterServiceTest",
+      "tests": "8",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.974"
+    },
+    {
+      "name": "com.yieldengine.service.ContactVerificationServiceTest",
+      "tests": "27",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.21"
+    },
+    {
+      "name": "com.yieldengine.utils.ProfileImageProcessorTest",
+      "tests": "29",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "2.877"
+    },
+    {
+      "name": "com.yieldengine.controller.UserSocialProfileIntegrationTest",
+      "tests": "15",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "11.73"
+    }
+  ],
+  "selectedBackendTestCount": 79,
+  "antigravity": {
+    "runId": "9b2bb315-ae81-49f1-83ab-10d8e3fe4938",
+    "mode": "design_code_only",
+    "deniedActions": []
+  },
+  "release": {
+    "backendDeployed": false,
+    "webDeployed": false,
+    "nativeBinaryBuilt": false,
+    "nativeDeviceVerified": false
+  },
+  "fixtures": "Disposable PostgreSQL and local filesystem; browser API responses mocked. No production callbacks or personal browser used.",
+  "browser": {
+    "passed": 34,
+    "failed": 0,
+    "checks": [
+      {
+        "name": "owner sees personal details and private pending post",
+        "passed": true
+      },
+      {
+        "name": "owner uses real personal and author timeline API methods",
+        "passed": true
+      },
+      {
+        "name": "timeline cursor loads a subsequent page without replacing posts",
+        "passed": true
+      },
+      {
+        "name": "editor uses document body portal and starts on first name",
+        "passed": true
+      },
+      {
+        "name": "Tab wraps within dialog",
+        "passed": true
+      },
+      {
+        "name": "Shift Tab wraps to final dialog button",
+        "passed": true
+      },
+      {
+        "name": "Escape closes editor and restores triggering button focus",
+        "passed": true
+      },
+      {
+        "name": "website userinfo is rejected locally without API mutation",
+        "passed": true
+      },
+      {
+        "name": "favorite sport selection caps at eight",
+        "passed": true
+      },
+      {
+        "name": "double submit produces a single patch with safe social fields",
+        "passed": true
+      },
+      {
+        "name": "successful profile save updates rendered profile",
+        "passed": true
+      },
+      {
+        "name": "server save error keeps editor draft and enables retry",
+        "passed": true
+      },
+      {
+        "name": "SVG upload rejected locally without API call",
+        "passed": true
+      },
+      {
+        "name": "avatar upload uses actual selected file and updates displayed image",
+        "passed": true
+      },
+      {
+        "name": "same selected avatar file can be uploaded again",
+        "passed": true
+      },
+      {
+        "name": "cover upload uses COVER media operation",
+        "passed": true
+      },
+      {
+        "name": "avatar and cover removal call respective API and restore placeholders",
+        "passed": true
+      },
+      {
+        "name": "layout owner 1440 vi has no horizontal overflow",
+        "passed": true,
+        "detail": {
+          "viewport": 1440,
+          "width": 1440
+        }
+      },
+      {
+        "name": "layout owner 1440 en has no horizontal overflow",
+        "passed": true,
+        "detail": {
+          "viewport": 1440,
+          "width": 1440
+        }
+      },
+      {
+        "name": "layout owner 390 vi has no horizontal overflow",
+        "passed": true,
+        "detail": {
+          "viewport": 390,
+          "width": 390
+        }
+      },
+      {
+        "name": "layout owner 390 en has no horizontal overflow",
+        "passed": true,
+        "detail": {
+          "viewport": 390,
+          "width": 390
+        }
+      },
+      {
+        "name": "layout public 1440 vi has no horizontal overflow",
+        "passed": true,
+        "detail": {
+          "viewport": 1440,
+          "width": 1440
+        }
+      },
+      {
+        "name": "public privacy 1440 vi",
+        "passed": true
+      },
+      {
+        "name": "layout public 1440 en has no horizontal overflow",
+        "passed": true,
+        "detail": {
+          "viewport": 1440,
+          "width": 1440
+        }
+      },
+      {
+        "name": "public privacy 1440 en",
+        "passed": true
+      },
+      {
+        "name": "layout public 390 vi has no horizontal overflow",
+        "passed": true,
+        "detail": {
+          "viewport": 390,
+          "width": 390
+        }
+      },
+      {
+        "name": "public privacy 390 vi",
+        "passed": true
+      },
+      {
+        "name": "layout public 390 en has no horizontal overflow",
+        "passed": true,
+        "detail": {
+          "viewport": 390,
+          "width": 390
+        }
+      },
+      {
+        "name": "public privacy 390 en",
+        "passed": true
+      },
+      {
+        "name": "mobile editor fits viewport",
+        "passed": true,
+        "detail": {
+          "viewport": 390,
+          "width": 390,
+          "dialog": 390,
+          "form": 358
+        }
+      },
+      {
+        "name": "timeline request error has working retry",
+        "passed": true
+      },
+      {
+        "name": "profile request error has working retry",
+        "passed": true
+      },
+      {
+        "name": "late private response cannot restore owner controls or private details after viewer change",
+        "passed": true
+      },
+      {
+        "name": "no browser runtime exceptions",
+        "passed": true,
+        "detail": []
+      }
+    ],
+    "appExceptions": [],
+    "screenshots": [
+      "/var/folders/l6/2k48kj0x05lb8v9w0ds80z0c0000gn/T/arena-social-profile-h65ox567/browser-social/desktop-owner-vi.png",
+      "/var/folders/l6/2k48kj0x05lb8v9w0ds80z0c0000gn/T/arena-social-profile-h65ox567/browser-social/desktop-editor-server-error.png",
+      "/var/folders/l6/2k48kj0x05lb8v9w0ds80z0c0000gn/T/arena-social-profile-h65ox567/browser-social/desktop-owner-uploaded.png",
+      "/var/folders/l6/2k48kj0x05lb8v9w0ds80z0c0000gn/T/arena-social-profile-h65ox567/browser-social/owner-1440-vi.png",
+      "/var/folders/l6/2k48kj0x05lb8v9w0ds80z0c0000gn/T/arena-social-profile-h65ox567/browser-social/owner-1440-en.png",
+      "/var/folders/l6/2k48kj0x05lb8v9w0ds80z0c0000gn/T/arena-social-profile-h65ox567/browser-social/owner-390-vi.png",
+      "/var/folders/l6/2k48kj0x05lb8v9w0ds80z0c0000gn/T/arena-social-profile-h65ox567/browser-social/owner-390-en.png",
+      "/var/folders/l6/2k48kj0x05lb8v9w0ds80z0c0000gn/T/arena-social-profile-h65ox567/browser-social/public-1440-vi.png",
+      "/var/folders/l6/2k48kj0x05lb8v9w0ds80z0c0000gn/T/arena-social-profile-h65ox567/browser-social/public-1440-en.png",
+      "/var/folders/l6/2k48kj0x05lb8v9w0ds80z0c0000gn/T/arena-social-profile-h65ox567/browser-social/public-390-vi.png",
+      "/var/folders/l6/2k48kj0x05lb8v9w0ds80z0c0000gn/T/arena-social-profile-h65ox567/browser-social/public-390-en.png",
+      "/var/folders/l6/2k48kj0x05lb8v9w0ds80z0c0000gn/T/arena-social-profile-h65ox567/browser-social/mobile-editor-vi.png"
+    ],
+    "surface": "Actual UserSocialProfilePanel, hook and Antigravity view in an isolated local Vite fixture",
+    "delivery": "Mocked API only; no production, email/SMS, device or live upload acceptance",
+    "profile": "Throwaway Chrome profile; no personal browser attached"
+  },
+  "builds": {
+    "web": "PASS TypeScript and Vite; Node 24",
+    "nativeTypeScript": "PASS; Node 24",
+    "nativeDevice": "Not run; new binary required"
+  },
+  "mainApplication": {
+    "filesApplied": 51,
+    "allFileHashesReadBack": true,
+    "scopedGitDiffCheck": "PASS",
+    "backendCompile": "PASS",
+    "webBuild": "PASS",
+    "nativeTypeScript": "BLOCKED: CheckoutScreen.tsx:875:43 styles.paymentMethodTitle is missing. File belongs to separate active checkout task and was not changed by this feature.",
+    "newNativeDependencies": "expo-image-picker 58.0.10 / expo-image-loader 58.0.3 archive SHA-512 matches package lock; installed locally.",
+    "release": "No deployment, migration on production, or native binary/device acceptance."
+  },
+  "ownership": {
+    "canonicalCodexTaskPreserved": true,
+    "sharedLocaleJsonUnchangedByThisTask": true,
+    "separateCheckoutSourceChangedAfterProfileSnapshot": true
+  }
+}

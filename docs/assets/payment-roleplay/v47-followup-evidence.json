@@ -1,0 +1,509 @@
+{
+  "httpChecks" : [ {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 201,
+    "path" : "/api/v1/payments/vietqr/create",
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "actualHttp" : 201,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/payments/vietqr/api/token_generate",
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "actualHttp" : 200,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "180000",
+    "expectedHttp" : 400,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "actualHttp" : 400,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "actualHttp" : 409,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "179999",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "actualHttp" : 409,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "180001",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "actualHttp" : 409,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "180000",
+    "expectedHttp" : 400,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "actualHttp" : 400,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "180000",
+    "expectedHttp" : 403,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "actualHttp" : 403,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "180000",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "actualHttp" : 200,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "180000",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "deposit40AndAllTwoConditionCombinations",
+    "actualHttp" : 409,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 204,
+    "path" : "/api/v1/bookings/47cd7850-7432-4ef7-90ec-b78986056e2b/confirm-at-venue",
+    "test" : "directCounterStillNeedsPassAndReceipt",
+    "actualHttp" : 204,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "directCounterStillNeedsPassAndReceipt",
+    "actualHttp" : 409,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "300000",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "directCounterStillNeedsPassAndReceipt",
+    "actualHttp" : 200,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 201,
+    "path" : "/api/v1/payments/vietqr/create",
+    "test" : "configuredDeposit35Small5AndEqual10",
+    "actualHttp" : 201,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/payments/vietqr/api/token_generate",
+    "test" : "configuredDeposit35Small5AndEqual10",
+    "actualHttp" : 200,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "195000",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "configuredDeposit35Small5AndEqual10",
+    "actualHttp" : 200,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 201,
+    "path" : "/api/v1/payments/vietqr/create",
+    "test" : "configuredDeposit35Small5AndEqual10",
+    "actualHttp" : 201,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/payments/vietqr/api/token_generate",
+    "test" : "configuredDeposit35Small5AndEqual10",
+    "actualHttp" : 200,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "285000",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "configuredDeposit35Small5AndEqual10",
+    "actualHttp" : 200,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 201,
+    "path" : "/api/v1/payments/vietqr/create",
+    "test" : "configuredDeposit35Small5AndEqual10",
+    "actualHttp" : 201,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/payments/vietqr/api/token_generate",
+    "test" : "configuredDeposit35Small5AndEqual10",
+    "actualHttp" : 200,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "270000",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "configuredDeposit35Small5AndEqual10",
+    "actualHttp" : 200,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 201,
+    "path" : "/api/v1/payments/vietqr/create",
+    "test" : "revokedTicketIsRejectedWithoutConsumingPass",
+    "actualHttp" : 201,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/payments/vietqr/api/token_generate",
+    "test" : "revokedTicketIsRejectedWithoutConsumingPass",
+    "actualHttp" : 200,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/checkins/inspect",
+    "test" : "revokedTicketIsRejectedWithoutConsumingPass",
+    "actualHttp" : 200,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "180000",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "revokedTicketIsRejectedWithoutConsumingPass",
+    "actualHttp" : 409,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "180000",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "revokedTicketIsRejectedWithoutConsumingPass",
+    "actualHttp" : 200,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 201,
+    "path" : "/api/v1/payments/vietqr/create",
+    "test" : "legacyReservationCannotSkipReceipt",
+    "actualHttp" : 201,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/payments/vietqr/api/token_generate",
+    "test" : "legacyReservationCannotSkipReceipt",
+    "actualHttp" : 200,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "legacyReservationCannotSkipReceipt",
+    "actualHttp" : 409,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "180000",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "legacyReservationCannotSkipReceipt",
+    "actualHttp" : 200,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 201,
+    "path" : "/api/v1/payments/vietqr/create",
+    "test" : "wrongVenueExpiredCancelledAndPhoneCannotOpenCourt",
+    "actualHttp" : 201,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/payments/vietqr/api/token_generate",
+    "test" : "wrongVenueExpiredCancelledAndPhoneCannotOpenCourt",
+    "actualHttp" : 200,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "180000",
+    "expectedHttp" : 403,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "wrongVenueExpiredCancelledAndPhoneCannotOpenCourt",
+    "actualHttp" : 403,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "180000",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "wrongVenueExpiredCancelledAndPhoneCannotOpenCourt",
+    "actualHttp" : 409,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "180000",
+    "expectedHttp" : 410,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "wrongVenueExpiredCancelledAndPhoneCannotOpenCourt",
+    "actualHttp" : 410,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "180000",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "wrongVenueExpiredCancelledAndPhoneCannotOpenCourt",
+    "actualHttp" : 409,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 201,
+    "path" : "/api/v1/payments/vietqr/create",
+    "test" : "crossTenantSignedPayloadCannotSubstituteStoredTenant",
+    "actualHttp" : 201,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/payments/vietqr/api/token_generate",
+    "test" : "crossTenantSignedPayloadCannotSubstituteStoredTenant",
+    "actualHttp" : 200,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "180000",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "crossTenantSignedPayloadCannotSubstituteStoredTenant",
+    "actualHttp" : 409,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 201,
+    "path" : "/api/v1/payments/vietqr/create",
+    "test" : "simultaneousScansWriteOneCheckinReceiptAndJournal",
+    "actualHttp" : 201,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/payments/vietqr/api/token_generate",
+    "test" : "simultaneousScansWriteOneCheckinReceiptAndJournal",
+    "actualHttp" : 200,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 201,
+    "path" : "/api/v1/payments/vietqr/create",
+    "test" : "pendingBalanceAndLateCreditCannotDoubleCollectWithCash",
+    "actualHttp" : 201,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/payments/vietqr/api/token_generate",
+    "test" : "pendingBalanceAndLateCreditCannotDoubleCollectWithCash",
+    "actualHttp" : 200,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/payments/vietqr/balance/59e6e619-b21f-485d-9c1a-84e7fb2ef0f6",
+    "test" : "pendingBalanceAndLateCreditCannotDoubleCollectWithCash",
+    "actualHttp" : 200,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "180000",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "pendingBalanceAndLateCreditCannotDoubleCollectWithCash",
+    "actualHttp" : 409,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "180000",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "pendingBalanceAndLateCreditCannotDoubleCollectWithCash",
+    "actualHttp" : 200,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/payments/vietqr/api/token_generate",
+    "test" : "pendingBalanceAndLateCreditCannotDoubleCollectWithCash",
+    "actualHttp" : 200,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 204,
+    "path" : "/api/v1/bookings/fc1fdad7-c001-462c-945b-15cde99f8f8f/confirm-at-venue",
+    "test" : "zeroDepositAndFrozenPolicyAreEnforced",
+    "actualHttp" : 204,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "zeroDepositAndFrozenPolicyAreEnforced",
+    "actualHttp" : 409,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "300000",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "zeroDepositAndFrozenPolicyAreEnforced",
+    "actualHttp" : 200,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 201,
+    "path" : "/api/v1/payments/vietqr/create",
+    "test" : "zeroDepositAndFrozenPolicyAreEnforced",
+    "actualHttp" : 201,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/payments/vietqr/api/token_generate",
+    "test" : "zeroDepositAndFrozenPolicyAreEnforced",
+    "actualHttp" : 200,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "180000",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "zeroDepositAndFrozenPolicyAreEnforced",
+    "actualHttp" : 200,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 201,
+    "path" : "/api/v1/payments/vietqr/create",
+    "test" : "commissionRateFrozenBeforeNewRule",
+    "actualHttp" : 201,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/payments/vietqr/api/token_generate",
+    "test" : "commissionRateFrozenBeforeNewRule",
+    "actualHttp" : 200,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "180000",
+    "expectedHttp" : 200,
+    "path" : "/api/v1/checkins/scan",
+    "test" : "commissionRateFrozenBeforeNewRule",
+    "actualHttp" : 200,
+    "result" : "PASS"
+  }, {
+    "counterAmount" : "not-supplied",
+    "expectedHttp" : 409,
+    "path" : "/api/v1/bookings/hold",
+    "test" : "configuredVenueHoursFilterListingsAndRejectDirectHoldsWithoutCancellingOldHolds",
+    "actualHttp" : 409,
+    "result" : "PASS"
+  } ],
+  "completedRentals" : [ {
+    "reservationId" : "38e054f2-ed91-437f-996e-d2d03f3db40a",
+    "ownerNet" : 90000,
+    "commission" : 30000,
+    "counter" : 180000,
+    "result" : "PASS",
+    "lockedPrice" : 300000,
+    "case" : "DEPOSIT_40_COUNTER",
+    "online" : 120000
+  }, {
+    "reservationId" : "47cd7850-7432-4ef7-90ec-b78986056e2b",
+    "ownerNet" : -30000,
+    "commission" : 30000,
+    "counter" : 300000,
+    "result" : "PASS",
+    "lockedPrice" : 300000,
+    "case" : "DIRECT_COUNTER",
+    "online" : 0
+  }, {
+    "reservationId" : "59380b98-6f20-4368-b9fa-a3db025e6b17",
+    "ownerNet" : 75000,
+    "commission" : 30000,
+    "counter" : 195000,
+    "result" : "PASS",
+    "lockedPrice" : 300000,
+    "case" : "DEPOSIT_35_COUNTER",
+    "online" : 105000
+  }, {
+    "reservationId" : "ec000533-3114-4ef7-9df8-93d57ea4bf12",
+    "ownerNet" : -15000,
+    "commission" : 30000,
+    "counter" : 285000,
+    "result" : "PASS",
+    "lockedPrice" : 300000,
+    "case" : "DEPOSIT_5_COUNTER",
+    "online" : 15000
+  }, {
+    "reservationId" : "b5ba5c56-2c86-4c82-a0be-094537dd8abd",
+    "ownerNet" : 0,
+    "commission" : 30000,
+    "counter" : 270000,
+    "result" : "PASS",
+    "lockedPrice" : 300000,
+    "case" : "DEPOSIT_10_COUNTER",
+    "online" : 30000
+  }, {
+    "reservationId" : "a42fdad3-aa4a-4366-ada1-95f1df7bf6ca",
+    "ownerNet" : 90000,
+    "commission" : 30000,
+    "counter" : 180000,
+    "result" : "PASS",
+    "lockedPrice" : 300000,
+    "case" : "ROTATED_QR",
+    "online" : 120000
+  }, {
+    "reservationId" : "1646ce8a-778b-4ece-8cef-8864db4940bf",
+    "ownerNet" : 90000,
+    "commission" : 30000,
+    "counter" : 180000,
+    "result" : "PASS",
+    "lockedPrice" : 300000,
+    "case" : "CONCURRENT_SCANS",
+    "online" : 120000
+  }, {
+    "reservationId" : "59e6e619-b21f-485d-9c1a-84e7fb2ef0f6",
+    "ownerNet" : 90000,
+    "commission" : 30000,
+    "counter" : 180000,
+    "result" : "PASS",
+    "lockedPrice" : 300000,
+    "case" : "LATE_BALANCE_AFTER_CASH",
+    "online" : 120000
+  }, {
+    "reservationId" : "fc1fdad7-c001-462c-945b-15cde99f8f8f",
+    "ownerNet" : -30000,
+    "commission" : 30000,
+    "counter" : 300000,
+    "result" : "PASS",
+    "lockedPrice" : 300000,
+    "case" : "ZERO_DEPOSIT_COUNTER",
+    "online" : 0
+  }, {
+    "reservationId" : "3266692e-a10c-41c0-a8dd-5fb1e772e0c7",
+    "ownerNet" : 90000,
+    "commission" : 30000,
+    "counter" : 180000,
+    "result" : "PASS",
+    "lockedPrice" : 300000,
+    "case" : "FROZEN_PRICE_AND_POLICY",
+    "online" : 120000
+  }, {
+    "reservationId" : "bb31e204-ef05-47c5-83f8-d95393a943a9",
+    "ownerNet" : 90000,
+    "commission" : 30000,
+    "counter" : 180000,
+    "result" : "PASS",
+    "lockedPrice" : 300000,
+    "case" : "FROZEN_COMMISSION_10_DESPITE_NEW_RULE_25",
+    "online" : 120000
+  } ]
+}

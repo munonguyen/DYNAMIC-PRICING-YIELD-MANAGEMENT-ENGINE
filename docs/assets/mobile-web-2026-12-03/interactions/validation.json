@@ -1,0 +1,87 @@
+{
+  "status": "FAIL",
+  "origin": "http://127.0.0.1:5179",
+  "widths": [],
+  "languages": [
+    "vi",
+    "en"
+  ],
+  "routes": [
+    "/",
+    "/courts",
+    "/community",
+    "/rankings",
+    "/news",
+    "/schedule",
+    "/account",
+    "/login",
+    "/checkout",
+    "/governance"
+  ],
+  "passed": 8,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "phone advanced filters start collapsed",
+      "passed": true
+    },
+    {
+      "name": "phone advanced filters expand",
+      "passed": true
+    },
+    {
+      "name": "expanded native filters fit360",
+      "passed": true,
+      "details": [
+        {
+          "left": 29,
+          "right": 331
+        },
+        {
+          "left": 29,
+          "right": 331
+        },
+        {
+          "left": 29,
+          "right": 331
+        }
+      ]
+    },
+    {
+      "name": "court detail opens",
+      "passed": true
+    },
+    {
+      "name": "court detail page fits360",
+      "passed": true
+    },
+    {
+      "name": "venue ranking tab selects",
+      "passed": true
+    },
+    {
+      "name": "rankings search changes state",
+      "passed": true
+    },
+    {
+      "name": "registration form fits360",
+      "passed": true
+    }
+  ],
+  "exceptions": [
+    {
+      "text": "Uncaught",
+      "description": "SyntaxError: The requested module '/node_modules/.vite/deps/react-dom_client.js' does not provide an export named 'createRoot'"
+    }
+  ],
+  "httpFailures": [],
+  "blockedWrites": [],
+  "screenshots": [
+    "filters-expanded-360-vi.png",
+    "court-detail-360-vi.png",
+    "rankings-search-empty-360-vi.png",
+    "registration-360-vi.png"
+  ],
+  "scope": "Guest public pages on local source; isolated Chrome; no authentication or booking/payment writes. HTTP failures listed separately from layout checks.",
+  "error": "Error: UI wait timed out: document.readyState==='complete' && !!document.querySelector('#root button')\n    at wait (file:///Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/scripts/qa/mobile-web-responsive.mjs:69:11)\n    at async navigate (file:///Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/scripts/qa/mobile-web-responsive.mjs:119:7)\n    at async file:///Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/scripts/qa/mobile-web-responsive.mjs:179:7"
+}

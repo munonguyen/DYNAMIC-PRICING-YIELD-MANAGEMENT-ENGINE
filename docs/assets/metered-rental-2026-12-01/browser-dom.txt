@@ -1,0 +1,65 @@
+BẢN XEM TRƯỚC — chưa kết nối thanh toán • Thuê sân theo giờ thực tế & Voucher (Fixture-only)
+DEV PREVIEW ONLY
+ArenaPulse • Giao diện Thuê theo giờ thực tế & Voucher
+
+Kiểm tra tương tác đầy đủ luồng Khách hàng, Nhân viên quầy (START/STOP tách biệt) và Chủ sân trên Desktop & Mobile.
+
+Tất cả 3 vai trò
+Khách hàng
+Nhân viên START/STOP
+Chủ sân Settings
+Chọn kịch bản fixture để kiểm chứng từng trạng thái máy chủ:
+1. Đặt trần 4h · 400k
+2. READY chờ quét
+3. ACTIVE cảnh báo trần
+4. 3h=300k / 50k / Hoàn 150k (Chờ hoàn)
+5. Đang hoàn 150k
+6. Đã hoàn có xác nhận
+7. Cần đối soát
+QUẦY NHÂN VIÊN · STAFF TERMINAL
+Đang tính giờ thực tế
+Tách biệt thao tác Bắt đầu (START) & Kết thúc (STOP)
+
+Không dùng một nút đảo chiều khi quét lặp; mỗi thao tác yêu cầu xem trước và xác nhận riêng.
+
+Đơn: MTR-20261201-01
+Nguyễn Minh Quân • Sân Pickleball A1 • ArenaPulse Thảo Điền
+1. BẮT ĐẦU TÍNH GIỜ
+START ONLY
+
+Chỉ khả dụng ở trạng thái READY khi đã xác thực quỹ trả trước và liên hệ khách. Quét lại không chuyển thành STOP.
+
+Bắt đầu thuê (START)
+2. KẾT THÚC & CHỐT BẢNG KÊ
+STOP ONLY
+
+Chỉ khả dụng khi phiên đang ACTIVE. Luôn mở bảng kê máy chủ chi tiết để nhân viên rà soát trước khi chốt.
+
+Kết thúc thuê (STOP)
+Xác nhận Kết thúc thuê (STOP) — Bảng kê từ máy chủ
+Chờ hoàn
+Bắt đầu / Kết thúc (UTC+7)
+21:00:00 01/12/2026 → 00:00:00 02/12/2026
+Thời lượng tính phí
+3 giờ (180 phút)
+Tiền thuê trước voucher
+300.000₫
+Voucher (Không có) — Áp dụng chốt
+0₫
+Tổng phải trả cuối kỳ
+300.000₫
+Đã trả trước xác thực
+400.000₫
+Thu thêm / Chờ hoàn
+Hoàn lại 100.000₫ (Chờ hoàn)
+
+Lưu ý: Bấm xác nhận STOP sẽ chốt phiên và tạo khoản Chờ hoàn (100.000₫), không đồng nghĩa tiền đã hoàn ngay về tài khoản khách.
+
+Xác nhận Kết thúc thuê (STOP)
+Quay lại kiểm tra
+Kiểm thử trạng thái bảo vệ quầy (Fixture Preview):
+Mô phỏng thiếu tiền trả trước
+Mô phỏng sai cơ sở
+Mô phỏng mất mạng
+Mô phỏng quét lặp
+Xóa cảnh báo

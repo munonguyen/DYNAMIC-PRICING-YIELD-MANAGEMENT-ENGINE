@@ -1,0 +1,33 @@
+{
+  "scopes": [
+    ".env.turnstile.example",
+    "src/main/java/com/yieldengine/security/turnstile",
+    "src/main/java/com/yieldengine/config/TurnstileProperties.java",
+    "src/main/java/com/yieldengine/record/auth/RegisterRequest.java",
+    "src/main/java/com/yieldengine/record/auth/LoginRequest.java",
+    "src/main/java/com/yieldengine/record/auth/TurnstileRecords.java",
+    "src/main/java/com/yieldengine/record/auth/TurnstileCredentials.java",
+    "src/main/java/com/yieldengine/controller/auth/AuthSessionController.java",
+    "src/main/java/com/yieldengine/controller/auth/RegistrationController.java",
+    "src/main/java/com/yieldengine/controller/auth/TurnstileController.java",
+    "src/main/java/com/yieldengine/service/auth",
+    "src/test/java/com/yieldengine/security/turnstile",
+    "src/test/java/com/yieldengine/service/auth",
+    "src/test/java/com/yieldengine/controller/TurnstileControllerTest.java",
+    "src/test/java/com/yieldengine/controller/RegistrationControllerTest.java",
+    "src/test/java/com/yieldengine/controller/PasswordResetControllerTest.java",
+    "frontend/src/shared/api/marketplaceApi.ts",
+    "frontend/src/shared/api/authentication.ts",
+    "frontend/src/shared/types/authSecurity.ts",
+    "frontend/src/shared/components/auth/TurnstileChallenge.tsx",
+    "frontend/src/shared/hooks/useTurnstileProtection.ts",
+    "frontend/public/auth/turnstile.js",
+    "mobile/src/services/apiClient.ts",
+    "mobile/src/services/turnstileChallenge.ts",
+    "mobile/src/services/protectedAuthentication.ts",
+    "docs/turnstile-login-2026-12-03.md",
+    "docs/registration-turnstile-2026-12-03.md",
+    "docs/assets/registration-turnstile-2026-12-03"
+  ],
+  "pendingHandoff": "frontend/src/web/roles/auth/LoginPage.tsx"
+}

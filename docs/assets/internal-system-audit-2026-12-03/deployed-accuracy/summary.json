@@ -1,0 +1,51 @@
+{
+  "phase": "deployed-accuracy",
+  "exitCode": 1,
+  "classes": [
+    {
+      "name": "com.yieldengine.InternalSystemAccuracyAuditTest",
+      "tests": "7",
+      "failures": "6",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": [
+        {
+          "test": "extendedRoleReadMatrixMustEnforceEachRole",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "NEW-RBAC-59 /inventory/groups?tenantId=aaf8eb6b-1ff7-4982-a100-29e5c98068e2 ==> expected: <403> but was: <200>"
+        },
+        {
+          "test": "approvingTheSamePostTwiceMustNotDoubleCountAuthorStats",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "NEW-MOD-01 author approved post count after repeated approval of one post ==> expected: <1> but was: <2>"
+        },
+        {
+          "test": "gatewayMustNotCountUnverifiedCollection",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "NEW-ACC-02 gateway collected without gateway proof ==> expected: <0> but was: <90000>"
+        },
+        {
+          "test": "gatewayFullSettlementMustMatchAuthoritativeCollectedTotal",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "NEW-ACC-01 gateway FULL_SETTLEMENT collection vs verified total ==> expected: <300000> but was: <0>"
+        },
+        {
+          "test": "gatewayMustNotCountUnverifiedRefund",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "NEW-ACC-03 gateway refund without gateway proof ==> expected: <0> but was: <10000>"
+        },
+        {
+          "test": "adminDirectoryMustNotSilentlyDropAccountsAbove200",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "NEW-ADM-01 filtered account directory rows with 205 matching accounts ==> expected: <205> but was: <200>"
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "tests": 7,
+    "failures": 6,
+    "errors": 0,
+    "skipped": 0
+  }
+}

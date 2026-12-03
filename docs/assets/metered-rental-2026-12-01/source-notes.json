@@ -1,0 +1,42 @@
+{
+  "checkedDate": "2026-12-01",
+  "retrievalBoundary": "MoMo bus/metro and official legal metadata fetched; developer docs full-text fetch refused, primary-site search index used for limited capability facts.",
+  "references": [
+    {
+      "url": "https://momo.vn/tin-tuc/thong-bao/huong-dan-thanh-toan-xe-buyt-ha-noi-bang-momo-8985",
+      "supports": "Bus tap in/out, provisional amount and adjustment on exit; not merchant enablement"
+    },
+    {
+      "url": "https://www.momo.vn/blog/huong-dan-cach-mua-ve-metro-cuc-tien-loi-cho-moi-hanh-khach-c103dt2032",
+      "supports": "Metro differs: balance requirement does not mean money held on entry"
+    },
+    {
+      "url": "https://developers.momo.vn/v3/docs/payment/api/payment-api/refund",
+      "supports": "Partial/full refund; indexed minimum 1,000VND, local ATM10,000; merchant-specific restrictions still require verification"
+    },
+    {
+      "url": "https://developers.momo.vn/v3/docs/payment/api/payment-api/confirm",
+      "supports": "Authorization result9000 and capture/cancel require supported flow"
+    },
+    {
+      "url": "https://developers.momo.vn/v3/docs/payment/api/result-handling/resultcode",
+      "supports": "Capture amount matching authorization is documented; partial capture cannot be assumed"
+    },
+    {
+      "url": "https://vanban.chinhphu.vn/?pageid=27160&docid=218681",
+      "supports": "76/VBHN-NHNN dated2026-05-26, official metadata only; no contract-specific legal opinion"
+    }
+  ],
+  "recheckedAt": "2026-12-01T22:04:00+07:00",
+  "recheck": {
+    "busGuide": "MoMo official page full text fetched again; confirms tap-in/out with provisional amount and adjustment",
+    "developerDocs": "refund/confirm/resultcode full text still returned target_http_error; official site search snippets used only for limited facts",
+    "merchantCapabilities": "Not tested or confirmed for ArenaPulse merchant",
+    "sandboxOrLiveTransactions": "None"
+  },
+  "storeRules": {
+    "apple": "Physical goods/services consumed outside app use payment other than IAP per guideline 3.1.3(e); checked 2026-12-01",
+    "googlePlay": "Play Billing policy excludes physical services such as transportation and gym memberships from its digital purchase requirement; checked 2026-12-01",
+    "scope": "No store submission or policy review for app listing performed"
+  }
+}

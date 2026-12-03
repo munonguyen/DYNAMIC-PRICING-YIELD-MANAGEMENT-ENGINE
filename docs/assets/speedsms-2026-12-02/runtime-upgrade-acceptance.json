@@ -1,0 +1,95 @@
+{
+  "status": "PASS",
+  "runtimeDirectory": "/tmp/arena-release-upgrade-3pbyhdff",
+  "releaseJarSha256": "8770da31bd3264cc26a1c4d7f8d9fbcc11a80547daa0f6c0729f8ea944d1f7b5",
+  "scope": "Actual production V49 JAR to exact tested V54 release JAR; disposable loopback PostgreSQL and in-memory SMTP only; synthetic fixtures",
+  "cases": [
+    {
+      "name": "baseline_V49_real_registration_login_profile",
+      "status": "PASS",
+      "details": {
+        "schema": 49,
+        "syntheticExistingActiveUser": true
+      }
+    },
+    {
+      "name": "actual_JAR_upgrade_V49_to_V54_with_existing_rows",
+      "status": "PASS",
+      "details": {
+        "schema": 54,
+        "V50through54": true,
+        "existingListingsRemainFixedSlot": true,
+        "tenantProvidersCutover": true
+      }
+    },
+    {
+      "name": "existing_login_profile_search_Google_contracts",
+      "status": "PASS",
+      "details": {
+        "existingAccountLogin": true,
+        "privatePublicProfilePreserved": true,
+        "searchAndGoogleRoute": true
+      }
+    },
+    {
+      "name": "SpeedSMS_checkout_readiness_without_Twilio",
+      "status": "PASS",
+      "details": {
+        "actualJarSpringWiring": true,
+        "phoneOtpAvailable": true,
+        "verificationNotBypassed": true,
+        "realSmsSent": false
+      }
+    },
+    {
+      "name": "payOS_provider_and_auth_guards_no_bank_calls",
+      "status": "PASS",
+      "details": {
+        "providers": [
+          "PAYOS"
+        ],
+        "anonymousProtected": true,
+        "realProviderCalls": 0
+      }
+    },
+    {
+      "name": "actual_SMTP_reset_and_session_revocation",
+      "status": "PASS",
+      "details": {
+        "smtpFixtureDelivery": true,
+        "passwordChanged": true,
+        "twoOldSessionsRevoked": true,
+        "oldPasswordAndReplayRejected": true
+      }
+    },
+    {
+      "name": "pending_registration_email_activation",
+      "status": "PASS",
+      "details": {
+        "pendingThenEmailVerifiedActive": true,
+        "noLoginBeforeVerification": true,
+        "realJavaMailToLoopback": true
+      }
+    },
+    {
+      "name": "public_reset_validation_and_generic_unknown_response",
+      "status": "PASS",
+      "details": {
+        "DTOValidation": true,
+        "unknownEmailGeneric202NoDelivery": true
+      }
+    },
+    {
+      "name": "unconfigured_SMTP_fails_closed",
+      "status": "PASS",
+      "details": {
+        "knownUnknownSameGenericStatus": 202,
+        "noFallbackOTP": true,
+        "activationRequiresRealSMTPConfig": true
+      }
+    }
+  ],
+  "passed": 9,
+  "jvmStopped": true,
+  "postgresStopped": true
+}

@@ -1,0 +1,48 @@
+{
+  "baselineJarSha256": "02d0e64a8959fd0e46ec000ccaf8eb9e77fa3248c46aa550a505fde94b18f224",
+  "releaseJarSha256": "8770da31bd3264cc26a1c4d7f8d9fbcc11a80547daa0f6c0729f8ea944d1f7b5",
+  "changedJarEntries": [
+    "BOOT-INF/classes/application.yml",
+    "BOOT-INF/classes/com/yieldengine/service/ContactOtpDeliveryService.class"
+  ],
+  "addedJarEntries": [
+    "BOOT-INF/classes/com/yieldengine/service/SpeedSmsOtpSender.class"
+  ],
+  "unchangedJarEntries": 1139,
+  "sourceSha256": {
+    "src/main/java/com/yieldengine/service/ContactOtpDeliveryService.java": "9ce4b6414937515ccbd189705d7ea5b44673153cd7e8f62433024fe064623a9e",
+    "src/main/java/com/yieldengine/service/SpeedSmsOtpSender.java": "2c2fcd3ebc04a73b02c1e57f65ef712c1eb7ebc475a6ea910d22884c74765754"
+  },
+  "realSmsSent": false,
+  "runtimeVerification": {
+    "status": "PASS",
+    "groups": 9,
+    "report": "runtime-upgrade-acceptance.json"
+  },
+  "unitVerification": {
+    "SpeedSmsOtpSenderTest": {
+      "tests": 18,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0
+    },
+    "ContactOtpDeliveryServiceTest": {
+      "tests": 4,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0
+    },
+    "ContactVerificationServiceTest": {
+      "tests": 27,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0
+    },
+    "PasswordResetServiceTest": {
+      "tests": 9,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0
+    }
+  }
+}

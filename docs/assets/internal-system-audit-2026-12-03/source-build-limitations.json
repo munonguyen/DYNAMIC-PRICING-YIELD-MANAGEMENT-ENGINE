@@ -1,0 +1,9 @@
+{
+  "status": "FULL_TEST_COMPILATION_BLOCKED",
+  "reason": "Three existing OTP adapter unit test classes reference constructors that differ from the current in-progress refactor. Production implementation is not changed by this audit. Excluded from the isolated selected-suite test compilation only; not counted as passed or skipped tests.",
+  "excludedTestSources": [
+    "src/test/java/com/yieldengine/service/ContactOtpDeliveryServiceTest.java",
+    "src/test/java/com/yieldengine/service/SmtpOtpEmailSenderTest.java",
+    "src/test/java/com/yieldengine/service/SpeedSmsOtpSenderTest.java"
+  ]
+}

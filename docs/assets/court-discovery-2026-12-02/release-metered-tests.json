@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "testCount": 16,
+  "classes": [
+    {
+      "name": "com.yieldengine.controller.MeteredRentalPostgresIntegrationTest",
+      "tests": "13",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.yieldengine.service.MeteredRentalServiceTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    }
+  ],
+  "sourceRoot": "/tmp/arena-discovery-release-20261202-fa3tjnh2/backend",
+  "scratchDirectory": "/tmp/arena-auth-metered-validation-xspmpxo8",
+  "packageStatus": "Not used: full disk interrupted package/report writing; release artifact is separately verified 126-test core-suite JAR.",
+  "recoveredFrom": "Existing Surefire XML, not a repeated test run"
+}

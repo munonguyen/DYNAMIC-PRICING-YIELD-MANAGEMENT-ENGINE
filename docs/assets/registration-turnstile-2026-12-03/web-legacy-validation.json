@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "checks": [
+    {
+      "name": "staged rollout preserves legacy login widget purpose",
+      "passed": true
+    },
+    {
+      "name": "no unhandled browser application errors",
+      "passed": true,
+      "details": []
+    }
+  ],
+  "passed": 2,
+  "failed": 0,
+  "appErrors": [],
+  "posts": [],
+  "scope": "LocalUI and mocked provider/API only; no real login or production writes"
+}

@@ -1,0 +1,14 @@
+[
+  {
+    "path": "frontend/src/shared/assets/payments/vnpay.svg",
+    "sha256": "247e6eab7de66db4be44f73644dd87d61590bbd7fabd87c608ce54a69c434a7e"
+  },
+  {
+    "path": "frontend/src/shared/assets/payments/momo.svg",
+    "sha256": "41d3eadebd629ec10dd28d7c13683b8c5cf564e37eae34ae478de6d89a72b26c"
+  },
+  {
+    "path": "frontend/src/shared/assets/payments/vietqr.png",
+    "sha256": "d4ca966c5d2498f8f1142c45fc68f84fa440c52a8c6eb9ebef7a5991fcf01a2d"
+  }
+]

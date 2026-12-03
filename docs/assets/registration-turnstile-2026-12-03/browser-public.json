@@ -1,0 +1,69 @@
+{
+  "status": "PASS",
+  "scope": "Real public Web and Cloudflare widget; login and registration views; no form submissions, account creation, credentials, OTP, booking or payment writes.",
+  "checks": [
+    {
+      "name": "production login widget ready 390 vi",
+      "passed": true
+    },
+    {
+      "name": "registration tab opens 390 vi",
+      "passed": true
+    },
+    {
+      "name": "production registration widget host ready 390 vi",
+      "passed": true
+    },
+    {
+      "name": "registration fits 390 vi",
+      "passed": true
+    },
+    {
+      "name": "production login widget ready 1440 vi",
+      "passed": true
+    },
+    {
+      "name": "registration tab opens 1440 vi",
+      "passed": true
+    },
+    {
+      "name": "production registration widget host ready 1440 vi",
+      "passed": true
+    },
+    {
+      "name": "registration fits 1440 vi",
+      "passed": true
+    },
+    {
+      "name": "production login widget ready 360 en",
+      "passed": true
+    },
+    {
+      "name": "registration tab opens 360 en",
+      "passed": true
+    },
+    {
+      "name": "production registration widget host ready 360 en",
+      "passed": true
+    },
+    {
+      "name": "registration fits 360 en",
+      "passed": true
+    },
+    {
+      "name": "no unhandled application exceptions",
+      "passed": true
+    }
+  ],
+  "screenshots": [
+    "public-register-390-vi.png",
+    "public-register-1440-vi.png",
+    "public-register-360-en.png"
+  ],
+  "appExceptions": [],
+  "challengeSolved": false,
+  "realTokenValidation": {
+    "status": "not-verified",
+    "reason": "UI verification only; did not submit tokens, solve interactive challenges or create production accounts."
+  }
+}

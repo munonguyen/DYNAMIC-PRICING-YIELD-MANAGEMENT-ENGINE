@@ -1,0 +1,485 @@
+{
+  "status": "PASS",
+  "checks": [
+    {
+      "name": "sample deep-link visible 1440vi",
+      "passed": true
+    },
+    {
+      "name": "31 min rounds to 45 and 75000 1440vi",
+      "passed": true
+    },
+    {
+      "name": "sample responds without booking 1440vi",
+      "passed": true
+    },
+    {
+      "name": "no horizontal overflow 1440vi",
+      "passed": true
+    },
+    {
+      "name": "structured filters rendered 1440vi",
+      "passed": true
+    },
+    {
+      "name": "players14 matches football7 1440vi",
+      "passed": true
+    },
+    {
+      "name": "unknown4physical courts excluded from players4 1440vi",
+      "passed": true
+    },
+    {
+      "name": "format sets total4 1440vi",
+      "passed": true
+    },
+    {
+      "name": "sport resets dependent filters 1440vi",
+      "passed": true
+    },
+    {
+      "name": "sample remains outside zero real results 1440vi",
+      "passed": true
+    },
+    {
+      "name": "sample deep-link visible 1440en",
+      "passed": true
+    },
+    {
+      "name": "31 min rounds to 45 and 75000 1440en",
+      "passed": true
+    },
+    {
+      "name": "sample responds without booking 1440en",
+      "passed": true
+    },
+    {
+      "name": "no horizontal overflow 1440en",
+      "passed": true
+    },
+    {
+      "name": "structured filters rendered 1440en",
+      "passed": true
+    },
+    {
+      "name": "players14 matches football7 1440en",
+      "passed": true
+    },
+    {
+      "name": "unknown4physical courts excluded from players4 1440en",
+      "passed": true
+    },
+    {
+      "name": "format sets total4 1440en",
+      "passed": true
+    },
+    {
+      "name": "sport resets dependent filters 1440en",
+      "passed": true
+    },
+    {
+      "name": "sample remains outside zero real results 1440en",
+      "passed": true
+    },
+    {
+      "name": "sample deep-link visible 390vi",
+      "passed": true
+    },
+    {
+      "name": "31 min rounds to 45 and 75000 390vi",
+      "passed": true
+    },
+    {
+      "name": "sample responds without booking 390vi",
+      "passed": true
+    },
+    {
+      "name": "no horizontal overflow 390vi",
+      "passed": true
+    },
+    {
+      "name": "structured filters rendered 390vi",
+      "passed": true
+    },
+    {
+      "name": "players14 matches football7 390vi",
+      "passed": true
+    },
+    {
+      "name": "unknown4physical courts excluded from players4 390vi",
+      "passed": true
+    },
+    {
+      "name": "format sets total4 390vi",
+      "passed": true
+    },
+    {
+      "name": "sport resets dependent filters 390vi",
+      "passed": true
+    },
+    {
+      "name": "sample remains outside zero real results 390vi",
+      "passed": true
+    },
+    {
+      "name": "sample deep-link visible 390en",
+      "passed": true
+    },
+    {
+      "name": "31 min rounds to 45 and 75000 390en",
+      "passed": true
+    },
+    {
+      "name": "sample responds without booking 390en",
+      "passed": true
+    },
+    {
+      "name": "no horizontal overflow 390en",
+      "passed": true
+    },
+    {
+      "name": "structured filters rendered 390en",
+      "passed": true
+    },
+    {
+      "name": "players14 matches football7 390en",
+      "passed": true
+    },
+    {
+      "name": "unknown4physical courts excluded from players4 390en",
+      "passed": true
+    },
+    {
+      "name": "format sets total4 390en",
+      "passed": true
+    },
+    {
+      "name": "sport resets dependent filters 390en",
+      "passed": true
+    },
+    {
+      "name": "sample remains outside zero real results 390en",
+      "passed": true
+    },
+    {
+      "name": "owner saves real group version and14players",
+      "passed": true
+    },
+    {
+      "name": "conflict preserves newer server version",
+      "passed": true
+    },
+    {
+      "name": "explicit reload then save succeeds",
+      "passed": true
+    },
+    {
+      "name": "postcreate uses returned group UUID",
+      "passed": true
+    },
+    {
+      "name": "only one group create callback",
+      "passed": true
+    },
+    {
+      "name": "no browser app exceptions",
+      "passed": true,
+      "detail": {
+        "count": 0
+      }
+    }
+  ],
+  "passed": 46,
+  "errors": [],
+  "requests": [
+    {
+      "path": "/api/v1/i18n/bundle",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/sport-types",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/listings",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/listings/rating-summaries",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/announcements",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/sport-types",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/listings",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/listings/rating-summaries",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/announcements",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/catalogue/court-play-profiles",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/catalogue/court-play-profiles",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/search/courts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/search/courts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/search/courts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/search/courts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/search/courts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/i18n/bundle",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/sport-types",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/listings",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/listings/rating-summaries",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/announcements",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/sport-types",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/listings",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/listings/rating-summaries",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/announcements",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/catalogue/court-play-profiles",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/catalogue/court-play-profiles",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/search/courts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/search/courts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/search/courts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/search/courts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/search/courts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/i18n/bundle",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/sport-types",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/listings",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/listings/rating-summaries",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/announcements",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/sport-types",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/listings",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/listings/rating-summaries",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/announcements",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/catalogue/court-play-profiles",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/catalogue/court-play-profiles",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/search/courts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/search/courts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/search/courts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/search/courts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/search/courts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/i18n/bundle",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/sport-types",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/listings",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/listings/rating-summaries",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/announcements",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/sport-types",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/listings",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/listings/rating-summaries",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/announcements",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/catalogue/court-play-profiles",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/catalogue/court-play-profiles",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/search/courts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/search/courts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/search/courts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/search/courts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/search/courts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/i18n/bundle",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/inventory/groups/00000000-0000-4000-8000-000000000201/play-profile",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/inventory/groups/00000000-0000-4000-8000-000000000202/play-profile",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/inventory/groups/00000000-0000-4000-8000-000000000201/play-profile",
+      "method": "PUT"
+    },
+    {
+      "path": "/api/v1/inventory/groups/00000000-0000-4000-8000-000000000202/play-profile",
+      "method": "PUT"
+    },
+    {
+      "path": "/api/v1/inventory/groups/00000000-0000-4000-8000-000000000202/play-profile",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/inventory/groups/00000000-0000-4000-8000-000000000202/play-profile",
+      "method": "PUT"
+    },
+    {
+      "path": "/api/v1/inventory/groups/00000000-0000-4000-8000-000000000203/play-profile",
+      "method": "GET"
+    }
+  ],
+  "scope": "Local frozen release; all API requests intercepted; synthetic data only; separate Chrome profile; no real OTP/payment/booking calls"
+}

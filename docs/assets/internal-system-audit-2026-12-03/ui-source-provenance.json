@@ -1,0 +1,29 @@
+{
+  "manifest": "docs/assets/registration-turnstile-2026-12-03/release-manifest.json",
+  "checks": [
+    {
+      "file": "frontend/src/web/roles/accountant/components/AccountantAuditPortal.tsx",
+      "matchesDeployedWebSource": true
+    },
+    {
+      "file": "frontend/src/web/roles/admin/components/AdminAccountManager.tsx",
+      "matchesDeployedWebSource": true
+    },
+    {
+      "file": "frontend/src/web/roles/moderator/ModeratorTrustCenter.tsx",
+      "matchesDeployedWebSource": true
+    },
+    {
+      "file": "frontend/src/web/roles/lessor/components/LessorAnalyticsDashboard.tsx",
+      "matchesDeployedWebSource": true
+    },
+    {
+      "file": "frontend/src/web/roles/staff/components/VenueOperationsDashboard.tsx",
+      "matchesDeployedWebSource": true
+    },
+    {
+      "file": "frontend/src/shared/api/marketplaceApi.ts",
+      "matchesDeployedWebSource": true
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "status": "PASS",
+  "origin": "http://127.0.0.1:5179",
+  "widths": [],
+  "languages": [
+    "vi",
+    "en"
+  ],
+  "routes": [
+    "/",
+    "/courts",
+    "/community",
+    "/rankings",
+    "/news",
+    "/schedule",
+    "/account",
+    "/login",
+    "/checkout",
+    "/governance"
+  ],
+  "passed": 4,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "court title and price precede explanatory pipeline",
+      "passed": true,
+      "details": {
+        "titleTop": 254,
+        "pipelineTop": 3085.421875
+      }
+    },
+    {
+      "name": "phone selected date remains readable",
+      "passed": true,
+      "details": {
+        "text": "03/12",
+        "width": 36,
+        "scroll": 36
+      }
+    },
+    {
+      "name": "no unhandled application exceptions",
+      "passed": true,
+      "details": []
+    },
+    {
+      "name": "no business write requests attempted",
+      "passed": true,
+      "details": []
+    }
+  ],
+  "exceptions": [],
+  "httpFailures": [],
+  "blockedWrites": [],
+  "screenshots": [
+    "court-results-360-vi.png",
+    "court-detail-final-360-vi.png"
+  ],
+  "scope": "Guest public pages on local source; isolated Chrome; no authentication or booking/payment writes. HTTP failures listed separately from layout checks."
+}

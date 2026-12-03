@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "scopedDiffCheck": true,
+  "frontendSourceHashesMatchBuiltSnapshot": true,
+  "backendSourceHashesMatch175TestSnapshot": true,
+  "publicBrowserChecks": 32,
+  "realOtpSmsPaymentBookingWrites": 0,
+  "nativeBinaryOrOtaReleased": false,
+  "realMeteredFlowCompleted": false
+}

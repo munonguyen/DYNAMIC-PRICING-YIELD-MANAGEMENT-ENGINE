@@ -1,0 +1,13 @@
+{
+  "mainClasses": "Exact BOOT-INF/classes extracted from the recorded production JAR; no main compilation",
+  "fixtureChanges": [
+    "Historical mixed-provider label expectation updated to existing i18n keys in disposable test source"
+  ],
+  "invoiceCasesNotRun": [
+    "invoiceChangeMustNotRewriteIssuedDocument",
+    "invoiceCommissionMustMatchFrozenRentalCommission",
+    "invoiceRetryMustPreserveFrozenAmountsAfterRateChange"
+  ],
+  "reason": "Current product intentionally withholds tax invoices without approved tax configuration; no tax configuration was invented",
+  "selectedAggregationTests": 22
+}

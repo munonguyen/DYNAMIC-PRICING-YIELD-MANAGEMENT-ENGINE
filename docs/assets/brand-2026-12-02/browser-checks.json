@@ -1,0 +1,158 @@
+{
+  "surface": "Isolated Chrome; local production Web build; backend unavailable",
+  "checks": [
+    {
+      "name": "logo-samples-desktop",
+      "route": "/__brand-review",
+      "width": 1100,
+      "height": 1100,
+      "viewport": 1100,
+      "document": 1100,
+      "logos": 8,
+      "visibleLogos": 8,
+      "brokenImages": 0,
+      "samples": [
+        {
+          "name": "dark-sm",
+          "width": 804,
+          "logoWidth": 123.59375
+        },
+        {
+          "name": "dark-md",
+          "width": 804,
+          "logoWidth": 145.0625
+        },
+        {
+          "name": "dark-lg",
+          "width": 804,
+          "logoWidth": 185.96875
+        },
+        {
+          "name": "light-sm",
+          "width": 804,
+          "logoWidth": 123.59375
+        },
+        {
+          "name": "light-md",
+          "width": 804,
+          "logoWidth": 145.0625
+        },
+        {
+          "name": "light-lg",
+          "width": 804,
+          "logoWidth": 185.96875
+        }
+      ],
+      "runtimeExceptions": []
+    },
+    {
+      "name": "logo-samples-mobile",
+      "route": "/__brand-review",
+      "width": 390,
+      "height": 844,
+      "viewport": 390,
+      "document": 390,
+      "logos": 8,
+      "visibleLogos": 8,
+      "brokenImages": 0,
+      "samples": [
+        {
+          "name": "dark-sm",
+          "width": 294,
+          "logoWidth": 123.59375
+        },
+        {
+          "name": "dark-md",
+          "width": 294,
+          "logoWidth": 145.0625
+        },
+        {
+          "name": "dark-lg",
+          "width": 294,
+          "logoWidth": 185.96875
+        },
+        {
+          "name": "light-sm",
+          "width": 294,
+          "logoWidth": 123.59375
+        },
+        {
+          "name": "light-md",
+          "width": 294,
+          "logoWidth": 145.0625
+        },
+        {
+          "name": "light-lg",
+          "width": 294,
+          "logoWidth": 185.96875
+        }
+      ],
+      "runtimeExceptions": []
+    },
+    {
+      "name": "homepage-desktop",
+      "route": "/",
+      "width": 1440,
+      "height": 960,
+      "viewport": 1440,
+      "document": 1440,
+      "logos": 2,
+      "visibleLogos": 2,
+      "brokenImages": 8,
+      "samples": [],
+      "runtimeExceptions": []
+    },
+    {
+      "name": "homepage-mobile",
+      "route": "/",
+      "width": 390,
+      "height": 844,
+      "viewport": 390,
+      "document": 390,
+      "logos": 2,
+      "visibleLogos": 2,
+      "brokenImages": 11,
+      "samples": [],
+      "runtimeExceptions": []
+    },
+    {
+      "name": "login-desktop",
+      "route": "/login",
+      "width": 1440,
+      "height": 960,
+      "viewport": 1440,
+      "document": 1440,
+      "logos": 2,
+      "visibleLogos": 1,
+      "brokenImages": 0,
+      "samples": [],
+      "runtimeExceptions": []
+    },
+    {
+      "name": "login-mobile",
+      "route": "/login",
+      "width": 390,
+      "height": 844,
+      "viewport": 390,
+      "document": 390,
+      "logos": 2,
+      "visibleLogos": 1,
+      "brokenImages": 0,
+      "samples": [],
+      "runtimeExceptions": []
+    },
+    {
+      "name": "oauth-mobile",
+      "route": "/auth/google/mobile.html",
+      "width": 390,
+      "height": 844,
+      "viewport": 390,
+      "document": 390,
+      "logos": 0,
+      "visibleLogos": 0,
+      "brokenImages": 0,
+      "samples": [],
+      "runtimeExceptions": []
+    }
+  ]
+}

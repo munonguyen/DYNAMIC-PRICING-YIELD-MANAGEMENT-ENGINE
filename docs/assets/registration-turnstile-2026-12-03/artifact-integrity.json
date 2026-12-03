@@ -1,0 +1,39 @@
+{
+  "baselineSha256": "2099ae7db8ab625e2eb5871843ba53aeb76f3cabcecb9d8ab415ccee54ecfaa8",
+  "releaseSha256": "0ec0fe5150a73de310256033fdd3b880df23b89825737801fb3b0615770a1990",
+  "changed": [
+    "BOOT-INF/classes/com/yieldengine/record/auth/RegisterRequest.class",
+    "BOOT-INF/classes/com/yieldengine/record/auth/LoginRequest.class",
+    "BOOT-INF/classes/com/yieldengine/controller/auth/AuthSessionController.class",
+    "BOOT-INF/classes/com/yieldengine/config/TurnstileProperties.class",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileNativeTickets$Ticket.class",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileLoginProtection.class",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileStateStore$NativeState.class",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileVerifier.class",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileStateStore.class",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileNativeTickets$Issued.class",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileNativeTickets.class",
+    "BOOT-INF/classes/com/yieldengine/record/auth/TurnstileRecords$NativeStart.class",
+    "BOOT-INF/classes/com/yieldengine/record/auth/TurnstileRecords$NativeStatus.class",
+    "BOOT-INF/classes/com/yieldengine/record/auth/TurnstileRecords$NativeStarted.class",
+    "BOOT-INF/classes/com/yieldengine/record/auth/TurnstileRecords$NativeComplete.class",
+    "BOOT-INF/classes/com/yieldengine/record/auth/TurnstileRecords$NativeStatusRequest.class",
+    "BOOT-INF/classes/com/yieldengine/record/auth/TurnstileRecords$Config.class"
+  ],
+  "added": [
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileAction.class",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileRedisAccess.class",
+    "BOOT-INF/classes/com/yieldengine/service/auth/AccountRegistration.class",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/RegistrationEmailApprovalStore.class",
+    "BOOT-INF/classes/com/yieldengine/controller/auth/RegistrationController.class",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/RegistrationEmailProtection.class",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileStateKeys.class",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/RegistrationEmailApprovalStore$Approval.class",
+    "BOOT-INF/classes/com/yieldengine/record/auth/TurnstileCredentials.class",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileNativeChallengeService.class",
+    "BOOT-INF/classes/com/yieldengine/service/auth/PendingAccountRegistration.class",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileProofVerifier.class"
+  ],
+  "unrelatedEntriesIdentical": true,
+  "schema": 55
+}

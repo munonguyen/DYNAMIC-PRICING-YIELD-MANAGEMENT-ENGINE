@@ -1,0 +1,444 @@
+{
+  "status": "PASS",
+  "origin": "http://127.0.0.1:5179",
+  "widths": [],
+  "languages": [
+    "vi",
+    "en"
+  ],
+  "routes": [
+    "/",
+    "/courts",
+    "/community",
+    "/rankings",
+    "/news",
+    "/schedule",
+    "/account",
+    "/login",
+    "/checkout",
+    "/governance"
+  ],
+  "passed": 25,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "USER authenticated toolbar fits360",
+      "passed": true,
+      "details": {
+        "left": 12,
+        "right": 348,
+        "width": 336,
+        "height": 62
+      }
+    },
+    {
+      "name": "USER mobile role tabs have44px targets",
+      "passed": true,
+      "details": [
+        {
+          "w": 57.328125,
+          "h": 60
+        },
+        {
+          "w": 57.328125,
+          "h": 60
+        },
+        {
+          "w": 57.328125,
+          "h": 60
+        },
+        {
+          "w": 57.34375,
+          "h": 60
+        },
+        {
+          "w": 57.328125,
+          "h": 60
+        },
+        {
+          "w": 57.328125,
+          "h": 60
+        }
+      ]
+    },
+    {
+      "name": "USER header popover fits360",
+      "passed": true,
+      "details": {
+        "left": 29,
+        "right": 331,
+        "width": 302,
+        "height": 522.96875
+      }
+    },
+    {
+      "name": "MANAGER authenticated toolbar fits360",
+      "passed": true,
+      "details": {
+        "left": 12,
+        "right": 348,
+        "width": 336,
+        "height": 62
+      }
+    },
+    {
+      "name": "MANAGER mobile role tabs have44px targets",
+      "passed": true,
+      "details": [
+        {
+          "w": 68.796875,
+          "h": 56
+        },
+        {
+          "w": 68.796875,
+          "h": 56
+        },
+        {
+          "w": 68.796875,
+          "h": 56
+        },
+        {
+          "w": 68.796875,
+          "h": 56
+        },
+        {
+          "w": 68.8125,
+          "h": 56
+        }
+      ]
+    },
+    {
+      "name": "MANAGER header popover fits360",
+      "passed": true,
+      "details": {
+        "left": 29,
+        "right": 331,
+        "width": 302,
+        "height": 594.96875
+      }
+    },
+    {
+      "name": "STAFF authenticated toolbar fits360",
+      "passed": true,
+      "details": {
+        "left": 12,
+        "right": 348,
+        "width": 336,
+        "height": 62
+      }
+    },
+    {
+      "name": "STAFF mobile role tabs have44px targets",
+      "passed": true,
+      "details": [
+        {
+          "w": 68.796875,
+          "h": 56
+        },
+        {
+          "w": 68.796875,
+          "h": 56
+        },
+        {
+          "w": 68.796875,
+          "h": 56
+        },
+        {
+          "w": 68.796875,
+          "h": 56
+        },
+        {
+          "w": 68.8125,
+          "h": 56
+        }
+      ]
+    },
+    {
+      "name": "STAFF header popover fits360",
+      "passed": true,
+      "details": {
+        "left": 29,
+        "right": 331,
+        "width": 302,
+        "height": 526.96875
+      }
+    },
+    {
+      "name": "ADMIN authenticated toolbar fits360",
+      "passed": true,
+      "details": {
+        "left": 12,
+        "right": 348,
+        "width": 336,
+        "height": 62
+      }
+    },
+    {
+      "name": "ADMIN mobile role tabs have44px targets",
+      "passed": true,
+      "details": [
+        {
+          "w": 68.796875,
+          "h": 56
+        },
+        {
+          "w": 68.796875,
+          "h": 56
+        },
+        {
+          "w": 68.796875,
+          "h": 56
+        },
+        {
+          "w": 68.796875,
+          "h": 56
+        },
+        {
+          "w": 68.8125,
+          "h": 56
+        }
+      ]
+    },
+    {
+      "name": "ADMIN header popover fits360",
+      "passed": true,
+      "details": {
+        "left": 29,
+        "right": 331,
+        "width": 302,
+        "height": 684
+      }
+    },
+    {
+      "name": "ACCOUNTANT authenticated toolbar fits360",
+      "passed": true,
+      "details": {
+        "left": 12,
+        "right": 348,
+        "width": 336,
+        "height": 62
+      }
+    },
+    {
+      "name": "ACCOUNTANT mobile role tabs have44px targets",
+      "passed": true,
+      "details": [
+        {
+          "w": 68.796875,
+          "h": 56
+        },
+        {
+          "w": 68.796875,
+          "h": 56
+        },
+        {
+          "w": 68.796875,
+          "h": 56
+        },
+        {
+          "w": 68.796875,
+          "h": 56
+        },
+        {
+          "w": 68.8125,
+          "h": 56
+        }
+      ]
+    },
+    {
+      "name": "ACCOUNTANT header popover fits360",
+      "passed": true,
+      "details": {
+        "left": 29,
+        "right": 331,
+        "width": 302,
+        "height": 630.96875
+      }
+    },
+    {
+      "name": "MODERATOR authenticated toolbar fits360",
+      "passed": true,
+      "details": {
+        "left": 12,
+        "right": 348,
+        "width": 336,
+        "height": 62
+      }
+    },
+    {
+      "name": "MODERATOR mobile role tabs have44px targets",
+      "passed": true,
+      "details": [
+        {
+          "w": 68.796875,
+          "h": 56
+        },
+        {
+          "w": 68.796875,
+          "h": 56
+        },
+        {
+          "w": 68.796875,
+          "h": 56
+        },
+        {
+          "w": 68.796875,
+          "h": 56
+        },
+        {
+          "w": 68.8125,
+          "h": 56
+        }
+      ]
+    },
+    {
+      "name": "MODERATOR header popover fits360",
+      "passed": true,
+      "details": {
+        "left": 29,
+        "right": 331,
+        "width": 302,
+        "height": 526.96875
+      }
+    },
+    {
+      "name": "authenticated account form fits360",
+      "passed": true
+    },
+    {
+      "name": "email OTP layout fits360 fixture",
+      "passed": true,
+      "details": {
+        "left": 48,
+        "right": 218.21875,
+        "width": 170.21875
+      }
+    },
+    {
+      "name": "phone OTP layout fits360 fixture",
+      "passed": true,
+      "details": {
+        "left": 48,
+        "right": 218.21875,
+        "width": 170.21875
+      }
+    },
+    {
+      "name": "long-press reaction picker opens all7 choices",
+      "passed": true,
+      "details": [
+        {
+          "left": 42,
+          "right": 86,
+          "w": 44,
+          "h": 44
+        },
+        {
+          "left": 90,
+          "right": 134,
+          "w": 44,
+          "h": 44
+        },
+        {
+          "left": 138,
+          "right": 182,
+          "w": 44,
+          "h": 44
+        },
+        {
+          "left": 186,
+          "right": 230,
+          "w": 44,
+          "h": 44
+        },
+        {
+          "left": 42,
+          "right": 86,
+          "w": 44,
+          "h": 44
+        },
+        {
+          "left": 90,
+          "right": 134,
+          "w": 44,
+          "h": 44
+        },
+        {
+          "left": 138,
+          "right": 182,
+          "w": 44,
+          "h": 44
+        }
+      ]
+    },
+    {
+      "name": "reaction picker fits360 with44px targets",
+      "passed": true,
+      "details": [
+        {
+          "left": 42,
+          "right": 86,
+          "w": 44,
+          "h": 44
+        },
+        {
+          "left": 90,
+          "right": 134,
+          "w": 44,
+          "h": 44
+        },
+        {
+          "left": 138,
+          "right": 182,
+          "w": 44,
+          "h": 44
+        },
+        {
+          "left": 186,
+          "right": 230,
+          "w": 44,
+          "h": 44
+        },
+        {
+          "left": 42,
+          "right": 86,
+          "w": 44,
+          "h": 44
+        },
+        {
+          "left": 90,
+          "right": 134,
+          "w": 44,
+          "h": 44
+        },
+        {
+          "left": 138,
+          "right": 182,
+          "w": 44,
+          "h": 44
+        }
+      ]
+    },
+    {
+      "name": "no unhandled application exceptions",
+      "passed": true,
+      "details": []
+    },
+    {
+      "name": "no business write requests attempted",
+      "passed": true,
+      "details": []
+    }
+  ],
+  "exceptions": [],
+  "httpFailures": [],
+  "blockedWrites": [],
+  "screenshots": [
+    "authenticated-header-360-fixture.png",
+    "account-profile-360-fixture.png",
+    "email-otp-360-fixture.png",
+    "phone-otp-360-fixture.png",
+    "reaction-picker-360-fixture.png"
+  ],
+  "scope": "Guest public pages on local source; isolated Chrome; no authentication or booking/payment writes. HTTP failures listed separately from layout checks."
+}

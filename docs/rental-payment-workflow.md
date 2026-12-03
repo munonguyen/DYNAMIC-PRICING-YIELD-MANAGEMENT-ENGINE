@@ -1,5 +1,7 @@
 # Thanh toán sân và quyết toán cho chủ sân
 
+**Cập nhật source 02/12/2026, chưa phát hành:** quy tắc xác thực liên hệ dưới đây thay thế yêu cầu email-only trước đó; xem [chi tiết](checkout-contact-verification.md).
+
 Áp dụng cho đơn mới có chính sách hoa hồng được lưu khi giữ sân. Lịch được xác nhận, tiền được thu và tiền được chi cho chủ sân là ba mốc độc lập. Vé nhận sân có thể được cấp cho khách trả tại quầy khi số tiền sàn thu online vẫn bằng 0đ.
 
 ## 1. Giữ sân và chọn phương thức
@@ -8,11 +10,11 @@
 flowchart TD
     A["Khách chọn sân và khung giờ"] --> B{"Còn sân và báo giá còn hiệu lực?"}
     B -->|Không| C["Chọn ca hoặc lấy báo giá mới"]
-    B -->|Có| D["Khóa sân, giá thuê, tỷ lệ hoa hồng và chính sách thanh toán"]
-    D --> V{"Thông tin hợp lệ và email đã xác thực?"}
-    V -->|Chưa| W["Nhập email và xác thực OTP email trước khi tiếp tục"]
+    B -->|Có| D["Backend bảo vệ tồn sân và lưu giá thuê, hoa hồng, chính sách"]
+    D --> V{"Thông tin hợp lệ và đủ chứng cứ SĐT?"}
+    V -->|Chưa| W["Xác thực SĐT bằng OTP SMS cho đơn"]
     W --> V
-    V -->|Có| E{"Chính sách của ca"}
+    V -->|"Cả email và SĐT hồ sơ đã xác thực, trùng số nhận sân; hoặc có OTP SMS hợp lệ"| E{"Chính sách của ca"}
     E -->|Trả trước toàn bộ| F["Thanh toán đủ online"]
     E -->|Đặt cọc| G["Thanh toán cọc hoặc trả đủ online"]
     E -->|Cho chọn trả tại quầy| H{"Khách chọn"}
@@ -31,9 +33,9 @@ Khi khách chọn trả tại quầy, hệ thống kiểm tra chủ đơn, hạn
 
 Checkout có ba lựa chọn trong mục **Chọn phương án thanh toán**: đặt cọc, trả đủ online và **Thanh toán tại sân — toàn bộ giá thuê, thanh toán trực tiếp** (ví dụ 260.000đ). Thẻ chọn, tóm tắt, nút xác nhận và điều kiện phải hiển thị giá thuê đã khóa, không dùng 0đ làm giá thuê chỉ vì chưa thu online. Lựa chọn thứ ba chỉ mở cho chính sách `DIRECT_OPTIONAL`; `AT_VENUE` là trả **phần còn lại sau cọc** tại sân, không tự cho phép bỏ cọc. Chủ sân có thể bật “Cho phép đặt không cọc” khi tạo cụm sân hoặc “Cho phép khách xác nhận trả tại sân, không cọc” khi sửa cụm sân. Chính sách đã chụp vào lượt giữ được ưu tiên hơn cấu hình cụm sân hiện tại.
 
-Khi chọn trả tại sân, checkout không tạo giao dịch QR online. Khách điền đầy đủ họ tên, số điện thoại hợp lệ theo quốc gia và email đúng định dạng. Email khớp email hồ sơ đã xác thực hoặc email của đơn được xác thực bằng OTP thật là điều kiện bắt buộc; xác thực SĐT không thể thay thế. Xem [luồng xác thực liên hệ](checkout-contact-verification.md).
+Khi chọn trả tại sân, checkout không tạo giao dịch QR online. Khách điền họ tên và số điện thoại hợp lệ theo quốc gia. Nếu cả email và SĐT hồ sơ đã được xác thực thật và số nhận sân trùng số hồ sơ, không yêu cầu OTP lần nữa; các trường hợp còn lại xác thực SĐT bằng OTP SMS gắn với đơn. Email nhận vé chỉ lấy từ hồ sơ đã xác thực, không phải điều kiện bắt buộc để chốt thanh toán. Xem [luồng xác thực liên hệ](checkout-contact-verification.md).
 
-Sau khi khách đồng ý điều kiện nhận sân, nút xác nhận gọi `POST /api/v1/bookings/{id}/confirm-at-venue` kèm tên, số điện thoại E.164, email, ghi chú và thông tin VAT nếu có. Backend kiểm tra lại chứng cứ xác thực, lưu liên hệ/chứng cứ cùng lần xác nhận, đặt cọc bằng 0 và xếp hàng gửi email vé. Chỉ sau khi đọc lại trạng thái `NO_DEPOSIT` và vé từ backend, giao diện mới hiển thị đơn đã xác nhận; tiền đã thu online vẫn là 0đ. API không chấp nhận body rỗng hoặc cờ `emailVerified`/`phoneVerified` tự khai thay cho chứng cứ phía server.
+Sau khi khách đồng ý điều kiện nhận sân, nút xác nhận gọi `POST /api/v1/bookings/{id}/confirm-at-venue` kèm tên, số điện thoại E.164, email hồ sơ đã xác thực nếu có, ghi chú và thông tin VAT nếu có. Backend kiểm tra lại chứng cứ xác thực, lưu liên hệ/chứng cứ cùng lần xác nhận, đặt cọc bằng 0 và xếp hàng gửi email vé nếu có email nhận đã xác thực. Chỉ sau khi đọc lại trạng thái `NO_DEPOSIT` và vé từ backend, giao diện mới hiển thị đơn đã xác nhận; tiền đã thu online vẫn là 0đ. API không chấp nhận body rỗng hoặc cờ `emailVerified`/`phoneVerified` tự khai thay cho chứng cứ phía server.
 
 Mọi lượt giữ mới, kể cả ca có cọc 0%, đều ở `HELD` trong khi khách hoàn tất thông tin/xác thực và chốt đơn. Ca 0% cọc cho thu tại sân dùng bước xác nhận không cọc có điều kiện; ca 0% cọc nhưng `ONLINE_REQUIRED` thanh toán đủ online. Vé không được cấp chỉ nhờ gọi API giữ sân.
 

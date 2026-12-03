@@ -1,0 +1,173 @@
+{
+  "at": "2026-12-02T16:18:43+07:00",
+  "status": "Verified local password-reset fixes and metered backend acceptance; not a production or complete metered-product release",
+  "targeted_backend_totals": {
+    "tests": 127,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "successful_final_reports": [
+    {
+      "path": "final-auth-payment-regression-summary.json",
+      "at": "2026-12-02T16:09:13+07:00",
+      "metrics": {
+        "tests": 111,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "classes": [
+        {
+          "name": "com.yieldengine.service.PasswordResetServiceTest",
+          "tests": "9",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "com.yieldengine.controller.PasswordResetControllerTest",
+          "tests": "2",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "com.yieldengine.controller.PasswordResetPostgresIntegrationTest",
+          "tests": "14",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "com.yieldengine.service.payos.PayOsSignatureTest",
+          "tests": "11",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "com.yieldengine.controller.PayOsCollectionIntegrationTest",
+          "tests": "35",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "com.yieldengine.controller.CheckoutContactVerificationIntegrationTest",
+          "tests": "18",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "com.yieldengine.service.PaymentWorkflowValidationTest",
+          "tests": "14",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "com.yieldengine.service.CheckInPinSecurityTest",
+          "tests": "2",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "com.yieldengine.service.ConflictAndReconciliationTest",
+          "tests": "3",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "com.yieldengine.service.QrTicketEmailTest",
+          "tests": "3",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        }
+      ]
+    },
+    {
+      "path": "metered-test-summary.json",
+      "at": "2026-12-02T16:07:48+07:00",
+      "metrics": {
+        "tests": 16,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "classes": [
+        {
+          "name": "com.yieldengine.service.MeteredRentalServiceTest",
+          "tests": "3",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "com.yieldengine.controller.MeteredRentalPostgresIntegrationTest",
+          "tests": "13",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        }
+      ]
+    }
+  ],
+  "main_source_manifest_sha256": "dc03703ed7d5b07ffd1b8fe1a8692b193e22b47338b61b196ce43a712fc4495b",
+  "main_source_matches_both_final_snapshots": true,
+  "critical_test_hashes": {
+    "src/test/java/com/yieldengine/controller/PasswordResetPostgresIntegrationTest.java": "75fdfd163c99cf288c437bc0d903bc6785faacffc50df28e1e652102f8a547bc",
+    "src/test/java/com/yieldengine/controller/MeteredRentalPostgresIntegrationTest.java": "bfa458226e0e08b224c42cd0705dcdc7acce781b9fe76e96a589f4e2368d22d7",
+    "src/test/java/com/yieldengine/service/MeteredRentalServiceTest.java": "629bb0059cce2645940464b27e91c94b290ce827c4352c7b888be138606c347d",
+    "src/test/java/com/yieldengine/service/PasswordResetServiceTest.java": "479779bffa1febf084f274352dc4f76ea6419a03ce74adc158f88a7e3d131af7"
+  },
+  "ui_source_hashes": {
+    "frontend/src/shared/components/auth/PasswordResetForm.tsx": "32506776f3fec6ce4494fe837aa043a7426ab570abf9ab7d4fb420426161b2eb",
+    "mobile/src/components/auth/PasswordResetForm.tsx": "34893fee749eeaa082d9aee535e874649f62d65f8500f543810e3cf1aed56db9",
+    "frontend/src/web/roles/auth/LoginPage.tsx": "497a77227618ad2193262ef0b63c092f8b54a9b4db23e1d39958857825250117",
+    "mobile/src/screens/LoginScreen.tsx": "61855a43b7543ae1a6ef15db4f1f11de47127edf16178965da2f095620199fd2"
+  },
+  "web_build": {
+    "typescript": 0,
+    "vite": 0,
+    "notes": "Existing bundle-size warning only"
+  },
+  "mobile_typecheck": 0,
+  "worktree_package": {
+    "path": "target/yield-pricing-engine-1.0.0-SNAPSHOT.jar",
+    "exit_code": 0,
+    "bytes": 79481964,
+    "sha256": "02d0e64a8959fd0e46ec000ccaf8eb9e77fa3248c46aa550a505fde94b18f224",
+    "contains_V54": true,
+    "contains_reset_owner_projection": true,
+    "retired_payment_gateway_runtime_classes": 0
+  },
+  "initial_reproductions": [
+    "A single delivered reset OTP allowed eight concurrent successful password changes before the locking fix.",
+    "Reset completion returned distinguishable errors for real and dummy request IDs before normalization.",
+    "METERED_START was rejected by the existing check-in method constraint before V54."
+  ],
+  "review_receipt": "e37058d9-7ed1-4b32-a5a1-6132421dc1a9",
+  "external_boundaries": {
+    "postgres": "Disposable PostgreSQL 18 on loopback; no Docker",
+    "password_reset": "Real auth/BCrypt/RedisSessionStoreAdapter fallback with isolated email-delivery fixture",
+    "metered": "Real quote/hold/trusted payment-domain/QR/controllers/SQL; controlled clock and session actors",
+    "payment": "Signed in-process payOS fixtures in the regression suite; no live merchant requests"
+  },
+  "not_done": [
+    "Production deployment and live SMTP/SMS/bank verification",
+    "Production metered UI/API wiring and stable retry-key storage",
+    "Metered final financial posting, vouchers, missing-STOP lifecycle and bank refund worker"
+  ],
+  "production_actions": false,
+  "private_env_modified": false,
+  "diagnostics_only": [
+    "test-summary.json",
+    "password-reset-test-summary.json",
+    "metered-diagnostic-summary.json"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "scope": "Read-only production aggregate invariants; no identifiers, contacts or individual amounts read; no business writes.",
+  "observations": {
+    "unbalancedJournals": 0,
+    "duplicateCheckinReservations": 0,
+    "reservationTenantMismatches": 0,
+    "counterReceiptTenantMismatches": 0,
+    "payosSuccessWithoutGatewayProof": 0,
+    "legacyPendingPayments": 6,
+    "enabledMeteredGroups": 0,
+    "schemaVersion": 55,
+    "failedMigrations": 0
+  }
+}

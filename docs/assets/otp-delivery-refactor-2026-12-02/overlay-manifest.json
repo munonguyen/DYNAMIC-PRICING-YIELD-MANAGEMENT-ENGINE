@@ -1,0 +1,29 @@
+{
+  "status": "VERIFIED_LOCAL_CANDIDATE_NOT_DEPLOYED",
+  "baselineSha256": "429f64a487838ad655f9b2647b4705e367a2ace869ea0d212da81bd833ce55c7",
+  "candidateSha256": "1ff338b4eb3e7a9eca73f4b669bee6e113c96992f86d210a6312d310fa2d6465",
+  "artifactPath": "/tmp/arena-otp-refactor-20261202-kldjvfzd/release-backend.jar",
+  "changedOrAddedEntries": [
+    "BOOT-INF/classes/application.yml",
+    "BOOT-INF/classes/com/yieldengine/service/ContactOtpDeliveryService.class",
+    "BOOT-INF/classes/com/yieldengine/service/ContactVerificationService.class",
+    "BOOT-INF/classes/com/yieldengine/service/OtpEmailSender.class",
+    "BOOT-INF/classes/com/yieldengine/service/OtpEmailTemplateRenderer$1.class",
+    "BOOT-INF/classes/com/yieldengine/service/OtpEmailTemplateRenderer$PurposeKind.class",
+    "BOOT-INF/classes/com/yieldengine/service/OtpEmailTemplateRenderer.class",
+    "BOOT-INF/classes/com/yieldengine/service/OtpSmsSender.class",
+    "BOOT-INF/classes/com/yieldengine/service/SmtpOtpEmailSender.class",
+    "BOOT-INF/classes/com/yieldengine/service/SpeedSmsOtpSender.class",
+    "BOOT-INF/classes/messages.properties",
+    "BOOT-INF/classes/messages_en.properties",
+    "BOOT-INF/classes/messages_vi.properties",
+    "BOOT-INF/classes/templates/email/booking-ticket-pass.html",
+    "BOOT-INF/classes/templates/email/otp-verification.html"
+  ],
+  "removedEntries": [],
+  "allOtherExistingEntriesByteIdentical": true,
+  "preservedExistingEntries": 1150,
+  "databaseMigrationChanges": [],
+  "logoAlreadyPresentAndUnchanged": true,
+  "productionConfigChanged": false
+}

@@ -1,0 +1,370 @@
+{
+  "phase": "deployed-artifact",
+  "exitCode": 1,
+  "classes": [
+    {
+      "name": "com.yieldengine.controller.AdminPlatformControllerAndServiceTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.CheckoutContactVerificationIntegrationTest",
+      "tests": "18",
+      "failures": "0",
+      "errors": "18",
+      "skipped": "0",
+      "failedCases": [
+        {
+          "test": "resendInvalidatesTheOldCodeAndForeignUsersCannotReadTheGrant",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "zeroDepositHoldDoesNotIssueATicketBeforeVerification",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "eightCustomersContendingForTheSameCourtProduceExactlyOneHold",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "checkoutPhoneVerifiesTheOrderWithoutRequiringOrChangingProfileEmail",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "requestingRegistrationEmailOtpRequiresCredentialsAndPreservesFailedAttemptLockout",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "profilePhoneCanBeVerifiedBeforeEmailAndStillDoesNotReplaceTheOrderOtp",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "newAccountCannotSignInUntilTheActualEmailOtpHasBeenVerified",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "phoneOtpAuthorizesOnlinePaymentWithoutAnyEmailVerification",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "simultaneousRetriesOfTheSamePaymentPreparationAreIdempotent",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "providerFailureIsCountedButCannotProduceVerificationOrExposeOtp",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "wrongAttemptCountersCommitAndLockOutEvenWhenHttpResponsesAreErrors",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "changingProfileEmailOrPhoneRequiresReauthenticationAndReverification",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "allPaymentAndDirectEndpointsRejectClientSideVerificationFlags",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "profileEmailVerificationIsSeparateAndCannotAuthorizeCheckout",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "bothVerifiedProfileContactsSkipCheckoutOtpWhileASingleVerifiedContactDoesNot",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "expiredVerifiedGrantCannotAuthorizeCheckout",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "editedTargetCannotReuseVerificationAndOnlyOneConcurrentVerificationSucceeds",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "checkoutRejectsEmailOtpAndDoesNotTreatItAsAPhoneProof",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        }
+      ]
+    },
+    {
+      "name": "com.yieldengine.controller.StaffCourtStatusIntegrationTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.SimulationControllerRbacTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.PayOsCollectionIntegrationTest",
+      "tests": "35",
+      "failures": "0",
+      "errors": "35",
+      "skipped": "0",
+      "failedCases": [
+        {
+          "test": "payOsEndpointCreatesAnUnpaidSessionAndRetriesReuseIt",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "fullPrepaySnapshotRejectsADepositRequest",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "anotherTransferAfterSuccessIsReviewedInsteadOfBeingCreditedAgain",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "webhookDuplicateKeysAndGetRequestsNeverAffectMoney",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "signedExpiredAndUnpaidBalanceCanBeSafelyReplaced",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "concurrentCreateAndEarlyWebhookRecoverWithoutADuplicateLink",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "paymentAfterCancellationIsReviewedWithoutReopeningTheBooking",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "oversizedAndInvalidUtf8BankBodiesAreRejectedBeforeParsing",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "eightConcurrentWebhookDeliveriesPostOnce",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "closingAReviewRequiresFinanceRoleAndDoesNotAlterMoney",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "lostCreateResponseKeepsPendingAndRecoversTheSameOrderUsingGet",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "unknownSignedOrdersAreRetainedForReconciliation",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "tenantPaymentPolicyIsStillEnforced",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "commissionDebtMismatchCannotReduceOutstandingFees",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "aFailedRecoveryAuthenticationDoesNotReleaseAnAmbiguousPayment",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "channelChangesAndLegacyCallbacksCannotApplyToTheNewTransport",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "unresolvedLegacyAttemptBlocksAnotherCollectionWithoutRelabellingHistory",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "collectionAndReadinessEnforceAuthenticationOwnershipAndRoles",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "tamperedSignatureAndUnsignedSuccessCannotConfirmPayment",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "mismatchedSignedBankDataIsQueuedWithoutCrediting(String)[1]",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "mismatchedSignedBankDataIsQueuedWithoutCrediting(String)[2]",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "mismatchedSignedBankDataIsQueuedWithoutCrediting(String)[3]",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "mismatchedSignedBankDataIsQueuedWithoutCrediting(String)[4]",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "anUnsignedGatewayReplyIsNeverShownAsAValidQr",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "commissionDebtUsesPayOsAndARepeatedWebhookRepaysOnlyOnce",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "bankPaymentAfterLinkExpiryIsReviewed",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "fullPaymentConfirmsInventoryAndPostsOneBalancedJournal",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "disabledOrMissingCredentialsFailClosedWithoutLegacyFallback",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "commissionDebtLinkNeedsAuthenticatedProofOfNoCollectionBeforeReplacement",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "confirmedRemoteAbsenceRetriesTheSameNumericOrderInsteadOfCreatingAnotherAttempt",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "missingPhoneProofAndInvalidAmountNeverCallTheGateway",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "retiredGatewayRoutesCannotCreateOrConfirmAnyPayment",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "anExpiredBalanceCannotBeReplacedWhileRemotePaymentIsPaidOrUncertain",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "duplicateAndChangedReferenceReplaysNeverDoubleCredit",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        },
+        {
+          "test": "depositThenBalanceUsesTheExistingLedgerAndSettlementPath",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "booking.venue_closed_in_window"
+        }
+      ]
+    },
+    {
+      "name": "com.yieldengine.controller.MultiHourBookingAndHorizonIntegrationTest",
+      "tests": "1",
+      "failures": "1",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": [
+        {
+          "test": "enforcesLessorBookingHorizonAndMultiHourUnitContinuity",
+          "type": "java.lang.AssertionError",
+          "message": "JSON path \"$\"\nExpected: not an empty collection\n     but: was <[]>"
+        }
+      ]
+    },
+    {
+      "name": "com.yieldengine.PaymentRolePlayAcceptanceTest",
+      "tests": "14",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "1",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.InternalRoleAggregationAuditTest",
+      "tests": "25",
+      "failures": "1",
+      "errors": "3",
+      "skipped": "0",
+      "failedCases": [
+        {
+          "test": "invoiceCommissionMustMatchFrozenRentalCommission",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "Ch\u01b0a c\u00f3 h\u1ed3 s\u01a1 ph\u00e2n lo\u1ea1i thu\u1ebf v\u00e0 m\u1ee9c thu\u1ebf \u0111\u01b0\u1ee3c ph\u00ea duy\u1ec7t; kh\u00f4ng th\u1ec3 ph\u00e1t h\u00e0nh h\u00f3a \u0111\u01a1n v\u1edbi thu\u1ebf su\u1ea5t m\u1eb7c \u0111\u1ecbnh."
+        },
+        {
+          "test": "mixedChannelsMustKeepExactAmounts",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "FIX-05 provider volumes remain exact ==> expected: <{VietQR Napas 247=90000, V\u00ed MoMo=210000}> but was: <{analytics.channel.momo=210000, analytics.channel.vietqr=90000}>"
+        },
+        {
+          "test": "invoiceChangeMustNotRewriteIssuedDocument",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "Ch\u01b0a c\u00f3 h\u1ed3 s\u01a1 ph\u00e2n lo\u1ea1i thu\u1ebf v\u00e0 m\u1ee9c thu\u1ebf \u0111\u01b0\u1ee3c ph\u00ea duy\u1ec7t; kh\u00f4ng th\u1ec3 ph\u00e1t h\u00e0nh h\u00f3a \u0111\u01a1n v\u1edbi thu\u1ebf su\u1ea5t m\u1eb7c \u0111\u1ecbnh."
+        },
+        {
+          "test": "invoiceRetryMustPreserveFrozenAmountsAfterRateChange",
+          "type": "com.yieldengine.exception.BusinessConflictException",
+          "message": "Ch\u01b0a c\u00f3 h\u1ed3 s\u01a1 ph\u00e2n lo\u1ea1i thu\u1ebf v\u00e0 m\u1ee9c thu\u1ebf \u0111\u01b0\u1ee3c ph\u00ea duy\u1ec7t; kh\u00f4ng th\u1ec3 ph\u00e1t h\u00e0nh h\u00f3a \u0111\u01a1n v\u1edbi thu\u1ebf su\u1ea5t m\u1eb7c \u0111\u1ecbnh."
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "tests": 97,
+    "failures": 2,
+    "errors": 56,
+    "skipped": 1
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "releaseId": "arena-court-discovery-20261202-1805",
+  "gitHeadIsNotReleaseIdentity": true,
+  "backendJarSha256": "429f64a487838ad655f9b2647b4705e367a2ace869ea0d212da81bd833ce55c7",
+  "sourceSnapshot": "source-snapshot.json",
+  "backendArtifactDiff": "backend-artifact-diff.json",
+  "backendTests": 175,
+  "localBrowserChecks": 46,
+  "pureUiChecks": 20,
+  "webBuildPassed": true,
+  "serverVerification": "server-verification.json",
+  "webPublication": "web-publication.json",
+  "research": "../../court-discovery-research-2026-12-02.md",
+  "publicBrowserChecks": 32,
+  "publicBrowserEvidence": "public-browser-validation.json"
+}

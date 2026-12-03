@@ -1,0 +1,50 @@
+{
+  "status": "FAIL",
+  "checks": [
+    {
+      "name": "signup tab selects register purpose and clears prior token",
+      "passed": true
+    },
+    {
+      "name": "signup opens email onboarding without logging in",
+      "passed": true
+    },
+    {
+      "name": "one solve moves signup directly to email OTP without password login",
+      "passed": true,
+      "details": [
+        {
+          "path": "/api/v1/auth/register",
+          "hasToken": true,
+          "matchesFixtureToken": true
+        },
+        {
+          "path": "/api/v1/auth/email/challenge"
+        }
+      ]
+    },
+    {
+      "name": "signup request carries its own token",
+      "passed": true
+    },
+    {
+      "name": "OTP step disposes widget and keeps 360px layout",
+      "passed": true
+    }
+  ],
+  "passed": 5,
+  "failed": 0,
+  "appErrors": [],
+  "posts": [
+    {
+      "path": "/api/v1/auth/register",
+      "hasToken": true,
+      "matchesFixtureToken": true
+    },
+    {
+      "path": "/api/v1/auth/email/challenge"
+    }
+  ],
+  "error": "Error: UI wait window.__cf.renders.length>1\n    at wait (file:///Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/docs/assets/registration-turnstile-2026-12-03/web-signup-validation.mjs:24:109)\n    at async file:///Users/munonguyen/Downloads/DYNAMIC-PRICING-YIELD-MANAGEMENT-ENGINE/docs/assets/registration-turnstile-2026-12-03/web-signup-validation.mjs:48:2",
+  "scope": "LocalUI and mocked provider/API only; no real login or production writes"
+}

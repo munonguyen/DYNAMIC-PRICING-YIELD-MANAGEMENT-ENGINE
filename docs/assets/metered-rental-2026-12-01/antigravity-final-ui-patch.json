@@ -1,0 +1,73 @@
+{
+  "summary": "Đề xuất bản vá tối thiểu và đồng bộ cho 2 file preview Web (frontend/src/previews/metered-rental.tsx) và React Native (mobile/src/screens/MeteredRentalPreviewScreen.tsx): (1) READY_VERIFIED dùng serverTime = BASE_START_ISO và xác nhận START đặt startedAt = prev.serverTime với billableSeconds/gross/discount/amountDue/additionalDue/refundDue = 0, refundStatus = 'NONE', activeDisplaySeconds = 0, giữ nguyên prepaidAmount xác thực và voucher RESERVED; (2) START và STOP tương tác đều đặt scenario = null (không nhảy sang ACTIVE_WARNING 3h30 hay highlight nhầm preset 3h COMPLETED_DUE), trong khi STOP từ ACTIVE_WARNING (serverTime 00:30 UTC+7) vẫn tính đúng 3h30 = 350.000đ, trừ ARENA50 = 300.000đ, hoàn 100.000đ và preset COMPLETED_DUE giữ nguyên 3h/300k/50k/400k/150k; (3) CLEAR sau INSUFFICIENT khôi phục prepaidAmount = capHours * prev.hourlyRate; (4) bổ sung chú thích rõ đồng hồ client chỉ ước tính hiển thị còn STOP đọc hiệu serverTime - startedAt của fixture; (5) đồng bộ evaluateFixtureVoucher trong buildFixtureStopStatementPreview và ghi nhận các risk rà soát ở shared components.",
+  "replacements": [
+    {
+      "path": "frontend/src/previews/metered-rental.tsx",
+      "old": "  const voucherUsable =\n    rental.voucher &&\n    (rental.voucher.status === 'RESERVED' || rental.voucher.status === 'APPLIED');\n  const discountAmount = voucherUsable\n    ? rental.voucher!.code === 'ARENA50'\n      ? grossAmount >= 200000\n        ? Math.min(50000, grossAmount)\n        : 0\n      : Math.min(rental.discountAmount, grossAmount)\n    : 0;",
+      "new": "  const voucherUsable =\n    rental.voucher &&\n    (rental.voucher.status === 'RESERVED' || rental.voucher.status === 'APPLIED');\n  const evaluatedVoucher = voucherUsable\n    ? evaluateFixtureVoucher(rental.voucher!.code, grossAmount)\n    : null;\n  const discountAmount = evaluatedVoucher\n    ? Math.min(evaluatedVoucher.discountAmount, grossAmount)\n    : 0;"
+    },
+    {
+      "path": "frontend/src/previews/metered-rental.tsx",
+      "old": "    case 'READY_VERIFIED':\n      return {\n        ...base,\n        phase: 'READY',\n        fundingState: 'VERIFIED',\n        prepaidAmount: 400000,\n        grossAmount: 0,\n        discountAmount: 0,\n        amountDue: 0,\n        voucher: {\n          code: 'ARENA50',\n          status: 'RESERVED',\n          sponsor: 'PLATFORM',\n          message: 'Đã giữ điều kiện mã ARENA50; tiền giảm chỉ trừ vào tổng thuê sau khi STOP.',\n        },\n      };",
+      "new": "    case 'READY_VERIFIED':\n      return {\n        ...base,\n        serverTime: BASE_START_ISO,\n        phase: 'READY',\n        fundingState: 'VERIFIED',\n        prepaidAmount: 400000,\n        grossAmount: 0,\n        discountAmount: 0,\n        amountDue: 0,\n        voucher: {\n          code: 'ARENA50',\n          status: 'RESERVED',\n          sponsor: 'PLATFORM',\n          message: 'Đã giữ điều kiện mã ARENA50; tiền giảm chỉ trừ vào tổng thuê sau khi STOP.',\n        },\n      };"
+    },
+    {
+      "path": "frontend/src/previews/metered-rental.tsx",
+      "old": "export const MeteredRentalPreviewApp: React.FC = () => {\n  const [scenario, setScenario] = useState<ScenarioId>('COMPLETED_DUE');",
+      "new": "export const MeteredRentalPreviewApp: React.FC = () => {\n  const [scenario, setScenario] = useState<ScenarioId | null>('COMPLETED_DUE');"
+    },
+    {
+      "path": "frontend/src/previews/metered-rental.tsx",
+      "old": "      if (action === 'START') {\n        setRental((prev) => ({\n          ...prev,\n          phase: 'ACTIVE',\n          startedAt: BASE_START_ISO,\n          billableSeconds: 10800,\n          grossAmount: 300000,\n          amountDue: Math.max(0, 300000 - prev.discountAmount),\n        }));\n        setActiveDisplaySeconds(10800);\n        setScenario('ACTIVE_WARNING');\n      } else {\n        setRental((prev) =>\n          buildFixtureStopStatementPreview(\n            prev,\n            prev.phase === 'ACTIVE' ? prev.serverTime : STOP_3H_ISO,\n          ),\n        );\n        setScenario('COMPLETED_DUE');\n      }",
+      "new": "      if (action === 'START') {\n        setRental((prev) => ({\n          ...prev,\n          phase: 'ACTIVE',\n          startedAt: prev.serverTime,\n          billableSeconds: 0,\n          grossAmount: 0,\n          discountAmount: 0,\n          amountDue: 0,\n          additionalDue: 0,\n          refundDue: 0,\n          refundStatus: 'NONE',\n        }));\n        setActiveDisplaySeconds(0);\n        setScenario(null);\n      } else {\n        setRental((prev) =>\n          buildFixtureStopStatementPreview(\n            prev,\n            prev.phase === 'ACTIVE' ? prev.serverTime : STOP_3H_ISO,\n          ),\n        );\n        setScenario(null);\n      }"
+    },
+    {
+      "path": "frontend/src/previews/metered-rental.tsx",
+      "old": "  const handleGuardDemo = (kind: 'INSUFFICIENT' | 'WRONG_VENUE' | 'OFFLINE' | 'DUPLICATE' | 'CLEAR') => {\n    if (kind === 'CLEAR') {\n      setTerminal({ selectedAction: null, awaitingConfirmation: false, isSubmitting: false });\n      setRental((prev) => ({\n        ...prev,\n        fundingState: 'VERIFIED',\n        prepaidAmount: prev.prepaidAmount || 400000,\n      }));\n      return;\n    }",
+      "new": "  const handleGuardDemo = (kind: 'INSUFFICIENT' | 'WRONG_VENUE' | 'OFFLINE' | 'DUPLICATE' | 'CLEAR') => {\n    if (kind === 'CLEAR') {\n      setTerminal({ selectedAction: null, awaitingConfirmation: false, isSubmitting: false });\n      setRental((prev) => ({\n        ...prev,\n        fundingState: 'VERIFIED',\n        prepaidAmount: capHours * prev.hourlyRate,\n      }));\n      return;\n    }"
+    },
+    {
+      "path": "frontend/src/previews/metered-rental.tsx",
+      "old": "              <p className=\"text-xs text-neutral-500\">\n                Kiểm tra tương tác đầy đủ luồng Khách hàng, Nhân viên quầy (START/STOP tách biệt) và Chủ sân trên Desktop &amp; Mobile.\n              </p>",
+      "new": "              <p className=\"text-xs text-neutral-500\">\n                Kiểm tra tương tác đầy đủ luồng Khách hàng, Nhân viên quầy (START/STOP tách biệt) và Chủ sân trên Desktop &amp; Mobile. Đồng hồ đang chạy chỉ hiển thị ước tính; lệnh STOP của preview tính theo mốc serverTime - startedAt trong fixture, còn bản thật lấy máy chủ làm chuẩn.\n              </p>"
+    },
+    {
+      "path": "mobile/src/screens/MeteredRentalPreviewScreen.tsx",
+      "old": "  const voucherUsable =\n    rental.voucher &&\n    (rental.voucher.status === 'RESERVED' || rental.voucher.status === 'APPLIED');\n  const discountAmount = voucherUsable\n    ? rental.voucher!.code === 'ARENA50'\n      ? grossAmount >= 200000\n        ? Math.min(50000, grossAmount)\n        : 0\n      : Math.min(rental.discountAmount, grossAmount)\n    : 0;",
+      "new": "  const voucherUsable =\n    rental.voucher &&\n    (rental.voucher.status === 'RESERVED' || rental.voucher.status === 'APPLIED');\n  const evaluatedVoucher = voucherUsable\n    ? evaluateFixtureVoucher(rental.voucher!.code, grossAmount)\n    : null;\n  const discountAmount = evaluatedVoucher\n    ? Math.min(evaluatedVoucher.discountAmount, grossAmount)\n    : 0;"
+    },
+    {
+      "path": "mobile/src/screens/MeteredRentalPreviewScreen.tsx",
+      "old": "    case 'READY_VERIFIED':\n      return {\n        ...base,\n        phase: 'READY',\n        fundingState: 'VERIFIED',\n        prepaidAmount: 400000,\n        voucher: {\n          code: 'ARENA50',\n          status: 'RESERVED',\n          sponsor: 'PLATFORM',\n          message: 'Đã giữ điều kiện mã ARENA50; tiền giảm chỉ trừ vào tổng thuê sau khi STOP.',\n        },\n      };",
+      "new": "    case 'READY_VERIFIED':\n      return {\n        ...base,\n        serverTime: BASE_START_ISO,\n        phase: 'READY',\n        fundingState: 'VERIFIED',\n        prepaidAmount: 400000,\n        voucher: {\n          code: 'ARENA50',\n          status: 'RESERVED',\n          sponsor: 'PLATFORM',\n          message: 'Đã giữ điều kiện mã ARENA50; tiền giảm chỉ trừ vào tổng thuê sau khi STOP.',\n        },\n      };"
+    },
+    {
+      "path": "mobile/src/screens/MeteredRentalPreviewScreen.tsx",
+      "old": "export const MeteredRentalPreviewScreen: React.FC = () => {\n  const [scenario, setScenario] = useState<ScenarioId>('COMPLETED_DUE');",
+      "new": "export const MeteredRentalPreviewScreen: React.FC = () => {\n  const [scenario, setScenario] = useState<ScenarioId | null>('COMPLETED_DUE');"
+    },
+    {
+      "path": "mobile/src/screens/MeteredRentalPreviewScreen.tsx",
+      "old": "      if (action === 'START') {\n        setRental((prev) => ({\n          ...prev,\n          phase: 'ACTIVE',\n          startedAt: BASE_START_ISO,\n          billableSeconds: 10800,\n          grossAmount: 300000,\n          amountDue: Math.max(0, 300000 - prev.discountAmount),\n        }));\n        setActiveDisplaySeconds(10800);\n        setScenario('ACTIVE_WARNING');\n      } else {\n        setRental((prev) =>\n          buildFixtureStopStatementPreview(\n            prev,\n            prev.phase === 'ACTIVE' ? prev.serverTime : STOP_3H_ISO,\n          ),\n        );\n        setScenario('COMPLETED_DUE');\n      }",
+      "new": "      if (action === 'START') {\n        setRental((prev) => ({\n          ...prev,\n          phase: 'ACTIVE',\n          startedAt: prev.serverTime,\n          billableSeconds: 0,\n          grossAmount: 0,\n          discountAmount: 0,\n          amountDue: 0,\n          additionalDue: 0,\n          refundDue: 0,\n          refundStatus: 'NONE',\n        }));\n        setActiveDisplaySeconds(0);\n        setScenario(null);\n      } else {\n        setRental((prev) =>\n          buildFixtureStopStatementPreview(\n            prev,\n            prev.phase === 'ACTIVE' ? prev.serverTime : STOP_3H_ISO,\n          ),\n        );\n        setScenario(null);\n      }"
+    },
+    {
+      "path": "mobile/src/screens/MeteredRentalPreviewScreen.tsx",
+      "old": "  const handleGuardDemo = (kind: 'INSUFFICIENT' | 'WRONG_VENUE' | 'OFFLINE' | 'DUPLICATE' | 'CLEAR') => {\n    if (kind === 'CLEAR') {\n      setTerminal({ selectedAction: null, awaitingConfirmation: false, isSubmitting: false });\n      setRental((prev) => ({\n        ...prev,\n        fundingState: 'VERIFIED',\n        prepaidAmount: prev.prepaidAmount || 400000,\n      }));\n      return;\n    }",
+      "new": "  const handleGuardDemo = (kind: 'INSUFFICIENT' | 'WRONG_VENUE' | 'OFFLINE' | 'DUPLICATE' | 'CLEAR') => {\n    if (kind === 'CLEAR') {\n      setTerminal({ selectedAction: null, awaitingConfirmation: false, isSubmitting: false });\n      setRental((prev) => ({\n        ...prev,\n        fundingState: 'VERIFIED',\n        prepaidAmount: capHours * prev.hourlyRate,\n      }));\n      return;\n    }"
+    },
+    {
+      "path": "mobile/src/screens/MeteredRentalPreviewScreen.tsx",
+      "old": "          <Text style={styles.deckSub}>\n            Dữ liệu fixture độc lập cho Khách hàng, Nhân viên (START/STOP) &amp; Chủ sân.\n          </Text>",
+      "new": "          <Text style={styles.deckSub}>\n            Dữ liệu fixture độc lập cho Khách hàng, Nhân viên (START/STOP) &amp; Chủ sân. Đồng hồ chạy chỉ hiển thị ước tính; lệnh STOP đọc hiệu serverTime - startedAt của fixture (bản thật lấy máy chủ làm chuẩn).\n          </Text>"
+    }
+  ],
+  "checks_not_run": [
+    "Không chạy run_command, build, typecheck, Expo export hay kiểm thử trình duyệt/Chrome trong lượt chỉ-đọc này theo giới hạn quyền headless và phân công Codex áp patch rồi test."
+  ],
+  "risks": [
+    "frontend/src/shared/components/metered-rental/StaffMeteredTerminal.tsx:267 và mobile/src/components/metered-rental/StaffMeteredTerminal.tsx:217 dùng fallback `statement.billableSeconds ?? 10800`; nên đổi sang `?? 0` ở bản thật để không hiển thị nhầm 3 giờ nếu DTO thiếu trường billableSeconds (hai file preview hiện đã luôn truyền `billableSeconds` rõ ràng nên không kích hoạt fallback này).",
+    "frontend/src/shared/components/metered-rental/CustomerMeteredRentalView.tsx:66 và mobile/src/components/metered-rental/CustomerMeteredRentalView.tsx:59 tính `remainingBudget = Math.max(0, (rental.prepaidAmount || 0) - rental.amountDue)`; nếu server gửi `amountDue` đã trừ tạm voucher RESERVED mà sau đó voucher không đủ điều kiện khi STOP thì ước tính còn lại trong quỹ có thể lạc quan hơn so với `prepaidAmount - grossAmount`.",
+    "frontend/src/previews/metered-rental.tsx:232 và mobile/src/screens/MeteredRentalPreviewScreen.tsx:234 hàm `evaluateFixtureVoucher`: khi áp ARENA50 ở `READY_VERIFIED` hoặc `ACTIVE` mới START (`grossAmount === 0`), nhánh `const basis = grossAmount > 0 ? grossAmount : 300000` giả định đơn dự kiến 300k để cho `RESERVED` tạm; khi `STOP` qua `buildFixtureStopStatementPreview` ở trạng thái mới START (chỉ 1 phút = 1.667đ < 200.000đ), ARENA50 tự chuyển sang `INELIGIBLE` và hoàn phần dư đúng hợp đồng."
+  ]
+}

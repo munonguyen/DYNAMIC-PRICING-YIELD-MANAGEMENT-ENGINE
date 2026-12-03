@@ -1,0 +1,12 @@
+{
+  "accepted": true,
+  "blocking_findings": [],
+  "nonblocking_findings": [
+    "frontend/src/shared/components/metered-rental/StaffMeteredTerminal.tsx:277 và mobile/src/components/metered-rental/StaffMeteredTerminal.tsx:221 (hiển thị nhãn 'Áp dụng chốt' với 0₫ ngay cả khi statement.voucher?.status là 'INELIGIBLE' như trường hợp STOP ngay sau START chỉ tính tối thiểu 60s = 1.667₫ < 200.000₫; số tiền vẫn chính xác nhưng nên hiển thị 'Không đủ điều kiện' khi status === 'INELIGIBLE').",
+    "frontend/src/previews/metered-rental.tsx:312-333 và mobile/src/screens/MeteredRentalPreviewScreen.tsx:314-335 (ở trạng thái ACTIVE_STARTED hoặc ACTIVE_WARNING, đồng hồ thiết bị activeDisplaySeconds tăng mỗi giây để minh họa hiển thị, còn rental.serverTime trong fixture đứng yên nên lệnh STOP dùng mốc serverTime - startedAt tĩnh; hành vi này đã được chú thích rõ ở tiêu đề preview).",
+    "mobile/src/screens/MeteredRentalPreviewScreen.tsx và mobile/src/components/metered-rental/* mới chỉ được rà soát mã nguồn trong lượt này; chưa kiểm chứng chạy trực tiếp trên thiết bị/máy ảo iOS và Android."
+  ],
+  "checks_not_run": [
+    "Review chỉ-đọc trong lượt này: không chạy run_command, build, typecheck, Expo export, browser QA hay kiểm thử trên thiết bị/simulator iOS/Android thật."
+  ]
+}
