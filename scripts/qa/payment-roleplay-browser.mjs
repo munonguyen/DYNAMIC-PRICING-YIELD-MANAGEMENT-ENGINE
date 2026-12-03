@@ -19,30 +19,20 @@ const api=async(path,token,body,expected=200)=>{
  const raw=await r.text();assert.equal(r.status,expected,path+': '+raw);return raw?JSON.parse(raw):null;
 };
 const status=c=>api('/api/v1/bookings/'+c.hold.reservationId+'/payment-status',c.user.accessToken);
-const bankToken=async()=>{const t=await api('/api/v1/payments/vietqr/api/token_generate','Basic '+Buffer.from('fixture-vietqr-callback:fixture-vietqr-callback-secret').toString('base64'),{});return t.access_token;};
-const hmac=(text,key,algorithm='sha256')=>createHmac(algorithm,key).update(text).digest('hex');
+const hmac=(text,key)=>createHmac('sha256',key).update(text).digest('hex');
 async function credit(c,s,provider=c.provider,balance=false){
- const p=balance?s.balancePayment:s;const reference=balance?p.reference:p.providerReference;const amount=balance?p.amount:p.requestedAmount;
- if(provider==='VIETQR_NAPAS'){
-  const q=balance?p.qr:p.paymentQr;const tx='browser-'+c.id+'-'+Date.now();
-  await api('/api/v1/payments/vietqr/bank/api/transaction-sync',await bankToken(),{bankaccount:'10000001',amount,transType:'C',content:q.transfer.content,transactionid:tx,transactiontime:Date.now(),referencenumber:tx,orderId:reference});
- } else if(provider==='MOMO_WALLET'){
-  const extraData=Buffer.from(c.hold.reservationId).toString('base64'),time=Date.now();
-  const b={partnerCode:'ARENA_MOMO_TEST',orderId:reference,requestId:reference,amount,orderInfo:'Dat san',orderType:'momo_wallet',transId:time,resultCode:0,message:'Fixture',payType:'qr',responseTime:time,extraData};
-  const raw='accessKey=arena-momo-fixture-access&amount='+amount+'&extraData='+extraData+'&message=Fixture&orderId='+reference+'&orderInfo=Dat san&orderType=momo_wallet&partnerCode=ARENA_MOMO_TEST&payType=qr&requestId='+reference+'&responseTime='+time+'&resultCode=0&transId='+time;
-  b.signature=hmac(raw,'arena-momo-fixture-secret');await api('/api/v1/payments/momo/ipn',null,b,204);
- } else {
-  const params={vnp_TmnCode:'ARENA_TEST',vnp_TxnRef:reference,vnp_Amount:String(amount*100),vnp_ResponseCode:'00',vnp_TransactionStatus:'00',vnp_TransactionNo:String(Date.now())};
-  const raw=new URLSearchParams(Object.entries(params).sort(([a],[b])=>a.localeCompare(b))).toString();
-  const signed=raw+'&vnp_SecureHash='+hmac(raw,'arena-test-vnpay-fixture-key','sha512');
-  const returned=await api('/api/v1/payments/vnpay/return?'+signed);
-  assert.equal((await status(c)).paidAmount,0,'Browser return must not collect');
-  const ipn=await api('/api/v1/payments/vnpay/ipn?'+signed);assert.equal(ipn.RspCode,'00');
-  assert.equal((await api('/api/v1/payments/vnpay/ipn?'+signed)).RspCode,'02');
- }
+ assert.equal(provider,'PAYOS');const p=balance?s.balancePayment:s;
+ const reference=balance?p.reference:p.providerReference,amount=balance?p.amount:p.requestedAmount;
+ const qr=balance?p.qr:p.paymentQr,orderCode=Number(reference.slice(2));
+ const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date());
+ const id=createHash('md5').update('roleplay-'+orderCode).digest();id[6]=(id[6]&15)|48;id[8]=(id[8]&63)|128;
+ const data={orderCode,amount,paymentLinkId:id.toString('hex'),accountNumber:qr.transfer.bankAccount,currency:'VND',reference:'browser-'+c.id+'-'+Date.now(),description:qr.transfer.content,code:'00',desc:'success',transactionDateTime:date};
+ const canonical=Object.keys(data).sort().map(key=>key+'='+data[key]).join('&');
+ await api('/api/v1/payments/payos/webhook',null,{code:'00',success:true,data,signature:hmac(canonical,'roleplay-signing-key-never-for-production')});
 }
+
 function tlv(data){const o={};let i=0;while(i<data.length){const tag=data.slice(i,i+2),n=Number(data.slice(i+2,i+4));assert(Number.isInteger(n)&&n>=0&&i+4+n<=data.length,'TLV bounds');o[tag]=data.slice(i+4,i+4+n);i+=n+4;}assert.equal(i,data.length);return o;}
-function verifyVietQr(data,amount,content){
+function verifyBankQr(data,amount,content){
  const fields=tlv(data);assert.equal(fields['54'],String(amount));assert.equal(fields['53'],'704');assert.equal(fields['58'],'VN');
  const merchant=tlv(fields['38']);assert.equal(merchant['00'],'A000000727');assert.equal(merchant['02'],'QRIBFTTA');
  const account=tlv(merchant['01']);assert.equal(account['00'],'970422');assert.equal(account['01'],'10000001');assert.notEqual(account['01'],'9990001122');assert.equal(tlv(fields['62'])['08'],content);
@@ -90,10 +80,8 @@ createRoot(document.getElementById('root')).render(staff?<QrCheckInScannerModal 
   await open(c);await wait("document.getElementById('booker-phone')?.value.includes('912345678')",'verified profile');
   if(c.provider==='DIRECT')await click('Thanh toán tại sân');
   if(c.id==='full')await click('Trả đủ tiền sân');
-  if(c.provider==='MOMO_WALLET')await click('Ví MoMo');
-  if(c.provider==='VNPAY_ESCROW')await click('Cổng VNPAY');
   await evaluate("(()=>{const e=document.querySelector('input[name=escrowRulesAccepted]');if(e&&!e.checked)e.click()})()");
-  if(c.provider==='DIRECT')await click('Xác nhận đặt sân · Trả tại quầy');else await click(c.provider==='VNPAY_ESCROW'?'Thanh toán qua VNPAY ·':'Tạo mã QR ·');
+  if(c.provider==='DIRECT')await click('Xác nhận đặt sân · Trả tại quầy');else await click('Tạo mã QR ·');
   let s;for(let i=0;i<100;i++){s=await status(c);if(s.paymentStatus===(c.provider==='DIRECT'?'NO_DEPOSIT':'PENDING'))break;await delay(100);}
   let paymentDetails=null;
   if(c.provider!=='DIRECT'){
@@ -101,9 +89,7 @@ createRoot(document.getElementById('root')).render(staff?<QrCheckInScannerModal 
    await wait("!!document.querySelector('section[aria-label=\"Quét QR thanh toán\"] svg:has(title)')",'payment QR');
    const shot=await screenshot('payment-'+c.id,'section[aria-label="Quét QR thanh toán"] svg:has(title)');
    s=await status(c);const decoded=await evaluate(`window.__roleplay.decode(${JSON.stringify(shot.data)})`);assert.equal(decoded,s.paymentQr.payload,'Rendered payment QR must equal server payload');
-   if(c.provider==='VIETQR_NAPAS')paymentDetails=verifyVietQr(decoded,s.requestedAmount,s.paymentQr.transfer.content);
-   if(c.provider==='MOMO_WALLET'){assert.equal(decoded,'https://roleplay.example.test/momo/'+s.providerReference);paymentDetails={order:s.providerReference,amount:s.requestedAmount};}
-   if(c.provider==='VNPAY_ESCROW'){const url=new URL(decoded);assert.equal(url.searchParams.get('vnp_TxnRef'),s.providerReference);assert.equal(Number(url.searchParams.get('vnp_Amount')),s.requestedAmount*100);const signed=new URLSearchParams(url.search);const hash=signed.get('vnp_SecureHash');signed.delete('vnp_SecureHash');const raw=new URLSearchParams([...signed].sort(([a],[b])=>a.localeCompare(b))).toString();assert.equal(hash,hmac(raw,'arena-test-vnpay-fixture-key','sha512'));paymentDetails={order:s.providerReference,amountVnd:s.requestedAmount,vnpAmount:s.requestedAmount*100};}
+   if(c.provider==='PAYOS')paymentDetails=verifyBankQr(decoded,s.requestedAmount,s.paymentQr.transfer.content);
    const invalid=await api('/api/v1/checkins/inspect',fixture.staffToken,{qrToken:decoded});assert.equal(invalid.valid,false,'Bank QR must not be a court pass');
    await credit(c,s);await click('Kiểm tra trạng thái thanh toán');
   }
@@ -111,11 +97,11 @@ createRoot(document.getElementById('root')).render(staff?<QrCheckInScannerModal 
    await wait("!!document.querySelector('section[aria-label=\"Thanh toán phần còn lại\"]')",'balance selector');
    const t=(await api('/api/v1/bookings/my-tickets?reservationId='+c.hold.reservationId,c.user.accessToken))[0];
    const pendingInspect=await api('/api/v1/checkins/inspect',fixture.staffToken,{qrToken:t.qrToken});assert.equal(pendingInspect.valid,false);assert.equal(pendingInspect.verdictCode,'BALANCE_UNPAID');
-   await click('Tạo mã VietQR ·');s=await status(c);assert.equal(s.balancePayment.state,'PENDING');
+   await click('Tạo mã QR ·');s=await status(c);assert.equal(s.balancePayment.state,'PENDING');
    const response=await fetch(fixture.api+'/api/v1/checkins/scan',{method:'POST',headers:{Authorization:'Bearer '+fixture.staffToken,'Content-Type':'application/json'},body:JSON.stringify({qrToken:t.qrToken,phoneLast4:'5678',counterAmount:180000})});assert.equal(response.status,409);
    await wait("!!document.querySelector('section[aria-label=\"Thanh toán phần còn lại\"] svg:has(title)')",'balance QR');
-   const shot=await screenshot('balance-'+c.id,'section[aria-label="Thanh toán phần còn lại"] svg:has(title)');s=await status(c);const decoded=await evaluate(`window.__roleplay.decode(${JSON.stringify(shot.data)})`);assert.equal(decoded,s.balancePayment.qr.payload);verifyVietQr(decoded,180000,s.balancePayment.qr.transfer.content);
-   await credit(c,s,'VIETQR_NAPAS',true);await delay(2300);await click('Kiểm tra trạng thái thanh toán');
+   const shot=await screenshot('balance-'+c.id,'section[aria-label="Thanh toán phần còn lại"] svg:has(title)');s=await status(c);const decoded=await evaluate(`window.__roleplay.decode(${JSON.stringify(shot.data)})`);assert.equal(decoded,s.balancePayment.qr.payload);verifyBankQr(decoded,180000,s.balancePayment.qr.transfer.content);
+   await credit(c,s,'PAYOS',true);await delay(2300);await click('Kiểm tra trạng thái thanh toán');
   }
   await wait("!![...document.querySelectorAll('svg')].find(e=>e.querySelector('title')?.textContent==='Vé QR nhận sân')",'issued court QR');await actualTicketSvg();
   await cdp('Emulation.setDeviceMetricsOverride',{width:430,height:932,deviceScaleFactor:2,mobile:true});await delay(300);

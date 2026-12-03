@@ -15,6 +15,8 @@ import tempfile
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--browser', action='store_true')
+parser.add_argument('--evidence-output', default='docs/assets/payment-roleplay/api-evidence.json',
+                    help='Where to copy the result JSON after a passing run (default preserves the existing QA path).')
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[2]
 pg_bin = Path(os.environ.get('ARENA_PG_BIN', '/Library/PostgreSQL/18/bin'))
@@ -57,9 +59,12 @@ try:
     print('Testing against a disposable loopback database; bank boundary is a local fixture.', flush=True)
     result = subprocess.run(command, cwd=root)
     if result.returncode == 0:
-        destination = root/'docs/assets/payment-roleplay/api-evidence.json'
+        destination = Path(args.evidence_output)
+        if not destination.is_absolute():
+            destination = root/destination
+        destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(root/'target/payment-roleplay-api-evidence.json', destination)
-        print('Evidence:', destination.relative_to(root))
+        print('Evidence:', destination)
     raise SystemExit(result.returncode)
 finally:
     if started:
