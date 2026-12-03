@@ -1,0 +1,380 @@
+{
+  "baseJar": "/var/folders/l6/2k48kj0x05lb8v9w0ds80z0c0000gn/T/arena-google-20261202-x_7cfduy/google-release/arenapulse-google.jar",
+  "baseSha256": "80e587b0b47499e0ed88f4ee433df2269b9fd2d89549c45bc7ce1ca8a95ed27c",
+  "jar": "/private/var/folders/l6/2k48kj0x05lb8v9w0ds80z0c0000gn/T/arena-profile-release-20261202-hf2ddv2z/backend-stage/arenapulse-profile.jar",
+  "jarSha256": "591da52e2c1d9a435861d58d724df1afcaf2e361ccef5a40043fcd895821784c",
+  "jarBytes": 75525518,
+  "javaCompiler": "javac 17.0.19",
+  "lombok": "/Users/munonguyen/.m2/repository/org/projectlombok/lombok/1.18.34/lombok-1.18.34.jar",
+  "compile": "PASS (only selected sources; exact production classes/libraries)",
+  "sourceHashes": {
+    "src/main/java/com/yieldengine/controller/customer/UserSocialProfileController.java": "d9c1f857ba5ff7182c4cd966dc345a5431a577b0afe10a3716ecb34f1d2cbf73",
+    "src/main/java/com/yieldengine/controller/publicapi/PublicUserProfileController.java": "0bec5595feb67a5fd94153e5a102fc3d4d660b8ed8104234436f78c89e6c74f5",
+    "src/main/java/com/yieldengine/entity/User.java": "ad51f328a48308179022ced981272f0976e1861cd13b05a70fddb1b80d1e49fa",
+    "src/main/java/com/yieldengine/entity/UserProfileMedia.java": "af13b0048e93b69fb55dee5bae3a06c6659f1fdc6bbb2987ef5e63a593accc71",
+    "src/main/java/com/yieldengine/record/community/CommunityPostDto.java": "af06e5998385ed7528caedd05998e4406f1225da42678cb7e352122e55e9cfe8",
+    "src/main/java/com/yieldengine/record/profile/PersonalUserProfile.java": "e3aa9c6340419c33cc3f6263aa26332f0db44bf0822525cb8cb0bbbf0baec04d",
+    "src/main/java/com/yieldengine/record/profile/PublicUserProfile.java": "0ba925f1012d96b51cc7d9fea5b9a5d601ea1951e7a0099a84f4744a0cc99176",
+    "src/main/java/com/yieldengine/record/profile/ProfilePostsPage.java": "a720a8faf81640eb02f3e0df24f6edb2d4137d14cb20b35cb5270e56beab1b87",
+    "src/main/java/com/yieldengine/record/profile/UpdateSocialProfileRequest.java": "9ccac369f915ee7b115a4315696faa687e3066fc69a6117c55b7302cdd73b1c0",
+    "src/main/java/com/yieldengine/repository/UserProfileMediaRepository.java": "e537d1faf711f971f11b5c536cda0eef6ea7b1b05cea7ec511ad6027ba1b183c",
+    "src/main/java/com/yieldengine/repository/custom/CommunityHubRepositoryCustom.java": "79901f527263eb06d0d1a1cffde4dd73293bc171e274f32236cfaa5ecff1178f",
+    "src/main/java/com/yieldengine/repository/custom/CommunityHubRepositoryCustomImpl.java": "9bf0895a1e0180965753b24cac3ede200cd7cbbdd86e979ca3b950e73d47682f",
+    "src/main/java/com/yieldengine/service/UserProfileMediaService.java": "af4feeb5488d22c52fd073d1248a0769de7a028275b4b336be7b26b6d30eb24c",
+    "src/main/java/com/yieldengine/service/UserSocialProfileService.java": "8a43c2f1e2174f619b89d9f9e8b088fce7ab360a8c99d34100af7867fe075451",
+    "src/main/java/com/yieldengine/utils/ProfileImageProcessor.java": "d82334b21bae2417b0f31e64569c7c3654dd203bafbfae4458e7a72f3488d6c9"
+  },
+  "compiledClassCount": 25,
+  "compiledClasses": [
+    "com/yieldengine/controller/customer/UserSocialProfileController.class",
+    "com/yieldengine/controller/publicapi/PublicUserProfileController.class",
+    "com/yieldengine/entity/User$UserBuilder.class",
+    "com/yieldengine/entity/User.class",
+    "com/yieldengine/entity/UserProfileMedia$UserProfileMediaBuilder.class",
+    "com/yieldengine/entity/UserProfileMedia.class",
+    "com/yieldengine/record/community/CommunityPostDto$CommunityPostDtoBuilder.class",
+    "com/yieldengine/record/community/CommunityPostDto.class",
+    "com/yieldengine/record/profile/PersonalUserProfile.class",
+    "com/yieldengine/record/profile/ProfilePostsPage.class",
+    "com/yieldengine/record/profile/PublicUserProfile.class",
+    "com/yieldengine/record/profile/UpdateSocialProfileRequest.class",
+    "com/yieldengine/repository/UserProfileMediaRepository.class",
+    "com/yieldengine/repository/custom/CommunityHubRepositoryCustom$CommentReportStateRow.class",
+    "com/yieldengine/repository/custom/CommunityHubRepositoryCustom$PostCommentTargetRow.class",
+    "com/yieldengine/repository/custom/CommunityHubRepositoryCustom$PostMatchRow.class",
+    "com/yieldengine/repository/custom/CommunityHubRepositoryCustom$ReactionCountsRow.class",
+    "com/yieldengine/repository/custom/CommunityHubRepositoryCustom.class",
+    "com/yieldengine/repository/custom/CommunityHubRepositoryCustomImpl.class",
+    "com/yieldengine/service/UserProfileMediaService$1.class",
+    "com/yieldengine/service/UserProfileMediaService$2.class",
+    "com/yieldengine/service/UserProfileMediaService.class",
+    "com/yieldengine/service/UserSocialProfileService.class",
+    "com/yieldengine/utils/ProfileImageProcessor$Image.class",
+    "com/yieldengine/utils/ProfileImageProcessor.class"
+  ],
+  "resourceKeysAdded": {
+    "messages.properties": [
+      "common.player",
+      "community.report_target_invalid",
+      "social_profile.bad_media_kind",
+      "social_profile.image_dimensions",
+      "social_profile.image_size",
+      "social_profile.invalid_birthday",
+      "social_profile.invalid_cursor",
+      "social_profile.invalid_gender",
+      "social_profile.invalid_image",
+      "social_profile.invalid_name",
+      "social_profile.invalid_sports",
+      "social_profile.invalid_text",
+      "social_profile.invalid_website",
+      "social_profile.upload_failed",
+      "social_profile.user_not_found"
+    ],
+    "messages_en.properties": [
+      "common.player",
+      "community.report_target_invalid",
+      "social_profile.bad_media_kind",
+      "social_profile.image_dimensions",
+      "social_profile.image_size",
+      "social_profile.invalid_birthday",
+      "social_profile.invalid_cursor",
+      "social_profile.invalid_gender",
+      "social_profile.invalid_image",
+      "social_profile.invalid_name",
+      "social_profile.invalid_sports",
+      "social_profile.invalid_text",
+      "social_profile.invalid_website",
+      "social_profile.upload_failed",
+      "social_profile.user_not_found"
+    ],
+    "messages_vi.properties": [
+      "common.player",
+      "community.report_target_invalid",
+      "social_profile.bad_media_kind",
+      "social_profile.image_dimensions",
+      "social_profile.image_size",
+      "social_profile.invalid_birthday",
+      "social_profile.invalid_cursor",
+      "social_profile.invalid_gender",
+      "social_profile.invalid_image",
+      "social_profile.invalid_name",
+      "social_profile.invalid_sports",
+      "social_profile.invalid_text",
+      "social_profile.invalid_website",
+      "social_profile.upload_failed",
+      "social_profile.user_not_found"
+    ]
+  },
+  "migrationsAdded": [
+    "BOOT-INF/classes/db/migration/V46__db_scale_indexes_and_cleanup.sql",
+    "BOOT-INF/classes/db/migration/V47__operating_hours_and_commission_audit.sql",
+    "BOOT-INF/classes/db/migration/V48__separate_profile_email_and_checkout_phone_verification.sql",
+    "BOOT-INF/classes/db/migration/V49__social_user_profiles.sql"
+  ],
+  "existingMigrationsIdentical": 43,
+  "unrelatedEntriesIdentical": true,
+  "nestedLibraryCompressionPreserved": true,
+  "changedEntries": [
+    {
+      "path": "BOOT-INF/classes/com/yieldengine/entity/User$UserBuilder.class",
+      "action": "changed",
+      "before": "eb8b5be76e79e19e1b1e89475a869ec34ce8bad1877c26f18b14188ee3a6a4af",
+      "after": "93dee5d8936a747c303d0eccea6ff37e3a39ae37ce480680aabc33fc5095bbae",
+      "bytes": 7647
+    },
+    {
+      "path": "BOOT-INF/classes/com/yieldengine/entity/User.class",
+      "action": "changed",
+      "before": "73800694181ec78fab436ba390ccb5cf5747d8f6d84527afcac4b94b0bda6d91",
+      "after": "8fa35a2767b7632ab860218782254f4e66fcf02ceb945a9c0a350b04d604da62",
+      "bytes": 10023
+    },
+    {
+      "path": "BOOT-INF/classes/com/yieldengine/record/community/CommunityPostDto$CommunityPostDtoBuilder.class",
+      "action": "changed",
+      "before": "81a05ba072218b1864849e78972589f6bc356deb0c467625e51652912f765e55",
+      "after": "6b1166f796a4c6df1de3c1579be22ac471b8a37d4541cc86e85fb75721dbca88",
+      "bytes": 7569
+    },
+    {
+      "path": "BOOT-INF/classes/com/yieldengine/record/community/CommunityPostDto.class",
+      "action": "changed",
+      "before": "30b65e3c023807167179d67434ce43dced814f7c59760831947bf7bc268fe03a",
+      "after": "4010e4e5218e0920f0289f865bbf5c4065ce883132b6a6e4987bc4d3b65df6f0",
+      "bytes": 7617
+    },
+    {
+      "path": "BOOT-INF/classes/com/yieldengine/repository/custom/CommunityHubRepositoryCustom$CommentReportStateRow.class",
+      "action": "changed",
+      "before": "d98c5334290d02506362e4a3dbf2c32b771fa23be79b0ff9cf6f02d7a12b5e52",
+      "after": "cfd68426961608e7ae301637eeaaa00f28696df1b48c6c1fb8f6c7cfd98cb7b1",
+      "bytes": 1836
+    },
+    {
+      "path": "BOOT-INF/classes/com/yieldengine/repository/custom/CommunityHubRepositoryCustom$PostCommentTargetRow.class",
+      "action": "changed",
+      "before": "6ce4de1eafd24b998a070a2d751106307c0eb336f4cb3644d8a12d8b2c209d84",
+      "after": "db5f89066422f7ed4c103e6bbab333871572b751f9a99ee59e5998c9934cf271",
+      "bytes": 1828
+    },
+    {
+      "path": "BOOT-INF/classes/com/yieldengine/repository/custom/CommunityHubRepositoryCustom$PostMatchRow.class",
+      "action": "changed",
+      "before": "a7ced6ec4aa6df025920320697ee6ac456d576d6fe8fae098e18470caf5ae412",
+      "after": "577ddd1c6bf2ac4e64639f15c1145a33bb8ebbb6b65889fda73c2b2a776ec67a",
+      "bytes": 1883
+    },
+    {
+      "path": "BOOT-INF/classes/com/yieldengine/repository/custom/CommunityHubRepositoryCustom$ReactionCountsRow.class",
+      "action": "changed",
+      "before": "8602a40b6dbb1442badeb300bd9e2c87b8740195e1844bb8e5d598f3676153e6",
+      "after": "cfa1166e2d9631dac6617d99d12f5ed724664d5453f9cd74b20d094f12fa1286",
+      "bytes": 2153
+    },
+    {
+      "path": "BOOT-INF/classes/com/yieldengine/repository/custom/CommunityHubRepositoryCustom.class",
+      "action": "changed",
+      "before": "8724b274ba7323f0fa7cf5e28783ad79650663efcff4187487fe3208f3740ef6",
+      "after": "080be069bd898439a3981019a5282f48b6415113261bda91291d03633d401f0b",
+      "bytes": 5593
+    },
+    {
+      "path": "BOOT-INF/classes/com/yieldengine/repository/custom/CommunityHubRepositoryCustomImpl.class",
+      "action": "changed",
+      "before": "8feaa0ccdf13099d5987cff098a9934c58ac791f8b06c5f1252931eace8ab4c0",
+      "after": "e2ddd548408d5bdb5a8b0c7edc7d2f9e5d95ff817bf2a33ab14745befd74e389",
+      "bytes": 26756
+    },
+    {
+      "path": "BOOT-INF/classes/messages.properties",
+      "action": "changed",
+      "before": "9750aa275a038dea5b3112acaa61da14cf917aae3358dc8ee2aef2ee1ece7ccb",
+      "after": "061bdbc83c3757d94d52cbc66a21a3ef7b50c04e0f583ac280d5b7b4be2b60a5",
+      "bytes": 15827
+    },
+    {
+      "path": "BOOT-INF/classes/messages_en.properties",
+      "action": "changed",
+      "before": "17ba0245f4a711f9a111d8cb895347aeddf9ab5f69b2ed4076c9bf91c4622544",
+      "after": "6fbd6e938fdfcf4c32b8617f959e2dfd7c68f35950bcd39188d407608e5b6abf",
+      "bytes": 13267
+    },
+    {
+      "path": "BOOT-INF/classes/messages_vi.properties",
+      "action": "changed",
+      "before": "06aab68c4848ea13526f4c4db51fe3c4950b230a4ab71037bd73e5ffa58e9dc9",
+      "after": "8c97b872839dd4eaa983dfe41588e868060d19aa8f6426dd0c265216b96fe41a",
+      "bytes": 15991
+    },
+    {
+      "path": "BOOT-INF/classes/com/yieldengine/controller/customer/UserSocialProfileController.class",
+      "action": "added",
+      "before": null,
+      "after": "43884ff1f72d155c7686b2de90068ace8bee1c16cdda00f657bc0414d47788a3",
+      "bytes": 4606
+    },
+    {
+      "path": "BOOT-INF/classes/com/yieldengine/controller/publicapi/PublicUserProfileController.class",
+      "action": "added",
+      "before": null,
+      "after": "9a4f5b2dc1fa619df3f4181a6033481543284cf14afad5ba2ab050885fb52e9c",
+      "bytes": 4837
+    },
+    {
+      "path": "BOOT-INF/classes/com/yieldengine/entity/UserProfileMedia$UserProfileMediaBuilder.class",
+      "action": "added",
+      "before": null,
+      "after": "4dcb086ff0164d34f7545c19a595c2b52549c48424b58180923eb131aca9bad3",
+      "bytes": 3232
+    },
+    {
+      "path": "BOOT-INF/classes/com/yieldengine/entity/UserProfileMedia.class",
+      "action": "added",
+      "before": null,
+      "after": "5d2fd5e899f3736a39f08760f583dce78ab345428bfa09d5caf2b0817d9a0bda",
+      "bytes": 3518
+    },
+    {
+      "path": "BOOT-INF/classes/com/yieldengine/record/profile/PersonalUserProfile.class",
+      "action": "added",
+      "before": null,
+      "after": "aa403d328b0f9767e10d3f059816a9aa841fe2e7e64fc265a9f9c98b00bfb810",
+      "bytes": 3718
+    },
+    {
+      "path": "BOOT-INF/classes/com/yieldengine/record/profile/ProfilePostsPage.class",
+      "action": "added",
+      "before": null,
+      "after": "76301377a6f91fd306aa29595069b01aa541e65155d32b870cd5159f23822661",
+      "bytes": 1841
+    },
+    {
+      "path": "BOOT-INF/classes/com/yieldengine/record/profile/PublicUserProfile.class",
+      "action": "added",
+      "before": null,
+      "after": "d4b42d3a2c54f905d807632785755af5dc0bf5339fd635d0f9e3b8b3cc04c714",
+      "bytes": 3092
+    },
+    {
+      "path": "BOOT-INF/classes/com/yieldengine/record/profile/UpdateSocialProfileRequest.class",
+      "action": "added",
+      "before": null,
+      "after": "d091216778cffc92b1b9496fb20f3909f885815dc4407d939ccff9cf6ed5a3fc",
+      "bytes": 4228
+    },
+    {
+      "path": "BOOT-INF/classes/com/yieldengine/repository/UserProfileMediaRepository.class",
+      "action": "added",
+      "before": null,
+      "after": "46278e9b2211892ff53772ad0a864deca18161279f883463f85b4fe9623bba36",
+      "bytes": 784
+    },
+    {
+      "path": "BOOT-INF/classes/com/yieldengine/service/UserProfileMediaService$1.class",
+      "action": "added",
+      "before": null,
+      "after": "2f05b149370034620ea335a5b93cafe5fe4d476acbd2012f20cec8abf4d24640",
+      "bytes": 948
+    },
+    {
+      "path": "BOOT-INF/classes/com/yieldengine/service/UserProfileMediaService$2.class",
+      "action": "added",
+      "before": null,
+      "after": "163c648b0d0ba421488e19db889f22e4dfb93e9a33a4459e0f93bece3190e5b7",
+      "bytes": 1031
+    },
+    {
+      "path": "BOOT-INF/classes/com/yieldengine/service/UserProfileMediaService.class",
+      "action": "added",
+      "before": null,
+      "after": "ca3b8a0422d6d1a44a3ca9c681b283ba8453d118793567ffaf9b7dc17a8ff27d",
+      "bytes": 11266
+    },
+    {
+      "path": "BOOT-INF/classes/com/yieldengine/service/UserSocialProfileService.class",
+      "action": "added",
+      "before": null,
+      "after": "d7820ad23db5acd3fcb5fb3422681228dc9c347181783b5a3489f8f6d142f69b",
+      "bytes": 12602
+    },
+    {
+      "path": "BOOT-INF/classes/com/yieldengine/utils/ProfileImageProcessor$Image.class",
+      "action": "added",
+      "before": null,
+      "after": "79484e61abdb1e9a90fbdf8070d7d910f0724cf444fdb71511b7dcbaf4e4175b",
+      "bytes": 1560
+    },
+    {
+      "path": "BOOT-INF/classes/com/yieldengine/utils/ProfileImageProcessor.class",
+      "action": "added",
+      "before": null,
+      "after": "5ad15aeb120987f2a9ddef3ed911f3cd9204a3adedb34f66115a69462b9ad561",
+      "bytes": 6761
+    },
+    {
+      "path": "BOOT-INF/classes/db/migration/V46__db_scale_indexes_and_cleanup.sql",
+      "action": "added",
+      "before": null,
+      "after": "4f1ff93c0ab6584e32b27b231634e0d9b14be770c90e5954dac11f29733eb26d",
+      "bytes": 2273
+    },
+    {
+      "path": "BOOT-INF/classes/db/migration/V47__operating_hours_and_commission_audit.sql",
+      "action": "added",
+      "before": null,
+      "after": "2bc87786e0b4aaeac32b46abcc40bfd7840c04ee8a42b93c73a1d342e7e7fa28",
+      "bytes": 1854
+    },
+    {
+      "path": "BOOT-INF/classes/db/migration/V48__separate_profile_email_and_checkout_phone_verification.sql",
+      "action": "added",
+      "before": null,
+      "after": "50c132c63cc13177739173bbec37847aef29e5ed4586f10f2c1187f38e3f2143",
+      "bytes": 732
+    },
+    {
+      "path": "BOOT-INF/classes/db/migration/V49__social_user_profiles.sql",
+      "action": "added",
+      "before": null,
+      "after": "8dbd718f67a365c9536de57c07cd5235006d1a777a455acaaf30dc12d422f488",
+      "bytes": 1513
+    }
+  ],
+  "abiAudit": {
+    "status": "PASS",
+    "baseApplicationClassesInspected": 763,
+    "changedExistingClasses": 10,
+    "removedPublicOrProtectedSymbols": [
+      {
+        "owner": "com/yieldengine/record/community/CommunityPostDto",
+        "kind": "method",
+        "name": "<init>",
+        "descriptor": "(Ljava/util/UUID;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IIZLjava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILjava/util/List;Ljava/lang/String;IIIIIIIIILjava/lang/String;Ljava/time/Instant;Ljava/time/Instant;)V"
+      },
+      {
+        "owner": "com/yieldengine/entity/User",
+        "kind": "method",
+        "name": "<init>",
+        "descriptor": "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Short;Ljava/time/Instant;Ljava/time/Instant;Ljava/time/Instant;ZZZLjava/lang/String;Ljava/time/Instant;Ljava/time/Instant;Ljava/util/UUID;Ljava/lang/Long;)V"
+      }
+    ],
+    "unsafeUnreplacedCallers": [],
+    "constructorCallersReplacedTogether": [
+      {
+        "caller": "com/yieldengine/record/community/CommunityPostDto$CommunityPostDtoBuilder",
+        "owner": "com/yieldengine/record/community/CommunityPostDto",
+        "kind": "method",
+        "name": "<init>",
+        "descriptor": "(Ljava/util/UUID;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IIZLjava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILjava/util/List;Ljava/lang/String;IIIIIIIIILjava/lang/String;Ljava/time/Instant;Ljava/time/Instant;)V"
+      },
+      {
+        "caller": "com/yieldengine/entity/User$UserBuilder",
+        "owner": "com/yieldengine/entity/User",
+        "kind": "method",
+        "name": "<init>",
+        "descriptor": "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Short;Ljava/time/Instant;Ljava/time/Instant;Ljava/time/Instant;ZZZLjava/lang/String;Ljava/time/Instant;Ljava/time/Instant;Ljava/util/UUID;Ljava/lang/Long;)V"
+      }
+    ],
+    "externalAbiValidation": "Selected Java sources compile against exact historical production classfiles and nested library versions; no main Maven runtime dependency classpath."
+  }
+}

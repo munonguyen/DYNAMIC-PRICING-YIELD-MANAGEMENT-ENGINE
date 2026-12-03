@@ -1,0 +1,26 @@
+{
+  "releaseId": "arena-brevo-20261202-193831",
+  "status": "DEPLOYED",
+  "startedAtUTC": "2026-12-02T12:38:34.062488+00:00",
+  "jarSha256": "429f64a487838ad655f9b2647b4705e367a2ace869ea0d212da81bd833ce55c7",
+  "artifactChanged": false,
+  "schemaMigrationAdded": false,
+  "mailHost": "smtp-relay.brevo.com",
+  "mailPort": 587,
+  "sender": "notifications@arenapulse.online",
+  "emailSent": false,
+  "backupDirectory": "/opt/arenapulse/releases/arena-brevo-20261202-193831/backup",
+  "ec2SmtpAuthPreflight": {
+    "smtpCode": 235,
+    "tls": true
+  },
+  "runtimeConfigVerified": true,
+  "ec2SmtpAuthAfterRestart": {
+    "smtpCode": 235,
+    "tls": true
+  },
+  "configMode": "600",
+  "otherConfigurationPreserved": true,
+  "serviceActive": true,
+  "verifiedAtUTC": "2026-12-02T12:39:01.966379+00:00"
+}

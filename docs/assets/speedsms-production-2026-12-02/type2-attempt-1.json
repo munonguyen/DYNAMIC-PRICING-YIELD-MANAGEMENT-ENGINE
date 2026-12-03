@@ -1,0 +1,19 @@
+{
+  "status": "PROVIDER_REJECTED",
+  "startedAtUTC": "2026-12-02T11:05:28.470191+00:00",
+  "jarSha256": "8770da31bd3264cc26a1c4d7f8d9fbcc11a80547daa0f6c0729f8ea944d1f7b5",
+  "userAuthorizedOneSms": true,
+  "recipientRedacted": true,
+  "providerCallAttempts": 1,
+  "providerAccepted": false,
+  "http": 200,
+  "providerStatus": "error",
+  "providerCode": "",
+  "transactionIdPresent": false,
+  "totalSms": 0,
+  "senderErrorType": "OtpDeliveryException",
+  "actualDeployedSenderClass": true,
+  "handsetReceiptVerified": false,
+  "authenticationChallengeCreated": false,
+  "finishedAtUTC": "2026-12-02T11:05:30.778585+00:00"
+}

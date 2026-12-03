@@ -1,0 +1,90 @@
+{
+  "status": "PASS",
+  "runtimeDirectory": "/tmp/arena-release-upgrade-fiajjj3f",
+  "releaseJarSha256": "02d0e64a8959fd0e46ec000ccaf8eb9e77fa3248c46aa550a505fde94b18f224",
+  "scope": "Actual production V49 JAR to exact tested V54 release JAR; disposable loopback PostgreSQL and in-memory SMTP only; synthetic fixtures",
+  "cases": [
+    {
+      "name": "baseline_V49_real_registration_login_profile",
+      "status": "PASS",
+      "details": {
+        "schema": 49,
+        "syntheticExistingActiveUser": true
+      }
+    },
+    {
+      "name": "actual_JAR_upgrade_V49_to_V54_with_existing_rows",
+      "status": "PASS",
+      "details": {
+        "schema": 54,
+        "V50through54": true,
+        "existingListingsRemainFixedSlot": true,
+        "tenantProvidersCutover": true
+      }
+    },
+    {
+      "name": "existing_login_profile_search_Google_contracts",
+      "status": "PASS",
+      "details": {
+        "existingAccountLogin": true,
+        "privatePublicProfilePreserved": true,
+        "searchAndGoogleRoute": true
+      }
+    },
+    {
+      "name": "payOS_provider_and_auth_guards_no_bank_calls",
+      "status": "PASS",
+      "details": {
+        "providers": [
+          "PAYOS"
+        ],
+        "anonymousProtected": true,
+        "realProviderCalls": 0
+      }
+    },
+    {
+      "name": "actual_SMTP_reset_and_session_revocation",
+      "status": "PASS",
+      "details": {
+        "smtpFixtureDelivery": true,
+        "passwordChanged": true,
+        "twoOldSessionsRevoked": true,
+        "oldPasswordAndReplayRejected": true
+      }
+    },
+    {
+      "name": "pending_registration_email_activation",
+      "status": "PASS",
+      "details": {
+        "pendingThenEmailVerifiedActive": true,
+        "noLoginBeforeVerification": true,
+        "realJavaMailToLoopback": true
+      }
+    },
+    {
+      "name": "public_reset_validation_and_generic_unknown_response",
+      "status": "PASS",
+      "details": {
+        "DTOValidation": true,
+        "unknownEmailGeneric202NoDelivery": true
+      }
+    },
+    {
+      "name": "unconfigured_SMTP_generic_response_no_usable_challenge",
+      "status": "PASS",
+      "details": {
+        "knownUnknownSameGenericStatus": 202,
+        "noUsableOTPWhenMailUnavailable": true,
+        "realSMTPConfigRequiredForDelivery": true
+      }
+    }
+  ],
+  "jvmStopped": true,
+  "postgresStopped": true,
+  "passed": 8,
+  "fixtureCorrections": [
+    "Used valid payment DTO before checking controller authentication.",
+    "No-mail boot supplies one boolean property value, not duplicate true/false CLI arguments."
+  ],
+  "productSourceChangedDuringRelease": false
+}

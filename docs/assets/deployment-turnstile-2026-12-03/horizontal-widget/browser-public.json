@@ -1,0 +1,49 @@
+{
+  "status": "PASS",
+  "scope": "Real public Web and Cloudflare widget; only synthetic nonexistent-username login attempts; no account creation, real account credentials, OTP, booking or payment writes.",
+  "checks": [
+    {
+      "name": "production login renders security widget",
+      "passed": true
+    },
+    {
+      "name": "production mobile layout has no horizontal overflow",
+      "passed": true
+    },
+    {
+      "name": "Google sign-in remains available",
+      "passed": true
+    },
+    {
+      "name": "layout fits 390 vi",
+      "passed": true
+    },
+    {
+      "name": "layout fits 1440 vi",
+      "passed": true
+    },
+    {
+      "name": "English production login renders widget",
+      "passed": true
+    },
+    {
+      "name": "layout fits 360 en",
+      "passed": true
+    },
+    {
+      "name": "no unhandled application exceptions",
+      "passed": true
+    }
+  ],
+  "screenshots": [
+    "public-login-390-vi.png",
+    "public-login-1440-vi.png",
+    "public-login-360-en.png"
+  ],
+  "appExceptions": [],
+  "challengeSolved": false,
+  "realTokenValidation": {
+    "status": "not-verified",
+    "reason": "Managed challenge did not automatically complete in the disposable browser; no CAPTCHA bypass or fake callback attempted."
+  }
+}

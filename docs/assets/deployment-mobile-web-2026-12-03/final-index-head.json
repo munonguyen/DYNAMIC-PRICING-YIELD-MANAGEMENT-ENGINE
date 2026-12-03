@@ -1,0 +1,13 @@
+{
+  "AcceptRanges": "bytes",
+  "LastModified": "2026-12-03T03:45:05+00:00",
+  "ContentLength": 5810,
+  "ETag": "\"0dd397dead3e5d9498685c107ac8cfa4\"",
+  "CacheControl": "no-cache,no-store,must-revalidate",
+  "ContentType": "text/html; charset=utf-8",
+  "ServerSideEncryption": "AES256",
+  "Metadata": {
+    "sha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+    "release": "arena-mobile-web-20261203-104326"
+  }
+}

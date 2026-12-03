@@ -1,0 +1,131 @@
+{
+  "status": "PASS",
+  "checks": [
+    {
+      "name": "disabled config leaves password submit ungated",
+      "passed": true
+    },
+    {
+      "name": "disabled config creates no widget",
+      "passed": true
+    },
+    {
+      "name": "config failure blocks password form",
+      "passed": true
+    },
+    {
+      "name": "config failure presents retry",
+      "passed": true
+    },
+    {
+      "name": "Google stays independent of password security failure",
+      "passed": true
+    },
+    {
+      "name": "config retry recovers disabled policy",
+      "passed": true
+    },
+    {
+      "name": "malformed config is rejected instead of fail open",
+      "passed": true
+    },
+    {
+      "name": "enabled config blocks unsolved challenge",
+      "passed": true
+    },
+    {
+      "name": "360px widget uses compact",
+      "passed": true
+    },
+    {
+      "name": "360px layout does not overflow",
+      "passed": true
+    },
+    {
+      "name": "StrictMode has exactly one active widget",
+      "passed": true
+    },
+    {
+      "name": "completed challenge enables password submit",
+      "passed": true
+    },
+    {
+      "name": "expiry invalidates token and shows retry",
+      "passed": true
+    },
+    {
+      "name": "provider error invalidates token",
+      "passed": true
+    },
+    {
+      "name": "interactive timeout invalidates token",
+      "passed": true
+    },
+    {
+      "name": "password request contains verification token",
+      "passed": true,
+      "details": [
+        {
+          "path": "/api/v1/auth/login",
+          "hasToken": true,
+          "matchesFixtureToken": true
+        }
+      ]
+    },
+    {
+      "name": "failed credentials reset widget once and block replay",
+      "passed": true
+    },
+    {
+      "name": "forced second submit does not reuse consumed token",
+      "passed": true,
+      "details": [
+        {
+          "path": "/api/v1/auth/login",
+          "hasToken": true,
+          "matchesFixtureToken": true
+        }
+      ]
+    },
+    {
+      "name": "leaving password form removes widget",
+      "passed": true
+    },
+    {
+      "name": "unmounted widget callback cannot restore stale token",
+      "passed": true
+    },
+    {
+      "name": "390px widget uses flexible without overflow",
+      "passed": true
+    },
+    {
+      "name": "English security state is localized",
+      "passed": true
+    },
+    {
+      "name": "script failure blocks submit with retry",
+      "passed": true
+    },
+    {
+      "name": "script retry creates one active widget",
+      "passed": true
+    },
+    {
+      "name": "no unhandled browser application errors",
+      "passed": true,
+      "details": []
+    }
+  ],
+  "passed": 25,
+  "failed": 0,
+  "appErrors": [],
+  "posts": [
+    {
+      "path": "/api/v1/auth/login",
+      "hasToken": true,
+      "matchesFixtureToken": true
+    }
+  ],
+  "scope": "LocalUI and mocked provider/API only; no real login or production writes"
+}

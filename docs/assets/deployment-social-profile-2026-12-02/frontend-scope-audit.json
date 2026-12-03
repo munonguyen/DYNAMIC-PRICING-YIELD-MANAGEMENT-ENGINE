@@ -1,0 +1,150 @@
+{
+  "status": "passed",
+  "recorded_at": "2026-12-02T12:04:40.590199+07:00",
+  "checks": {
+    "original_frontend_baseline_133_hashes_verified": true,
+    "only_11_profile_source_delta_files": true,
+    "registration_and_google_login_source_unchanged": true,
+    "new_registration_otp_component_excluded": true,
+    "no_new_registration_otp_api_methods": true,
+    "no_new_contact_reauthentication_api_method": true,
+    "profile_email_change_old_password_condition_preserved": true,
+    "email_only_checkout_rule_preserved": true,
+    "old_checkout_and_balance_components_preserved": true,
+    "google_start_exchange_contract_retained": true,
+    "new_profile_endpoints_compiled": true,
+    "no_registration_verification_endpoints_compiled": true,
+    "source_preserved_after_build": true,
+    "profile_source_equals_34_case_browser_validated_stage": true,
+    "no_native_source_in_release": true,
+    "untracked_native_oauth_callback_excluded": true
+  },
+  "preserved_precontact_sources": [
+    {
+      "path": "frontend/src/web/roles/auth/LoginPage.tsx",
+      "sha256": "e90348ae029c23e557c32f1983a87555d265af597aaa494ef0ee1c807da6610a",
+      "unchanged": true
+    },
+    {
+      "path": "frontend/src/web/roles/user/components/CheckoutContactFields.tsx",
+      "sha256": "4475245bed0cb38a7fe708daf90a58e8d0530577191750fd7a8384d691be350b",
+      "unchanged": true
+    },
+    {
+      "path": "frontend/src/web/roles/user/components/BookingPipelineAndQrSection.tsx",
+      "sha256": "77c0c86c92c9e13b007d8c841bb060d513b332e8903d82aac112cd66ad9ee2c7",
+      "unchanged": true
+    },
+    {
+      "path": "frontend/src/web/roles/user/components/CheckoutPaymentQr.tsx",
+      "sha256": "d2342a875b1804521de14254e01c8e54e8cd2bc1b430fd53964aad01b8ce4577",
+      "unchanged": true
+    },
+    {
+      "path": "frontend/src/web/roles/user/components/CustomerBalancePayment.tsx",
+      "sha256": "6780737ca84ba9def0764ae438d10fe104920490e3739efc5f586551ac94c3fa",
+      "unchanged": true
+    },
+    {
+      "path": "frontend/src/shared/i18n/locales/en.json",
+      "sha256": "0e40a58d3cb04dc4f8f0f2613ca363a835ee40571b3dec03bd111e992e1929d9",
+      "unchanged": true
+    },
+    {
+      "path": "frontend/src/shared/i18n/locales/vi.json",
+      "sha256": "da070f5506ab69a189bffcfebdac06644c7601adb915e00e6ac30d109f0ebc6a",
+      "unchanged": true
+    },
+    {
+      "path": "frontend/package.json",
+      "sha256": "7d93652e1aec364baad261abdd14d1a5abdc9645683d3d92f149640ab232061e",
+      "unchanged": true
+    },
+    {
+      "path": "frontend/package-lock.json",
+      "sha256": "8915f58712dcc914e21d977e8d085fca7b63b7a676785a4ea7263eff31b5b5a3",
+      "unchanged": true
+    }
+  ],
+  "exact_tested_profile_files": [
+    {
+      "path": "frontend/src/shared/hooks/useSocialProfile.ts",
+      "sha256": "acc2d8f132e6a75e7a1f4931a17abe4adda0d704e9bbabc9fe9a5d9feb01bc63",
+      "matches_browser_fixture_source": true
+    },
+    {
+      "path": "frontend/src/shared/i18n/socialProfile.ts",
+      "sha256": "225cff4e1075ceea51183f6b2a29e81734dbebaf7aac561e7b163c1f26417d40",
+      "matches_browser_fixture_source": true
+    },
+    {
+      "path": "frontend/src/shared/types/socialProfile.ts",
+      "sha256": "9d48f0b13ef43977d4b4902c2e35ab759c48b9475ede03ba4750d9597c333302",
+      "matches_browser_fixture_source": true
+    },
+    {
+      "path": "frontend/src/web/roles/user/components/UserSocialProfilePanel.tsx",
+      "sha256": "cc6fd20d22e2c1fb004e097a3581956b73d5673f21182b0af96f3b146a277b46",
+      "matches_browser_fixture_source": true
+    },
+    {
+      "path": "frontend/src/web/roles/user/components/UserSocialProfileView.tsx",
+      "sha256": "b07e91f382c78b63cad047259d0a56ca713ab54cd0e31b114e800897aba3687e",
+      "matches_browser_fixture_source": true
+    },
+    {
+      "path": "frontend/src/web/roles/user/pages/UserProfilePage.tsx",
+      "sha256": "2b3de56b3195ac310425910192e532cdd673bc6ffd700097167f5d90d6ae465c",
+      "matches_browser_fixture_source": true
+    }
+  ],
+  "browser_evidence": "/var/folders/l6/2k48kj0x05lb8v9w0ds80z0c0000gn/T/arena-social-profile-h65ox567/browser-social/browser-validation.json",
+  "browser_checks": 34,
+  "browser_scope": "Actual panel/hook/view in local mocked API fixture; exact six source files match. No claim of production session or real upload acceptance.",
+  "entry": "/assets/index-BQoyAzMy.js",
+  "stylesheet": "/assets/index-Cmh8uLjS.css",
+  "index_sha256": "abdb2d22e9c84cfc49420e8e17116fdb3e4f379775cb3a7ac68a17a3d2cc8da6",
+  "upload_files": [
+    "index.html",
+    "assets/AccountCenterPage-CjC8g0Im.js",
+    "assets/AnnouncementsRoutePage-Cd0w_W_F.js",
+    "assets/BookingCourtPicker-urg_pDYf.js",
+    "assets/CheckoutPage-CMkpt_0n.js",
+    "assets/CommunityHubPage-C8t8M-vf.js",
+    "assets/CourtShopeeReviewSection-BXOrRs5g.js",
+    "assets/CourtsPage-DBBLJTNf.js",
+    "assets/CustomerSchedulePage-B7T6AGUu.js",
+    "assets/GovernancePage-D2DKCRjd.js",
+    "assets/LessorShopPage-DEId-KCg.js",
+    "assets/LoginPage-5aLCj6py.js",
+    "assets/NewsPage-DQEhkyXQ.js",
+    "assets/PricingPage-DOO35VXr.js",
+    "assets/RankingsPage-C6lvA_Q3.js",
+    "assets/UserProfilePage-3Tewrcsi.js",
+    "assets/UserSocialProfilePanel-5AH25eoW.js",
+    "assets/VenueFloorMap-BF-tHGOD.css",
+    "assets/VenueFloorMap-CROJ9VvR.js",
+    "assets/arrow-up-right-DLkcaIU9.js",
+    "assets/calendar-BNitcy0i.js",
+    "assets/calendar-clock-02mlOBrt.js",
+    "assets/camera-Cxy43B0e.js",
+    "assets/chevron-right-CQQS7SGX.js",
+    "assets/clock-BiCRP6Ez.js",
+    "assets/contactDetails-BUahip_2.js",
+    "assets/index-BQoyAzMy.js",
+    "assets/index-CQbQwE62.js",
+    "assets/index-Cmh8uLjS.css",
+    "assets/lock-oGLbqDw5.js",
+    "assets/map-pin-BZJxkAB_.js",
+    "assets/phone-nyzuLg7c.js",
+    "assets/star-V6GT7qL-.js",
+    "assets/sun-BzQMFKGo.js",
+    "assets/thumbs-up-Bs1PgLVr.js",
+    "assets/trophy-Dkj-_eFx.js",
+    "assets/useCommunitySocket-DvrvjO1X.js",
+    "assets/vietqr-D3C2P3ss.png",
+    "assets/vnpay-Cm4_J16v.svg"
+  ],
+  "deployment_scope": "Webprofile feature on reconstructed precontact UI/i18n baseline; retain V45+Google authentication, email-only checkout, old contact/password contracts, old multi-provider payment behavior. No native app.",
+  "production_baseline_index": "/var/folders/l6/2k48kj0x05lb8v9w0ds80z0c0000gn/T/arena-profile-release-20261202-hf2ddv2z/previous-index.html"
+}

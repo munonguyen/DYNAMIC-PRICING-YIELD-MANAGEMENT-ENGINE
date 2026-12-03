@@ -1,0 +1,1636 @@
+{
+  "release": "arena-mobile-web-20261203-104326",
+  "status": "verified",
+  "preparedAt": "2026-12-03T10:43:51.744444+07:00",
+  "bucket": "arenapulse-online-fe-592229131176",
+  "region": "ap-southeast-1",
+  "distribution": "E1CBOJA74ST4DL",
+  "origin": "https://arenapulse.online",
+  "workspace": "/tmp/arena-mobile-web-20261203-104326-qpbcl9w9",
+  "baselineIndex": {
+    "etag": "\"7910e1127b181856961e96be323fc6be\"",
+    "sha256": "e3d22db94b464b7945627080f46f00ab325cac60442e89c4c571ea2382136e84",
+    "metadata": {
+      "AcceptRanges": "bytes",
+      "LastModified": "2026-12-03T02:43:10+00:00",
+      "ContentLength": 5790,
+      "ETag": "\"7910e1127b181856961e96be323fc6be\"",
+      "CacheControl": "no-cache,no-store,must-revalidate",
+      "ContentType": "text/html; charset=utf-8",
+      "ServerSideEncryption": "AES256",
+      "Metadata": {
+        "sha256": "e3d22db94b464b7945627080f46f00ab325cac60442e89c4c571ea2382136e84"
+      }
+    },
+    "backup": "/tmp/arena-mobile-web-20261203-104326-qpbcl9w9/backup/index.html",
+    "durableLocalBackup": "docs/assets/deployment-mobile-web-2026-12-03/rollback/index.html"
+  },
+  "sourceHashes": {
+    "frontend/src/App.tsx": "7f7a017ffc783a0f71606e56dd224fe455fd9d7ba6f2556e02828b5d65077f8f",
+    "frontend/src/index.css": "37d1c4e8df4ef9a8bb6fce8785b82c25c02a02a0456617d9b5ba817bf3041324",
+    "frontend/src/main.tsx": "83112b7951899054bee0c78d5944a9e23245a9d71c6eab4bfc297838746d556a",
+    "frontend/src/mobile/hooks/useViewportDevice.ts": "52b8f32443b9bf933d54461d85668e3f600253d6e8cc97fbfc8ddbee98b0c951",
+    "frontend/src/mobile/index.ts": "24b74430005e753f84412e552faef93de6d32c029fbb38fc956c25fe8b46c024",
+    "frontend/src/mobile/layouts/MobileAppShell.tsx": "ab8315b7cd57b3f840b0b1097279246fa5bd75c3e20d031bff320637dd1ede04",
+    "frontend/src/mobile/layouts/MobileBottomTabBar.tsx": "b77da86c146fb8102b24da8c78d599b35ddceb840c9a606a264515edc74aefd4",
+    "frontend/src/mobile/layouts/MobileHeaderDrawer.tsx": "cb195c830e43000def257ad69f4f6d5585be3a70f7d350bbb7bb4d31201a0299",
+    "frontend/src/mobile/roles/accountant/accountantMobileNav.tsx": "338547d94f98dc06fc8b0fe2589d966bab2292e477f687ea75a3457173ace719",
+    "frontend/src/mobile/roles/admin/adminMobileNav.tsx": "6a1a7e3c1a5ad6341840f8bf6b97d9ebe5d46e535593a14dcd7b254795c60c21",
+    "frontend/src/mobile/roles/lessor/lessorMobileNav.tsx": "49514f142c1236d7aee0a974569cdb42fab4f200f23a0d6760057275462a8dbc",
+    "frontend/src/mobile/roles/moderator/moderatorMobileNav.tsx": "53f6f592e590b41b6848a082ba8b7f6e59e58fb3380c618097a063e2197f7a90",
+    "frontend/src/mobile/roles/staff/staffMobileNav.tsx": "eb0e55fe3cc2e8292e81936501e5694bf94c388f4c1e2328c5d325b494b1bf14",
+    "frontend/src/mobile/roles/user/CustomerScheduleMobile.tsx": "d8c6150247da66e412e4a186a736b32c8961e69d464299d725493cbe90bd6e11",
+    "frontend/src/mobile/roles/user/userMobileNav.tsx": "e828300bc3f3274800d67987bb7834a61c092411eccf50f2c6c017a3d78a3a23",
+    "frontend/src/previews/metered-rental.tsx": "7fa7be61af75a1ccf1c81ee93d4a18f5e4d484968c342ccf0e2d84196dba05c2",
+    "frontend/src/shared/api/marketplaceApi.ts": "23b8f08c8cc72d9f1d21a8452fe5e718a581b72addff275944be23dc3551a0da",
+    "frontend/src/shared/components/auth/LegalPolicyModal.tsx": "8352a24d1358e035fc825798bcfb01ec543fceaf50359ba2fa07e7dcd2e2a437",
+    "frontend/src/shared/components/auth/PasswordResetForm.tsx": "32506776f3fec6ce4494fe837aa043a7426ab570abf9ab7d4fb420426161b2eb",
+    "frontend/src/shared/components/auth/RegistrationEmailVerification.tsx": "4731072505fc592d741947c6a2e146a4f76cb292d52b8f9bb67b13e5fa5dd17f",
+    "frontend/src/shared/components/chat/FloatingChatWidget.tsx": "bef7a6b1ec277f11d1414a797335ff09b21853539b75a3fb298007246dae7752",
+    "frontend/src/shared/components/chat/VenueChatWorkspace.tsx": "6de9e42240d1283436df9e7689a5099e428e92704b0358e041184a3dfeb323dc",
+    "frontend/src/shared/components/court-discovery/CourtPlayBadges.tsx": "40449c770b63188b29851d70a93fc4fa6fb36b20c4edb130d6b725baf1cd8281",
+    "frontend/src/shared/components/court-discovery/HourlyRentalSample.tsx": "6bc9db81a9d9c0e1df41cb00bf31e266b63119a8077f6ee674b62b3206a15c7c",
+    "frontend/src/shared/components/court-floor/CourtFloorCanvas.css": "f91974425d046cf0cf031c36904ea7d7e35c69a03ece8f80c05c31d71dd3e277",
+    "frontend/src/shared/components/court-floor/CourtFloorCanvas.tsx": "df3b6f538c7a7e8fd49d3232cbbf40fee388fab748b31f5fd875a1987e413fe2",
+    "frontend/src/shared/components/court-floor/CourtMarkings.tsx": "5506bf82ba6f62ef5fc063bf6d72f91b844cf53788ac36db5c7f0bc937f46d14",
+    "frontend/src/shared/components/court-floor/sportCourtSpecs.ts": "5d6edd24f417516d3c3c098eb87a9c7609fd092317288764144f077689ecdbf0",
+    "frontend/src/shared/components/metered-rental/CustomerMeteredRentalView.tsx": "6b5c91fc4f0151d365b5d8708d2b43584c5462d93fa6c6e772106ed1eb368832",
+    "frontend/src/shared/components/metered-rental/LessorMeteredSettingsCard.tsx": "bb1a97bb0ee9a44323a4c80fd093e21945efcdbbfc69ffa8d1d3430233541180",
+    "frontend/src/shared/components/metered-rental/StaffMeteredTerminal.tsx": "7dcbf5c4da4489c3b90c5089effd768066c09fb78c109bdf710d603a50b9d1a3",
+    "frontend/src/shared/components/metered-rental/VoucherEntryCard.tsx": "18c8dc785ca801cf1845db69a9de5c8977bb60ed286e13a401066cb5b5b68110",
+    "frontend/src/shared/components/metered-rental/index.ts": "2f64b0b9c8df4e6ab94c5077eecf1c9afd2cde574c0560f45ba7f98d9eb6bbd2",
+    "frontend/src/shared/components/metered-rental/types.ts": "3d02913f9ec364fb05a5d3d8185d91252c23c3e56cd0f2df47e8a0b5451f1db0",
+    "frontend/src/shared/components/notifications/RoleNotificationCenter.tsx": "f69eaf79026c534938e323e57ddb5654083d1c116481be7441474d313a463540",
+    "frontend/src/shared/components/ui/AmbientVideoLayer.tsx": "d94578863a8761fdefebb673d3d9791318e378d34c48e3690a527ade001362ff",
+    "frontend/src/shared/components/ui/ArenaPulseLogo.tsx": "3b053888b1b3ad09d07b1ab728ea75be8d5b5f692f897f056355eb87166ed740",
+    "frontend/src/shared/components/ui/FairwayControls.tsx": "7f90d4df02cfaeaa90802fe04c2749689615e46ae78319b86938d9ca1653139d",
+    "frontend/src/shared/components/ui/InternationalPhoneInput.tsx": "8247cb988d95b625b96c825db6bd6cce1be7e7e08f5f492cd5e8b34ca3830235",
+    "frontend/src/shared/components/ui/LanguageSwitcher.tsx": "5a8bdc6c88c7d2562eba60ebf96a857a3a702b8247a249f5275ceef25509ba32",
+    "frontend/src/shared/components/ui/PaymentMethodLogo.tsx": "c9fe5b3fccb4d5a7af511e63278bc052ebd3a8572fb45500ff417e3e0390416d",
+    "frontend/src/shared/components/ui/SystemToast.tsx": "cce23cab6a7fe88003f01db45c58f2d60df8b233deb8fd569334b5c7f07f8d15",
+    "frontend/src/shared/components/ui/motionPrimitives.tsx": "bea227fde957d9b05c76fb9e5b08cd94efea72313147b6aec685581dc76d8bb7",
+    "frontend/src/shared/components/venue-floor/VenueFloorMap.tsx": "d3bd17a1aa96ba69dee9c8e18e2ab4ba5716a7c05f955090dd69cf5bed66d8bd",
+    "frontend/src/shared/components/venue-floor/venueGeometry.ts": "2ba0a4071539c4c45c0ccdde503e63112156d90e85ceb849b587ff70832ecce9",
+    "frontend/src/shared/data/announcementsData.ts": "c15b5615fb35eb0682f07eaaaaaa2124058815c4e9cf76b514d30d1af5803d33",
+    "frontend/src/shared/data/announcementsEnData.ts": "fbfe1425428e6ee5005c66ab084580d50ce30850572360c78d1b8ba0b3e5ab6c",
+    "frontend/src/shared/data/courtFormats.ts": "69888ec3a773fc5fa6246a96ec017d768a1268fed7ce0dae3c501e0f6fc2bd49",
+    "frontend/src/shared/data/courtServicesData.ts": "42cadc04c6d77781425811af9dc7505f2392010fef9190db3f99065e23a1ab74",
+    "frontend/src/shared/hooks/useChatSocket.ts": "745cb91011cad932b1a84abcbbb1f7a2d8dd9ca0b79410fdc4598baf366855b4",
+    "frontend/src/shared/hooks/useCommunitySocket.ts": "57cde09296b752c513d2c95d7c40ff0ee61bcdd2a51ee347d3083505d7fa5ecc",
+    "frontend/src/shared/hooks/useNotificationSocket.ts": "3bb8960a98179b6c436f4134cf7b16a8e9b57a0a77d74c3bfd0af7a645f0e7d4",
+    "frontend/src/shared/hooks/useSocialProfile.ts": "acc2d8f132e6a75e7a1f4931a17abe4adda0d704e9bbabc9fe9a5d9feb01bc63",
+    "frontend/src/shared/i18n/courtDiscovery.ts": "e046bce6f1a010c2e1516854f16009010fb506539a5fe9a7125d27eed3781c1e",
+    "frontend/src/shared/i18n/dynamicTranslator.ts": "a87a2c0e721b005d9756c5a45540b2286909f678abae854febce0b12b5c7f1f0",
+    "frontend/src/shared/i18n/index.ts": "53736960099896d7222362c325f14548c12ce027dda250b42c605ffc16b6550a",
+    "frontend/src/shared/i18n/locales/en.json": "5ed111715cb9ec4b5409d69896606fc908d487295556d9445734f3f0eff4a72c",
+    "frontend/src/shared/i18n/locales/vi.json": "1086a1a350b8f7daafe2c20418f394d1ba4d14666e451cae5b4c3cb817e8ddc9",
+    "frontend/src/shared/i18n/socialProfile.ts": "2312f303eff16c7b3b36fa14ee0e4b6e37ad6f64f81773c5218a262ba71ee564",
+    "frontend/src/shared/index.ts": "bc592b593d7fce2c31377d6272d662c01a113552a650d77d3eba3efd9c9b047a",
+    "frontend/src/shared/types/marketplace.ts": "8a6bea6ecbcd65e215b6152c3e6246d27efddb28fcdcb27bdcf342143d56f52d",
+    "frontend/src/shared/types/socialProfile.ts": "9d48f0b13ef43977d4b4902c2e35ab759c48b9475ede03ba4750d9597c333302",
+    "frontend/src/shared/utils/contactDetails.ts": "635dba847d1be16f3f2260cdaa7dc921ed02959d2ccbb2e5408438783b184513",
+    "frontend/src/shared/utils/courtDiscovery.ts": "7cb192322f14a298679a7ba27d285f81b1baf3203234e7bad43eeab051a27cbe",
+    "frontend/src/shared/utils/customerSchedule.ts": "50cdd275f6203464732df4625708bd9912de9ad30115dbdfa43dbebd9de527da",
+    "frontend/src/shared/utils/formValidators.ts": "34468d0b74c965efc1f58e8563e20028d58f4ded97d6201cdc0a9de600a0adee",
+    "frontend/src/shared/utils/lessorLegalValidator.ts": "d91421f29f1a57a8f77dbbb7690dedf9dd7c519f1177da72a1e59f744c84e9a5",
+    "frontend/src/shared/utils/rankingUtils.ts": "2628947681da1c2e8341fa70b8de0b82652e11f577ca546898ceab5c7fe53abf",
+    "frontend/src/shared/utils/systemMessages.ts": "1f4e796c89a4b858ff888327c054f4fe87bb38e4a39f46d6a2d031020924dc7f",
+    "frontend/src/web/layouts/FairwayHeader.tsx": "46b304918a9f5fe654df6ba44006490cf393654fea866cc8102c051fdd6b01fa",
+    "frontend/src/web/layouts/WebAppShell.tsx": "b0b7d526216b34737119b185a534aa397087007cc82b4ac20e9ca70c2197b84b",
+    "frontend/src/web/layouts/WebFooter.tsx": "283d8d52025e67b6e7c56f375befc9ce34f75b3653dcbb89b63c3801dc2d97aa",
+    "frontend/src/web/roles/accountant/components/AccountantAuditPortal.tsx": "844ef0fbebaebe6d6ac3046f1cc2024476d16bdfdeeca738b4e564806c21088e",
+    "frontend/src/web/roles/accountant/components/PayOsReviewPanel.tsx": "c6e12abbf99babc0a40866da3abcc7c527de3d69f56675e6992fe249fcd40fcc",
+    "frontend/src/web/roles/accountant/index.ts": "12382a6287ffade2af624aea12b3ec3fd96e8c73f37557f66950615bdcf99b3e",
+    "frontend/src/web/roles/admin/components/AdminAccountManager.tsx": "066215bcbc929ffe502637bf3370aef627fc786c96214bc8fce9290dce87c339",
+    "frontend/src/web/roles/admin/components/AdminExecutivePortal.tsx": "13882aa4bbccd5ff71d38e88d867108e5afa35a12394f107c918ecfd08b057a3",
+    "frontend/src/web/roles/admin/components/AdminKycReviewPanel.tsx": "93117a563b9d340f85366fdf2fb4b1ef7de979f416a2ec1be30b73ddddeff8d0",
+    "frontend/src/web/roles/admin/components/AdminPartnerGovernance.tsx": "c5461ac190978154cf1fd504ef65267f12eec22e8cd7832291fa53a2c0558842",
+    "frontend/src/web/roles/admin/components/AdminPlatformDashboard.tsx": "ce852bdf164679a9e91a73fd97b286a0850305ebf7519bc4c0e75dcb7f8f3c26",
+    "frontend/src/web/roles/admin/index.ts": "71c138cea392a0cb5723bf51252d4a3f66adb13b53a0faa97304387b0ed06a3d",
+    "frontend/src/web/roles/auth/GovernancePage.tsx": "1e774897c0e03dc62d09ce0d652f1903bfec00aa68dc688253a54911e26e5957",
+    "frontend/src/web/roles/auth/LegalPolicyPage.tsx": "7a44a0186c4b25dfd8124590e291febf45043bff350c762bfe3d233be22c7748",
+    "frontend/src/web/roles/auth/LoginPage.tsx": "f06a0f292fc8ad1dc779d9e4489602a3b1f405b771452ee20988aefa56b0b8a0",
+    "frontend/src/web/roles/auth/MonteCarloAndRoleCenterSection.tsx": "43403cd68038d30e8c52347edbbf6fa38757963bef1d6d1c93f0b64d84bd8920",
+    "frontend/src/web/roles/auth/index.ts": "3d36b4f3f35f0bdc86240976cd45c9df621c0a3b803c68c290c06a92693dd98f",
+    "frontend/src/web/roles/lessor/components/CourtFloorEditor.tsx": "b548cd5f030c256af60617a22c41b24290628a89f84b821f2d156f35fcd1e567",
+    "frontend/src/web/roles/lessor/components/CourtPlayProfileEditor.tsx": "00cb3a4ea223db41570ee4f9ead0fdc65db1f5147e3f6bc9c366ed552facdb88",
+    "frontend/src/web/roles/lessor/components/CourtPostSpecsEditor.tsx": "fa175bce037698e5e2ffa3fb7da5219bd9779961c3b93049835c67ba8637f00c",
+    "frontend/src/web/roles/lessor/components/CreateCourtGroupModal.tsx": "661df830c9c5f0facde73f5be1deadad90e88325ce1fab40749fe7e61c41891e",
+    "frontend/src/web/roles/lessor/components/LessorAddOnServicesManager.tsx": "ea4208ddbbb821b9a5014bde24cc20d313f898975ec3eb43e2683ce063a5fcc4",
+    "frontend/src/web/roles/lessor/components/LessorAnalyticsDashboard.tsx": "6757ec80c0aff19043576e0e8e8e2078a9f6acb7a349ed3e99bdf8842a01822e",
+    "frontend/src/web/roles/lessor/components/LessorBankKycPanel.tsx": "9ae7ac43be5c2a64e43b1adfee97cc1670573adcc3014f42885231555e49b846",
+    "frontend/src/web/roles/lessor/components/LessorOnboardingSection.tsx": "3c0ff9972be93cd0808495055df2d013adab79ff22a9b0e5862a1e2435cc7d7e",
+    "frontend/src/web/roles/lessor/components/LessorPartnerPortal.tsx": "76a55f2cb6174b8d24e46257c2bca5982b9d0688776bc7754ca642928c6168ec",
+    "frontend/src/web/roles/lessor/components/LessorReviewManager.tsx": "db9a8c61f72fe2387ef0613cf6ce7062e89a752b27463ca1bfcd16aab43c9e4f",
+    "frontend/src/web/roles/lessor/components/VenueMasterFloorEditor.tsx": "12b228a9739e71f21ff5a873bce1b2825f221d72a328a62c73757497bc79c007",
+    "frontend/src/web/roles/lessor/components/YieldTelemetryBentoSection.tsx": "1abe5ed4ebeece3a01bb449af399e802d6c8c3d8f143984eb5c490630b8d36db",
+    "frontend/src/web/roles/lessor/index.ts": "d9d5984ee84545ecfb8f7574944b8448ce66d971fbb36d339a28dfbcccb18af8",
+    "frontend/src/web/roles/lessor/pages/PricingPage.tsx": "9d552b47b7bf8d1c386bb69ece50a48b1bfe59c864fdd8106ab4da526ff7686f",
+    "frontend/src/web/roles/moderator/ModeratorTrustCenter.tsx": "7e0503d65f4027de4ce3dda0c78ac9cf8f3992aab728268f798a19d52615764c",
+    "frontend/src/web/roles/staff/components/BookingOrderDetailModal.tsx": "8f6db1149bdc43ecaf64a25082dd0c560c1fd90ccb158d97519bad2115cf0f47",
+    "frontend/src/web/roles/staff/components/CourtUnitInventory.tsx": "c2aba152c93b207d13fe4e66c909746d4c0e5b2519508f617eded635cfd19c61",
+    "frontend/src/web/roles/staff/components/LiveCourtFloor.tsx": "d0a90c6bad0cd0504e0be03cb0e902a4c28a1ea210f6f7ff6c2fb5b83d3d1e61",
+    "frontend/src/web/roles/staff/components/LiveCourtsInUseSection.tsx": "484c3ce97405bbb8c86b70d7e12ac21e4e1cf896347127747ea834ec7710e10f",
+    "frontend/src/web/roles/staff/components/QrCheckInScannerModal.tsx": "b8ad6cabd658713bd56517addaa6c554ae216a03c0764f822f004da88ca1cb1e",
+    "frontend/src/web/roles/staff/components/StaffCourtStatus.tsx": "540aa53a5b9062c37a3e3e5ca0f2658576b73e4716296e4ca34462cd96173408",
+    "frontend/src/web/roles/staff/components/StaffVenueMasterFloor.tsx": "8614af20b6689db0026f32b18e7d6c1731691469029b642f4e93b361f162b273",
+    "frontend/src/web/roles/staff/components/VenueOperationsDashboard.tsx": "afb8b30442c75f6d21d2da82fed226121499f83ff74b6a84f5a18e1130fb0759",
+    "frontend/src/web/roles/staff/components/VenueWeeklyActivityChart.tsx": "e79f8fecdc687b36f3be9ce5e6dc854ee3fb271ea76b934febbf0f959cbcdfb1",
+    "frontend/src/web/roles/staff/components/WeeklyBookingCard.tsx": "fdf5edb156115aa0dd7bdb91eb88c464fc169c537749ffef3bb6fbacd693c5e1",
+    "frontend/src/web/roles/staff/components/WeeklyScheduleGrid.tsx": "c235d7eb0bec5d3061467a7cc79d9193549abc7b4187e7c5cc5e53cbd1d2365b",
+    "frontend/src/web/roles/staff/index.ts": "b3e2b7c52c1fb78850f3108a2298fc435f5d44afd08bb7cc6ea7f90e03231ccc",
+    "frontend/src/web/roles/user/components/AnnouncementsPage.tsx": "d71840ebb383d0921cd316e4e930da6e050ff27a8889ae7fc2d236c4776a14d0",
+    "frontend/src/web/roles/user/components/BookingCourtPicker.tsx": "5752f2d275248974a493b520ac9b90d8ed06b7725bc29e50d0b57c15625c0e83",
+    "frontend/src/web/roles/user/components/BookingPipelineAndQrSection.tsx": "d4383a837ea20fc11ccc02646c2d5a6375f975d6cdc83676cb43db2ee87ba773",
+    "frontend/src/web/roles/user/components/CheckoutContactFields.tsx": "f9dc4439128284145483a7576d1d85a7ffdca2645b5c1df4a16ed91b40c1a29a",
+    "frontend/src/web/roles/user/components/CheckoutPaymentQr.tsx": "9db92ad1aa51307a7ccb7ec2ae4e9014a42089e90e023939c542bec98d9d45fc",
+    "frontend/src/web/roles/user/components/ContactVerificationCards.tsx": "4d7e8f1ca054884fe81365532ac1a53c0009d0c082b72a16f5c5450eb3887fff",
+    "frontend/src/web/roles/user/components/CourtDetailView.tsx": "e0a9db3e87e742ffed8e7f219e03b7c9675c8c505f479035ade9f3a038805301",
+    "frontend/src/web/roles/user/components/CourtShopeeReviewSection.tsx": "1dd43e747f2017af9c5f47ee4cb35e95344dce3892f5b64e8a522d6996bd2edb",
+    "frontend/src/web/roles/user/components/CustomerBalancePayment.tsx": "bda59bab68ce6acc4844a9ac428745c7e5cf29a08438e2f60a8c0627101ae042",
+    "frontend/src/web/roles/user/components/FacebookReactionControl.tsx": "4eba6576cce4d64534a841cf7ba039d2c657d36366ef331f3b4090ece44fa20a",
+    "frontend/src/web/roles/user/components/FairwayHero.tsx": "a49ba3bdae56d6a5b7c3ce13a6dc1d391425125dd9147ac5ab6bd2672170b979",
+    "frontend/src/web/roles/user/components/HomeShowcaseSections.tsx": "04f1cc4d046bfe44edb75b0b467b5eb9e53e23efcffa8295253d417f428a3976",
+    "frontend/src/web/roles/user/components/LessorShopView.tsx": "82623de82870b1be2295743752148cca5c1bb463f0c8d6adac10909860ea8e9d",
+    "frontend/src/web/roles/user/components/MarketplaceExplorerSection.tsx": "c6ea9f6cbc9e848b83f7971c0d502e10f3dce9c1b5cf70b765e95be67a280792",
+    "frontend/src/web/roles/user/components/PersonalIdentityKycCard.tsx": "1f6b8aa8befbe5a6fb7a59988f838d4bfe33f89c5e9bfb57e32beb4ba1569404",
+    "frontend/src/web/roles/user/components/PublicPolicyAndContactSection.tsx": "3526c46ef643c4d3f7bc2fa39c3acf1775aca0b14af268cfc9cbf39b111f5aa3",
+    "frontend/src/web/roles/user/components/UserSocialProfilePanel.tsx": "853e776aae172682950a5cb3c83559d01ceac3c2a656003adad7cd3695223aa6",
+    "frontend/src/web/roles/user/components/UserSocialProfileView.tsx": "b32c65aff23c357028ccf15fef5417f950e6ca992130622400bb1c67444f9f2e",
+    "frontend/src/web/roles/user/index.ts": "db2a1138ad9edb2778abb5e18baaa44ec4e7550f75151af6f802f37810c5f9b2",
+    "frontend/src/web/roles/user/pages/AccountCenterPage.tsx": "6bde9ea57d2e69e9d3610e91cd5ef2241cb513e686399bc252d231bffa6fa7eb",
+    "frontend/src/web/roles/user/pages/AnnouncementsRoutePage.tsx": "4495bfce815145154158b2988293c9417e5198ec19fcf27f0a422d62f97c1048",
+    "frontend/src/web/roles/user/pages/CheckoutPage.tsx": "a8a1653a0b360228962a9ff84839bf76bf383aedda2b6dee71f0e11fb71d2c99",
+    "frontend/src/web/roles/user/pages/CommunityHubPage.tsx": "f5c4ee50b2bb1a80b87fb4d0651f4980ab9271dfbc6b1b94cca386dae8f4fc3f",
+    "frontend/src/web/roles/user/pages/CourtsPage.tsx": "959b166091239e49558c9d2f6bf4adb25348d374f99e0d7e8e1a4f63dc0b2a3a",
+    "frontend/src/web/roles/user/pages/CustomerSchedulePage.tsx": "da626d06dec2ad7d61372bf25bda444ee458fdd05de78c9d4e335ab1e9ea81d1",
+    "frontend/src/web/roles/user/pages/HomePage.tsx": "9ad36450462ec4bc59df1d3536e17dc6c1361be3abc2ded0a6abc383b78fecb0",
+    "frontend/src/web/roles/user/pages/LessorShopPage.tsx": "57977a5c2b3c06a0f4a34e56d1ddc89a90feb912588bbd4399fd39fda94d44f6",
+    "frontend/src/web/roles/user/pages/NewsPage.tsx": "6813f037a3e44a05ad91a6f34dc31da11c817e3e269337c6440edd66a4cef812",
+    "frontend/src/web/roles/user/pages/RankingsPage.tsx": "67d452a9fd667333a1136db2b186d50a93c04b0dcc8a480780621755d1ed008a",
+    "frontend/src/web/roles/user/pages/UserProfilePage.tsx": "b96512b017bbd0f0d7787d5f77d1919a70f9365b4e13f398fc10e8800f931457",
+    "frontend/public/apple-touch-icon.png": "81e9ee55b8d6393cf6c3211280ae1cb98add807f62533c78880c93c26ab2f3c2",
+    "frontend/public/auth/google/mobile.html": "cf23ab3e10dc41e247370fd72e3f280143837e8b30020fb7290ea85b2ab8045a",
+    "frontend/public/brand/arenapulse-logo-light.png": "88e406482d77c57c925401c80bd281d9340845cbfd8a5a24b7d849330284641a",
+    "frontend/public/brand/arenapulse-logo-light.svg": "93fdb952c795552a442faff8c8634c8f385c1a25ea157b5a95eb0a7b4932e735",
+    "frontend/public/brand/arenapulse-logo.png": "8f1fedd38e28b0f069e9ee5820f8d410c60e57b14478241a25a32e5b9b341a81",
+    "frontend/public/brand/arenapulse-logo.svg": "f0956328ee001f72d2c65cca204462437d5478944fc314745f65c8705d7ce36b",
+    "frontend/public/brand/arenapulse-mark-light.svg": "896d73e6c7fe7c2daf704c96a9ca33a08647a6fa0b8e5401991ba1d93588bfd5",
+    "frontend/public/brand/arenapulse-mark.png": "131cd77c00e7ebacf255063e0476b0ebc720a37b9c97633e7e621685586a25c3",
+    "frontend/public/brand/arenapulse-mark.svg": "77da3df7ed03b0ff50ba09f726bfd10a5c790977e9f1a85df5b09d8811887b70",
+    "frontend/public/brand/arenapulse-payos.png": "b438eb1f2788e4a5b82d8085bee2d8b678697fcbd753d87125eeef2380ef21cd",
+    "frontend/public/favicon.svg": "b3108d8e9d3e90bc5a63cc107c561788d5ea2ec753b00a0be4a1d1c251426920",
+    "frontend/public/images/court-badminton-arena.jpg": "c01e04692a66b3c76a22854ce0454bd84e1b1041626e94334fd27aacd382d23c",
+    "frontend/public/images/court-basketball-riverside.jpg": "a6e933dc2cea002567bb451c5772a9c658ddc6f3119e8ffbe1423db0dc2e157a",
+    "frontend/public/images/court-football-night.jpg": "1931c0acba7fe1559ef215623ecd8eb35df8f3755ba84accd294a5c536985ca6",
+    "frontend/public/images/court-pickleball-indoor.jpg": "927930d9abe3f327f948d88a50aadd102fb70469d4945b54ddbabcbd259fb258",
+    "frontend/public/images/court-pickleball-padel.jpg": "e01bfa31134ed6de2693d5b83ae5f10d7a31903a40aa7db1756c1dff1628dabb",
+    "frontend/public/images/court-tennis-pro.jpg": "a3ca4363bfa333f9474a87af7777fe9766d3fc10a33ce075115599db1e4a1ee2",
+    "frontend/public/images/fairway-daylight-hero.jpg": "7e1072a973a4940e2870db398911053c69b1b7fd5d123e403cfe63d6c116495b",
+    "frontend/public/images/hero-fairway-complex.jpg": "68b07b6b6b1690e4217d5970b9678d6602574dd645f01fc278e82a072e143a12",
+    "frontend/public/images/real-badminton-court-2.jpg": "393cc635e0836461315b0f86a8a2ff0cf94760bfd80cf52e99e78acbd574311a",
+    "frontend/public/images/real-badminton-indoor.jpg": "bfd975fb0325583f29df8bdde8b295a338ec069a4c20419334459493017850c2",
+    "frontend/public/images/real-basketball-indoor.jpg": "120d7d29b28712896c4e1ee5e62abb66c47490a874b37ed510074209c4347c37",
+    "frontend/public/images/real-basketball-outdoor.jpg": "33bff0b99881fa13604210554df2957d285c2767ba1739370fb519152f4760ec",
+    "frontend/public/images/real-football-cage.jpg": "b5be7354b8c407438b02f72960c15f33e04fb4611a59184386b3ba6689c0b901",
+    "frontend/public/images/real-football-night-turf.jpg": "4a8d095d699fe20d5c4530c2723e91740c5c892b05d9d41608ddcc5b95224270",
+    "frontend/public/images/real-football-turf.jpg": "d5bac16bcba4055e9312c60be62fff9d6499b808fb724946a35ef84fe06a513d",
+    "frontend/public/images/real-futsal-park.jpg": "2dda91cc98def062dd05885359ff9708d3b901741ab83e954758276a023a71d8",
+    "frontend/public/images/real-pickleball-indoor.jpg": "643f688896f05be17e425319bd704d2d71aba909d594b9c142d0a29ee3989054",
+    "frontend/public/images/real-pickleball-net.jpg": "a62fe2369da2a579015a179cc5d3aae42f88aed6c6a684fb1ea91d55d5b6bd58",
+    "frontend/public/images/real-pickleball-outdoor.jpg": "547de3688fd7f284263c7c720c5c496fd23fa2783e4783403dfbc50029045028",
+    "frontend/public/images/services/service-badminton-shoes.jpg": "f460fda4e635847fea7478a485f36216155c94d77caac3a3786bd32abeefd33b",
+    "frontend/public/images/services/service-badminton-shuttle.jpg": "be684426202ac21cefc98d1b6010c903a10ff881d708a232835c9a9b0f6d64c8",
+    "frontend/public/images/services/service-basketball-ball.jpg": "31ed5b2736f5b6a3dde6977afbb8bd3c1cde2f055041a7c6d5a5f0471faaf941",
+    "frontend/public/images/services/service-camera-ai.jpg": "edbb708f91cbe3e17bd5a766751c0660d714d5da55137127518bd20451a6cf68",
+    "frontend/public/images/services/service-coach.jpg": "7ddfb70c54e234fddacbfb0300cf56204279839ca5274e10e24609245eea0b77",
+    "frontend/public/images/services/service-football-bibs.jpg": "ef2c6ae69dcb9925fdb2f210723bc69ffc3d573e2eb814567ee753f1595c3a7c",
+    "frontend/public/images/services/service-gk-gloves.jpg": "21bc5a959ea4313cdfb179b795b6a4002801bce5a2e8f48aeed7bd3f616b6672",
+    "frontend/public/images/services/service-iced-tea.jpg": "473e71c93d88c0fa38099d24ea9205a6db93b58490d6b03e95c28799eecfb592",
+    "frontend/public/images/services/service-locker-towel.jpg": "85dde93e6981f2d6ff362d86dd0b7cb382191bfd253fb2497f57a92e001585ca",
+    "frontend/public/images/services/service-pickleball-paddle.jpg": "8ce55011ce010afb99355755ea9db02b78d6b0d96e400288122afed49f4fa9bc",
+    "frontend/public/images/services/service-recovery-ice.jpg": "74eb58e23f4dd46b9372e94a5699cd11155d757f5d04728d99cb48615bc552cd",
+    "frontend/public/images/services/service-referee.jpg": "c47d50eb297c6d1c000d88f9aa125793c8cdb5a25bfb3236809ee50298414a67",
+    "frontend/public/images/services/service-scoreboard.jpg": "a0dc0b867c321584f4ab3f71d00ad2a2429fa4de749628e675dd569a5049cfdd",
+    "frontend/public/images/services/service-soccer-ball.jpg": "dc1f3360a59e3b3e32f4ef25abec60f0eceda9ad42bcf47a0eed60a19320b7fe",
+    "frontend/public/images/services/service-tennis-balls.jpg": "4d1760382a8f1ebd782c4d55ff545a97a19522d09583fef8e9653d026a802f7a",
+    "frontend/public/images/services/service-water-drinks.jpg": "e11158ebb10895e18eafafac16542c3432d188fa591c25e28680c11f61a6862d",
+    "frontend/public/images/sport-basketball-ocean.jpg": "86b8c99bfe7bc2f6d33b77d2d846bf4e0c14cd02d5ac80b9d8824870e6ae59da",
+    "frontend/public/images/sport-complex-aerial.jpg": "ffcad871f9043bf6801ef75e62d409d6bcdf7fde7195be1bdfeabe083c0b22ec",
+    "frontend/public/images/sport-football-pitch.jpg": "467036685611f619249fea4ae4287c511c7087e0332cc03bb300071a296e9b05",
+    "frontend/public/images/sport-tennis-sunny.jpg": "cc1afb61cdeb758a88f2e52478dfcee136f0dfd165c6ec032d3f8c092ce31031",
+    "frontend/public/images/sunlit-action-athlete.jpg": "ec8447d930f25110ff897230c25f4be1181936cb5e251b56de98f81667c39b8e",
+    "frontend/public/images/sunlit-court-preview.jpg": "3c937f5b81f83eb530b5eafe4b07240885e6c7661df630250d3a4f925bec3e40",
+    "frontend/public/privacy.html": "57dd5f4e52f96aa0635a6ac3fe8ec14742d1b61819b6ac7b7813ce2df62d3043",
+    "frontend/public/terms.html": "10c7835f2fe1e1ac6b9bb51768069f8b02bd8c40ee533e3e970ec09df4463b19",
+    "frontend/public/videos/hero-multisport.mp4": "397109b2ae3159cef6ea86e9e52a204223413764343d399b6107c15842be7dac",
+    "frontend/public/videos/hero-multisport.webm": "e63109d69fd77b4629f6109be8d949f34214803a42de5b36972a70571b6a8f12",
+    "frontend/public/videos/hero-poster.jpg": "fe951886c4efa0ef5b9eb69e60e91f087774401003d3808cc4efbd9fec5eea0a",
+    "frontend/public/videos/login-ambient.mp4": "093def592f9d0680bf6e685c53aeb3d8d801b954283ba3f4b6e1043d608dedd8",
+    "frontend/public/videos/login-ambient.webm": "c96496a2b05bf54f537c21cbcc83a3b473c79d8fd4f9975df895fcd7350da5eb",
+    "frontend/public/videos/login-poster.jpg": "75ff5475cfdb6a1c99e54ddc3f19652096a052f77e730189b4e412aa60df3d6d",
+    "frontend/public/videos/poster-architecture-live.jpg": "f042f3bf795f2c4171d07dc210791a6687551f740e74cc2b8381da607d4ce39e",
+    "frontend/public/videos/poster-community-live.jpg": "adab4c00cba5344b8067c3738b91967d83a6ed9deb9272b3eac8170f43473ec6",
+    "frontend/public/videos/showcase-architecture.mp4": "082f30d79badfaf139343fb2318c2647e5e6252f0a95fa9442df26e2a9f11db1",
+    "frontend/public/videos/showcase-architecture.webm": "fef11b472c7a75460e9953b187bd39bc260a8bd7a6ed255f46e4c4f7ecbd2113",
+    "frontend/public/videos/showcase-badminton.mp4": "ea3b59e01d2a65fdb0095fd85ba774c64025a170001ee0ca770027947ae53d9f",
+    "frontend/public/videos/showcase-badminton.webm": "f47d56cd8779c611841d18f86aac42e8892827c8ad3cd8658ab3dbd7eba4144c",
+    "frontend/public/videos/showcase-basketball.mp4": "8bb2449b068b2a08c1f4b5cebb956abb142fce8567edd904d5b98352ee30207b",
+    "frontend/public/videos/showcase-basketball.webm": "599db3fa0057de100d5a669d2b9aa8ea4f65c6a9f313f1c427c11967fbd59ef0",
+    "frontend/public/videos/showcase-community.mp4": "8d6ca2deccb93530d70f826a5234b2fd5d4c9b76f3dc5fafe5eb144681b7eeaa",
+    "frontend/public/videos/showcase-community.webm": "2e16cb23222bbeeffc4700b6fbdec77a6a2acf79c979cabc1eaff47a88134e0c",
+    "frontend/public/videos/showcase-football.mp4": "cc7b7e1a4b8753b55869d4d1d67db1eb163da45e04cd76f2104dc5adbbaa42d4",
+    "frontend/public/videos/showcase-football.webm": "08cdabdbdcd13b8cd8f0c6b660600173ccfaaccbd9970384e7480744f87648ae",
+    "frontend/public/videos/showcase-pickleball.mp4": "54957b2c59ea03e0769c8eea20fcbc048bb735144a645e71ca63b111c43a03a1",
+    "frontend/public/videos/showcase-pickleball.webm": "9747d8a522b4d93234555c8321470c120cb1002eeac706be86bfa1556036425e",
+    "frontend/public/videos/showcase-tennis.mp4": "c90fc9b6d9f254c548b23171e83a9b121127252d3d5927343d4a2b5d198297a0",
+    "frontend/public/videos/showcase-tennis.webm": "0d2101ce34703d64448ad3e4bd7b0699e8930bc679955d3a587829aea7efc1e5",
+    "frontend/index.html": "ca6ecd6059489e5e2945772ae65cad85c74502e3dbd0e5f970a5ae0faa6c094b",
+    "frontend/package.json": "7d93652e1aec364baad261abdd14d1a5abdc9645683d3d92f149640ab232061e",
+    "frontend/package-lock.json": "8915f58712dcc914e21d977e8d085fca7b63b7a676785a4ea7263eff31b5b5a3",
+    "frontend/vite.config.ts": "856502142489c85e4382fbdbf35d9d5d41ae1a02ebedccb162d910526565a362"
+  },
+  "artifacts": [
+    {
+      "key": "apple-touch-icon.png",
+      "size": 5461,
+      "sha256": "81e9ee55b8d6393cf6c3211280ae1cb98add807f62533c78880c93c26ab2f3c2",
+      "md5": "62019b3940b459f57736e9184e6a5e1a",
+      "oldETag": "\"62019b3940b459f57736e9184e6a5e1a\"",
+      "action": "reuse",
+      "contentType": "image/png"
+    },
+    {
+      "key": "assets/AccountCenterPage-wwNtSiAd.js",
+      "size": 32553,
+      "sha256": "d05f7845340c9ba0c82b39e00587f19c0bdfe1535c8cfbe3157d7840f7acf2db",
+      "md5": "a9773ebea9b9f383560d20a1056646fc",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/AnnouncementsRoutePage-qkvG_kyN.js",
+      "size": 79612,
+      "sha256": "3ff10401ce32b89ee09857877f4a569dc8ff453b592f31c28facd1dc9a7dfbc9",
+      "md5": "1dbc3a720d5b13a353d3e298865598ad",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/BookingCourtPicker-CjBmdUXQ.js",
+      "size": 13940,
+      "sha256": "fb3dc59f8e4ec605734250612eb6e3f36bfae751d138a982dc2100439684a0f5",
+      "md5": "e0b3888258c62fc688331f8d71b8de02",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/CheckoutPage-CaIQ3V-e.js",
+      "size": 54142,
+      "sha256": "d51ebf47a1a6842942792d4245693d591c704d31d1154f4d8f2bb3f45e5bd276",
+      "md5": "9d57f94648610210af479ccd42dc954f",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/CommunityHubPage-DyZ_TvBF.js",
+      "size": 48422,
+      "sha256": "28b4d872ee67d31c94d39cd1a480a22a2a3d29be67d9cd728107786e327dcd57",
+      "md5": "5ad98674cad4f461b1b75f86fd559f4f",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/ContactVerificationCards-B-Zrhz7C.js",
+      "size": 12989,
+      "sha256": "366024fb54fac51aa2725fa599a660225a833eef464ed923d3b979c0ced03251",
+      "md5": "83fe12f1f398228dc89fb4be9e2a8b76",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/CourtShopeeReviewSection-BVBzhrOu.js",
+      "size": 22462,
+      "sha256": "5c52b9ac158e2b098778c7e266d613fc00cd4c6ba2d776c602f774ed645c42ce",
+      "md5": "a8cc0725fd2392c2b6d41a67311cccd0",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/CourtsPage-hjaDbN3q.js",
+      "size": 85003,
+      "sha256": "6105e26c3a2d341aae29108eb33d8c47d2ba1b87223d116119564665573a8918",
+      "md5": "34f20ad70c97ae31a2aa3d1b08da1699",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/CustomerSchedulePage-BKTfl4jU.js",
+      "size": 53103,
+      "sha256": "0a11a829aaf43604a548e2912abf781dc1d10e7ee349b867abb6654a4a3095a1",
+      "md5": "c1b222853e6e468329e971978c99cd26",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/GovernancePage-DJ6VPIL7.js",
+      "size": 882888,
+      "sha256": "f4c22e1e4bd34530d77cacc558be920bd360e6791c76a63241a683440a93a477",
+      "md5": "6b18a88e71d97e005c61a93b7e36d620",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/LegalPolicyPage-5iQluinl.js",
+      "size": 4986,
+      "sha256": "1d4e6f487e84b7363d1f0145ee66f3a3c694eafe332151c629a0f91d0d904914",
+      "md5": "e7ea856bc7837ee92e2ddacc21735822",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/LessorShopPage-CIO-407P.js",
+      "size": 23292,
+      "sha256": "3a7880bb136554b89fa32395584d9516d893107b40dbba1ec14a398e2c1dfc04",
+      "md5": "d86879d12f2f378b89482dd19aa0163a",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/LoginPage-DCGPubed.js",
+      "size": 32550,
+      "sha256": "9a9d65b343025d37f7dcdac520f1e85e2a72228cf21c4e0b6c70f06cc6a89f86",
+      "md5": "06b8c0ac6d8cdd7b10c0e164cd4a03ed",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/NewsPage-DvfF0Ngq.js",
+      "size": 19370,
+      "sha256": "d0939709bacb5e609dfe2c2a2a93035b41384681d91e5f97aee037d8995429a2",
+      "md5": "a963fe8ca648a48094fa7b846ffb3705",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/PricingPage-D10WPvv_.js",
+      "size": 20314,
+      "sha256": "1c5555bc4bdc77b728a282e7e337db86a17cf02c0734857bf9060558e195ff75",
+      "md5": "c503bd17a85d016e52da5acb7e0ccba5",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/RankingsPage-BoL7Yeh7.js",
+      "size": 28541,
+      "sha256": "3fdfc8dded3f518b3c7226fd72269e8226e521319e0cfbe2952fd5b00f291fd4",
+      "md5": "74ba294673592499acc6ec505d1c3898",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/UserProfilePage-CD3mM3rv.js",
+      "size": 57221,
+      "sha256": "5a3540521dfa35f17578709920f0afbd55b79469e3ce9956a535c63b6516fb34",
+      "md5": "992bd85afe64b922c41443152d7ac53d",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/VenueFloorMap-BF-tHGOD.css",
+      "size": 9214,
+      "sha256": "0837b26313727b0b5846b05d5536e2c1aeb055f74aa324d6b9467cd9b7783d6e",
+      "md5": "21636771708c063dbf9a9a4fd6e37028",
+      "oldETag": "\"21636771708c063dbf9a9a4fd6e37028\"",
+      "action": "reuse",
+      "contentType": "text/css"
+    },
+    {
+      "key": "assets/VenueFloorMap-KOqfhv0c.js",
+      "size": 51997,
+      "sha256": "f01ba64a453d4e484f01e933ff3e7ad4a46771adbc05f4080800259b6da61eab",
+      "md5": "0a9a4d7b42e299240f7bb0f6b3b5aea1",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/arrow-left-sa7Cvngx.js",
+      "size": 337,
+      "sha256": "4852dc5f85b358d685f39f7c80389ce4df00245f05f4a7d1645aae87a1678474",
+      "md5": "b3e8b1a8414e96a1987ef49e0b77dc5b",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/arrow-right-ColZJoJX.js",
+      "size": 337,
+      "sha256": "0d963d1277cc083bccb2deed1cbbfecc1608c76c5b808650948a9ec08ff9a182",
+      "md5": "a4bfa101f0451ec293d12a3ba554012b",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/arrow-up-right-DFS_n2lY.js",
+      "size": 338,
+      "sha256": "d6d176cc2e3f6d624b93ede506957e415059f13216c48b1dae3083d6837ec9da",
+      "md5": "dfeb0af482551720e2f23f18bc27e872",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/calendar-BAnDW8RL.js",
+      "size": 430,
+      "sha256": "398c101bfef64d9e3e0d1efe59d8f359496b8ef1a0ec7f6907e6080b95680bde",
+      "md5": "b1504e7c0c1c21d997f608f6cb1e6fcd",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/calendar-clock-DP89FzV9.js",
+      "size": 555,
+      "sha256": "25818c6b42beb645c15446a839a869e435b37775edb6809ff3e4ed57e763c21e",
+      "md5": "350c4c79b6e330c3a890876e8e9f32ea",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/camera-CuFrPR2Q.js",
+      "size": 421,
+      "sha256": "578799828c1d84ac31b9e0eeea13965c5010b1f0ed7fb32a4fa4832bf4a62d32",
+      "md5": "b18ad9a45d31225b2944554b834eb4ac",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/check-D8YhCTVt.js",
+      "size": 292,
+      "sha256": "7fa3960bc785b5268e04c86fe1396d3e0ceb49077bdc9e77612fdcd776297a9b",
+      "md5": "13c9eb04a68140c9653b778ad54dcd66",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/chevron-up-DnoPN0xY.js",
+      "size": 1057,
+      "sha256": "244988afc2a7ab724835d52262c4a9091de3d078f6a15ba806d65f058b63b7db",
+      "md5": "45ab3a6c5b9be50cad0c48dfb1cb226c",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/clock-D2BdHvr6.js",
+      "size": 351,
+      "sha256": "e3ab079461627ad5dafebf78b82275502cbb167e4beeece7dde30d5a0db753d5",
+      "md5": "d1de09b086d10d54b71597e545a45ae2",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/contactDetails-Cxhv_uhT.js",
+      "size": 199938,
+      "sha256": "b21d2981cdae7485ffe7c4448be4798713d727f662bfb456b54048ccd7e218a6",
+      "md5": "97644cd1dc593be22fcf2dbc6888c40e",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/courtDiscovery-BPOOYf7S.js",
+      "size": 12243,
+      "sha256": "51949f388faa1a9ed10f8a8ef08066a59eba33738a4611245532e42bd0bdd613",
+      "md5": "fe59954708260dd67aa4a68a7b8d55a0",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/globe-Crt81NIU.js",
+      "size": 410,
+      "sha256": "26a34f9580706e8e5a853876b3eec43e562b568973287310eed9ae81613b2e16",
+      "md5": "c2114982ac9edcf3125e070aa24552e7",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/index-CiI92TKD.js",
+      "size": 1648,
+      "sha256": "9f67940eb63d7e6c33f99ad039f64d4bad0d22635f84d826fbdd1acaf3013058",
+      "md5": "85165c1a7457e6f1ad329320d7d73ca1",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/index-CuzXbi3Y.css",
+      "size": 203839,
+      "sha256": "be9d487271e0417e2d9310b24138bc911ef76029c41d270cd4d0489e977a52d3",
+      "md5": "24972f363302551716188e4ba1d92d19",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "text/css"
+    },
+    {
+      "key": "assets/index-aCzDUedJ.js",
+      "size": 1271087,
+      "sha256": "5ec96512d89d112a16ce05c6e97c6fa6d5b1185df48a6464663a31dd6b7a5976",
+      "md5": "73b84782e227b2be294606712b2b0a08",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/list-ES2TyIAt.js",
+      "size": 1648,
+      "sha256": "da8bd95521ed758cccc07ad9f85e57dbc1e2bfa94776d15c40fcb1882952911c",
+      "md5": "3ce5fdab0d327edc1b6af16b0f1e8e72",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/lock-Bbo7T3Ci.js",
+      "size": 374,
+      "sha256": "950fcdeb1116ff17352edff35e7d694cec057e44afc6326cd1775074af7af3c8",
+      "md5": "30e3f707a33ef7a99dfc7d08bf507af9",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/map-pin-RSL2Cwya.js",
+      "size": 426,
+      "sha256": "a4c22e82cd1e9c2811e41a2b2ed6bee75d3aa335eb6153322b94374cb19b4915",
+      "md5": "fda4f0426134bc1f0a61f88b9008ab4c",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/message-square-reply-BZI55dv3.js",
+      "size": 452,
+      "sha256": "05606ec0a2cfb45797ba1bf5249b3d1dbc6a2bc7aa9e2b8e7a5ad7422271f6da",
+      "md5": "a5055cf303722e61f61b42d31c788ee4",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/star-dIVjR7k4.js",
+      "size": 645,
+      "sha256": "b532996d5f451c0318f518e5f8d43d0ea32eadf378ffb5855a0777448cb5e710",
+      "md5": "82802719143ed75e1bd409c85dc5b3ec",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/thumbs-up-CxY1ImMg.js",
+      "size": 960,
+      "sha256": "c62d4c2db0c3114d1287a8054f966f8d455844a4baf217fad10b96f78844af0b",
+      "md5": "b028894c06250388f7823d2b5f888701",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/timer-D7twoEYt.js",
+      "size": 411,
+      "sha256": "7a2f964852bf965a7ad837ebd159cf4d95f2439bbfbf0078e9b13766471b3f23",
+      "md5": "d886e50ef95503d45c068cd4d7e710e5",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/trophy-qyUfDAHP.js",
+      "size": 638,
+      "sha256": "50bd00d57d713557110876455913fca98a292329d248c2b5f73621087898ea7f",
+      "md5": "00ceaf7f53d6a96652ea5fffcb89b713",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "assets/useCommunitySocket-B3kQXpEU.js",
+      "size": 3094,
+      "sha256": "07392713c61a5a15eafe99355a39f2bb15e476878e4ecb0a4adc2ea3dc6f78e4",
+      "md5": "318b42905083edbdcd48b08806f99192",
+      "oldETag": null,
+      "action": "upload",
+      "contentType": "application/javascript"
+    },
+    {
+      "key": "auth/google/mobile.html",
+      "size": 2655,
+      "sha256": "cf23ab3e10dc41e247370fd72e3f280143837e8b30020fb7290ea85b2ab8045a",
+      "md5": "4f350a65ee432e529284b9416ca83889",
+      "oldETag": "\"4f350a65ee432e529284b9416ca83889\"",
+      "action": "reuse",
+      "contentType": "text/html"
+    },
+    {
+      "key": "brand/arenapulse-logo-light.png",
+      "size": 11224,
+      "sha256": "88e406482d77c57c925401c80bd281d9340845cbfd8a5a24b7d849330284641a",
+      "md5": "21503e1834f7ffb86bc41856b6fdaa26",
+      "oldETag": "\"21503e1834f7ffb86bc41856b6fdaa26\"",
+      "action": "reuse",
+      "contentType": "image/png"
+    },
+    {
+      "key": "brand/arenapulse-logo-light.svg",
+      "size": 8819,
+      "sha256": "93fdb952c795552a442faff8c8634c8f385c1a25ea157b5a95eb0a7b4932e735",
+      "md5": "70bddea43198750214d3a3a13eaffd3e",
+      "oldETag": "\"70bddea43198750214d3a3a13eaffd3e\"",
+      "action": "reuse",
+      "contentType": "image/svg+xml"
+    },
+    {
+      "key": "brand/arenapulse-logo.png",
+      "size": 11759,
+      "sha256": "8f1fedd38e28b0f069e9ee5820f8d410c60e57b14478241a25a32e5b9b341a81",
+      "md5": "7a7a78aefe4c71cdf35e65f144a81873",
+      "oldETag": "\"7a7a78aefe4c71cdf35e65f144a81873\"",
+      "action": "reuse",
+      "contentType": "image/png"
+    },
+    {
+      "key": "brand/arenapulse-logo.svg",
+      "size": 8826,
+      "sha256": "f0956328ee001f72d2c65cca204462437d5478944fc314745f65c8705d7ce36b",
+      "md5": "9361b3e4d5290d1025d771e7909b4796",
+      "oldETag": "\"9361b3e4d5290d1025d771e7909b4796\"",
+      "action": "reuse",
+      "contentType": "image/svg+xml"
+    },
+    {
+      "key": "brand/arenapulse-mark-light.svg",
+      "size": 321,
+      "sha256": "896d73e6c7fe7c2daf704c96a9ca33a08647a6fa0b8e5401991ba1d93588bfd5",
+      "md5": "c2959985b68788fee78056bea9ce8d26",
+      "oldETag": "\"c2959985b68788fee78056bea9ce8d26\"",
+      "action": "reuse",
+      "contentType": "image/svg+xml"
+    },
+    {
+      "key": "brand/arenapulse-mark.png",
+      "size": 16613,
+      "sha256": "131cd77c00e7ebacf255063e0476b0ebc720a37b9c97633e7e621685586a25c3",
+      "md5": "d2418cdcf0e7e505d46154e280022f36",
+      "oldETag": "\"d2418cdcf0e7e505d46154e280022f36\"",
+      "action": "reuse",
+      "contentType": "image/png"
+    },
+    {
+      "key": "brand/arenapulse-mark.svg",
+      "size": 321,
+      "sha256": "77da3df7ed03b0ff50ba09f726bfd10a5c790977e9f1a85df5b09d8811887b70",
+      "md5": "e9a0eea974b7fa1047102a575ac56205",
+      "oldETag": "\"e9a0eea974b7fa1047102a575ac56205\"",
+      "action": "reuse",
+      "contentType": "image/svg+xml"
+    },
+    {
+      "key": "brand/arenapulse-payos.png",
+      "size": 12821,
+      "sha256": "b438eb1f2788e4a5b82d8085bee2d8b678697fcbd753d87125eeef2380ef21cd",
+      "md5": "20c1489130c0d5ad35525ecfd4ec4d43",
+      "oldETag": "\"20c1489130c0d5ad35525ecfd4ec4d43\"",
+      "action": "reuse",
+      "contentType": "image/png"
+    },
+    {
+      "key": "favicon.svg",
+      "size": 405,
+      "sha256": "b3108d8e9d3e90bc5a63cc107c561788d5ea2ec753b00a0be4a1d1c251426920",
+      "md5": "f254d480621a64e9da1d49961fc8639e",
+      "oldETag": "\"f254d480621a64e9da1d49961fc8639e\"",
+      "action": "reuse",
+      "contentType": "image/svg+xml"
+    },
+    {
+      "key": "images/court-badminton-arena.jpg",
+      "size": 720675,
+      "sha256": "c01e04692a66b3c76a22854ce0454bd84e1b1041626e94334fd27aacd382d23c",
+      "md5": "72d443ba871d1828d6110afd7bd125bf",
+      "oldETag": "\"72d443ba871d1828d6110afd7bd125bf\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/court-basketball-riverside.jpg",
+      "size": 243995,
+      "sha256": "a6e933dc2cea002567bb451c5772a9c658ddc6f3119e8ffbe1423db0dc2e157a",
+      "md5": "d84036a3e0a1b9997084419df43a9a86",
+      "oldETag": "\"d84036a3e0a1b9997084419df43a9a86\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/court-football-night.jpg",
+      "size": 900889,
+      "sha256": "1931c0acba7fe1559ef215623ecd8eb35df8f3755ba84accd294a5c536985ca6",
+      "md5": "6d8bfdb25cd62f7e48471032a4c2927c",
+      "oldETag": "\"6d8bfdb25cd62f7e48471032a4c2927c\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/court-pickleball-indoor.jpg",
+      "size": 859592,
+      "sha256": "927930d9abe3f327f948d88a50aadd102fb70469d4945b54ddbabcbd259fb258",
+      "md5": "90564a80d01ff54a329ccaf5793af349",
+      "oldETag": "\"90564a80d01ff54a329ccaf5793af349\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/court-pickleball-padel.jpg",
+      "size": 140240,
+      "sha256": "e01bfa31134ed6de2693d5b83ae5f10d7a31903a40aa7db1756c1dff1628dabb",
+      "md5": "f0a2ce88e53eaa77d3a3fb6415d851cf",
+      "oldETag": "\"f0a2ce88e53eaa77d3a3fb6415d851cf\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/court-tennis-pro.jpg",
+      "size": 827520,
+      "sha256": "a3ca4363bfa333f9474a87af7777fe9766d3fc10a33ce075115599db1e4a1ee2",
+      "md5": "5732265ccb7b881db90b9b16b3974da6",
+      "oldETag": "\"5732265ccb7b881db90b9b16b3974da6\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/fairway-daylight-hero.jpg",
+      "size": 67142,
+      "sha256": "7e1072a973a4940e2870db398911053c69b1b7fd5d123e403cfe63d6c116495b",
+      "md5": "f469cc295f54d87a002cb59c85bf4da2",
+      "oldETag": "\"f469cc295f54d87a002cb59c85bf4da2\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/hero-fairway-complex.jpg",
+      "size": 80671,
+      "sha256": "68b07b6b6b1690e4217d5970b9678d6602574dd645f01fc278e82a072e143a12",
+      "md5": "13bbc75c32f0cecd99d7046949fb9fcf",
+      "oldETag": "\"13bbc75c32f0cecd99d7046949fb9fcf\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/real-badminton-court-2.jpg",
+      "size": 613701,
+      "sha256": "393cc635e0836461315b0f86a8a2ff0cf94760bfd80cf52e99e78acbd574311a",
+      "md5": "5f4c48e28b979e3b42b646566913244b",
+      "oldETag": "\"5f4c48e28b979e3b42b646566913244b\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/real-badminton-indoor.jpg",
+      "size": 129016,
+      "sha256": "bfd975fb0325583f29df8bdde8b295a338ec069a4c20419334459493017850c2",
+      "md5": "df3924ee1401643beb1a95973bcb79dd",
+      "oldETag": "\"df3924ee1401643beb1a95973bcb79dd\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/real-basketball-indoor.jpg",
+      "size": 168062,
+      "sha256": "120d7d29b28712896c4e1ee5e62abb66c47490a874b37ed510074209c4347c37",
+      "md5": "7109b458969f1f0dbea0afa0d7ca86ba",
+      "oldETag": "\"7109b458969f1f0dbea0afa0d7ca86ba\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/real-basketball-outdoor.jpg",
+      "size": 711340,
+      "sha256": "33bff0b99881fa13604210554df2957d285c2767ba1739370fb519152f4760ec",
+      "md5": "be5046ebccaba2cb92f9f06c58c3b15f",
+      "oldETag": "\"be5046ebccaba2cb92f9f06c58c3b15f\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/real-football-cage.jpg",
+      "size": 77606,
+      "sha256": "b5be7354b8c407438b02f72960c15f33e04fb4611a59184386b3ba6689c0b901",
+      "md5": "4dfd765e1a9f502137e6d8f0060ee43f",
+      "oldETag": "\"4dfd765e1a9f502137e6d8f0060ee43f\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/real-football-night-turf.jpg",
+      "size": 1919857,
+      "sha256": "4a8d095d699fe20d5c4530c2723e91740c5c892b05d9d41608ddcc5b95224270",
+      "md5": "344dc97dd0f129b817cd7310bfd41212",
+      "oldETag": "\"344dc97dd0f129b817cd7310bfd41212\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/real-football-turf.jpg",
+      "size": 737632,
+      "sha256": "d5bac16bcba4055e9312c60be62fff9d6499b808fb724946a35ef84fe06a513d",
+      "md5": "fce0374dfb57f550857fceb6d591a383",
+      "oldETag": "\"fce0374dfb57f550857fceb6d591a383\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/real-futsal-park.jpg",
+      "size": 448591,
+      "sha256": "2dda91cc98def062dd05885359ff9708d3b901741ab83e954758276a023a71d8",
+      "md5": "829a741d23d045fb898167dc2f255175",
+      "oldETag": "\"829a741d23d045fb898167dc2f255175\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/real-pickleball-indoor.jpg",
+      "size": 494171,
+      "sha256": "643f688896f05be17e425319bd704d2d71aba909d594b9c142d0a29ee3989054",
+      "md5": "12d9cad7befa2af18ec715500154d0c8",
+      "oldETag": "\"12d9cad7befa2af18ec715500154d0c8\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/real-pickleball-net.jpg",
+      "size": 203056,
+      "sha256": "a62fe2369da2a579015a179cc5d3aae42f88aed6c6a684fb1ea91d55d5b6bd58",
+      "md5": "83d12088f8be26ce9048ccb6d6b35f85",
+      "oldETag": "\"83d12088f8be26ce9048ccb6d6b35f85\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/real-pickleball-outdoor.jpg",
+      "size": 303214,
+      "sha256": "547de3688fd7f284263c7c720c5c496fd23fa2783e4783403dfbc50029045028",
+      "md5": "8e42ca9e9650863f0508ccfeae411851",
+      "oldETag": "\"8e42ca9e9650863f0508ccfeae411851\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/services/service-badminton-shoes.jpg",
+      "size": 265222,
+      "sha256": "f460fda4e635847fea7478a485f36216155c94d77caac3a3786bd32abeefd33b",
+      "md5": "bd321d8c111739acee8464881b599df8",
+      "oldETag": "\"bd321d8c111739acee8464881b599df8\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/services/service-badminton-shuttle.jpg",
+      "size": 265488,
+      "sha256": "be684426202ac21cefc98d1b6010c903a10ff881d708a232835c9a9b0f6d64c8",
+      "md5": "977f8a76e290cdbf71f97105cd2a425e",
+      "oldETag": "\"977f8a76e290cdbf71f97105cd2a425e\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/services/service-basketball-ball.jpg",
+      "size": 154402,
+      "sha256": "31ed5b2736f5b6a3dde6977afbb8bd3c1cde2f055041a7c6d5a5f0471faaf941",
+      "md5": "65f1f13403a038e42d4b2cb8294f83dc",
+      "oldETag": "\"65f1f13403a038e42d4b2cb8294f83dc\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/services/service-camera-ai.jpg",
+      "size": 222968,
+      "sha256": "edbb708f91cbe3e17bd5a766751c0660d714d5da55137127518bd20451a6cf68",
+      "md5": "8857bf3406aaab6518a5a0d78e8a5826",
+      "oldETag": "\"8857bf3406aaab6518a5a0d78e8a5826\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/services/service-coach.jpg",
+      "size": 201423,
+      "sha256": "7ddfb70c54e234fddacbfb0300cf56204279839ca5274e10e24609245eea0b77",
+      "md5": "b2ae24964f37e2cf815b780d65628adc",
+      "oldETag": "\"b2ae24964f37e2cf815b780d65628adc\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/services/service-football-bibs.jpg",
+      "size": 149835,
+      "sha256": "ef2c6ae69dcb9925fdb2f210723bc69ffc3d573e2eb814567ee753f1595c3a7c",
+      "md5": "f8c38cde4d2befbbeb7b414675486c5d",
+      "oldETag": "\"f8c38cde4d2befbbeb7b414675486c5d\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/services/service-gk-gloves.jpg",
+      "size": 235468,
+      "sha256": "21bc5a959ea4313cdfb179b795b6a4002801bce5a2e8f48aeed7bd3f616b6672",
+      "md5": "62bf81b78f35e82709d3eba6423152a4",
+      "oldETag": "\"62bf81b78f35e82709d3eba6423152a4\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/services/service-iced-tea.jpg",
+      "size": 540073,
+      "sha256": "473e71c93d88c0fa38099d24ea9205a6db93b58490d6b03e95c28799eecfb592",
+      "md5": "c1d3a7238a43c3c906e5383e67f68b00",
+      "oldETag": "\"c1d3a7238a43c3c906e5383e67f68b00\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/services/service-locker-towel.jpg",
+      "size": 176259,
+      "sha256": "85dde93e6981f2d6ff362d86dd0b7cb382191bfd253fb2497f57a92e001585ca",
+      "md5": "a6b91ff26470a2b46321af98a145ab31",
+      "oldETag": "\"a6b91ff26470a2b46321af98a145ab31\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/services/service-pickleball-paddle.jpg",
+      "size": 182945,
+      "sha256": "8ce55011ce010afb99355755ea9db02b78d6b0d96e400288122afed49f4fa9bc",
+      "md5": "932497461e59a2ff81cc79e7267903df",
+      "oldETag": "\"932497461e59a2ff81cc79e7267903df\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/services/service-recovery-ice.jpg",
+      "size": 123778,
+      "sha256": "74eb58e23f4dd46b9372e94a5699cd11155d757f5d04728d99cb48615bc552cd",
+      "md5": "c6bfbb908cd243780a67c7b0baea6050",
+      "oldETag": "\"c6bfbb908cd243780a67c7b0baea6050\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/services/service-referee.jpg",
+      "size": 155122,
+      "sha256": "c47d50eb297c6d1c000d88f9aa125793c8cdb5a25bfb3236809ee50298414a67",
+      "md5": "2d606831a67bdf0a3f61a15b36066ee3",
+      "oldETag": "\"2d606831a67bdf0a3f61a15b36066ee3\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/services/service-scoreboard.jpg",
+      "size": 164151,
+      "sha256": "a0dc0b867c321584f4ab3f71d00ad2a2429fa4de749628e675dd569a5049cfdd",
+      "md5": "7568ed3e5e3dc54182d599bd0b5fee15",
+      "oldETag": "\"7568ed3e5e3dc54182d599bd0b5fee15\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/services/service-soccer-ball.jpg",
+      "size": 86030,
+      "sha256": "dc1f3360a59e3b3e32f4ef25abec60f0eceda9ad42bcf47a0eed60a19320b7fe",
+      "md5": "d865d053014563450d24dda60c9f2f22",
+      "oldETag": "\"d865d053014563450d24dda60c9f2f22\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/services/service-tennis-balls.jpg",
+      "size": 247305,
+      "sha256": "4d1760382a8f1ebd782c4d55ff545a97a19522d09583fef8e9653d026a802f7a",
+      "md5": "9eef7fa7d0f61206df6c2f26b640d55f",
+      "oldETag": "\"9eef7fa7d0f61206df6c2f26b640d55f\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/services/service-water-drinks.jpg",
+      "size": 630640,
+      "sha256": "e11158ebb10895e18eafafac16542c3432d188fa591c25e28680c11f61a6862d",
+      "md5": "30cb7f7d0edb71a134394f9cd9fb11b5",
+      "oldETag": "\"30cb7f7d0edb71a134394f9cd9fb11b5\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/sport-basketball-ocean.jpg",
+      "size": 871100,
+      "sha256": "86b8c99bfe7bc2f6d33b77d2d846bf4e0c14cd02d5ac80b9d8824870e6ae59da",
+      "md5": "bb41bdf867b2c258591e55a897c62609",
+      "oldETag": "\"bb41bdf867b2c258591e55a897c62609\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/sport-complex-aerial.jpg",
+      "size": 117318,
+      "sha256": "ffcad871f9043bf6801ef75e62d409d6bcdf7fde7195be1bdfeabe083c0b22ec",
+      "md5": "c4481652d01f4d5edda6a748eed656ed",
+      "oldETag": "\"c4481652d01f4d5edda6a748eed656ed\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/sport-football-pitch.jpg",
+      "size": 838842,
+      "sha256": "467036685611f619249fea4ae4287c511c7087e0332cc03bb300071a296e9b05",
+      "md5": "53704d7614e534dce3289ad1fb4415bf",
+      "oldETag": "\"53704d7614e534dce3289ad1fb4415bf\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/sport-tennis-sunny.jpg",
+      "size": 203645,
+      "sha256": "cc1afb61cdeb758a88f2e52478dfcee136f0dfd165c6ec032d3f8c092ce31031",
+      "md5": "1f384af9c558d902ef2b8da23c831a09",
+      "oldETag": "\"1f384af9c558d902ef2b8da23c831a09\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/sunlit-action-athlete.jpg",
+      "size": 81702,
+      "sha256": "ec8447d930f25110ff897230c25f4be1181936cb5e251b56de98f81667c39b8e",
+      "md5": "06c8ecc4ee9e49f38ec7db1b9038738c",
+      "oldETag": "\"06c8ecc4ee9e49f38ec7db1b9038738c\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "images/sunlit-court-preview.jpg",
+      "size": 312933,
+      "sha256": "3c937f5b81f83eb530b5eafe4b07240885e6c7661df630250d3a4f925bec3e40",
+      "md5": "ad0ea8f41b36e34856c0cc6d3ef25269",
+      "oldETag": "\"ad0ea8f41b36e34856c0cc6d3ef25269\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "index.html",
+      "size": 5810,
+      "sha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+      "md5": "0dd397dead3e5d9498685c107ac8cfa4",
+      "oldETag": "\"7910e1127b181856961e96be323fc6be\"",
+      "action": "publish-index",
+      "contentType": "text/html"
+    },
+    {
+      "key": "privacy.html",
+      "size": 8491,
+      "sha256": "57dd5f4e52f96aa0635a6ac3fe8ec14742d1b61819b6ac7b7813ce2df62d3043",
+      "md5": "72d186ba6b2e3f621b1edafd2aba98fc",
+      "oldETag": "\"72d186ba6b2e3f621b1edafd2aba98fc\"",
+      "action": "reuse",
+      "contentType": "text/html"
+    },
+    {
+      "key": "terms.html",
+      "size": 10786,
+      "sha256": "10c7835f2fe1e1ac6b9bb51768069f8b02bd8c40ee533e3e970ec09df4463b19",
+      "md5": "ea28c17d758d541aca6710cdbf828e6f",
+      "oldETag": "\"ea28c17d758d541aca6710cdbf828e6f\"",
+      "action": "reuse",
+      "contentType": "text/html"
+    },
+    {
+      "key": "videos/hero-multisport.mp4",
+      "size": 13176615,
+      "sha256": "397109b2ae3159cef6ea86e9e52a204223413764343d399b6107c15842be7dac",
+      "md5": "cc9e31fd4c88de6b20352c28b8106699",
+      "oldETag": "\"bee6035d1abd1a7603052fcffde2765a-2\"",
+      "action": "reuse",
+      "contentType": "video/mp4"
+    },
+    {
+      "key": "videos/hero-multisport.webm",
+      "size": 16715746,
+      "sha256": "e63109d69fd77b4629f6109be8d949f34214803a42de5b36972a70571b6a8f12",
+      "md5": "da4499f1ac2bf9f0d300ef4c565c612e",
+      "oldETag": "\"5b586d10b4af8e585dd513f3ebccbaf3-2\"",
+      "action": "reuse",
+      "contentType": "video/webm"
+    },
+    {
+      "key": "videos/hero-poster.jpg",
+      "size": 246659,
+      "sha256": "fe951886c4efa0ef5b9eb69e60e91f087774401003d3808cc4efbd9fec5eea0a",
+      "md5": "09d99a1ba9a2c9f6351f66b98311b24b",
+      "oldETag": "\"09d99a1ba9a2c9f6351f66b98311b24b\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "videos/login-ambient.mp4",
+      "size": 11732552,
+      "sha256": "093def592f9d0680bf6e685c53aeb3d8d801b954283ba3f4b6e1043d608dedd8",
+      "md5": "f82104226d5a58bc477a6541fb19eb8d",
+      "oldETag": "\"cd31f76e254da60ce3e6519c4db94652-2\"",
+      "action": "reuse",
+      "contentType": "video/mp4"
+    },
+    {
+      "key": "videos/login-ambient.webm",
+      "size": 13856892,
+      "sha256": "c96496a2b05bf54f537c21cbcc83a3b473c79d8fd4f9975df895fcd7350da5eb",
+      "md5": "1f43e122a21e1e184ee2a644f41af359",
+      "oldETag": "\"cdda40a28b53797c5f9ba736739cc7d3-2\"",
+      "action": "reuse",
+      "contentType": "video/webm"
+    },
+    {
+      "key": "videos/login-poster.jpg",
+      "size": 248604,
+      "sha256": "75ff5475cfdb6a1c99e54ddc3f19652096a052f77e730189b4e412aa60df3d6d",
+      "md5": "2ce01e4761ca51d0bfea7bdb83c18b16",
+      "oldETag": "\"2ce01e4761ca51d0bfea7bdb83c18b16\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "videos/poster-architecture-live.jpg",
+      "size": 49471,
+      "sha256": "f042f3bf795f2c4171d07dc210791a6687551f740e74cc2b8381da607d4ce39e",
+      "md5": "519d60aea6026b0414d97c133b184cf2",
+      "oldETag": "\"519d60aea6026b0414d97c133b184cf2\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "videos/poster-community-live.jpg",
+      "size": 35762,
+      "sha256": "adab4c00cba5344b8067c3738b91967d83a6ed9deb9272b3eac8170f43473ec6",
+      "md5": "42a5ee76ad10044f190d4590040faab0",
+      "oldETag": "\"42a5ee76ad10044f190d4590040faab0\"",
+      "action": "reuse",
+      "contentType": "image/jpeg"
+    },
+    {
+      "key": "videos/showcase-architecture.mp4",
+      "size": 5208053,
+      "sha256": "082f30d79badfaf139343fb2318c2647e5e6252f0a95fa9442df26e2a9f11db1",
+      "md5": "b60fabeeb8d6e7597c27bd18cc709fe2",
+      "oldETag": "\"b60fabeeb8d6e7597c27bd18cc709fe2\"",
+      "action": "reuse",
+      "contentType": "video/mp4"
+    },
+    {
+      "key": "videos/showcase-architecture.webm",
+      "size": 2299229,
+      "sha256": "fef11b472c7a75460e9953b187bd39bc260a8bd7a6ed255f46e4c4f7ecbd2113",
+      "md5": "44d61bb632c3b29e3c4cf19a102fed25",
+      "oldETag": "\"44d61bb632c3b29e3c4cf19a102fed25\"",
+      "action": "reuse",
+      "contentType": "video/webm"
+    },
+    {
+      "key": "videos/showcase-badminton.mp4",
+      "size": 3161875,
+      "sha256": "ea3b59e01d2a65fdb0095fd85ba774c64025a170001ee0ca770027947ae53d9f",
+      "md5": "45e55d56b9379997817c518a2b7951b8",
+      "oldETag": "\"45e55d56b9379997817c518a2b7951b8\"",
+      "action": "reuse",
+      "contentType": "video/mp4"
+    },
+    {
+      "key": "videos/showcase-badminton.webm",
+      "size": 1961651,
+      "sha256": "f47d56cd8779c611841d18f86aac42e8892827c8ad3cd8658ab3dbd7eba4144c",
+      "md5": "dcc5561b53d58a4b2fb27b91735a1d81",
+      "oldETag": "\"dcc5561b53d58a4b2fb27b91735a1d81\"",
+      "action": "reuse",
+      "contentType": "video/webm"
+    },
+    {
+      "key": "videos/showcase-basketball.mp4",
+      "size": 3424619,
+      "sha256": "8bb2449b068b2a08c1f4b5cebb956abb142fce8567edd904d5b98352ee30207b",
+      "md5": "fe83117993dafd54cf8d49c0538ed5dc",
+      "oldETag": "\"fe83117993dafd54cf8d49c0538ed5dc\"",
+      "action": "reuse",
+      "contentType": "video/mp4"
+    },
+    {
+      "key": "videos/showcase-basketball.webm",
+      "size": 1934662,
+      "sha256": "599db3fa0057de100d5a669d2b9aa8ea4f65c6a9f313f1c427c11967fbd59ef0",
+      "md5": "f4b39ee2deda567404ec2ef8a6fe9084",
+      "oldETag": "\"f4b39ee2deda567404ec2ef8a6fe9084\"",
+      "action": "reuse",
+      "contentType": "video/webm"
+    },
+    {
+      "key": "videos/showcase-community.mp4",
+      "size": 4765087,
+      "sha256": "8d6ca2deccb93530d70f826a5234b2fd5d4c9b76f3dc5fafe5eb144681b7eeaa",
+      "md5": "5e6dbd739987d16c3999b92c5d04acbf",
+      "oldETag": "\"5e6dbd739987d16c3999b92c5d04acbf\"",
+      "action": "reuse",
+      "contentType": "video/mp4"
+    },
+    {
+      "key": "videos/showcase-community.webm",
+      "size": 2140176,
+      "sha256": "2e16cb23222bbeeffc4700b6fbdec77a6a2acf79c979cabc1eaff47a88134e0c",
+      "md5": "ecba07e58ad815fc7a93aa900a3eb8b3",
+      "oldETag": "\"ecba07e58ad815fc7a93aa900a3eb8b3\"",
+      "action": "reuse",
+      "contentType": "video/webm"
+    },
+    {
+      "key": "videos/showcase-football.mp4",
+      "size": 2368585,
+      "sha256": "cc7b7e1a4b8753b55869d4d1d67db1eb163da45e04cd76f2104dc5adbbaa42d4",
+      "md5": "7c6c709df411984066cd880f7ba9e34d",
+      "oldETag": "\"7c6c709df411984066cd880f7ba9e34d\"",
+      "action": "reuse",
+      "contentType": "video/mp4"
+    },
+    {
+      "key": "videos/showcase-football.webm",
+      "size": 1719118,
+      "sha256": "08cdabdbdcd13b8cd8f0c6b660600173ccfaaccbd9970384e7480744f87648ae",
+      "md5": "535e068d3a0dbce5ef363988a9cd872b",
+      "oldETag": "\"535e068d3a0dbce5ef363988a9cd872b\"",
+      "action": "reuse",
+      "contentType": "video/webm"
+    },
+    {
+      "key": "videos/showcase-pickleball.mp4",
+      "size": 4716379,
+      "sha256": "54957b2c59ea03e0769c8eea20fcbc048bb735144a645e71ca63b111c43a03a1",
+      "md5": "9e5891be9ab8363ef21cd4e0d0b36ed7",
+      "oldETag": "\"9e5891be9ab8363ef21cd4e0d0b36ed7\"",
+      "action": "reuse",
+      "contentType": "video/mp4"
+    },
+    {
+      "key": "videos/showcase-pickleball.webm",
+      "size": 2103628,
+      "sha256": "9747d8a522b4d93234555c8321470c120cb1002eeac706be86bfa1556036425e",
+      "md5": "d6dc60e46ec1cc47f43769eabe33281f",
+      "oldETag": "\"d6dc60e46ec1cc47f43769eabe33281f\"",
+      "action": "reuse",
+      "contentType": "video/webm"
+    },
+    {
+      "key": "videos/showcase-tennis.mp4",
+      "size": 4757088,
+      "sha256": "c90fc9b6d9f254c548b23171e83a9b121127252d3d5927343d4a2b5d198297a0",
+      "md5": "d7774dfda0db43023f6f8ba26a18ccfe",
+      "oldETag": "\"d7774dfda0db43023f6f8ba26a18ccfe\"",
+      "action": "reuse",
+      "contentType": "video/mp4"
+    },
+    {
+      "key": "videos/showcase-tennis.webm",
+      "size": 2090152,
+      "sha256": "0d2101ce34703d64448ad3e4bd7b0699e8930bc679955d3a587829aea7efc1e5",
+      "md5": "87f12762b14e744fa4434d32e297f137",
+      "oldETag": "\"87f12762b14e744fa4434d32e297f137\"",
+      "action": "reuse",
+      "contentType": "video/webm"
+    }
+  ],
+  "qaSummary": "docs/assets/mobile-web-2026-12-03/summary.json",
+  "scope": "S3 Web only; no backend/schema/native changes; no object deletion",
+  "publicationStartedAt": "2026-12-03T10:44:44.483636+07:00",
+  "uploadedObjects": [
+    {
+      "key": "assets/BookingCourtPicker-CjBmdUXQ.js",
+      "etag": "\"e0b3888258c62fc688331f8d71b8de02\"",
+      "sha256": "fb3dc59f8e4ec605734250612eb6e3f36bfae751d138a982dc2100439684a0f5",
+      "checksumSHA256": "+z3Fn45OxgVzQlBhLrbj82v651HROKmC3CEAQ5aEoPU="
+    },
+    {
+      "key": "assets/AccountCenterPage-wwNtSiAd.js",
+      "etag": "\"a9773ebea9b9f383560d20a1056646fc\"",
+      "sha256": "d05f7845340c9ba0c82b39e00587f19c0bdfe1535c8cfbe3157d7840f7acf2db",
+      "checksumSHA256": "0F94RTQMm6DIKzngBYfxnAvf4VNcjPvjFX14QPes8ts="
+    },
+    {
+      "key": "assets/AnnouncementsRoutePage-qkvG_kyN.js",
+      "etag": "\"1dbc3a720d5b13a353d3e298865598ad\"",
+      "sha256": "3ff10401ce32b89ee09857877f4a569dc8ff453b592f31c28facd1dc9a7dfbc9",
+      "checksumSHA256": "P/EEAc4yuJ7gmFeHf0pWncj/RTtZLzHCj6zR3Jp9+8k="
+    },
+    {
+      "key": "assets/CheckoutPage-CaIQ3V-e.js",
+      "etag": "\"9d57f94648610210af479ccd42dc954f\"",
+      "sha256": "d51ebf47a1a6842942792d4245693d591c704d31d1154f4d8f2bb3f45e5bd276",
+      "checksumSHA256": "1R6/R6GmhClCeS1CRWk9WRxwTTHRFU9Njyuz9F5b0nY="
+    },
+    {
+      "key": "assets/ContactVerificationCards-B-Zrhz7C.js",
+      "etag": "\"83fe12f1f398228dc89fb4be9e2a8b76\"",
+      "sha256": "366024fb54fac51aa2725fa599a660225a833eef464ed923d3b979c0ced03251",
+      "checksumSHA256": "NmAk+1T6xRqicl+lmaZgIlqDPu9GTtkj07l5wM7QMlE="
+    },
+    {
+      "key": "assets/CommunityHubPage-DyZ_TvBF.js",
+      "etag": "\"5ad98674cad4f461b1b75f86fd559f4f\"",
+      "sha256": "28b4d872ee67d31c94d39cd1a480a22a2a3d29be67d9cd728107786e327dcd57",
+      "checksumSHA256": "KLTYcu5n0xyU05zRpICiKio9Kb5n2c1ygQd4bjJ9zVc="
+    },
+    {
+      "key": "assets/CourtShopeeReviewSection-BVBzhrOu.js",
+      "etag": "\"a8cc0725fd2392c2b6d41a67311cccd0\"",
+      "sha256": "5c52b9ac158e2b098778c7e266d613fc00cd4c6ba2d776c602f774ed645c42ce",
+      "checksumSHA256": "XFK5rBWOKwmHeMfiZtYT/ADNTGui13bGAvd07WRcQs4="
+    },
+    {
+      "key": "assets/CourtsPage-hjaDbN3q.js",
+      "etag": "\"34f20ad70c97ae31a2aa3d1b08da1699\"",
+      "sha256": "6105e26c3a2d341aae29108eb33d8c47d2ba1b87223d116119564665573a8918",
+      "checksumSHA256": "YQXibDotNBquKRCOsz2MR9K6G4ciPRFhGVZGZVc6iRg="
+    },
+    {
+      "key": "assets/LegalPolicyPage-5iQluinl.js",
+      "etag": "\"e7ea856bc7837ee92e2ddacc21735822\"",
+      "sha256": "1d4e6f487e84b7363d1f0145ee66f3a3c694eafe332151c629a0f91d0d904914",
+      "checksumSHA256": "HU5vSH6EtzY9HwFF7mbzo8aU6v4zIVHGKaD5HQ2QSRQ="
+    },
+    {
+      "key": "assets/CustomerSchedulePage-BKTfl4jU.js",
+      "etag": "\"c1b222853e6e468329e971978c99cd26\"",
+      "sha256": "0a11a829aaf43604a548e2912abf781dc1d10e7ee349b867abb6654a4a3095a1",
+      "checksumSHA256": "ChGoKar0NgSlSOKRKr94HcHRDn7jSbhnq7ZlSkowlaE="
+    },
+    {
+      "key": "assets/LessorShopPage-CIO-407P.js",
+      "etag": "\"d86879d12f2f378b89482dd19aa0163a\"",
+      "sha256": "3a7880bb136554b89fa32395584d9516d893107b40dbba1ec14a398e2c1dfc04",
+      "checksumSHA256": "OniAuxNlVLifoyOVWE2VFtiTEHtA27oewUo5jiwd/AQ="
+    },
+    {
+      "key": "assets/GovernancePage-DJ6VPIL7.js",
+      "etag": "\"6b18a88e71d97e005c61a93b7e36d620\"",
+      "sha256": "f4c22e1e4bd34530d77cacc558be920bd360e6791c76a63241a683440a93a477",
+      "checksumSHA256": "9MIuHkvTRTDXfKzFWL6SC9Ng5nkcdqYyQaaDRAqTpHc="
+    },
+    {
+      "key": "assets/LoginPage-DCGPubed.js",
+      "etag": "\"06b8c0ac6d8cdd7b10c0e164cd4a03ed\"",
+      "sha256": "9a9d65b343025d37f7dcdac520f1e85e2a72228cf21c4e0b6c70f06cc6a89f86",
+      "checksumSHA256": "mp1ls0MCXTf33NrFIPHoXipyIozyHE4LbHDwbMaon4Y="
+    },
+    {
+      "key": "assets/NewsPage-DvfF0Ngq.js",
+      "etag": "\"a963fe8ca648a48094fa7b846ffb3705\"",
+      "sha256": "d0939709bacb5e609dfe2c2a2a93035b41384681d91e5f97aee037d8995429a2",
+      "checksumSHA256": "0JOXCbrLXmCd/iwqKpMDW0E4RoHZHl+XruA32JlUKaI="
+    },
+    {
+      "key": "assets/PricingPage-D10WPvv_.js",
+      "etag": "\"c503bd17a85d016e52da5acb7e0ccba5\"",
+      "sha256": "1c5555bc4bdc77b728a282e7e337db86a17cf02c0734857bf9060558e195ff75",
+      "checksumSHA256": "HFVVvEvcd7coooLn4zfbhqF88CwHNIV7+QYFWOGV/3U="
+    },
+    {
+      "key": "assets/RankingsPage-BoL7Yeh7.js",
+      "etag": "\"74ba294673592499acc6ec505d1c3898\"",
+      "sha256": "3fdfc8dded3f518b3c7226fd72269e8226e521319e0cfbe2952fd5b00f291fd4",
+      "checksumSHA256": "P9/I3e0/UYs8cib9ciaegiblITGeDPvilS/VsA8pH9Q="
+    },
+    {
+      "key": "assets/UserProfilePage-CD3mM3rv.js",
+      "etag": "\"992bd85afe64b922c41443152d7ac53d\"",
+      "sha256": "5a3540521dfa35f17578709920f0afbd55b79469e3ce9956a535c63b6516fb34",
+      "checksumSHA256": "WjVAUh36NfF1eHCZIPCvvVW3lGnjzplWpTXGO2UW+zQ="
+    },
+    {
+      "key": "assets/VenueFloorMap-KOqfhv0c.js",
+      "etag": "\"0a9a4d7b42e299240f7bb0f6b3b5aea1\"",
+      "sha256": "f01ba64a453d4e484f01e933ff3e7ad4a46771adbc05f4080800259b6da61eab",
+      "checksumSHA256": "8BumSkU9TkhPAekz/z561KRnca28BfQICAAlm22mHqs="
+    },
+    {
+      "key": "assets/arrow-left-sa7Cvngx.js",
+      "etag": "\"b3e8b1a8414e96a1987ef49e0b77dc5b\"",
+      "sha256": "4852dc5f85b358d685f39f7c80389ce4df00245f05f4a7d1645aae87a1678474",
+      "checksumSHA256": "SFLcX4WzWNaF8598gDic5N8AJF8F9KfRZFquh6FnhHQ="
+    },
+    {
+      "key": "assets/arrow-right-ColZJoJX.js",
+      "etag": "\"a4bfa101f0451ec293d12a3ba554012b\"",
+      "sha256": "0d963d1277cc083bccb2deed1cbbfecc1608c76c5b808650948a9ec08ff9a182",
+      "checksumSHA256": "DZY9EnfMCDvMst7tHLv+zBYIx2xbgIZQlIqewI/5oYI="
+    },
+    {
+      "key": "assets/arrow-up-right-DFS_n2lY.js",
+      "etag": "\"dfeb0af482551720e2f23f18bc27e872\"",
+      "sha256": "d6d176cc2e3f6d624b93ede506957e415059f13216c48b1dae3083d6837ec9da",
+      "checksumSHA256": "1tF2zC4/bWJLk+3lBpV+QVBZ8TIWxIsdrjCD1oN+ydo="
+    },
+    {
+      "key": "assets/calendar-BAnDW8RL.js",
+      "etag": "\"b1504e7c0c1c21d997f608f6cb1e6fcd\"",
+      "sha256": "398c101bfef64d9e3e0d1efe59d8f359496b8ef1a0ec7f6907e6080b95680bde",
+      "checksumSHA256": "OYwQG/72TZ4+DR7+WdjzWUlrjvGg7H9pB+YIC5VoC94="
+    },
+    {
+      "key": "assets/calendar-clock-DP89FzV9.js",
+      "etag": "\"350c4c79b6e330c3a890876e8e9f32ea\"",
+      "sha256": "25818c6b42beb645c15446a839a869e435b37775edb6809ff3e4ed57e763c21e",
+      "checksumSHA256": "JYGMa0K+tkXBVEaoOahp5DWzd3XttoCf8+TtV+djwh4="
+    },
+    {
+      "key": "assets/camera-CuFrPR2Q.js",
+      "etag": "\"b18ad9a45d31225b2944554b834eb4ac\"",
+      "sha256": "578799828c1d84ac31b9e0eeea13965c5010b1f0ed7fb32a4fa4832bf4a62d32",
+      "checksumSHA256": "V4eZgowdhKwxueDu6hOWXFAQsfDtf7MqT6SDK/SmLTI="
+    },
+    {
+      "key": "assets/check-D8YhCTVt.js",
+      "etag": "\"13c9eb04a68140c9653b778ad54dcd66\"",
+      "sha256": "7fa3960bc785b5268e04c86fe1396d3e0ceb49077bdc9e77612fdcd776297a9b",
+      "checksumSHA256": "f6OWC8eFtSaOBMhv4TltPgzrSQd73J53YS/c13Ypeps="
+    },
+    {
+      "key": "assets/chevron-up-DnoPN0xY.js",
+      "etag": "\"45ab3a6c5b9be50cad0c48dfb1cb226c\"",
+      "sha256": "244988afc2a7ab724835d52262c4a9091de3d078f6a15ba806d65f058b63b7db",
+      "checksumSHA256": "JEmIr8Knq3JINdUiYsSpCR3j0Hj2oVuoBtZfBYtjt9s="
+    },
+    {
+      "key": "assets/clock-D2BdHvr6.js",
+      "etag": "\"d1de09b086d10d54b71597e545a45ae2\"",
+      "sha256": "e3ab079461627ad5dafebf78b82275502cbb167e4beeece7dde30d5a0db753d5",
+      "checksumSHA256": "46sHlGFietXa/r94uCJ1UCy7Fn5L7uzn3eMNWg23U9U="
+    },
+    {
+      "key": "assets/contactDetails-Cxhv_uhT.js",
+      "etag": "\"97644cd1dc593be22fcf2dbc6888c40e\"",
+      "sha256": "b21d2981cdae7485ffe7c4448be4798713d727f662bfb456b54048ccd7e218a6",
+      "checksumSHA256": "sh0pgc2udIX/58REi+R5hxPXJ/Ziv7RWtUBIzNfiGKY="
+    },
+    {
+      "key": "assets/globe-Crt81NIU.js",
+      "etag": "\"c2114982ac9edcf3125e070aa24552e7\"",
+      "sha256": "26a34f9580706e8e5a853876b3eec43e562b568973287310eed9ae81613b2e16",
+      "checksumSHA256": "JqNPlYBwbo5ahTh2s+7EPlYrVolzKHMQ7tmugWE7LhY="
+    },
+    {
+      "key": "assets/index-CiI92TKD.js",
+      "etag": "\"85165c1a7457e6f1ad329320d7d73ca1\"",
+      "sha256": "9f67940eb63d7e6c33f99ad039f64d4bad0d22635f84d826fbdd1acaf3013058",
+      "checksumSHA256": "n2eUDrY9fmwz+ZrQOfZNS60NImNfhNgm+90ayvMBMFg="
+    },
+    {
+      "key": "assets/courtDiscovery-BPOOYf7S.js",
+      "etag": "\"fe59954708260dd67aa4a68a7b8d55a0\"",
+      "sha256": "51949f388faa1a9ed10f8a8ef08066a59eba33738a4611245532e42bd0bdd613",
+      "checksumSHA256": "UZSfOI+qGp7RD4qO8IBmpZ66M3OKRhEkVTLkK9C91hM="
+    },
+    {
+      "key": "assets/index-CuzXbi3Y.css",
+      "etag": "\"24972f363302551716188e4ba1d92d19\"",
+      "sha256": "be9d487271e0417e2d9310b24138bc911ef76029c41d270cd4d0489e977a52d3",
+      "checksumSHA256": "vp1IcnHgQX4tkxCyQTi8kR73YCnEHScM1NBInpd6UtM="
+    },
+    {
+      "key": "assets/list-ES2TyIAt.js",
+      "etag": "\"3ce5fdab0d327edc1b6af16b0f1e8e72\"",
+      "sha256": "da8bd95521ed758cccc07ad9f85e57dbc1e2bfa94776d15c40fcb1882952911c",
+      "checksumSHA256": "2ovZVSHtdYzMwHrZ+F5X28Hiv6lHdtFcQPyxiClSkRw="
+    },
+    {
+      "key": "assets/lock-Bbo7T3Ci.js",
+      "etag": "\"30e3f707a33ef7a99dfc7d08bf507af9\"",
+      "sha256": "950fcdeb1116ff17352edff35e7d694cec057e44afc6326cd1775074af7af3c8",
+      "checksumSHA256": "lQ/N6xEW/xc1Lt/zXn1pTOwFfkSvxjJs0XdQdK9688g="
+    },
+    {
+      "key": "assets/map-pin-RSL2Cwya.js",
+      "etag": "\"fda4f0426134bc1f0a61f88b9008ab4c\"",
+      "sha256": "a4c22e82cd1e9c2811e41a2b2ed6bee75d3aa335eb6153322b94374cb19b4915",
+      "checksumSHA256": "pMIugs0enCgR5BorLta+5106ozXrYVMyK5Q3TLGbSRU="
+    },
+    {
+      "key": "assets/index-aCzDUedJ.js",
+      "etag": "\"73b84782e227b2be294606712b2b0a08\"",
+      "sha256": "5ec96512d89d112a16ce05c6e97c6fa6d5b1185df48a6464663a31dd6b7a5976",
+      "checksumSHA256": "XsllEtidESoWzgXG6XxvptWxGF30imRkZjox3Wt6WXY="
+    },
+    {
+      "key": "assets/star-dIVjR7k4.js",
+      "etag": "\"82802719143ed75e1bd409c85dc5b3ec\"",
+      "sha256": "b532996d5f451c0318f518e5f8d43d0ea32eadf378ffb5855a0777448cb5e710",
+      "checksumSHA256": "tTKZbV9FHAMY9Rjl+NQ9DqMurfN4/7WFWgd3RIy15xA="
+    },
+    {
+      "key": "assets/message-square-reply-BZI55dv3.js",
+      "etag": "\"a5055cf303722e61f61b42d31c788ee4\"",
+      "sha256": "05606ec0a2cfb45797ba1bf5249b3d1dbc6a2bc7aa9e2b8e7a5ad7422271f6da",
+      "checksumSHA256": "BWBuwKLPtFeXuhv1JJs9HbxqK8eqniuOelrXQiJx9to="
+    },
+    {
+      "key": "assets/thumbs-up-CxY1ImMg.js",
+      "etag": "\"b028894c06250388f7823d2b5f888701\"",
+      "sha256": "c62d4c2db0c3114d1287a8054f966f8d455844a4baf217fad10b96f78844af0b",
+      "checksumSHA256": "xi1MLbDDEU0Sh6gFT5ZvjUVYRKS68hf60QuW94hErws="
+    },
+    {
+      "key": "assets/timer-D7twoEYt.js",
+      "etag": "\"d886e50ef95503d45c068cd4d7e710e5\"",
+      "sha256": "7a2f964852bf965a7ad837ebd159cf4d95f2439bbfbf0078e9b13766471b3f23",
+      "checksumSHA256": "ei+WSFK/llp62Dfr0VnPTZXyQ5u/vwB46bE3ZkcbPyM="
+    },
+    {
+      "key": "assets/useCommunitySocket-B3kQXpEU.js",
+      "etag": "\"318b42905083edbdcd48b08806f99192\"",
+      "sha256": "07392713c61a5a15eafe99355a39f2bb15e476878e4ecb0a4adc2ea3dc6f78e4",
+      "checksumSHA256": "BzknE8YaWhXq/pk1WjnyuxXkdoeOTssKStwuo9xveOQ="
+    },
+    {
+      "key": "assets/trophy-qyUfDAHP.js",
+      "etag": "\"00ceaf7f53d6a96652ea5fffcb89b713\"",
+      "sha256": "50bd00d57d713557110876455913fca98a292329d248c2b5f73621087898ea7f",
+      "checksumSHA256": "UL0A1X1xNVcRCHZFWRP8qYopIynSSMK19zYhCHiY6n8="
+    }
+  ],
+  "publishedIndex": {
+    "etag": "\"0dd397dead3e5d9498685c107ac8cfa4\"",
+    "sha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+    "publishedAt": "2026-12-03T10:45:04.935501+07:00"
+  },
+  "invalidation": {
+    "id": "I67XFWKAKNQ2F9V8HM51DQY4U2",
+    "status": "Completed",
+    "paths": [
+      "/*"
+    ]
+  },
+  "artifactVerification": "public-artifact-verification.json",
+  "verifiedAt": "2026-12-03T10:49:53.127628+07:00",
+  "browserVerification": {
+    "status": "PASS",
+    "passed": 384,
+    "failed": 0,
+    "widths": [
+      360,
+      390,
+      430,
+      1440
+    ],
+    "languages": [
+      "vi",
+      "en"
+    ],
+    "routeCount": 8,
+    "states": 64,
+    "screenshots": 25,
+    "httpFailures": 0,
+    "appExceptions": 0,
+    "businessWrites": 0
+  },
+  "visuallyReviewedScreenshots": [
+    "home-390-vi.png",
+    "courts-390-vi.png",
+    "rankings-390-vi.png",
+    "home-1440-vi.png",
+    "news-390-vi.png",
+    "login-360-vi.png"
+  ],
+  "publicVerificationObjects": 61
+}

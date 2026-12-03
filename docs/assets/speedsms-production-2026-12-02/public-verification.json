@@ -1,0 +1,46 @@
+{
+  "checkedAt": "2026-12-02T11:05:50.101574+00:00",
+  "checks": {
+    "/api/v1/auth/google/status": {
+      "http": 200,
+      "value": {
+        "enabled": true
+      }
+    },
+    "/api/v1/payments/providers": {
+      "http": 200,
+      "value": [
+        "PAYOS"
+      ]
+    },
+    "/api/v1/search/courts?q=sms-release-readiness": {
+      "http": 200,
+      "value": "Valid JSON; business data omitted"
+    }
+  },
+  "publicBusinessWrites": 0,
+  "webIndex": {
+    "http": 200,
+    "sha256": "bdc6fc0c2328088f857b0191abb9bc33c2cbcd9ef4e3d05b8fcb222094d8077b",
+    "entry": "/assets/index-CKlAkLzO.js"
+  },
+  "webEntry": {
+    "sha256": "1fecac5389495058409352883dd5e749df8c66c1134d0398ac44b32460a93036"
+  },
+  "publishedOtpChunks": [
+    {
+      "path": "/assets/CheckoutPage-rQwsslQV.js",
+      "http": 200,
+      "sha256": "0aaa505ef68c0e008d0be0726b381d48ffbd2653184105eb5f1a48d105fcaaa0",
+      "phoneOtpAvailableFieldPresent": true,
+      "savedPhoneGuardPresent": true
+    },
+    {
+      "path": "/assets/ContactVerificationCards-CDi9qz08.js",
+      "http": 200,
+      "sha256": "33f596355e47680c4cd7c7aad002bf9ad5a84ae57123d029f7029ea55577644a",
+      "phoneOtpAvailableFieldPresent": false,
+      "savedPhoneGuardPresent": true
+    }
+  ]
+}

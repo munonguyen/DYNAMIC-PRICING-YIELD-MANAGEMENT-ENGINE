@@ -1,0 +1,43 @@
+{
+  "verifiedAt": "2026-12-03T12:39:13.496585+07:00",
+  "configEnabled": true,
+  "siteKeyMatchesProtectedConfiguration": true,
+  "checks": [
+    {
+      "path": "/api/v1/auth/turnstile/config",
+      "status": 200,
+      "expectedCode": null,
+      "passed": true
+    },
+    {
+      "path": "/api/v1/auth/login",
+      "status": 403,
+      "expectedCode": "AUTH_TURNSTILE_REQUIRED",
+      "passed": true
+    },
+    {
+      "path": "/api/v1/auth/login",
+      "status": 403,
+      "expectedCode": "AUTH_TURNSTILE_INVALID",
+      "passed": true
+    },
+    {
+      "path": "/api/v1/auth/email/challenge",
+      "status": 403,
+      "expectedCode": "AUTH_TURNSTILE_REQUIRED",
+      "passed": true
+    },
+    {
+      "path": "/api/v1/auth/google/status",
+      "status": 200,
+      "expectedCode": null,
+      "passed": true
+    },
+    {
+      "path": "/api/v1/payments/providers",
+      "status": 200,
+      "expectedCode": null,
+      "passed": true
+    }
+  ]
+}

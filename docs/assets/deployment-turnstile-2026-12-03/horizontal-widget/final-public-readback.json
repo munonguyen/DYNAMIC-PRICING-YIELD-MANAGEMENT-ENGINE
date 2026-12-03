@@ -1,0 +1,34 @@
+{
+  "verifiedAt": "2026-12-03T12:54:40.859118+07:00",
+  "checks": [
+    {
+      "host": "arenapulse.online",
+      "path": "/api/v1/auth/turnstile/config",
+      "status": 200,
+      "enabled": true
+    },
+    {
+      "host": "arenapulse.online",
+      "path": "/index.html",
+      "status": 200,
+      "sha256Matched": true
+    },
+    {
+      "host": "www.arenapulse.online",
+      "path": "/api/v1/auth/turnstile/config",
+      "status": 200,
+      "enabled": true
+    },
+    {
+      "host": "www.arenapulse.online",
+      "path": "/index.html",
+      "status": 200,
+      "sha256Matched": true
+    },
+    {
+      "path": "/api/v1/auth/login",
+      "status": 403,
+      "code": "AUTH_TURNSTILE_REQUIRED"
+    }
+  ]
+}

@@ -1,0 +1,195 @@
+{
+  "status": "PASS",
+  "jarSha256": "591da52e2c1d9a435861d58d724df1afcaf2e361ccef5a40043fcd895821784c",
+  "jar": "/private/var/folders/l6/2k48kj0x05lb8v9w0ds80z0c0000gn/T/arena-profile-release-20261202-hf2ddv2z/backend-stage/arenapulse-profile.jar",
+  "runtimeDirectory": "/tmp/arena-profile-runtime-utg9tdlm",
+  "tests": [
+    {
+      "name": "clean_database_Flyway46_49_and_JPA_boot",
+      "status": "PASS",
+      "seconds": 0.088,
+      "details": {
+        "migrations": [
+          {
+            "version": "46",
+            "description": "db scale indexes and cleanup",
+            "success": true
+          },
+          {
+            "version": "47",
+            "description": "operating hours and commission audit",
+            "success": true
+          },
+          {
+            "version": "48",
+            "description": "separate profile email and checkout phone verification",
+            "success": true
+          },
+          {
+            "version": "49",
+            "description": "social user profiles",
+            "success": true
+          }
+        ],
+        "jpa": "EntityManagerFactory initialized; schema validation passed",
+        "runtime": "actual java -jar overlay on production libraries"
+      }
+    },
+    {
+      "name": "Google_status_endpoint_preserved",
+      "status": "PASS",
+      "seconds": 0.003,
+      "details": {
+        "http": 200,
+        "enabled": false,
+        "reason": "No Google credentials intentionally supplied in isolated environment; unchanged endpoint boots normally"
+      }
+    },
+    {
+      "name": "real_registration_login_and_owner_session",
+      "status": "PASS",
+      "seconds": 1.691,
+      "details": {
+        "registered": 2,
+        "loggedIn": 2,
+        "currentUserHttp": 200,
+        "registration": "ACTIVE baseline behavior unchanged"
+      }
+    },
+    {
+      "name": "owner_private_and_public_allowlist_HTTP",
+      "status": "PASS",
+      "seconds": 0.033,
+      "details": {
+        "anonymousPrivateHttp": 401,
+        "publicKeys": [
+          "avatarUrl",
+          "bio",
+          "city",
+          "coverUrl",
+          "favoriteSports",
+          "fullName",
+          "hometown",
+          "id",
+          "joinedAt",
+          "publishedPostCount",
+          "username",
+          "website"
+        ],
+        "foreignQueryTarget": "returns own account only"
+      }
+    },
+    {
+      "name": "social_update_persistence_contact_invariance_and_ownership",
+      "status": "PASS",
+      "seconds": 0.067,
+      "details": {
+        "fieldsPersisted": true,
+        "contactPasswordVerificationSnapshotUnchanged": true,
+        "injectedContactFieldsIgnored": true,
+        "foreignTargetQueryCannotModifyOwner": true
+      }
+    },
+    {
+      "name": "profile_input_validation_HTTP",
+      "status": "PASS",
+      "seconds": 0.043,
+      "details": {
+        "rejected": 6,
+        "http": 400,
+        "cases": [
+          "javascriptURL",
+          "credentialedURL",
+          "futureBirthday",
+          "invalidBirthday",
+          "oversizedBio",
+          "tooManySports"
+        ]
+      }
+    },
+    {
+      "name": "real_multipart_avatar_cover_replace_and_invalid_media",
+      "status": "PASS",
+      "seconds": 0.322,
+      "details": {
+        "avatar": {
+          "width": 512,
+          "height": 512,
+          "bytes": 4724,
+          "contentType": "image/jpeg"
+        },
+        "cover": {
+          "width": 1600,
+          "height": 600,
+          "bytes": 15828,
+          "contentType": "image/jpeg"
+        },
+        "replacementInvalidatesOldURL": true,
+        "persistedFileCount": 2,
+        "svgMasqueradeHttp": 400,
+        "invalidKindHttp": 400,
+        "unauthenticatedUploadHttp": 401
+      }
+    },
+    {
+      "name": "author_scoped_moderation_pagination_and_current_feed_identity",
+      "status": "PASS",
+      "seconds": 0.283,
+      "details": {
+        "publicApproved": 7,
+        "ownerAllModerationStates": 10,
+        "foreignCannotSpoofOwner": true,
+        "pagination": {
+          "pages": 3,
+          "uniquePosts": 7,
+          "duplicateOrForeignAuthor": false
+        },
+        "privateModerationFieldsRemoved": true,
+        "currentAuthorNameAvatarInFeed": true,
+        "invalidCursorHttp": 400
+      }
+    },
+    {
+      "name": "owned_media_removal_database_files_and_old_URLs",
+      "status": "PASS",
+      "seconds": 0.065,
+      "details": {
+        "foreignRemovalCannotTargetOwner": true,
+        "removedAvatarAndCoverHttp": 200,
+        "oldPublicURLsHttp": 404,
+        "remainingFiles": 0,
+        "remainingMetadataRows": 0
+      }
+    },
+    {
+      "name": "unrelated_public_catalogue_and_search_HTTP",
+      "status": "PASS",
+      "seconds": 0.015,
+      "details": {
+        "courtSearchHttp": 200,
+        "courtSearchKeys": [
+          "dataSource",
+          "hits",
+          "queryLatencyMs",
+          "totalHits"
+        ],
+        "sportTypesHttp": 200,
+        "sportTypesCount": 5
+      }
+    },
+    {
+      "name": "legacy_email_username_not_exposed_as_public_handle",
+      "status": "PASS",
+      "seconds": 0.031,
+      "details": {
+        "emailLoginIdentifierNotPublishedAsHandle": true
+      }
+    }
+  ],
+  "network": "loopback HTTP and isolated PostgreSQL only; no production, OAuth-provider or payment calls",
+  "auth": "real baseline registration and password login; real session store local fallback (Redis unavailable), no mocked auth",
+  "databaseFixtureScope": "test users, trusted-contact timestamps, authored post moderation states only in disposable DB",
+  "passed": 11,
+  "postgresStopped": true,
+  "jvmStopped": true
+}

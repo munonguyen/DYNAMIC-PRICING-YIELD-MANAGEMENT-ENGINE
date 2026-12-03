@@ -1,0 +1,9 @@
+{
+  "status": "FAIL",
+  "scope": "Real public Web and Cloudflare widget; only synthetic nonexistent-username login attempts; no account creation, real account credentials, OTP, booking or payment writes.",
+  "checks": [],
+  "screenshots": [],
+  "appExceptions": [],
+  "challengeSolved": false,
+  "error": "Browser command timed out: Runtime.evaluate"
+}

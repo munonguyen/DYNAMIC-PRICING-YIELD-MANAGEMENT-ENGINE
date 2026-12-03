@@ -1,0 +1,12 @@
+{
+  "AcceptRanges": "bytes",
+  "LastModified": "2026-12-03T02:43:10+00:00",
+  "ContentLength": 5790,
+  "ETag": "\"7910e1127b181856961e96be323fc6be\"",
+  "CacheControl": "no-cache,no-store,must-revalidate",
+  "ContentType": "text/html; charset=utf-8",
+  "ServerSideEncryption": "AES256",
+  "Metadata": {
+    "sha256": "e3d22db94b464b7945627080f46f00ab325cac60442e89c4c571ea2382136e84"
+  }
+}

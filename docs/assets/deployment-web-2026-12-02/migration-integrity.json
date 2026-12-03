@@ -1,0 +1,12 @@
+{
+  "priorMigrationsUnchanged": 47,
+  "added": [
+    "BOOT-INF/classes/db/migration/V50__metered_rental_mode_and_sessions.sql",
+    "BOOT-INF/classes/db/migration/V53__payos_only_checkout.sql",
+    "BOOT-INF/classes/db/migration/V51__password_reset_challenge_purpose.sql",
+    "BOOT-INF/classes/db/migration/V52__payos_collection.sql",
+    "BOOT-INF/classes/db/migration/V54__metered_checkin_method.sql"
+  ],
+  "testedArtifactSha256": "02d0e64a8959fd0e46ec000ccaf8eb9e77fa3248c46aa550a505fde94b18f224",
+  "currentSourceMatchesBothFinalTestSnapshots": true
+}

@@ -1,0 +1,37 @@
+{
+  "status": "PASS",
+  "baseApplicationClassesInspected": 763,
+  "changedExistingClasses": 10,
+  "removedPublicOrProtectedSymbols": [
+    {
+      "owner": "com/yieldengine/record/community/CommunityPostDto",
+      "kind": "method",
+      "name": "<init>",
+      "descriptor": "(Ljava/util/UUID;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IIZLjava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILjava/util/List;Ljava/lang/String;IIIIIIIIILjava/lang/String;Ljava/time/Instant;Ljava/time/Instant;)V"
+    },
+    {
+      "owner": "com/yieldengine/entity/User",
+      "kind": "method",
+      "name": "<init>",
+      "descriptor": "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Short;Ljava/time/Instant;Ljava/time/Instant;Ljava/time/Instant;ZZZLjava/lang/String;Ljava/time/Instant;Ljava/time/Instant;Ljava/util/UUID;Ljava/lang/Long;)V"
+    }
+  ],
+  "unsafeUnreplacedCallers": [],
+  "constructorCallersReplacedTogether": [
+    {
+      "caller": "com/yieldengine/record/community/CommunityPostDto$CommunityPostDtoBuilder",
+      "owner": "com/yieldengine/record/community/CommunityPostDto",
+      "kind": "method",
+      "name": "<init>",
+      "descriptor": "(Ljava/util/UUID;Ljava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IIZLjava/util/UUID;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILjava/util/List;Ljava/lang/String;IIIIIIIIILjava/lang/String;Ljava/time/Instant;Ljava/time/Instant;)V"
+    },
+    {
+      "caller": "com/yieldengine/entity/User$UserBuilder",
+      "owner": "com/yieldengine/entity/User",
+      "kind": "method",
+      "name": "<init>",
+      "descriptor": "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Short;Ljava/time/Instant;Ljava/time/Instant;Ljava/time/Instant;ZZZLjava/lang/String;Ljava/time/Instant;Ljava/time/Instant;Ljava/util/UUID;Ljava/lang/Long;)V"
+    }
+  ],
+  "externalAbiValidation": "Selected Java sources compile against exact historical production classfiles and nested library versions; no main Maven runtime dependency classpath."
+}

@@ -1,0 +1,74 @@
+{
+  "verifiedAt": "2026-12-02T12:10:21.972618+07:00",
+  "checks": [
+    {
+      "path": "/",
+      "http": 200,
+      "sha256": "abdb2d22e9c84cfc49420e8e17116fdb3e4f379775cb3a7ac68a17a3d2cc8da6",
+      "matchedLocal": true,
+      "contentType": "text/html; charset=utf-8"
+    },
+    {
+      "path": "/assets/index-BQoyAzMy.js",
+      "http": 200,
+      "sha256": "3b1c8fba791e584f2b5c1de0e036de6cd3f92d72fe16265883fb17fc8bf1260f",
+      "matchedLocal": true,
+      "contentType": "application/javascript"
+    },
+    {
+      "path": "/assets/LoginPage-5aLCj6py.js",
+      "http": 200,
+      "sha256": "487af0cc27af289c2c238566a828eb44267fc626364740848997d4d454293e3b",
+      "matchedLocal": true,
+      "contentType": "application/javascript"
+    },
+    {
+      "path": "/assets/CommunityHubPage-C8t8M-vf.js",
+      "http": 200,
+      "sha256": "a05a9affcc9e3e10c1f7a192db384d4254f6e0beb5606593994a1b289adf6603",
+      "matchedLocal": true,
+      "contentType": "application/javascript"
+    },
+    {
+      "path": "/assets/UserProfilePage-3Tewrcsi.js",
+      "http": 200,
+      "sha256": "9435a71239110c3a9423889d6b3ab29018813aef0a36e5ba2e4bef490cd99ed7",
+      "matchedLocal": true,
+      "contentType": "application/javascript"
+    },
+    {
+      "path": "/assets/UserSocialProfilePanel-5AH25eoW.js",
+      "http": 200,
+      "sha256": "31d958909d2ce99e751b5eb8d167ec0405c39e612f640ca62c180714af81dabe",
+      "matchedLocal": true,
+      "contentType": "application/javascript"
+    },
+    {
+      "path": "/assets/index-CQbQwE62.js",
+      "http": 200,
+      "sha256": "e25546ca8b0e909800241ad02318a64846f29dd6a9bbaf8789e8e9d00589954a",
+      "matchedLocal": true,
+      "contentType": "application/javascript"
+    },
+    {
+      "path": "/assets/index-Cmh8uLjS.css",
+      "http": 200,
+      "sha256": "6fedee76d30fbec0aa35ac92fe13d2e2833438795da388b41a70fccdeabe35f2",
+      "matchedLocal": true,
+      "contentType": "text/css"
+    },
+    {
+      "path": "/assets/AccountCenterPage-CjC8g0Im.js",
+      "http": 200,
+      "sha256": "3a1a6e29f250f1dac76d8dfecb11391d12c0eeeadd2afab8bef060c5aed51ad2",
+      "matchedLocal": true,
+      "contentType": "application/javascript"
+    },
+    {
+      "check": "Public profile route serves released SPA",
+      "http": 200,
+      "matchedIndex": true
+    }
+  ],
+  "writes": "None; public HTTP GET only"
+}

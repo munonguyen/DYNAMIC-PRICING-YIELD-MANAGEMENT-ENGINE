@@ -1,0 +1,526 @@
+{
+  "status": "built_verified",
+  "built_at": "2026-12-02T12:03:51.298433+07:00",
+  "source_manifest": "profile-only-source-manifest.json",
+  "build_command": "Node24 npm run build (tsc -b && vite build)",
+  "build_exit": 0,
+  "source_readback_mismatches": [],
+  "assets": [
+    {
+      "path": "assets/AccountCenterPage-CjC8g0Im.js",
+      "bytes": 44841,
+      "sha256": "3a1a6e29f250f1dac76d8dfecb11391d12c0eeeadd2afab8bef060c5aed51ad2"
+    },
+    {
+      "path": "assets/AnnouncementsRoutePage-Cd0w_W_F.js",
+      "bytes": 79465,
+      "sha256": "e8b2f808db9da6338f40bd51a47f59e0c7fe64ff7e2bc477497a5b1beafaf629"
+    },
+    {
+      "path": "assets/BookingCourtPicker-urg_pDYf.js",
+      "bytes": 13940,
+      "sha256": "b688c1b52d27afc9450e9b5389ec9412c64a0a20b94af05496eef7d1a462c6ac"
+    },
+    {
+      "path": "assets/CheckoutPage-CMkpt_0n.js",
+      "bytes": 52786,
+      "sha256": "8074c1c3bb500c0e67812178c59d9a177848402e260a069ade432a3caa5680a3"
+    },
+    {
+      "path": "assets/CommunityHubPage-C8t8M-vf.js",
+      "bytes": 47432,
+      "sha256": "a05a9affcc9e3e10c1f7a192db384d4254f6e0beb5606593994a1b289adf6603"
+    },
+    {
+      "path": "assets/CourtShopeeReviewSection-BXOrRs5g.js",
+      "bytes": 22116,
+      "sha256": "667a727a14c9baa1ef2e1f2b10d4b1991b54df7f4f1f454ab9106fa8458f7aa9"
+    },
+    {
+      "path": "assets/CourtsPage-DBBLJTNf.js",
+      "bytes": 72830,
+      "sha256": "1678852ce9993cea0a870e4629fbfe5773b879866dc7f59107a16d43bba03ee6"
+    },
+    {
+      "path": "assets/CustomerSchedulePage-B7T6AGUu.js",
+      "bytes": 20311,
+      "sha256": "805a6d5a38e4c308520f383b90039eb627f5f77207d203eadafb6d1b5026c964"
+    },
+    {
+      "path": "assets/GovernancePage-D2DKCRjd.js",
+      "bytes": 884920,
+      "sha256": "2f025c10ea4a3513853daf0a393a4a96b333e8d4cdeb7d9f9a12af5d55d075c7"
+    },
+    {
+      "path": "assets/LessorShopPage-DEId-KCg.js",
+      "bytes": 22977,
+      "sha256": "8feb640d1dfc16f4a2238c362b576d790185dc7d9f6a219a5352340b3b09326f"
+    },
+    {
+      "path": "assets/LoginPage-5aLCj6py.js",
+      "bytes": 15512,
+      "sha256": "487af0cc27af289c2c238566a828eb44267fc626364740848997d4d454293e3b"
+    },
+    {
+      "path": "assets/NewsPage-DQEhkyXQ.js",
+      "bytes": 19005,
+      "sha256": "8e65bd719ac8bdf1ad7897cf030260744b31b5f6ef9d4ade377f7b1f91a0a48c"
+    },
+    {
+      "path": "assets/PricingPage-DOO35VXr.js",
+      "bytes": 20313,
+      "sha256": "62574ab5b85364b02869f390e43631c147b25736e7fc11a187f978a151d1b039"
+    },
+    {
+      "path": "assets/RankingsPage-C6lvA_Q3.js",
+      "bytes": 7272,
+      "sha256": "6e00d183690c0e3cc9969175fc84b6f0b872c2c9b74ad01a82f0c785e78cb8cb"
+    },
+    {
+      "path": "assets/UserProfilePage-3Tewrcsi.js",
+      "bytes": 718,
+      "sha256": "9435a71239110c3a9423889d6b3ab29018813aef0a36e5ba2e4bef490cd99ed7"
+    },
+    {
+      "path": "assets/UserSocialProfilePanel-5AH25eoW.js",
+      "bytes": 34041,
+      "sha256": "31d958909d2ce99e751b5eb8d167ec0405c39e612f640ca62c180714af81dabe"
+    },
+    {
+      "path": "assets/VenueFloorMap-BF-tHGOD.css",
+      "bytes": 9214,
+      "sha256": "0837b26313727b0b5846b05d5536e2c1aeb055f74aa324d6b9467cd9b7783d6e"
+    },
+    {
+      "path": "assets/VenueFloorMap-CROJ9VvR.js",
+      "bytes": 51998,
+      "sha256": "91e92bdd9aecdbb49bd3c3d940378353a159770d21b9e8dfa28a2c562e91d0c1"
+    },
+    {
+      "path": "assets/arrow-up-right-DLkcaIU9.js",
+      "bytes": 338,
+      "sha256": "f1b3042365ac8e54ea318b33b43ff283cd5c523205e544f34e491e9274bb9e25"
+    },
+    {
+      "path": "assets/calendar-BNitcy0i.js",
+      "bytes": 430,
+      "sha256": "2fd0d942b3db4ac39c62c2300786874531b8957ccb3eaad9aee5760672b0517d"
+    },
+    {
+      "path": "assets/calendar-clock-02mlOBrt.js",
+      "bytes": 555,
+      "sha256": "d7f6bbe76414172fc7a7f6730ea3e09e0e7efe16ad34e913202262192b6ce456"
+    },
+    {
+      "path": "assets/camera-Cxy43B0e.js",
+      "bytes": 421,
+      "sha256": "3bf2b6716dd3c138322071039339e730629d6917d936240b458a8b09f3859ec2"
+    },
+    {
+      "path": "assets/chevron-right-CQQS7SGX.js",
+      "bytes": 555,
+      "sha256": "9067570da05087c64b156b7897a052b53a9ed27d357788b773799c785ab478b1"
+    },
+    {
+      "path": "assets/clock-BiCRP6Ez.js",
+      "bytes": 356,
+      "sha256": "1006cea5f46cfc413b23f4376d6a81cdc7c3e9682d04aff71981b53624c60b22"
+    },
+    {
+      "path": "assets/contactDetails-BUahip_2.js",
+      "bytes": 195328,
+      "sha256": "d72143c94640c1252e788a9819436500e2f0246f485e1c14ee4ca5ffbf583787"
+    },
+    {
+      "path": "assets/index-BQoyAzMy.js",
+      "bytes": 1242195,
+      "sha256": "3b1c8fba791e584f2b5c1de0e036de6cd3f92d72fe16265883fb17fc8bf1260f"
+    },
+    {
+      "path": "assets/index-CQbQwE62.js",
+      "bytes": 1936,
+      "sha256": "e25546ca8b0e909800241ad02318a64846f29dd6a9bbaf8789e8e9d00589954a"
+    },
+    {
+      "path": "assets/index-Cmh8uLjS.css",
+      "bytes": 182543,
+      "sha256": "6fedee76d30fbec0aa35ac92fe13d2e2833438795da388b41a70fccdeabe35f2"
+    },
+    {
+      "path": "assets/lock-oGLbqDw5.js",
+      "bytes": 379,
+      "sha256": "6b816478cd34675f2bd1b0c62cec5f2ab44ae445522ddc47bb5c9a925379b5a8"
+    },
+    {
+      "path": "assets/map-pin-BZJxkAB_.js",
+      "bytes": 431,
+      "sha256": "a920ba07ee335ec57ee4e201fa9b62bf468fd662cb33cda90c4d08d7bf966c90"
+    },
+    {
+      "path": "assets/phone-nyzuLg7c.js",
+      "bytes": 906,
+      "sha256": "b6a0ea70517d39904a8a969cc8489791886e5340c66890d19f8a3559537bf586"
+    },
+    {
+      "path": "assets/star-V6GT7qL-.js",
+      "bytes": 1048,
+      "sha256": "06a208e13a16474419089e6fc125a75b01394eff4fc97938274572d87f6b3ee8"
+    },
+    {
+      "path": "assets/sun-BzQMFKGo.js",
+      "bytes": 896,
+      "sha256": "06c0ba3f550dc0af343dded24062bc4e9eddb4cbc64e9c22b3cf266a2e932456"
+    },
+    {
+      "path": "assets/thumbs-up-Bs1PgLVr.js",
+      "bytes": 960,
+      "sha256": "28a7b88efff19f7d9b2922ccf3714928772d68cd384d8895afa01f25d47899bb"
+    },
+    {
+      "path": "assets/trophy-Dkj-_eFx.js",
+      "bytes": 638,
+      "sha256": "77f88624d127c765886ca34f520ddb4b59d02c483f9b5fcdef9e5578b5584db9"
+    },
+    {
+      "path": "assets/useCommunitySocket-DvrvjO1X.js",
+      "bytes": 3094,
+      "sha256": "9e798c3d1f5cf2902b0d2f43c66b8232a142a84a69efc338817be4ca2772bc21"
+    },
+    {
+      "path": "assets/vietqr-D3C2P3ss.png",
+      "bytes": 6579,
+      "sha256": "d4ca966c5d2498f8f1142c45fc68f84fa440c52a8c6eb9ebef7a5991fcf01a2d"
+    },
+    {
+      "path": "assets/vnpay-Cm4_J16v.svg",
+      "bytes": 27007,
+      "sha256": "247e6eab7de66db4be44f73644dd87d61590bbd7fabd87c608ce54a69c434a7e"
+    },
+    {
+      "path": "favicon.svg",
+      "bytes": 1693,
+      "sha256": "8c0ed77934851ab7fc7f8b4f1413c30c09a3d77258a41bfbed0c722c5371a64b"
+    },
+    {
+      "path": "images/court-badminton-arena.jpg",
+      "bytes": 720675,
+      "sha256": "c01e04692a66b3c76a22854ce0454bd84e1b1041626e94334fd27aacd382d23c"
+    },
+    {
+      "path": "images/court-basketball-riverside.jpg",
+      "bytes": 243995,
+      "sha256": "a6e933dc2cea002567bb451c5772a9c658ddc6f3119e8ffbe1423db0dc2e157a"
+    },
+    {
+      "path": "images/court-football-night.jpg",
+      "bytes": 900889,
+      "sha256": "1931c0acba7fe1559ef215623ecd8eb35df8f3755ba84accd294a5c536985ca6"
+    },
+    {
+      "path": "images/court-pickleball-indoor.jpg",
+      "bytes": 859592,
+      "sha256": "927930d9abe3f327f948d88a50aadd102fb70469d4945b54ddbabcbd259fb258"
+    },
+    {
+      "path": "images/court-pickleball-padel.jpg",
+      "bytes": 140240,
+      "sha256": "e01bfa31134ed6de2693d5b83ae5f10d7a31903a40aa7db1756c1dff1628dabb"
+    },
+    {
+      "path": "images/court-tennis-pro.jpg",
+      "bytes": 827520,
+      "sha256": "a3ca4363bfa333f9474a87af7777fe9766d3fc10a33ce075115599db1e4a1ee2"
+    },
+    {
+      "path": "images/fairway-daylight-hero.jpg",
+      "bytes": 67142,
+      "sha256": "7e1072a973a4940e2870db398911053c69b1b7fd5d123e403cfe63d6c116495b"
+    },
+    {
+      "path": "images/hero-fairway-complex.jpg",
+      "bytes": 80671,
+      "sha256": "68b07b6b6b1690e4217d5970b9678d6602574dd645f01fc278e82a072e143a12"
+    },
+    {
+      "path": "images/real-badminton-court-2.jpg",
+      "bytes": 613701,
+      "sha256": "393cc635e0836461315b0f86a8a2ff0cf94760bfd80cf52e99e78acbd574311a"
+    },
+    {
+      "path": "images/real-badminton-indoor.jpg",
+      "bytes": 129016,
+      "sha256": "bfd975fb0325583f29df8bdde8b295a338ec069a4c20419334459493017850c2"
+    },
+    {
+      "path": "images/real-basketball-indoor.jpg",
+      "bytes": 168062,
+      "sha256": "120d7d29b28712896c4e1ee5e62abb66c47490a874b37ed510074209c4347c37"
+    },
+    {
+      "path": "images/real-basketball-outdoor.jpg",
+      "bytes": 711340,
+      "sha256": "33bff0b99881fa13604210554df2957d285c2767ba1739370fb519152f4760ec"
+    },
+    {
+      "path": "images/real-football-cage.jpg",
+      "bytes": 77606,
+      "sha256": "b5be7354b8c407438b02f72960c15f33e04fb4611a59184386b3ba6689c0b901"
+    },
+    {
+      "path": "images/real-football-night-turf.jpg",
+      "bytes": 1919857,
+      "sha256": "4a8d095d699fe20d5c4530c2723e91740c5c892b05d9d41608ddcc5b95224270"
+    },
+    {
+      "path": "images/real-football-turf.jpg",
+      "bytes": 737632,
+      "sha256": "d5bac16bcba4055e9312c60be62fff9d6499b808fb724946a35ef84fe06a513d"
+    },
+    {
+      "path": "images/real-futsal-park.jpg",
+      "bytes": 448591,
+      "sha256": "2dda91cc98def062dd05885359ff9708d3b901741ab83e954758276a023a71d8"
+    },
+    {
+      "path": "images/real-pickleball-indoor.jpg",
+      "bytes": 494171,
+      "sha256": "643f688896f05be17e425319bd704d2d71aba909d594b9c142d0a29ee3989054"
+    },
+    {
+      "path": "images/real-pickleball-net.jpg",
+      "bytes": 203056,
+      "sha256": "a62fe2369da2a579015a179cc5d3aae42f88aed6c6a684fb1ea91d55d5b6bd58"
+    },
+    {
+      "path": "images/real-pickleball-outdoor.jpg",
+      "bytes": 303214,
+      "sha256": "547de3688fd7f284263c7c720c5c496fd23fa2783e4783403dfbc50029045028"
+    },
+    {
+      "path": "images/services/service-badminton-shoes.jpg",
+      "bytes": 265222,
+      "sha256": "f460fda4e635847fea7478a485f36216155c94d77caac3a3786bd32abeefd33b"
+    },
+    {
+      "path": "images/services/service-badminton-shuttle.jpg",
+      "bytes": 265488,
+      "sha256": "be684426202ac21cefc98d1b6010c903a10ff881d708a232835c9a9b0f6d64c8"
+    },
+    {
+      "path": "images/services/service-basketball-ball.jpg",
+      "bytes": 154402,
+      "sha256": "31ed5b2736f5b6a3dde6977afbb8bd3c1cde2f055041a7c6d5a5f0471faaf941"
+    },
+    {
+      "path": "images/services/service-camera-ai.jpg",
+      "bytes": 222968,
+      "sha256": "edbb708f91cbe3e17bd5a766751c0660d714d5da55137127518bd20451a6cf68"
+    },
+    {
+      "path": "images/services/service-coach.jpg",
+      "bytes": 201423,
+      "sha256": "7ddfb70c54e234fddacbfb0300cf56204279839ca5274e10e24609245eea0b77"
+    },
+    {
+      "path": "images/services/service-football-bibs.jpg",
+      "bytes": 149835,
+      "sha256": "ef2c6ae69dcb9925fdb2f210723bc69ffc3d573e2eb814567ee753f1595c3a7c"
+    },
+    {
+      "path": "images/services/service-gk-gloves.jpg",
+      "bytes": 235468,
+      "sha256": "21bc5a959ea4313cdfb179b795b6a4002801bce5a2e8f48aeed7bd3f616b6672"
+    },
+    {
+      "path": "images/services/service-iced-tea.jpg",
+      "bytes": 540073,
+      "sha256": "473e71c93d88c0fa38099d24ea9205a6db93b58490d6b03e95c28799eecfb592"
+    },
+    {
+      "path": "images/services/service-locker-towel.jpg",
+      "bytes": 176259,
+      "sha256": "85dde93e6981f2d6ff362d86dd0b7cb382191bfd253fb2497f57a92e001585ca"
+    },
+    {
+      "path": "images/services/service-pickleball-paddle.jpg",
+      "bytes": 182945,
+      "sha256": "8ce55011ce010afb99355755ea9db02b78d6b0d96e400288122afed49f4fa9bc"
+    },
+    {
+      "path": "images/services/service-recovery-ice.jpg",
+      "bytes": 123778,
+      "sha256": "74eb58e23f4dd46b9372e94a5699cd11155d757f5d04728d99cb48615bc552cd"
+    },
+    {
+      "path": "images/services/service-referee.jpg",
+      "bytes": 155122,
+      "sha256": "c47d50eb297c6d1c000d88f9aa125793c8cdb5a25bfb3236809ee50298414a67"
+    },
+    {
+      "path": "images/services/service-scoreboard.jpg",
+      "bytes": 164151,
+      "sha256": "a0dc0b867c321584f4ab3f71d00ad2a2429fa4de749628e675dd569a5049cfdd"
+    },
+    {
+      "path": "images/services/service-soccer-ball.jpg",
+      "bytes": 86030,
+      "sha256": "dc1f3360a59e3b3e32f4ef25abec60f0eceda9ad42bcf47a0eed60a19320b7fe"
+    },
+    {
+      "path": "images/services/service-tennis-balls.jpg",
+      "bytes": 247305,
+      "sha256": "4d1760382a8f1ebd782c4d55ff545a97a19522d09583fef8e9653d026a802f7a"
+    },
+    {
+      "path": "images/services/service-water-drinks.jpg",
+      "bytes": 630640,
+      "sha256": "e11158ebb10895e18eafafac16542c3432d188fa591c25e28680c11f61a6862d"
+    },
+    {
+      "path": "images/sport-basketball-ocean.jpg",
+      "bytes": 871100,
+      "sha256": "86b8c99bfe7bc2f6d33b77d2d846bf4e0c14cd02d5ac80b9d8824870e6ae59da"
+    },
+    {
+      "path": "images/sport-complex-aerial.jpg",
+      "bytes": 117318,
+      "sha256": "ffcad871f9043bf6801ef75e62d409d6bcdf7fde7195be1bdfeabe083c0b22ec"
+    },
+    {
+      "path": "images/sport-football-pitch.jpg",
+      "bytes": 838842,
+      "sha256": "467036685611f619249fea4ae4287c511c7087e0332cc03bb300071a296e9b05"
+    },
+    {
+      "path": "images/sport-tennis-sunny.jpg",
+      "bytes": 203645,
+      "sha256": "cc1afb61cdeb758a88f2e52478dfcee136f0dfd165c6ec032d3f8c092ce31031"
+    },
+    {
+      "path": "images/sunlit-action-athlete.jpg",
+      "bytes": 81702,
+      "sha256": "ec8447d930f25110ff897230c25f4be1181936cb5e251b56de98f81667c39b8e"
+    },
+    {
+      "path": "images/sunlit-court-preview.jpg",
+      "bytes": 312933,
+      "sha256": "3c937f5b81f83eb530b5eafe4b07240885e6c7661df630250d3a4f925bec3e40"
+    },
+    {
+      "path": "index.html",
+      "bytes": 1279,
+      "sha256": "abdb2d22e9c84cfc49420e8e17116fdb3e4f379775cb3a7ac68a17a3d2cc8da6"
+    },
+    {
+      "path": "videos/hero-multisport.mp4",
+      "bytes": 13176615,
+      "sha256": "397109b2ae3159cef6ea86e9e52a204223413764343d399b6107c15842be7dac"
+    },
+    {
+      "path": "videos/hero-multisport.webm",
+      "bytes": 16715746,
+      "sha256": "e63109d69fd77b4629f6109be8d949f34214803a42de5b36972a70571b6a8f12"
+    },
+    {
+      "path": "videos/hero-poster.jpg",
+      "bytes": 246659,
+      "sha256": "fe951886c4efa0ef5b9eb69e60e91f087774401003d3808cc4efbd9fec5eea0a"
+    },
+    {
+      "path": "videos/login-ambient.mp4",
+      "bytes": 11732552,
+      "sha256": "093def592f9d0680bf6e685c53aeb3d8d801b954283ba3f4b6e1043d608dedd8"
+    },
+    {
+      "path": "videos/login-ambient.webm",
+      "bytes": 13856892,
+      "sha256": "c96496a2b05bf54f537c21cbcc83a3b473c79d8fd4f9975df895fcd7350da5eb"
+    },
+    {
+      "path": "videos/login-poster.jpg",
+      "bytes": 248604,
+      "sha256": "75ff5475cfdb6a1c99e54ddc3f19652096a052f77e730189b4e412aa60df3d6d"
+    },
+    {
+      "path": "videos/poster-architecture-live.jpg",
+      "bytes": 49471,
+      "sha256": "f042f3bf795f2c4171d07dc210791a6687551f740e74cc2b8381da607d4ce39e"
+    },
+    {
+      "path": "videos/poster-community-live.jpg",
+      "bytes": 35762,
+      "sha256": "adab4c00cba5344b8067c3738b91967d83a6ed9deb9272b3eac8170f43473ec6"
+    },
+    {
+      "path": "videos/showcase-architecture.mp4",
+      "bytes": 5208053,
+      "sha256": "082f30d79badfaf139343fb2318c2647e5e6252f0a95fa9442df26e2a9f11db1"
+    },
+    {
+      "path": "videos/showcase-architecture.webm",
+      "bytes": 2299229,
+      "sha256": "fef11b472c7a75460e9953b187bd39bc260a8bd7a6ed255f46e4c4f7ecbd2113"
+    },
+    {
+      "path": "videos/showcase-badminton.mp4",
+      "bytes": 3161875,
+      "sha256": "ea3b59e01d2a65fdb0095fd85ba774c64025a170001ee0ca770027947ae53d9f"
+    },
+    {
+      "path": "videos/showcase-badminton.webm",
+      "bytes": 1961651,
+      "sha256": "f47d56cd8779c611841d18f86aac42e8892827c8ad3cd8658ab3dbd7eba4144c"
+    },
+    {
+      "path": "videos/showcase-basketball.mp4",
+      "bytes": 3424619,
+      "sha256": "8bb2449b068b2a08c1f4b5cebb956abb142fce8567edd904d5b98352ee30207b"
+    },
+    {
+      "path": "videos/showcase-basketball.webm",
+      "bytes": 1934662,
+      "sha256": "599db3fa0057de100d5a669d2b9aa8ea4f65c6a9f313f1c427c11967fbd59ef0"
+    },
+    {
+      "path": "videos/showcase-community.mp4",
+      "bytes": 4765087,
+      "sha256": "8d6ca2deccb93530d70f826a5234b2fd5d4c9b76f3dc5fafe5eb144681b7eeaa"
+    },
+    {
+      "path": "videos/showcase-community.webm",
+      "bytes": 2140176,
+      "sha256": "2e16cb23222bbeeffc4700b6fbdec77a6a2acf79c979cabc1eaff47a88134e0c"
+    },
+    {
+      "path": "videos/showcase-football.mp4",
+      "bytes": 2368585,
+      "sha256": "cc7b7e1a4b8753b55869d4d1d67db1eb163da45e04cd76f2104dc5adbbaa42d4"
+    },
+    {
+      "path": "videos/showcase-football.webm",
+      "bytes": 1719118,
+      "sha256": "08cdabdbdcd13b8cd8f0c6b660600173ccfaaccbd9970384e7480744f87648ae"
+    },
+    {
+      "path": "videos/showcase-pickleball.mp4",
+      "bytes": 4716379,
+      "sha256": "54957b2c59ea03e0769c8eea20fcbc048bb735144a645e71ca63b111c43a03a1"
+    },
+    {
+      "path": "videos/showcase-pickleball.webm",
+      "bytes": 2103628,
+      "sha256": "9747d8a522b4d93234555c8321470c120cb1002eeac706be86bfa1556036425e"
+    },
+    {
+      "path": "videos/showcase-tennis.mp4",
+      "bytes": 4757088,
+      "sha256": "c90fc9b6d9f254c548b23171e83a9b121127252d3d5927343d4a2b5d198297a0"
+    },
+    {
+      "path": "videos/showcase-tennis.webm",
+      "bytes": 2090152,
+      "sha256": "0d2101ce34703d64448ad3e4bd7b0699e8930bc679955d3a587829aea7efc1e5"
+    }
+  ],
+  "deployment_instruction": "Upload only new dist/assets/* and dist/index.html; retain existing public assets and old hashed chunks for rollback. No source maps included."
+}

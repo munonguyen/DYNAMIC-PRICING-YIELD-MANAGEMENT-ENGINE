@@ -1,0 +1,42 @@
+{
+  "checkedAtUTC": "2026-12-02T12:42:25.394288+00:00",
+  "checks": [
+    {
+      "path": "/",
+      "http": 200,
+      "status": "PASS",
+      "sha256": "ff5a4cce8ef051beb30c740b6238c9c5c496d88ae32ab06d6a5321ea04b35ac0",
+      "entry": "/assets/index-tVGo0A9s.js"
+    },
+    {
+      "path": "/api/v1/auth/google/status",
+      "http": 200,
+      "status": "PASS",
+      "enabled": true
+    },
+    {
+      "path": "/api/v1/payments/providers",
+      "http": 200,
+      "status": "PASS",
+      "providers": [
+        "PAYOS"
+      ]
+    },
+    {
+      "path": "/api/v1/search/courts?q=brevo-readiness",
+      "http": 200,
+      "status": "PASS"
+    },
+    {
+      "path": "/api/v1/account/checkout-contact",
+      "http": 401,
+      "status": "PASS"
+    },
+    {
+      "path": "/api/v1/payments/payos/readiness",
+      "http": 401,
+      "status": "PASS"
+    }
+  ],
+  "paymentOrBookingWrites": 0
+}

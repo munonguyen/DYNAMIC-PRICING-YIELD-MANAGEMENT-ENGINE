@@ -1,0 +1,19 @@
+{
+  "serviceState": "active",
+  "backendSha256": "02d0e64a8959fd0e46ec000ccaf8eb9e77fa3248c46aa550a505fde94b18f224",
+  "oldServerEnvPreserved": true,
+  "newPayOsConfigurationMode": "0o600",
+  "payOsProcessConfigurationPresent": true,
+  "payOsProcessEnabled": true,
+  "monetaryPreservation": {
+    "paymentRowsUnchangedDuringRollout": true,
+    "beforeCount": 39,
+    "afterCount": 39
+  },
+  "database": {
+    "schemaVersion": 54,
+    "failedMigrations": 0,
+    "enabledMeteredGroups": 0,
+    "legacyPendingPayments": 6
+  }
+}

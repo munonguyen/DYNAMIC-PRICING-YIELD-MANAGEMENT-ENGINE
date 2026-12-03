@@ -1,0 +1,69 @@
+{
+  "checkedAt": "2026-12-02T18:15:04+07:00",
+  "releaseId": "arena-speedsms-20261202-180100",
+  "baselineJarSha256": "02d0e64a8959fd0e46ec000ccaf8eb9e77fa3248c46aa550a505fde94b18f224",
+  "jarDiff": {
+    "added": [
+      "BOOT-INF/classes/com/yieldengine/service/SpeedSmsOtpSender.class"
+    ],
+    "changed": [
+      "BOOT-INF/classes/application.yml",
+      "BOOT-INF/classes/com/yieldengine/service/ContactOtpDeliveryService.class"
+    ],
+    "removed": [],
+    "migrationsChanged": false
+  },
+  "focusedTests": {
+    "tests": 58,
+    "errors": 0,
+    "failures": 0
+  },
+  "isolatedRuntimeGroups": {
+    "passed": 9,
+    "status": "PASS"
+  },
+  "runtime": {
+    "service": "active",
+    "listeningPort": 8085,
+    "smsProvider": "SPEEDSMS",
+    "smsType": 2,
+    "accessTokenPresent": true,
+    "configMode": "600",
+    "providerUserInfo": {
+      "http": 200,
+      "status": "success",
+      "code": "00",
+      "positiveBalance": true
+    }
+  },
+  "liveDiagnostic": {
+    "attempts": 4,
+    "userAuthorized": true,
+    "providerHttp": 200,
+    "providerStatus": "error",
+    "providerError": "sender not found",
+    "transactionIdPresent": false,
+    "providerAccepted": false,
+    "handsetReceiptVerified": false,
+    "secondAttemptAfterExplicitRejection": true,
+    "retryAfterAmbiguousOrAcceptedResult": false,
+    "emptyRecipientTransportChecks": 1,
+    "type2RejectedAttempts": 2,
+    "defaultVerifyRejectedAttempts": 1,
+    "defaultNotifyRejectedAttempts": 1,
+    "successfulSubmissions": 0
+  },
+  "publicChecks": {
+    "businessWrites": 0,
+    "phoneOtpAvailableBundleField": true,
+    "publishedCheckoutBundle": true
+  },
+  "originalSmsReleaseJarSha256": "8770da31bd3264cc26a1c4d7f8d9fbcc11a80547daa0f6c0729f8ea944d1f7b5",
+  "productionJarSha256": "429f64a487838ad655f9b2647b4705e367a2ace869ea0d212da81bd833ce55c7",
+  "concurrentRelease": {
+    "scope": "Court Discovery V55, separate agent",
+    "smsClassesByteIdenticalToOriginalSmsRelease": true,
+    "smsConfigPreserved": true
+  },
+  "defaultRouteProbeChangedProductionConfig": false
+}

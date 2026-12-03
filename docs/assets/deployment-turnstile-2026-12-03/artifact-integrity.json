@@ -1,0 +1,52 @@
+{
+  "baselineSha256": "429f64a487838ad655f9b2647b4705e367a2ace869ea0d212da81bd833ce55c7",
+  "releaseSha256": "2099ae7db8ab625e2eb5871843ba53aeb76f3cabcecb9d8ab415ccee54ecfaa8",
+  "changedExistingEntries": [
+    "BOOT-INF/classes/com/yieldengine/record/auth/LoginRequest.class",
+    "BOOT-INF/classes/com/yieldengine/controller/auth/AuthSessionController.class"
+  ],
+  "addedEntries": [
+    "BOOT-INF/classes/com/yieldengine/config/TurnstileProperties.class",
+    "BOOT-INF/classes/com/yieldengine/controller/auth/TurnstileController.class",
+    "BOOT-INF/classes/com/yieldengine/record/auth/TurnstileRecords$Config.class",
+    "BOOT-INF/classes/com/yieldengine/record/auth/TurnstileRecords$NativeComplete.class",
+    "BOOT-INF/classes/com/yieldengine/record/auth/TurnstileRecords$NativeStart.class",
+    "BOOT-INF/classes/com/yieldengine/record/auth/TurnstileRecords$NativeStarted.class",
+    "BOOT-INF/classes/com/yieldengine/record/auth/TurnstileRecords$NativeStatus.class",
+    "BOOT-INF/classes/com/yieldengine/record/auth/TurnstileRecords$NativeStatusRequest.class",
+    "BOOT-INF/classes/com/yieldengine/record/auth/TurnstileRecords.class",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileErrors.class",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileLoginProtection.class",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileNativeTickets$Issued.class",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileNativeTickets$Ticket.class",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileNativeTickets.class",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileStateStore$EmailApproval.class",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileStateStore$NativeState.class",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileStateStore.class",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileVerifier.class"
+  ],
+  "compiledClasses": {
+    "BOOT-INF/classes/com/yieldengine/config/TurnstileProperties.class": "494d81682d4cc7d92c8b28cdc9f75940b9753ebc08b24069a5db3deaad6cbeb6",
+    "BOOT-INF/classes/com/yieldengine/controller/auth/AuthSessionController.class": "bf829272487e66499bd4862147e764d2480bec529f99aeb7f2fc20b0df99c949",
+    "BOOT-INF/classes/com/yieldengine/controller/auth/TurnstileController.class": "8c5afad1294d21a026f68e60d3ddf9483a0dfda5be259f0f290de0aa2d7186b3",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileNativeTickets$Ticket.class": "778404b2b17d3dc3e289d2825701c8a7ddf5b9af5a1db150c01b92b4927ab166",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileLoginProtection.class": "d9e45c82ced1e6b217787336be93a9d9d115195b6f469ac3173115bd6d40a4ad",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileStateStore$NativeState.class": "538ba211bed4b9b36815d89dca2feb02fbaf6d7297756d8d7e4512a5983b48d5",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileVerifier.class": "27b532989d1cbfc239541baa9de61c98e888f5fdc25e197f242ca83a46e8e962",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileStateStore.class": "aa1373d0e44825e5dd3a2402fac93e6e58b4b42f45aa1a6f9fdc248fb05234ad",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileNativeTickets$Issued.class": "dbd4b5f59f816e121971dc916c3800cb80818009ddb80eeeed50f060a990fe1d",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileStateStore$EmailApproval.class": "2ea4267f52c61022e063bb26037683e3390d45379e52869d296618a69c9f4186",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileNativeTickets.class": "58f66a7174990f0b89ac6cbce385f13a685613ca713a30baa895492d9e07da9b",
+    "BOOT-INF/classes/com/yieldengine/security/turnstile/TurnstileErrors.class": "41c8afdfb56e10a35827a66629b95ddf363f0b81eb64102d9943d89c6447fa69",
+    "BOOT-INF/classes/com/yieldengine/record/auth/TurnstileRecords$NativeStart.class": "c218cfa5c5422bfe79714ad5840d5baffdff428c7338a27c27d27b9a0f63d40f",
+    "BOOT-INF/classes/com/yieldengine/record/auth/TurnstileRecords$NativeStatus.class": "7a0690cb87294f31f1e2fdd3cf5314672a4b86ae03a6ed5dc62299dabcc2418a",
+    "BOOT-INF/classes/com/yieldengine/record/auth/TurnstileRecords$NativeStarted.class": "85b02a452dd779caea543e707159c363e6a3197d5fb725978f819e05e1fbb2f8",
+    "BOOT-INF/classes/com/yieldengine/record/auth/LoginRequest.class": "decadfbfbe0b56af5727fea3414434fae05f7ec735394f152ee11758e6a7b775",
+    "BOOT-INF/classes/com/yieldengine/record/auth/TurnstileRecords$NativeComplete.class": "6700e4dbd20298063d4296f212e511bdaa8d2b366001af1b3b8758ecfca942b1",
+    "BOOT-INF/classes/com/yieldengine/record/auth/TurnstileRecords.class": "434e2dcc89ff5dbe598c959aa9841cab1a727b863e0883f6e51187569cadf78b",
+    "BOOT-INF/classes/com/yieldengine/record/auth/TurnstileRecords$NativeStatusRequest.class": "72e46b01392b3c0e8408a4d812b7883a104405d5859fa68fb7d9d1ebfa2e9460",
+    "BOOT-INF/classes/com/yieldengine/record/auth/TurnstileRecords$Config.class": "ce448d501d810016a01db3cf1aed513108cdf539f31b3f8c220cae0b104baa81"
+  },
+  "allUnrelatedEntriesAndMigrationResourcesUnchanged": true,
+  "baselineSchema": 55
+}

@@ -1,0 +1,180 @@
+{
+  "status": "PASS",
+  "passed": 31,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "new login entry rendered 1440 vi",
+      "passed": true
+    },
+    {
+      "name": "login no horizontal overflow 1440 vi",
+      "passed": true,
+      "details": {
+        "viewport": 1440,
+        "width": 1440
+      }
+    },
+    {
+      "name": "Google sign-in visible and enabled 1440 vi",
+      "passed": true
+    },
+    {
+      "name": "password reset email form opened 1440 vi",
+      "passed": true
+    },
+    {
+      "name": "reset no horizontal overflow 1440 vi",
+      "passed": true,
+      "details": {
+        "viewport": 1440,
+        "width": 1440
+      }
+    },
+    {
+      "name": "reset does not expose OTP or password fields before challenge 1440 vi",
+      "passed": true
+    },
+    {
+      "name": "back to login control works 1440 vi",
+      "passed": true
+    },
+    {
+      "name": "new login entry rendered 1440 en",
+      "passed": true
+    },
+    {
+      "name": "login no horizontal overflow 1440 en",
+      "passed": true,
+      "details": {
+        "viewport": 1440,
+        "width": 1440
+      }
+    },
+    {
+      "name": "Google sign-in visible and enabled 1440 en",
+      "passed": true
+    },
+    {
+      "name": "password reset email form opened 1440 en",
+      "passed": true
+    },
+    {
+      "name": "reset no horizontal overflow 1440 en",
+      "passed": true,
+      "details": {
+        "viewport": 1440,
+        "width": 1440
+      }
+    },
+    {
+      "name": "reset does not expose OTP or password fields before challenge 1440 en",
+      "passed": true
+    },
+    {
+      "name": "back to login control works 1440 en",
+      "passed": true
+    },
+    {
+      "name": "new login entry rendered 390 vi",
+      "passed": true
+    },
+    {
+      "name": "login no horizontal overflow 390 vi",
+      "passed": true,
+      "details": {
+        "viewport": 390,
+        "width": 390
+      }
+    },
+    {
+      "name": "Google sign-in visible and enabled 390 vi",
+      "passed": true
+    },
+    {
+      "name": "password reset email form opened 390 vi",
+      "passed": true
+    },
+    {
+      "name": "reset no horizontal overflow 390 vi",
+      "passed": true,
+      "details": {
+        "viewport": 390,
+        "width": 390
+      }
+    },
+    {
+      "name": "reset does not expose OTP or password fields before challenge 390 vi",
+      "passed": true
+    },
+    {
+      "name": "back to login control works 390 vi",
+      "passed": true
+    },
+    {
+      "name": "new login entry rendered 390 en",
+      "passed": true
+    },
+    {
+      "name": "login no horizontal overflow 390 en",
+      "passed": true,
+      "details": {
+        "viewport": 390,
+        "width": 390
+      }
+    },
+    {
+      "name": "Google sign-in visible and enabled 390 en",
+      "passed": true
+    },
+    {
+      "name": "password reset email form opened 390 en",
+      "passed": true
+    },
+    {
+      "name": "reset no horizontal overflow 390 en",
+      "passed": true,
+      "details": {
+        "viewport": 390,
+        "width": 390
+      }
+    },
+    {
+      "name": "reset does not expose OTP or password fields before challenge 390 en",
+      "passed": true
+    },
+    {
+      "name": "back to login control works 390 en",
+      "passed": true
+    },
+    {
+      "name": "public homepage renders",
+      "passed": true
+    },
+    {
+      "name": "no unhandled browser application exceptions",
+      "passed": true,
+      "details": {
+        "count": 0
+      }
+    },
+    {
+      "name": "browser made no business write requests",
+      "passed": true,
+      "details": {
+        "count": 0
+      }
+    }
+  ],
+  "screenshots": [
+    "login-1440.png",
+    "password-reset-1440.png",
+    "login-390.png",
+    "password-reset-390.png"
+  ],
+  "appRuntimeExceptions": [],
+  "httpFailures": [],
+  "blockedNonReadRequests": [],
+  "browser": "Separate throwaway Chrome profile; no user profile/cookies; destroyed after run",
+  "scope": "Public login/reset UI navigation in Vietnamese/English at 1440 and390px; no login, registration, OTP requests or payment actions"
+}

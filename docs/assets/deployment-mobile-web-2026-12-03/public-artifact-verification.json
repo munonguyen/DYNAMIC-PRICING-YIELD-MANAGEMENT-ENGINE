@@ -1,0 +1,639 @@
+{
+  "status": "PASS",
+  "verifiedAt": "2026-12-03T10:46:12.417654+07:00",
+  "release": "arena-mobile-web-20261203-104326",
+  "objects": [
+    {
+      "url": "https://arenapulse.online/apple-touch-icon.png",
+      "status": 200,
+      "sha256": "81e9ee55b8d6393cf6c3211280ae1cb98add807f62533c78880c93c26ab2f3c2",
+      "expectedSha256": "81e9ee55b8d6393cf6c3211280ae1cb98add807f62533c78880c93c26ab2f3c2",
+      "matched": true,
+      "contentType": "image/png",
+      "cacheControl": "public,max-age=300,must-revalidate",
+      "bytes": 5461
+    },
+    {
+      "url": "https://arenapulse.online/assets/AccountCenterPage-wwNtSiAd.js",
+      "status": 200,
+      "sha256": "d05f7845340c9ba0c82b39e00587f19c0bdfe1535c8cfbe3157d7840f7acf2db",
+      "expectedSha256": "d05f7845340c9ba0c82b39e00587f19c0bdfe1535c8cfbe3157d7840f7acf2db",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 32553
+    },
+    {
+      "url": "https://arenapulse.online/assets/AnnouncementsRoutePage-qkvG_kyN.js",
+      "status": 200,
+      "sha256": "3ff10401ce32b89ee09857877f4a569dc8ff453b592f31c28facd1dc9a7dfbc9",
+      "expectedSha256": "3ff10401ce32b89ee09857877f4a569dc8ff453b592f31c28facd1dc9a7dfbc9",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 79612
+    },
+    {
+      "url": "https://arenapulse.online/assets/BookingCourtPicker-CjBmdUXQ.js",
+      "status": 200,
+      "sha256": "fb3dc59f8e4ec605734250612eb6e3f36bfae751d138a982dc2100439684a0f5",
+      "expectedSha256": "fb3dc59f8e4ec605734250612eb6e3f36bfae751d138a982dc2100439684a0f5",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 13940
+    },
+    {
+      "url": "https://arenapulse.online/assets/CheckoutPage-CaIQ3V-e.js",
+      "status": 200,
+      "sha256": "d51ebf47a1a6842942792d4245693d591c704d31d1154f4d8f2bb3f45e5bd276",
+      "expectedSha256": "d51ebf47a1a6842942792d4245693d591c704d31d1154f4d8f2bb3f45e5bd276",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 54142
+    },
+    {
+      "url": "https://arenapulse.online/assets/CommunityHubPage-DyZ_TvBF.js",
+      "status": 200,
+      "sha256": "28b4d872ee67d31c94d39cd1a480a22a2a3d29be67d9cd728107786e327dcd57",
+      "expectedSha256": "28b4d872ee67d31c94d39cd1a480a22a2a3d29be67d9cd728107786e327dcd57",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 48422
+    },
+    {
+      "url": "https://arenapulse.online/assets/ContactVerificationCards-B-Zrhz7C.js",
+      "status": 200,
+      "sha256": "366024fb54fac51aa2725fa599a660225a833eef464ed923d3b979c0ced03251",
+      "expectedSha256": "366024fb54fac51aa2725fa599a660225a833eef464ed923d3b979c0ced03251",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 12989
+    },
+    {
+      "url": "https://arenapulse.online/assets/CourtShopeeReviewSection-BVBzhrOu.js",
+      "status": 200,
+      "sha256": "5c52b9ac158e2b098778c7e266d613fc00cd4c6ba2d776c602f774ed645c42ce",
+      "expectedSha256": "5c52b9ac158e2b098778c7e266d613fc00cd4c6ba2d776c602f774ed645c42ce",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 22462
+    },
+    {
+      "url": "https://arenapulse.online/assets/CourtsPage-hjaDbN3q.js",
+      "status": 200,
+      "sha256": "6105e26c3a2d341aae29108eb33d8c47d2ba1b87223d116119564665573a8918",
+      "expectedSha256": "6105e26c3a2d341aae29108eb33d8c47d2ba1b87223d116119564665573a8918",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 85003
+    },
+    {
+      "url": "https://arenapulse.online/assets/CustomerSchedulePage-BKTfl4jU.js",
+      "status": 200,
+      "sha256": "0a11a829aaf43604a548e2912abf781dc1d10e7ee349b867abb6654a4a3095a1",
+      "expectedSha256": "0a11a829aaf43604a548e2912abf781dc1d10e7ee349b867abb6654a4a3095a1",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 53103
+    },
+    {
+      "url": "https://arenapulse.online/assets/GovernancePage-DJ6VPIL7.js",
+      "status": 200,
+      "sha256": "f4c22e1e4bd34530d77cacc558be920bd360e6791c76a63241a683440a93a477",
+      "expectedSha256": "f4c22e1e4bd34530d77cacc558be920bd360e6791c76a63241a683440a93a477",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 882888
+    },
+    {
+      "url": "https://arenapulse.online/assets/LegalPolicyPage-5iQluinl.js",
+      "status": 200,
+      "sha256": "1d4e6f487e84b7363d1f0145ee66f3a3c694eafe332151c629a0f91d0d904914",
+      "expectedSha256": "1d4e6f487e84b7363d1f0145ee66f3a3c694eafe332151c629a0f91d0d904914",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 4986
+    },
+    {
+      "url": "https://arenapulse.online/assets/LessorShopPage-CIO-407P.js",
+      "status": 200,
+      "sha256": "3a7880bb136554b89fa32395584d9516d893107b40dbba1ec14a398e2c1dfc04",
+      "expectedSha256": "3a7880bb136554b89fa32395584d9516d893107b40dbba1ec14a398e2c1dfc04",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 23292
+    },
+    {
+      "url": "https://arenapulse.online/assets/LoginPage-DCGPubed.js",
+      "status": 200,
+      "sha256": "9a9d65b343025d37f7dcdac520f1e85e2a72228cf21c4e0b6c70f06cc6a89f86",
+      "expectedSha256": "9a9d65b343025d37f7dcdac520f1e85e2a72228cf21c4e0b6c70f06cc6a89f86",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 32550
+    },
+    {
+      "url": "https://arenapulse.online/assets/NewsPage-DvfF0Ngq.js",
+      "status": 200,
+      "sha256": "d0939709bacb5e609dfe2c2a2a93035b41384681d91e5f97aee037d8995429a2",
+      "expectedSha256": "d0939709bacb5e609dfe2c2a2a93035b41384681d91e5f97aee037d8995429a2",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 19370
+    },
+    {
+      "url": "https://arenapulse.online/assets/PricingPage-D10WPvv_.js",
+      "status": 200,
+      "sha256": "1c5555bc4bdc77b728a282e7e337db86a17cf02c0734857bf9060558e195ff75",
+      "expectedSha256": "1c5555bc4bdc77b728a282e7e337db86a17cf02c0734857bf9060558e195ff75",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 20314
+    },
+    {
+      "url": "https://arenapulse.online/assets/RankingsPage-BoL7Yeh7.js",
+      "status": 200,
+      "sha256": "3fdfc8dded3f518b3c7226fd72269e8226e521319e0cfbe2952fd5b00f291fd4",
+      "expectedSha256": "3fdfc8dded3f518b3c7226fd72269e8226e521319e0cfbe2952fd5b00f291fd4",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 28541
+    },
+    {
+      "url": "https://arenapulse.online/assets/UserProfilePage-CD3mM3rv.js",
+      "status": 200,
+      "sha256": "5a3540521dfa35f17578709920f0afbd55b79469e3ce9956a535c63b6516fb34",
+      "expectedSha256": "5a3540521dfa35f17578709920f0afbd55b79469e3ce9956a535c63b6516fb34",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 57221
+    },
+    {
+      "url": "https://arenapulse.online/assets/VenueFloorMap-BF-tHGOD.css",
+      "status": 200,
+      "sha256": "0837b26313727b0b5846b05d5536e2c1aeb055f74aa324d6b9467cd9b7783d6e",
+      "expectedSha256": "0837b26313727b0b5846b05d5536e2c1aeb055f74aa324d6b9467cd9b7783d6e",
+      "matched": true,
+      "contentType": "text/css",
+      "cacheControl": "public, max-age=31536000, immutable",
+      "bytes": 9214
+    },
+    {
+      "url": "https://arenapulse.online/assets/VenueFloorMap-KOqfhv0c.js",
+      "status": 200,
+      "sha256": "f01ba64a453d4e484f01e933ff3e7ad4a46771adbc05f4080800259b6da61eab",
+      "expectedSha256": "f01ba64a453d4e484f01e933ff3e7ad4a46771adbc05f4080800259b6da61eab",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 51997
+    },
+    {
+      "url": "https://arenapulse.online/assets/arrow-left-sa7Cvngx.js",
+      "status": 200,
+      "sha256": "4852dc5f85b358d685f39f7c80389ce4df00245f05f4a7d1645aae87a1678474",
+      "expectedSha256": "4852dc5f85b358d685f39f7c80389ce4df00245f05f4a7d1645aae87a1678474",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 337
+    },
+    {
+      "url": "https://arenapulse.online/assets/arrow-right-ColZJoJX.js",
+      "status": 200,
+      "sha256": "0d963d1277cc083bccb2deed1cbbfecc1608c76c5b808650948a9ec08ff9a182",
+      "expectedSha256": "0d963d1277cc083bccb2deed1cbbfecc1608c76c5b808650948a9ec08ff9a182",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 337
+    },
+    {
+      "url": "https://arenapulse.online/assets/arrow-up-right-DFS_n2lY.js",
+      "status": 200,
+      "sha256": "d6d176cc2e3f6d624b93ede506957e415059f13216c48b1dae3083d6837ec9da",
+      "expectedSha256": "d6d176cc2e3f6d624b93ede506957e415059f13216c48b1dae3083d6837ec9da",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 338
+    },
+    {
+      "url": "https://arenapulse.online/assets/calendar-BAnDW8RL.js",
+      "status": 200,
+      "sha256": "398c101bfef64d9e3e0d1efe59d8f359496b8ef1a0ec7f6907e6080b95680bde",
+      "expectedSha256": "398c101bfef64d9e3e0d1efe59d8f359496b8ef1a0ec7f6907e6080b95680bde",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 430
+    },
+    {
+      "url": "https://arenapulse.online/assets/calendar-clock-DP89FzV9.js",
+      "status": 200,
+      "sha256": "25818c6b42beb645c15446a839a869e435b37775edb6809ff3e4ed57e763c21e",
+      "expectedSha256": "25818c6b42beb645c15446a839a869e435b37775edb6809ff3e4ed57e763c21e",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 555
+    },
+    {
+      "url": "https://arenapulse.online/assets/camera-CuFrPR2Q.js",
+      "status": 200,
+      "sha256": "578799828c1d84ac31b9e0eeea13965c5010b1f0ed7fb32a4fa4832bf4a62d32",
+      "expectedSha256": "578799828c1d84ac31b9e0eeea13965c5010b1f0ed7fb32a4fa4832bf4a62d32",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 421
+    },
+    {
+      "url": "https://arenapulse.online/assets/check-D8YhCTVt.js",
+      "status": 200,
+      "sha256": "7fa3960bc785b5268e04c86fe1396d3e0ceb49077bdc9e77612fdcd776297a9b",
+      "expectedSha256": "7fa3960bc785b5268e04c86fe1396d3e0ceb49077bdc9e77612fdcd776297a9b",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 292
+    },
+    {
+      "url": "https://arenapulse.online/assets/chevron-up-DnoPN0xY.js",
+      "status": 200,
+      "sha256": "244988afc2a7ab724835d52262c4a9091de3d078f6a15ba806d65f058b63b7db",
+      "expectedSha256": "244988afc2a7ab724835d52262c4a9091de3d078f6a15ba806d65f058b63b7db",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 1057
+    },
+    {
+      "url": "https://arenapulse.online/assets/clock-D2BdHvr6.js",
+      "status": 200,
+      "sha256": "e3ab079461627ad5dafebf78b82275502cbb167e4beeece7dde30d5a0db753d5",
+      "expectedSha256": "e3ab079461627ad5dafebf78b82275502cbb167e4beeece7dde30d5a0db753d5",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 351
+    },
+    {
+      "url": "https://arenapulse.online/assets/contactDetails-Cxhv_uhT.js",
+      "status": 200,
+      "sha256": "b21d2981cdae7485ffe7c4448be4798713d727f662bfb456b54048ccd7e218a6",
+      "expectedSha256": "b21d2981cdae7485ffe7c4448be4798713d727f662bfb456b54048ccd7e218a6",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 199938
+    },
+    {
+      "url": "https://arenapulse.online/assets/courtDiscovery-BPOOYf7S.js",
+      "status": 200,
+      "sha256": "51949f388faa1a9ed10f8a8ef08066a59eba33738a4611245532e42bd0bdd613",
+      "expectedSha256": "51949f388faa1a9ed10f8a8ef08066a59eba33738a4611245532e42bd0bdd613",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 12243
+    },
+    {
+      "url": "https://arenapulse.online/assets/globe-Crt81NIU.js",
+      "status": 200,
+      "sha256": "26a34f9580706e8e5a853876b3eec43e562b568973287310eed9ae81613b2e16",
+      "expectedSha256": "26a34f9580706e8e5a853876b3eec43e562b568973287310eed9ae81613b2e16",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 410
+    },
+    {
+      "url": "https://arenapulse.online/assets/index-CiI92TKD.js",
+      "status": 200,
+      "sha256": "9f67940eb63d7e6c33f99ad039f64d4bad0d22635f84d826fbdd1acaf3013058",
+      "expectedSha256": "9f67940eb63d7e6c33f99ad039f64d4bad0d22635f84d826fbdd1acaf3013058",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 1648
+    },
+    {
+      "url": "https://arenapulse.online/assets/index-CuzXbi3Y.css",
+      "status": 200,
+      "sha256": "be9d487271e0417e2d9310b24138bc911ef76029c41d270cd4d0489e977a52d3",
+      "expectedSha256": "be9d487271e0417e2d9310b24138bc911ef76029c41d270cd4d0489e977a52d3",
+      "matched": true,
+      "contentType": "text/css",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 203839
+    },
+    {
+      "url": "https://arenapulse.online/assets/index-aCzDUedJ.js",
+      "status": 200,
+      "sha256": "5ec96512d89d112a16ce05c6e97c6fa6d5b1185df48a6464663a31dd6b7a5976",
+      "expectedSha256": "5ec96512d89d112a16ce05c6e97c6fa6d5b1185df48a6464663a31dd6b7a5976",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 1271087
+    },
+    {
+      "url": "https://arenapulse.online/assets/list-ES2TyIAt.js",
+      "status": 200,
+      "sha256": "da8bd95521ed758cccc07ad9f85e57dbc1e2bfa94776d15c40fcb1882952911c",
+      "expectedSha256": "da8bd95521ed758cccc07ad9f85e57dbc1e2bfa94776d15c40fcb1882952911c",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 1648
+    },
+    {
+      "url": "https://arenapulse.online/assets/lock-Bbo7T3Ci.js",
+      "status": 200,
+      "sha256": "950fcdeb1116ff17352edff35e7d694cec057e44afc6326cd1775074af7af3c8",
+      "expectedSha256": "950fcdeb1116ff17352edff35e7d694cec057e44afc6326cd1775074af7af3c8",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 374
+    },
+    {
+      "url": "https://arenapulse.online/assets/map-pin-RSL2Cwya.js",
+      "status": 200,
+      "sha256": "a4c22e82cd1e9c2811e41a2b2ed6bee75d3aa335eb6153322b94374cb19b4915",
+      "expectedSha256": "a4c22e82cd1e9c2811e41a2b2ed6bee75d3aa335eb6153322b94374cb19b4915",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 426
+    },
+    {
+      "url": "https://arenapulse.online/assets/message-square-reply-BZI55dv3.js",
+      "status": 200,
+      "sha256": "05606ec0a2cfb45797ba1bf5249b3d1dbc6a2bc7aa9e2b8e7a5ad7422271f6da",
+      "expectedSha256": "05606ec0a2cfb45797ba1bf5249b3d1dbc6a2bc7aa9e2b8e7a5ad7422271f6da",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 452
+    },
+    {
+      "url": "https://arenapulse.online/assets/star-dIVjR7k4.js",
+      "status": 200,
+      "sha256": "b532996d5f451c0318f518e5f8d43d0ea32eadf378ffb5855a0777448cb5e710",
+      "expectedSha256": "b532996d5f451c0318f518e5f8d43d0ea32eadf378ffb5855a0777448cb5e710",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 645
+    },
+    {
+      "url": "https://arenapulse.online/assets/thumbs-up-CxY1ImMg.js",
+      "status": 200,
+      "sha256": "c62d4c2db0c3114d1287a8054f966f8d455844a4baf217fad10b96f78844af0b",
+      "expectedSha256": "c62d4c2db0c3114d1287a8054f966f8d455844a4baf217fad10b96f78844af0b",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 960
+    },
+    {
+      "url": "https://arenapulse.online/assets/timer-D7twoEYt.js",
+      "status": 200,
+      "sha256": "7a2f964852bf965a7ad837ebd159cf4d95f2439bbfbf0078e9b13766471b3f23",
+      "expectedSha256": "7a2f964852bf965a7ad837ebd159cf4d95f2439bbfbf0078e9b13766471b3f23",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 411
+    },
+    {
+      "url": "https://arenapulse.online/assets/trophy-qyUfDAHP.js",
+      "status": 200,
+      "sha256": "50bd00d57d713557110876455913fca98a292329d248c2b5f73621087898ea7f",
+      "expectedSha256": "50bd00d57d713557110876455913fca98a292329d248c2b5f73621087898ea7f",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 638
+    },
+    {
+      "url": "https://arenapulse.online/assets/useCommunitySocket-B3kQXpEU.js",
+      "status": 200,
+      "sha256": "07392713c61a5a15eafe99355a39f2bb15e476878e4ecb0a4adc2ea3dc6f78e4",
+      "expectedSha256": "07392713c61a5a15eafe99355a39f2bb15e476878e4ecb0a4adc2ea3dc6f78e4",
+      "matched": true,
+      "contentType": "application/javascript",
+      "cacheControl": "public,max-age=31536000,immutable",
+      "bytes": 3094
+    },
+    {
+      "url": "https://arenapulse.online/favicon.svg",
+      "status": 200,
+      "sha256": "b3108d8e9d3e90bc5a63cc107c561788d5ea2ec753b00a0be4a1d1c251426920",
+      "expectedSha256": "b3108d8e9d3e90bc5a63cc107c561788d5ea2ec753b00a0be4a1d1c251426920",
+      "matched": true,
+      "contentType": "image/svg+xml",
+      "cacheControl": "public,max-age=300,must-revalidate",
+      "bytes": 405
+    },
+    {
+      "url": "https://arenapulse.online/index.html",
+      "status": 200,
+      "sha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+      "expectedSha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+      "matched": true,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "no-cache,no-store,must-revalidate",
+      "bytes": 5810
+    },
+    {
+      "url": "https://arenapulse.online/privacy.html",
+      "status": 200,
+      "sha256": "57dd5f4e52f96aa0635a6ac3fe8ec14742d1b61819b6ac7b7813ce2df62d3043",
+      "expectedSha256": "57dd5f4e52f96aa0635a6ac3fe8ec14742d1b61819b6ac7b7813ce2df62d3043",
+      "matched": true,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "no-cache,no-store,must-revalidate",
+      "bytes": 8491
+    },
+    {
+      "url": "https://arenapulse.online/terms.html",
+      "status": 200,
+      "sha256": "10c7835f2fe1e1ac6b9bb51768069f8b02bd8c40ee533e3e970ec09df4463b19",
+      "expectedSha256": "10c7835f2fe1e1ac6b9bb51768069f8b02bd8c40ee533e3e970ec09df4463b19",
+      "matched": true,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "no-cache,no-store,must-revalidate",
+      "bytes": 10786
+    },
+    {
+      "url": "https://arenapulse.online/",
+      "status": 200,
+      "sha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+      "expectedSha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+      "matched": true,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "no-cache,no-store,must-revalidate",
+      "bytes": 5810
+    },
+    {
+      "url": "https://arenapulse.online/courts",
+      "status": 200,
+      "sha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+      "expectedSha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+      "matched": true,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "no-cache,no-store,must-revalidate",
+      "bytes": 5810
+    },
+    {
+      "url": "https://arenapulse.online/community",
+      "status": 200,
+      "sha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+      "expectedSha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+      "matched": true,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "no-cache,no-store,must-revalidate",
+      "bytes": 5810
+    },
+    {
+      "url": "https://arenapulse.online/rankings",
+      "status": 200,
+      "sha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+      "expectedSha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+      "matched": true,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "no-cache,no-store,must-revalidate",
+      "bytes": 5810
+    },
+    {
+      "url": "https://arenapulse.online/news",
+      "status": 200,
+      "sha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+      "expectedSha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+      "matched": true,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "no-cache,no-store,must-revalidate",
+      "bytes": 5810
+    },
+    {
+      "url": "https://arenapulse.online/schedule",
+      "status": 200,
+      "sha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+      "expectedSha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+      "matched": true,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "no-cache,no-store,must-revalidate",
+      "bytes": 5810
+    },
+    {
+      "url": "https://arenapulse.online/checkout",
+      "status": 200,
+      "sha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+      "expectedSha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+      "matched": true,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "no-cache,no-store,must-revalidate",
+      "bytes": 5810
+    },
+    {
+      "url": "https://arenapulse.online/account",
+      "status": 200,
+      "sha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+      "expectedSha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+      "matched": true,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "no-cache,no-store,must-revalidate",
+      "bytes": 5810
+    },
+    {
+      "url": "https://arenapulse.online/login",
+      "status": 200,
+      "sha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+      "expectedSha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+      "matched": true,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "no-cache,no-store,must-revalidate",
+      "bytes": 5810
+    },
+    {
+      "url": "https://arenapulse.online/portal/staff",
+      "status": 200,
+      "sha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+      "expectedSha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+      "matched": true,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "no-cache,no-store,must-revalidate",
+      "bytes": 5810
+    },
+    {
+      "url": "https://arenapulse.online/privacy",
+      "status": 200,
+      "sha256": "57dd5f4e52f96aa0635a6ac3fe8ec14742d1b61819b6ac7b7813ce2df62d3043",
+      "expectedSha256": "57dd5f4e52f96aa0635a6ac3fe8ec14742d1b61819b6ac7b7813ce2df62d3043",
+      "matched": true,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "no-cache,no-store,must-revalidate",
+      "bytes": 8491
+    },
+    {
+      "url": "https://arenapulse.online/terms",
+      "status": 200,
+      "sha256": "10c7835f2fe1e1ac6b9bb51768069f8b02bd8c40ee533e3e970ec09df4463b19",
+      "expectedSha256": "10c7835f2fe1e1ac6b9bb51768069f8b02bd8c40ee533e3e970ec09df4463b19",
+      "matched": true,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "no-cache,no-store,must-revalidate",
+      "bytes": 10786
+    },
+    {
+      "url": "https://www.arenapulse.online/",
+      "status": 200,
+      "sha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+      "expectedSha256": "6e128d3a879132dd14dd7073f90e0a302580de00a7de5e093dbe3fb7eb2c05ac",
+      "matched": true,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "no-cache,no-store,must-revalidate",
+      "bytes": 5810
+    }
+  ],
+  "publicApiReadChecks": [
+    {
+      "path": "/api/v1/payments/providers",
+      "status": 200,
+      "jsonType": "list",
+      "providers": [
+        "PAYOS"
+      ]
+    },
+    {
+      "path": "/api/v1/sport-types",
+      "status": 200,
+      "jsonType": "list"
+    },
+    {
+      "path": "/api/v1/search/courts",
+      "status": 200,
+      "jsonType": "dict"
+    }
+  ],
+  "objectCount": 61,
+  "scope": "Public GET verification only; no authentication, OTP, booking, payment or backend mutations"
+}

@@ -1,0 +1,23 @@
+{
+  "checkedAtUTC": "2026-12-02T11:16:41.713888+00:00",
+  "checks": {
+    "/api/v1/auth/google/status": {
+      "http": 200,
+      "value": {
+        "enabled": true
+      }
+    },
+    "/api/v1/payments/providers": {
+      "http": 200,
+      "value": [
+        "PAYOS"
+      ]
+    },
+    "/": {
+      "http": 200,
+      "sha256": "ff5a4cce8ef051beb30c740b6238c9c5c496d88ae32ab06d6a5321ea04b35ac0",
+      "entry": "/assets/index-tVGo0A9s.js"
+    }
+  },
+  "businessWrites": 0
+}
