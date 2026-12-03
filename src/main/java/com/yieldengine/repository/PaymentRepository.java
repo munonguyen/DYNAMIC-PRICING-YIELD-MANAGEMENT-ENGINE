@@ -25,13 +25,6 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
     @Query("""
             SELECT p FROM Payment p
             WHERE p.booking.id = :bookingId AND p.status = 'PENDING' AND p.paymentType = 'BALANCE'
-              AND p.provider = 'VIETQR_NAPAS' AND p.checkoutQrExpiresAt IS NOT NULL
-            """)
-    Optional<Payment> findPendingVietQrBalance(@Param("bookingId") UUID bookingId);
-
-    @Query("""
-            SELECT p FROM Payment p
-            WHERE p.booking.id = :bookingId AND p.status = 'PENDING' AND p.paymentType = 'BALANCE'
               AND p.checkoutQrExpiresAt IS NOT NULL
             ORDER BY p.createdAt DESC, p.id DESC
             """)

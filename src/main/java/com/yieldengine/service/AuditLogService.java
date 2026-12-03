@@ -72,8 +72,8 @@ public class AuditLogService {
             String tenantName = (tenantId != null && tenantRepository != null)
                     ? tenantRepository.findById(tenantId)
                             .map(Tenant::getName)
-                            .orElse(MongoAuditLogStore.DEFAULT_PLATFORM_TENANT_NAME)
-                    : MongoAuditLogStore.DEFAULT_PLATFORM_TENANT_NAME;
+                            .orElseGet(MongoAuditLogStore::defaultPlatformTenantName)
+                    : MongoAuditLogStore.defaultPlatformTenantName();
             mongoAuditLogStore.record(
                     auditId, actorId, actorUsername, actorRole, tenantId, tenantName,
                     action, entityType, entityId, safeDetails, now

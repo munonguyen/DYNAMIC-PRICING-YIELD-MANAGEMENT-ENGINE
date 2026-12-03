@@ -6,6 +6,7 @@ import com.yieldengine.record.ops.SendMessageRequest;
 import com.yieldengine.entity.*;
 import com.yieldengine.exception.ResourceNotFoundException;
 import com.yieldengine.exception.ForbiddenAccessException;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.repository.BookingRepository;
 import com.yieldengine.repository.ConversationReadRepository;
 import com.yieldengine.repository.ConversationRepository;
@@ -65,10 +66,10 @@ public class ChatService {
 
         if (request.bookingId() != null) {
             var booking = bookingRepository.findById(request.bookingId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt sân."));
+                    .orElseThrow(() -> new ResourceNotFoundException(Messages.get("booking.not_found")));
             if (!actor.userId().equals(booking.getUserId())
                     || !request.tenantId().equals(booking.getTenant().getId())) {
-                throw new ForbiddenAccessException("Cuộc trao đổi phải thuộc đơn và cơ sở của khách.");
+                throw new ForbiddenAccessException(Messages.get("chat.booking_tenant_mismatch"));
             }
         }
         if (mongoChatStore != null) {
@@ -213,13 +214,13 @@ public class ChatService {
 
     private String formatCustomerName(User user, String fallbackUsername) {
         if (user == null) {
-            return fallbackUsername != null && !fallbackUsername.isBlank() ? fallbackUsername : "Khách đặt sân";
+            return fallbackUsername != null && !fallbackUsername.isBlank() ? fallbackUsername : Messages.get("common.guest_customer");
         }
         String joined = ((user.getFirstName() != null ? user.getFirstName().trim() : "") + " "
                 + (user.getLastName() != null ? user.getLastName().trim() : "")).trim();
         if (!joined.isEmpty())
             return joined;
-        return user.getUsername() != null && !user.getUsername().isBlank() ? user.getUsername() : "Khách đặt sân";
+        return user.getUsername() != null && !user.getUsername().isBlank() ? user.getUsername() : Messages.get("common.guest_customer");
     }
 
     private Tenant loadVenue(UUID tenantId) {
@@ -263,8 +264,8 @@ public class ChatService {
                         .roleScope(code)
                         .category("CHAT_MESSAGE")
                         .priority("ACTION")
-                        .titleVi("Tin nhắn mới từ khách hàng tại " + venueName)
-                        .titleEn("New customer message at " + venueName)
+                        .titleVi(Messages.vi("notif.chat.customer_title", venueName))
+                        .titleEn(Messages.en("notif.chat.customer_title", venueName))
                         .bodyVi(actor.username() + ": \"" + preview + "\"")
                         .bodyEn(actor.username() + ": \"" + preview + "\"")
                         .reservationId(conv.getBookingId())
@@ -284,8 +285,8 @@ public class ChatService {
                     .roleScope("USER")
                     .category("CHAT_MESSAGE")
                     .priority("ACTION")
-                    .titleVi(venueName + " vừa phản hồi tin nhắn của bạn")
-                    .titleEn(venueName + " replied to your message")
+                    .titleVi(Messages.vi("notif.chat.venue_reply_title", venueName))
+                    .titleEn(Messages.en("notif.chat.venue_reply_title", venueName))
                     .bodyVi("\"" + preview + "\"")
                     .bodyEn("\"" + preview + "\"")
                     .reservationId(conv.getBookingId())

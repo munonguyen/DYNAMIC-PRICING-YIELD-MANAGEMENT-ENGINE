@@ -1,5 +1,6 @@
 package com.yieldengine.utils;
 
+import com.yieldengine.i18n.Messages;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
@@ -81,7 +82,7 @@ public final class CommonTextAndPageUtils {
     /** Masks a phone number while keeping its leading prefix visible. */
     public static String maskPhone(String rawPhone) {
         if (rawPhone == null || rawPhone.isBlank()) {
-            return "Chưa cập nhật";
+            return Messages.get("common.not_updated");
         }
         String clean = rawPhone.replaceAll("\\s+", "");
         if (clean.length() < 4) {

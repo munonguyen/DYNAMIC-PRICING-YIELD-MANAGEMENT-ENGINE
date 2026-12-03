@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yieldengine.entity.Tenant;
 import com.yieldengine.exception.BusinessConflictException;
 import com.yieldengine.exception.ResourceNotFoundException;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.record.finance.ModerationKycOverviewDto;
 import com.yieldengine.record.finance.PersonalIdentityKycDto;
 import com.yieldengine.record.finance.SubmitPersonalIdentityKycRequest;
@@ -51,12 +52,12 @@ public class BankAndIdentityKycService {
             SessionPrincipal actor
     ) {
         Tenant tenant = tenantRepository.findById(tenantId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cơ sở: " + tenantId));
+                .orElseThrow(() -> new ResourceNotFoundException(Messages.get("auth.venue_not_found", tenantId)));
 
         if (kycRepository.countPendingBankKycForTenant(tenantId) > 0) {
             throw new BusinessConflictException(
                     "BANK_KYC_ALREADY_PENDING",
-                    "Cơ sở đang có 1 yêu cầu xác thực tài khoản ngân hàng chờ Kiểm duyệt viên (MODERATOR) duyệt."
+                    Messages.get("kyc.bank_already_pending")
             );
         }
 
@@ -104,12 +105,12 @@ public class BankAndIdentityKycService {
     @Transactional
     public Map<String, Object> toggleDirectTransferMode(UUID tenantId, boolean enabled, SessionPrincipal actor) {
         Tenant tenant = tenantRepository.findById(tenantId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cơ sở: " + tenantId));
+                .orElseThrow(() -> new ResourceNotFoundException(Messages.get("auth.venue_not_found", tenantId)));
 
         if (enabled) {
             throw new BusinessConflictException(
                     "DIRECT_TRANSFER_DISABLED_ESCROW_ONLY",
-                    "Hệ thống áp dụng 100% ký quỹ Escrow để bảo vệ hai chiều cho người chơi và chủ sân; tài khoản ngân hàng đã KYC chỉ dùng để Kế toán giải ngân (Payout)."
+                    Messages.get("kyc.direct_transfer_disabled")
             );
         }
         tenant.setDirectTransferEnabled(false);
@@ -126,7 +127,7 @@ public class BankAndIdentityKycService {
     @Transactional
     public PersonalIdentityKycDto submitPersonalIdentityKyc(SubmitPersonalIdentityKycRequest req, SessionPrincipal actor) {
         if (kycRepository.countPendingIdentityKycForUser(actor.userId()) > 0) {
-            throw new BusinessConflictException("Bạn đang có hồ sơ xác thực CCCD chờ Kiểm duyệt viên xem xét.");
+            throw new BusinessConflictException(Messages.get("kyc.identity_already_pending"));
         }
 
         List<String> flags = validator.validateAndAssessPersonalIdentity(req);
@@ -170,14 +171,14 @@ public class BankAndIdentityKycService {
     public TenantBankKycRequestDto decideBankKycRequest(UUID requestId, String rawDecision, String note, SessionPrincipal modActor) {
         String action = rawDecision != null ? rawDecision.trim().toUpperCase(Locale.ROOT) : "";
         if (!Set.of("APPROVE", "APPROVED", "REJECT", "REJECTED").contains(action)) {
-            throw new IllegalArgumentException("Quyết định phải là APPROVE hoặc REJECT.");
+            throw new IllegalArgumentException(Messages.get("kyc.decision_approve_or_reject"));
         }
         boolean approve = action.startsWith("APPROV");
 
         var target = kycRepository.findBankKycDecisionTarget(requestId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy yêu cầu xác thực ngân hàng."));
+                .orElseThrow(() -> new ResourceNotFoundException(Messages.get("kyc.bank_request_not_found")));
         if (!"PENDING_KYC_VERIFY".equals(target.status())) {
-            throw new BusinessConflictException("Yêu cầu xác thực ngân hàng đã được xử lý trước đó.");
+            throw new BusinessConflictException(Messages.get("kyc.bank_request_already_processed"));
         }
 
         UUID tenantId = target.tenantId();
@@ -187,8 +188,9 @@ public class BankAndIdentityKycService {
         String bankAcc = target.bankAccountNumber();
         String bankHolder = target.bankAccountHolder();
         String reqCode = target.requestCode();
-        String cleanNote = note != null && !note.isBlank() ? note.trim()
-                : (approve ? "Đã đối chiếu CCCD, tên chủ tài khoản & pháp nhân hợp lệ." : "Thông tin tài khoản ngân hàng chưa khớp hồ sơ pháp lý.");
+        boolean hasCustomNote = note != null && !note.isBlank();
+        String cleanNote = hasCustomNote ? note.trim()
+                : Messages.get(approve ? "kyc.bank_default_approve_note" : "kyc.bank_default_reject_note");
 
         String nextStatus = approve ? "APPROVED" : "REJECTED";
         kycRepository.updateBankKycDecision(requestId, nextStatus, modActor.userId(), cleanNote);
@@ -209,8 +211,10 @@ public class BankAndIdentityKycService {
         userNotificationService.recordNotification(
                 submittedBy,
                 "PAYMENT",
-                (approve ? "✓ Đã duyệt KYC Ngân hàng (" : "Từ chối KYC Ngân hàng (") + reqCode + ")",
-                cleanNote,
+                Messages.vi(approve ? "notif.kyc.bank_approved.title" : "notif.kyc.bank_rejected.title", reqCode),
+                Messages.en(approve ? "notif.kyc.bank_approved.title" : "notif.kyc.bank_rejected.title", reqCode),
+                hasCustomNote ? cleanNote : Messages.vi(approve ? "kyc.bank_default_approve_note" : "kyc.bank_default_reject_note"),
+                hasCustomNote ? cleanNote : Messages.en(approve ? "kyc.bank_default_approve_note" : "kyc.bank_default_reject_note"),
                 null,
                 "PAYMENTS",
                 true
@@ -233,28 +237,31 @@ public class BankAndIdentityKycService {
         String action = rawDecision != null ? rawDecision.trim().toUpperCase(Locale.ROOT) : "";
         boolean approve = "APPROVE".equals(action) || "VERIFIED".equals(action) || "APPROVED".equals(action);
         if (!approve && !"REJECT".equals(action) && !"REJECTED".equals(action)) {
-            throw new IllegalArgumentException("Quyết định phải là VERIFIED/APPROVE hoặc REJECT.");
+            throw new IllegalArgumentException(Messages.get("kyc.decision_verified_or_reject"));
         }
 
         var target = kycRepository.findIdentityKycDecisionTarget(submissionId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ xác thực cá nhân."));
+                .orElseThrow(() -> new ResourceNotFoundException(Messages.get("kyc.identity_not_found")));
         if (!"PENDING_KYC_VERIFY".equals(target.status())) {
-            throw new BusinessConflictException("Hồ sơ xác thực cá nhân này đã được xử lý trước đó.");
+            throw new BusinessConflictException(Messages.get("kyc.identity_already_processed"));
         }
 
         UUID userId = target.userId();
         String code = target.submissionCode();
         String nextStatus = approve ? "VERIFIED" : "REJECTED";
-        String cleanNote = note != null && !note.isBlank() ? note.trim()
-                : (approve ? "Đã xác thực danh tính CCCD hợp lệ." : "Thông tin CCCD chưa trùng khớp, vui lòng gửi lại.");
+        boolean hasCustomNote = note != null && !note.isBlank();
+        String cleanNote = hasCustomNote ? note.trim()
+                : Messages.get(approve ? "kyc.identity_default_approve_note" : "kyc.identity_default_reject_note");
 
         kycRepository.updateIdentityKycDecision(submissionId, nextStatus, modActor.userId(), cleanNote);
 
         userNotificationService.recordNotification(
                 userId,
                 "ACCOUNT_VERIFY",
-                (approve ? "✓ Đã xác thực CCCD Cá nhân (" : "Từ chối xác thực CCCD (") + code + ")",
-                cleanNote,
+                Messages.vi(approve ? "notif.kyc.identity_approved.title" : "notif.kyc.identity_rejected.title", code),
+                Messages.en(approve ? "notif.kyc.identity_approved.title" : "notif.kyc.identity_rejected.title", code),
+                hasCustomNote ? cleanNote : Messages.vi(approve ? "kyc.identity_default_approve_note" : "kyc.identity_default_reject_note"),
+                hasCustomNote ? cleanNote : Messages.en(approve ? "kyc.identity_default_approve_note" : "kyc.identity_default_reject_note"),
                 null,
                 "PROFILE",
                 true

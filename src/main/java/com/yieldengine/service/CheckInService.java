@@ -15,6 +15,7 @@ import com.yieldengine.exception.ForbiddenAccessException;
 import com.yieldengine.exception.InvalidTokenSignatureException;
 import com.yieldengine.exception.ResourceNotFoundException;
 import com.yieldengine.exception.TokenExpiredException;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.repository.CheckInRepository;
 import com.yieldengine.repository.ReservationRepository;
 import com.yieldengine.repository.ResourceGroupRepository;
@@ -57,7 +58,7 @@ public class CheckInService {
     private final PriceLockTokenService priceLockTokenService;
     private final TicketPassService ticketPassService;
     private final FinanceLedgerService financeLedgerService;
-    private final VietQrBalanceService balances;
+    private final com.yieldengine.service.payos.PayOsBalanceService balances;
     private final BookingOrchestratorService bookings;
     private final AuditLogService auditLogService;
     private final UserNotificationService userNotificationService;
@@ -73,7 +74,7 @@ public class CheckInService {
             PriceLockTokenService priceLockTokenService,
             TicketPassService ticketPassService,
             FinanceLedgerService financeLedgerService,
-            VietQrBalanceService balances,
+            com.yieldengine.service.payos.PayOsBalanceService balances,
             BookingOrchestratorService bookings,
             AuditLogService auditLogService,
             UserNotificationService userNotificationService,
@@ -103,7 +104,7 @@ public class CheckInService {
             PriceLockTokenService priceLockTokenService,
             TicketPassService ticketPassService,
             FinanceLedgerService financeLedgerService,
-            VietQrBalanceService balances,
+            com.yieldengine.service.payos.PayOsBalanceService balances,
             BookingOrchestratorService bookings,
             AuditLogService auditLogService,
             UserNotificationService userNotificationService,
@@ -147,11 +148,11 @@ public class CheckInService {
         try {
             payload = priceLockTokenService.verifyAndExtractQrToken(qrToken);
         } catch (TokenExpiredException ex) {
-            return rejectedInspect("EXPIRED", "Vé QR đã quá hạn sử dụng (hết giờ chơi + ân hạn 15 phút).",
+            return rejectedInspect("EXPIRED", Messages.get("checkin.qr_expired"),
                     true, false, false, false, "EXPIRED");
         } catch (InvalidTokenSignatureException | IllegalArgumentException ex) {
             return rejectedInspect("INVALID_SIGNATURE",
-                    "Cảnh báo: Mã vé không hợp lệ hoặc đã bị chỉnh sửa.",
+                    Messages.get("checkin.qr_invalid_signature"),
                     false, false, false, false, "TAMPERED");
         }
 
@@ -162,18 +163,18 @@ public class CheckInService {
                 .orElse(null);
 
         if (reservation == null) {
-            return rejectedInspect("NOT_FOUND", "Không tìm thấy đơn đặt sân khớp với mã QR trên hệ thống.",
+            return rejectedInspect("NOT_FOUND", Messages.get("checkin.qr_not_found"),
                     true, true, venueMatched, false, "NOT_FOUND");
         }
 
         if (!reservation.getTenantId().equals(payload.getTenantId())
                 || reservation.getQrJti() == null || !reservation.getQrJti().equals(payload.getQrJti())) {
-            return rejectedInspect("REVOKED_OR_MISMATCHED", "Vé QR đã bị thay thế hoặc không khớp với đơn đặt sân.",
+            return rejectedInspect("REVOKED_OR_MISMATCHED", Messages.get("checkin.qr_revoked_or_mismatched"),
                     true, true, false, false, reservation.getStatus());
         }
 
         if (venueMatched && !ticketPassService.hasPaymentForPass(reservation)) {
-            return rejectedInspect("CANCELLED_OR_NO_SHOW", "Đơn này chưa có xác nhận thanh toán từ cổng.",
+            return rejectedInspect("CANCELLED_OR_NO_SHOW", Messages.get("checkin.payment_unconfirmed"),
                     true, true, true, false, reservation.getStatus());
         }
         return evaluateReservationInspect(reservation, payload.getQrJti(), venueMatched);
@@ -203,13 +204,13 @@ public class CheckInService {
         if (!reservation.getTenantId().equals(payload.getTenantId())
                 || reservation.getQrJti() == null || !reservation.getQrJti().equals(payload.getQrJti())) {
             throw new BusinessConflictException("BOOKING_QR_REVOKED_OR_MISMATCHED",
-                    "Vé QR đã bị thay thế hoặc không khớp với đơn đặt sân.");
+                    Messages.get("checkin.qr_revoked_or_mismatched"));
         }
 
         if (phoneLast4 != null && !phoneLast4.isBlank()) {
             String expectedLast4 = ticketPassService.resolveCustomerPhoneLast4(reservation);
             if (!expectedLast4.isBlank() && !expectedLast4.equals(phoneLast4.trim())) {
-                throw new BusinessConflictException("4 số cuối SĐT khách đọc không khớp với thông tin đặt sân.");
+                throw new BusinessConflictException(Messages.get("checkin.phone_last4_mismatch"));
             }
         }
 
@@ -232,7 +233,7 @@ public class CheckInService {
         Instant dbNow = dbClockRepository.now();
         if (reservation.getPinLockedUntil() != null && dbNow.isBefore(reservation.getPinLockedUntil())) {
             throw new BusinessConflictException(
-                    "Đã nhập sai mã PIN quá 5 lần — quầy tạm khóa 5 phút để chống đoán mã.");
+                    Messages.get("checkin.pin_locked_5m"));
         }
 
         ticketPassService.attachSecurityCredentials(reservation);
@@ -244,7 +245,7 @@ public class CheckInService {
         if (phoneLast4 != null && !phoneLast4.isBlank()) {
             String expectedLast4 = ticketPassService.resolveCustomerPhoneLast4(reservation);
             if (!expectedLast4.isBlank() && !expectedLast4.equals(phoneLast4.trim())) {
-                throw new BusinessConflictException("4 số cuối SĐT khách đọc không khớp với chủ vé đã đặt sân.");
+                throw new BusinessConflictException(Messages.get("checkin.phone_last4_mismatch"));
             }
         }
 
@@ -282,8 +283,16 @@ public class CheckInService {
         reservation.setStatus(ReservationStatus.NO_SHOW.name());
         reservation.setNoShowMarkedAt(dbNow);
         if (reservation.getUserId() != null) {
-            userNotificationService.recordNotification(reservation.getUserId(), "PAYMENT", "Cơ sở đã báo vắng mặt",
-                    "Bạn có thể khiếu nại quyết toán trong 24 giờ.", reservationId, "BOOKINGS", true);
+            userNotificationService.recordNotification(
+                    reservation.getUserId(),
+                    "PAYMENT",
+                    Messages.vi("notif.checkin.noshow.title"),
+                    Messages.en("notif.checkin.noshow.title"),
+                    Messages.vi("notif.checkin.noshow.body"),
+                    Messages.en("notif.checkin.noshow.body"),
+                    reservationId,
+                    "BOOKINGS",
+                    true);
         }
         reservation.setRefundAmount(0L);
         reservation.setForfeitedAmount(reservation.getDepositAmount());
@@ -314,16 +323,16 @@ public class CheckInService {
 
     private void validatePinCheckInEligibility(Reservation reservation, SessionPrincipal staff) {
         if (!staff.hasTenantRole(reservation.getTenantId(), "STAFF", "MANAGER") && !staff.hasPlatformRole("ADMIN")) {
-            throw new ForbiddenAccessException("Tài khoản không thuộc cơ sở của đơn đặt sân này.");
+            throw new ForbiddenAccessException(Messages.get("checkin.staff_tenant_forbidden"));
         }
         if (checkInRepository.existsByReservationId(reservation.getReservationId())
                 || reservation.getPinConsumedAt() != null
                 || ReservationStatus.COMPLETED.name().equals(reservation.getStatus())) {
-            throw new BusinessConflictException("Mã PIN nhận sân này đã được sử dụng trước đó (Chống dùng lại 1 lần).");
+            throw new BusinessConflictException(Messages.get("checkin.pin_already_used"));
         }
         if (!ReservationStatus.CONFIRMED.name().equals(reservation.getStatus())) {
             throw new BusinessConflictException(
-                    "Đơn không ở trạng thái CONFIRMED để nhận sân (" + reservation.getStatus() + ").");
+                    Messages.get("checkin.status_not_confirmed", reservation.getStatus()));
         }
     }
 
@@ -336,8 +345,8 @@ public class CheckInService {
         reservationRepository.save(reservation);
         int remaining = Math.max(0, MAX_PIN_ATTEMPTS - nextAttempts);
         throw new BusinessConflictException(remaining > 0
-                ? "Mã PIN 6 số không đúng! Còn " + remaining + " lần thử trước khi tạm khóa 5 phút."
-                : "Sai mã PIN 5 lần liên tiếp — tạm khóa xác thực đơn này trong 5 phút.");
+                ? Messages.get("checkin.pin_wrong_attempts_left", remaining)
+                : Messages.get("checkin.pin_locked_now"));
     }
 
     private QrInspectResponse evaluateReservationInspect(Reservation reservation, UUID qrJti, boolean venueMatched) {
@@ -352,17 +361,17 @@ public class CheckInService {
 
         if (!venueMatched) {
             return inspectFromSnapshot(pass, qrJti, false, "WRONG_VENUE",
-                    "Vé QR hợp lệ nhưng thuộc cụm sân khác — nhân viên cơ sở này không có quyền mở sân.",
+                    Messages.get("checkin.qr_wrong_venue"),
                     false, unused, reservation.getStatus(), previousScannedAt);
         }
         if (alreadyUsed || ReservationStatus.COMPLETED.name().equals(reservation.getStatus())) {
             return inspectFromSnapshot(pass, qrJti, false, "ALREADY_USED",
-                    "CẢNH BÁO DÙNG LẠI VÉ: Mã QR dùng 1 lần này đã được quét check-in trước đó!",
+                    Messages.get("checkin.qr_already_used"),
                     true, false, reservation.getStatus(), previousScannedAt);
         }
         if (!ReservationStatus.CONFIRMED.name().equals(reservation.getStatus())) {
             return inspectFromSnapshot(pass, qrJti, false, "CANCELLED_OR_NO_SHOW",
-                    "Vé không còn hiệu lực nhận sân (trạng thái: " + reservation.getStatus() + ").",
+                    Messages.get("checkin.qr_inactive_status", reservation.getStatus()),
                     true, false, reservation.getStatus(), null);
         }
         ResourceGroup group = resourceGroupRepository.findById(reservation.getGroupId()).orElse(null);
@@ -370,12 +379,12 @@ public class CheckInService {
                 ? reservation.getLockedPrice() - ticketPassService.resolveEscrowSettlementAmount(reservation) : 0;
         if (onlineDue > 0) {
             return inspectFromSnapshot(pass, qrJti, false, "BALANCE_UNPAID",
-                    "Cụm sân yêu cầu khách tất toán nốt " + onlineDue + "đ online qua ký quỹ trước khi vào sân.",
+                    Messages.get("checkin.qr_balance_unpaid", onlineDue),
                     true, true, reservation.getStatus(), null);
         }
 
         return inspectFromSnapshot(pass, qrJti, true, "VALID_READY",
-                "Vé hợp lệ (Đã xác thực chữ ký điện tử • Đúng cơ sở • Chưa sử dụng).",
+                Messages.get("checkin.qr_valid_ready"),
                 true, true, reservation.getStatus(), null);
     }
 
@@ -410,6 +419,11 @@ public class CheckInService {
             SessionPrincipal actor,
             String method,
             UUID qrJti, Long counterAmount) {
+        if (reservation.getPolicySnapshot() != null
+                && "METERED".equals(reservation.getPolicySnapshot().get("rentalMode"))) {
+            throw new BusinessConflictException("METERED_REQUIRES_START_STOP",
+                    Messages.get("checkin.metered_requires_start_stop"));
+        }
         ticketPassService.requirePaymentForPass(reservation);
         ReservationStatus.valueOf(reservation.getStatus()).assertCanTransitionTo(ReservationStatus.COMPLETED);
         ResourceGroup group = resourceGroupRepository.findById(reservation.getGroupId())
@@ -423,14 +437,14 @@ public class CheckInService {
             if (remaining > 0) {
                 throw new BusinessConflictException(
                         "BALANCE_ONLINE_REQUIRED",
-                        "Cụm sân yêu cầu khách thanh toán nốt phần còn lại (" + remaining + "đ) online qua ký quỹ trước khi check-in."
+                        Messages.get("checkin.balance_online_required", remaining)
                 );
             }
         }
         long dueAtCounter = Math.max(0, reservation.getLockedPrice() - ticketPassService.resolveTotalPaidAmount(reservation));
         boolean needsReceipt = dueAtCounter > 0;
         if ((needsReceipt && counterAmount == null) || (counterAmount != null && counterAmount != dueAtCounter)) {
-            throw new BusinessConflictException("Cần xác nhận đúng số tiền thực thu tại quầy: " + dueAtCounter + "đ.");
+            throw new BusinessConflictException(Messages.get("checkin.counter_amount_mismatch", dueAtCounter));
         }
         if (counterAmount != null && counterAmount > 0) {
             financeLedgerService.recordCounterReceipt(reservation, counterAmount, actor.userId());
@@ -470,11 +484,14 @@ public class CheckInService {
                 Map.of("reservationId", reservation.getReservationId().toString(), "method", method));
 
         if (reservation.getUserId() != null) {
+            long counterCollected = counterAmount == null ? 0 : counterAmount;
             userNotificationService.recordNotification(
                     reservation.getUserId(),
                     "TICKET_QR",
-                    "Đã xác nhận mở sân — " + group.getName(),
-                    "Đã nhận sân. Số tiền ghi nhận thu tại quầy: " + (counterAmount == null ? 0 : counterAmount) + "đ.",
+                    Messages.vi("notif.checkin.completed.title", group.getName()),
+                    Messages.en("notif.checkin.completed.title", group.getName()),
+                    Messages.vi("notif.checkin.completed.body", counterCollected),
+                    Messages.en("notif.checkin.completed.body", counterCollected),
                     reservation.getReservationId(),
                     "BOOKINGS",
                     false);

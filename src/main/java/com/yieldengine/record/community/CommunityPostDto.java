@@ -14,6 +14,7 @@ public record CommunityPostDto(
         UUID id,
         UUID authorId,
         String authorName,
+        String authorAvatarUrl,
         String authorRole,
         String postType,
         String sportCode,

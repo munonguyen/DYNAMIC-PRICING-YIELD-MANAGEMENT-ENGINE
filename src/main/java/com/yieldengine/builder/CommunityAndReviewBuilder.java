@@ -2,6 +2,7 @@ package com.yieldengine.builder;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.record.community.CommunityPostDto;
 import com.yieldengine.record.review.CourtRatingSummaryDto;
 import com.yieldengine.record.review.CourtReviewItemDto;
@@ -141,7 +142,7 @@ public final class CommunityAndReviewBuilder {
     }
 
     private static String maskName(String raw) {
-        if (raw == null || raw.isBlank()) return "Khách ẩn danh";
+        if (raw == null || raw.isBlank()) return Messages.get("review.anonymous_author");
         String t = raw.trim();
         if (t.length() <= 2) return t.charAt(0) + "***";
         return t.charAt(0) + "***" + t.substring(t.length() - 2);

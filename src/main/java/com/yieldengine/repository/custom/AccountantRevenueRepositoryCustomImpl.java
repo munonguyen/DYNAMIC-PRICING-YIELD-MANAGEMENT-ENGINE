@@ -1,6 +1,7 @@
 package com.yieldengine.repository.custom;
 
 import lombok.RequiredArgsConstructor;
+import com.yieldengine.record.finance.CommissionAuditResponse;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -13,6 +14,124 @@ import java.util.*;
 public class AccountantRevenueRepositoryCustomImpl implements AccountantRevenueRepositoryCustom {
 
     private final JdbcTemplate jdbcTemplate;
+
+    @Override
+    public CommissionAuditTotals findCommissionAuditTotals(UUID tenantId, Instant from, Instant to) {
+        StringBuilder sql = new StringBuilder("""
+                WITH selected_journals AS (
+                    SELECT DISTINCT le.journal_id
+                    FROM ledger_entries le
+                    WHERE le.account_code = 'PLATFORM_COMMISSION_REVENUE'
+                      AND le.occurred_at >= ? AND le.occurred_at <= ?
+                """);
+        List<Object> params = new ArrayList<>();
+        params.add(Timestamp.from(from));
+        params.add(Timestamp.from(to));
+        if (tenantId != null) {
+            sql.append(" AND le.tenant_id = ? ");
+            params.add(tenantId);
+        }
+        sql.append("""
+                ), commission_totals AS (
+                    SELECT COUNT(*) AS entry_count,
+                           COUNT(DISTINCT le.journal_id) AS journal_count,
+                           COALESCE(SUM(le.amount) FILTER (WHERE le.direction = 'CREDIT'), 0) AS credits,
+                           COALESCE(SUM(le.amount) FILTER (WHERE le.direction = 'DEBIT'), 0) AS debits
+                    FROM ledger_entries le
+                    WHERE le.account_code = 'PLATFORM_COMMISSION_REVENUE'
+                      AND le.occurred_at >= ? AND le.occurred_at <= ?
+                """);
+        params.add(Timestamp.from(from));
+        params.add(Timestamp.from(to));
+        if (tenantId != null) {
+            sql.append(" AND le.tenant_id = ? ");
+            params.add(tenantId);
+        }
+        sql.append("""
+                ), journal_balances AS (
+                    SELECT lj.id AS journal_id,
+                           COALESCE(SUM(le.amount) FILTER (WHERE le.direction = 'DEBIT'), 0) AS debits,
+                           COALESCE(SUM(le.amount) FILTER (WHERE le.direction = 'CREDIT'), 0) AS credits
+                    FROM selected_journals sj
+                    JOIN ledger_journals lj ON lj.id = sj.journal_id
+                    JOIN ledger_entries le ON le.journal_id = lj.id
+                    GROUP BY lj.id
+                )
+                SELECT ct.entry_count, ct.journal_count, ct.credits, ct.debits,
+                       (SELECT COUNT(*) FROM journal_balances WHERE debits <> credits) AS unbalanced
+                FROM commission_totals ct
+                """);
+        return jdbcTemplate.queryForObject(sql.toString(), (rs, i) -> new CommissionAuditTotals(
+                rs.getLong("entry_count"), rs.getLong("journal_count"), rs.getLong("credits"),
+                rs.getLong("debits"), rs.getLong("unbalanced")), params.toArray());
+    }
+
+    @Override
+    public List<CommissionAuditResponse.Entry> findCommissionAuditEntries(
+            UUID tenantId, Instant from, Instant to, int limit, int offset) {
+        StringBuilder sql = new StringBuilder("""
+                SELECT le.id AS ledger_entry_id, le.journal_id, le.reservation_id,
+                       r.booking_id, le.tenant_id, lj.event_type, lj.idempotency_key,
+                       le.occurred_at, r.slot_start AS service_at, le.direction, le.amount, le.currency,
+                       CASE
+                         WHEN lj.event_type IN ('CANCELLATION_REFUND', 'DEPOSIT_FORFEITED')
+                           AND (r.policy_snapshot ->> 'forfeitCommissionPct') ~ '^[0-9]+(\\.[0-9]+)?$'
+                           THEN r.forfeited_amount
+                         WHEN (r.policy_snapshot ->> 'rentalCommissionPct') ~ '^[0-9]+(\\.[0-9]+)?$'
+                           THEN r.locked_price
+                         ELSE NULL
+                       END AS commission_basis_amount,
+                       CASE
+                         WHEN lj.event_type IN ('CANCELLATION_REFUND', 'DEPOSIT_FORFEITED')
+                           AND (r.policy_snapshot ->> 'forfeitCommissionPct') ~ '^[0-9]+(\\.[0-9]+)?$'
+                           THEN (r.policy_snapshot ->> 'forfeitCommissionPct')::numeric
+                         WHEN (r.policy_snapshot ->> 'rentalCommissionPct') ~ '^[0-9]+(\\.[0-9]+)?$'
+                           THEN (r.policy_snapshot ->> 'rentalCommissionPct')::numeric
+                         ELSE NULL
+                       END AS commission_rate_pct,
+                       CASE
+                         WHEN lj.event_type IN ('CANCELLATION_REFUND', 'DEPOSIT_FORFEITED')
+                           AND (r.policy_snapshot ->> 'forfeitCommissionPct') ~ '^[0-9]+(\\.[0-9]+)?$'
+                           THEN 'FROZEN_BOOKING_SNAPSHOT'
+                         WHEN (r.policy_snapshot ->> 'rentalCommissionPct') ~ '^[0-9]+(\\.[0-9]+)?$'
+                           THEN 'FROZEN_BOOKING_SNAPSHOT'
+                         ELSE 'LEGACY_JOURNAL_ONLY'
+                       END AS commission_snapshot_status
+                FROM ledger_entries le
+                JOIN ledger_journals lj ON lj.id = le.journal_id
+                LEFT JOIN reservations r ON r.id = le.reservation_id
+                WHERE le.account_code = 'PLATFORM_COMMISSION_REVENUE'
+                  AND le.occurred_at >= ? AND le.occurred_at <= ?
+                """);
+        List<Object> params = new ArrayList<>();
+        params.add(Timestamp.from(from));
+        params.add(Timestamp.from(to));
+        if (tenantId != null) {
+            sql.append(" AND le.tenant_id = ? ");
+            params.add(tenantId);
+        }
+        sql.append(" ORDER BY le.occurred_at, lj.id, le.id LIMIT ? OFFSET ? ");
+        params.add(limit);
+        params.add(offset);
+        return jdbcTemplate.query(sql.toString(), (rs, i) -> new CommissionAuditResponse.Entry(
+                rs.getObject("ledger_entry_id", UUID.class),
+                rs.getObject("journal_id", UUID.class),
+                rs.getObject("reservation_id", UUID.class),
+                rs.getObject("booking_id", UUID.class),
+                rs.getObject("tenant_id", UUID.class),
+                rs.getString("event_type"),
+                rs.getString("idempotency_key"),
+                toInstant(rs.getTimestamp("occurred_at")),
+                toInstant(rs.getTimestamp("service_at")),
+                rs.getString("direction"),
+                rs.getLong("amount"),
+                rs.getString("currency"),
+                rs.getObject("commission_basis_amount") == null ? null : rs.getLong("commission_basis_amount"),
+                rs.getBigDecimal("commission_rate_pct"),
+                rs.getString("commission_snapshot_status"),
+                "UNCONFIGURED"
+        ), params.toArray());
+    }
 
     @Override
     public Map<UUID, TenantDisbursementAggregate> findTenantDisbursements(UUID tenantId, Instant from, Instant to) {

@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "researchDate": "2026-12-02",
+  "semantics": {
+    "totalUnits": "Physical courts, never player count",
+    "simultaneousPlayers": "Total players across both sides on one physical court, excluding reserves/spectators",
+    "unconfigured": "Empty formats, explicitly unknown; no automatic inference/backfill for real listings",
+    "hourlyDemo": "Clearly labelled local UI example, no holding, QR, OTP, payment or real START/STOP writes; production METERED financial path remains unfinished"
+  },
+  "formatCodes": {
+    "FOOTBALL": [
+      "FOOTBALL_5",
+      "FOOTBALL_7",
+      "FOOTBALL_11"
+    ],
+    "PICKLEBALL": [
+      "PICKLEBALL_SINGLES",
+      "PICKLEBALL_DOUBLES"
+    ],
+    "BADMINTON": [
+      "BADMINTON_SINGLES",
+      "BADMINTON_DOUBLES"
+    ],
+    "TENNIS": [
+      "TENNIS_SINGLES",
+      "TENNIS_DOUBLES"
+    ],
+    "BASKETBALL": [
+      "BASKETBALL_3X3",
+      "BASKETBALL_5X5"
+    ]
+  },
+  "publicApi": {
+    "catalogue": "GET /api/v1/catalogue/court-formats -> {version:1,formats:[{code,sportCode,labelVi,labelEn,playersPerSide,simultaneousPlayers,sourceUrl}]}",
+    "profiles": "GET /api/v1/catalogue/court-play-profiles?groupIds=uuid,uuid -> [{groupId,sportCode,version,configured,formatCodes,formats,simultaneousPlayerCounts}] (max100 IDs, published/active groups only)",
+    "search": "GET /api/v1/search/courts?q=&sport=ALL&tenantId=&formatCode=&players=&rentalMode=FIXED_SLOT|METERED&limit=50&offset=0 -> existing response envelope, enriched hits with playProfile and rentalMode; canonical PostgreSQL predicates run before limit and true totalHits"
+  },
+  "ownerApi": {
+    "get": "GET /api/v1/inventory/groups/{groupId}/play-profile -> profile (MANAGER of same tenant or ADMIN)",
+    "save": "PUT /api/v1/inventory/groups/{groupId}/play-profile {formatCodes:[code],expectedVersion:0} -> profile; validates sport ownership, version and catalogue; empty array clears declaration; does not change prices/inventory/rental mode"
+  },
+  "webContract": {
+    "PublishedListing": "optional playProfile added to frontend type; client enriches published listing responses using batch public profile API; backend PublishedListingResponse and metered owner scopes untouched",
+    "CourtSearchResultDto": "API search hits expose playProfile/rentalMode; backwards-compatible original fields remain",
+    "lessorEditor": "Standalone CourtPlayProfileEditor can load/save existing group, also shown after group creation once ID is known",
+    "i18n": "New courtDiscovery module with Vietnamese/English bundles; no unrelated locale redesign"
+  },
+  "defaultSample": {
+    "id": "metered-pickleball-demo",
+    "nameVi": "Sân mẫu Pickleball — thuê theo thời gian thực",
+    "nameEn": "Sample pickleball court — usage-based rental",
+    "sample": true,
+    "bookable": false,
+    "formatCodes": [
+      "PICKLEBALL_SINGLES",
+      "PICKLEBALL_DOUBLES"
+    ],
+    "hourlyRateVnd": 100000,
+    "billingIncrementMinutes": 15,
+    "minimumBillableMinutes": 15,
+    "maximumDurationMinutes": 240,
+    "initialUsedMinutes": 31
+  }
+}

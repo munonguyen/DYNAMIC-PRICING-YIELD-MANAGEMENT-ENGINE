@@ -1,5 +1,7 @@
 package com.yieldengine.utils;
 
+import com.yieldengine.i18n.Messages;
+
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
@@ -43,7 +45,7 @@ public final class CryptoHashUtils {
 
     private static String computeHmacHex(String algorithm, String data, String rawSecretKey) {
         if (data == null || rawSecretKey == null || rawSecretKey.isBlank()) {
-            throw new IllegalArgumentException("Dữ liệu ký và khóa bí mật không được để trống.");
+            throw new IllegalArgumentException(Messages.get("crypto.signing_params_required"));
         }
         try {
             Mac mac = Mac.getInstance(algorithm);

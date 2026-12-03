@@ -7,6 +7,7 @@ import com.yieldengine.exception.AppException;
 import com.yieldengine.exception.BusinessConflictException;
 import com.yieldengine.exception.ResourceNotFoundException;
 import com.yieldengine.exception.UnauthorizedException;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.record.account.*;
 import com.yieldengine.record.auth.RoleAssignmentDto;
 import com.yieldengine.record.security.RoleGrant;
@@ -64,31 +65,36 @@ public class AccountCenterService {
 
     @Transactional
     public AccountProfileResponse updateProfile(UUID userId, UpdateAccountProfileRequest request, SessionPrincipal actor) {
-        User user = requireUser(userId);
+        User user = userRepository.lockForContactVerification(userId)
+                .orElseThrow(() -> new ResourceNotFoundException(Messages.get("account.user_not_found")));
         String nextEmail = request.email().trim().toLowerCase(Locale.ROOT);
         String nextPhone = StringUtils.hasText(request.phone()) ? com.yieldengine.utils.ContactDetailsValidator.phone(request.phone(), "VN") : null;
         com.yieldengine.utils.ContactDetailsValidator.fullName(request.firstName() + " " + request.lastName());
 
         boolean emailChanged = !nextEmail.equalsIgnoreCase(user.getEmail());
-        boolean phoneChanged = !java.util.Objects.equals(nextPhone, user.getPhone());
+        String oldPhone = user.getPhone();
+        try {
+            if (StringUtils.hasText(oldPhone)) oldPhone = com.yieldengine.utils.ContactDetailsValidator.phone(oldPhone, "VN");
+        } catch (IllegalArgumentException ignored) { /* A legacy invalid phone must be replaceable. */ }
+        boolean phoneChanged = !java.util.Objects.equals(nextPhone, oldPhone);
+        if (emailChanged || phoneChanged) requireContactReauthentication(user, request.currentPassword(), actor);
 
         if (emailChanged) {
-            if (!StringUtils.hasText(request.currentPassword())
-                    || !passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
-                throw new UnauthorizedException("Vui lòng nhập đúng mật khẩu hiện tại để thay đổi email.");
-            }
             userRepository.findByEmail(nextEmail)
                     .filter(existing -> !existing.getId().equals(userId))
                     .ifPresent(existing -> {
-                        throw new BusinessConflictException("Email này đã được sử dụng cho tài khoản khác.");
+                        throw new BusinessConflictException(Messages.get("account.email_already_used"));
                     });
             user.setEmail(nextEmail);
             user.setEmailVerifiedAt(null);
+            user.setEmailVerificationSource(null);
+            contactVerification.invalidateProfileChallenges(userId, "EMAIL");
         }
 
         if (phoneChanged) {
             user.setPhone(nextPhone);
             user.setPhoneVerifiedAt(null);
+            contactVerification.invalidateProfileChallenges(userId, "PHONE");
         }
 
         user.setFirstName(request.firstName().trim());
@@ -99,10 +105,14 @@ public class AccountCenterService {
             notificationService.recordNotification(
                     userId,
                     "SECURITY",
-                    "Thông tin liên hệ tài khoản đã được cập nhật",
+                    Messages.vi("notif.account.contact_updated.title"),
+                    Messages.en("notif.account.contact_updated.title"),
                     emailChanged
-                            ? "Email đăng nhập đã đổi sang " + nextEmail + ". Vui lòng xác thực OTP cho email mới."
-                            : "Số điện thoại đã cập nhật. Vui lòng hoàn tất xác thực OTP cho SĐT mới.",
+                            ? Messages.vi("notif.account.contact_updated.email_body", nextEmail)
+                            : Messages.vi("notif.account.contact_updated.phone_body"),
+                    emailChanged
+                            ? Messages.en("notif.account.contact_updated.email_body", nextEmail)
+                            : Messages.en("notif.account.contact_updated.phone_body"),
                     null,
                     "PROFILE",
                     true
@@ -129,8 +139,17 @@ public class AccountCenterService {
     @Transactional(noRollbackFor = com.yieldengine.exception.OtpRejectedException.class)
     public AccountProfileResponse verifyChallenge(UUID userId, AccountVerifyCodeRequest request, SessionPrincipal actor) {
         User user = contactVerification.verifyProfile(userId, request);
-        notificationService.recordNotification(userId, "ACCOUNT_VERIFY", "Đã xác thực thông tin liên hệ",
-                "Thông tin liên hệ đã được xác thực bằng OTP và có thể sử dụng tại checkout.", null, "PROFILE", true);
+        notificationService.recordNotification(
+                userId,
+                "ACCOUNT_VERIFY",
+                Messages.vi("notif.account.contact_verified.title"),
+                Messages.en("notif.account.contact_verified.title"),
+                Messages.vi("notif.account.contact_verified.body"),
+                Messages.en("notif.account.contact_verified.body"),
+                null,
+                "PROFILE",
+                true
+        );
         auditLogService.record(userId, actor.primaryRoleCode(), null, "ACCOUNT_CONTACT_VERIFIED", "USER",
                 userId.toString(), java.util.Map.of("challengeId", request.challengeId().toString()));
         return toProfileResponse(user);
@@ -151,11 +170,9 @@ public class AccountCenterService {
     @Transactional
     public ChangePasswordResponse changePassword(UUID userId, ChangePasswordRequest request, SessionPrincipal actor) {
         User user = requireUser(userId);
-        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
-            throw new UnauthorizedException("Mật khẩu hiện tại không chính xác.");
-        }
+        requireContactReauthentication(user, request.currentPassword(), actor);
         if (request.newPassword().equals(request.currentPassword())) {
-            throw new IllegalArgumentException("Mật khẩu mới phải khác mật khẩu hiện tại.");
+            throw new IllegalArgumentException(Messages.get("auth.new_password_same"));
         }
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         userRepository.save(user);
@@ -178,10 +195,14 @@ public class AccountCenterService {
         notificationService.recordNotification(
                 userId,
                 "SECURITY",
-                "Mật khẩu tài khoản đã được thay đổi",
+                Messages.vi("notif.account.password_changed.title"),
+                Messages.en("notif.account.password_changed.title"),
                 request.revokeOtherSessions()
-                        ? "Mật khẩu mới đã có hiệu lực và toàn bộ phiên đăng nhập trên thiết bị khác đã được thu hồi."
-                        : "Mật khẩu đăng nhập tài khoản ArenaPulse đã được cập nhật.",
+                        ? Messages.vi("notif.account.password_changed.revoked_body")
+                        : Messages.vi("notif.account.password_changed.updated_body"),
+                request.revokeOtherSessions()
+                        ? Messages.en("notif.account.password_changed.revoked_body")
+                        : Messages.en("notif.account.password_changed.updated_body"),
                 null,
                 "SETTINGS",
                 true
@@ -200,13 +221,21 @@ public class AccountCenterService {
                 true,
                 refreshedToken,
                 expiresAt,
-                "Đổi mật khẩu thành công."
+                Messages.get("account.password_changed_success")
         );
+    }
+
+    private void requireContactReauthentication(User user, String currentPassword, SessionPrincipal actor) {
+        boolean passwordMatches = StringUtils.hasText(currentPassword)
+                && passwordEncoder.matches(currentPassword, user.getPasswordHash());
+        if (!passwordMatches && !actor.recentlyAuthenticatedWithGoogle(Instant.now())) {
+            throw new UnauthorizedException("PROFILE_REAUTHENTICATION_REQUIRED", Messages.get("account.contact_reauthentication_required"));
+        }
     }
 
     private User requireUser(UUID userId) {
         return userRepository.findById(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản người dùng."));
+                .orElseThrow(() -> new ResourceNotFoundException(Messages.get("account.user_not_found")));
     }
 
     private AccountProfileResponse toProfileResponse(User user) {

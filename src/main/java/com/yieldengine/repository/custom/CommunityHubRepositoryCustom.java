@@ -14,6 +14,9 @@ public interface CommunityHubRepositoryCustom {
 
     List<CommunityPostDto> findPostsByAuthor(UUID userId);
 
+    List<CommunityPostDto> findProfilePosts(UUID userId, boolean owner, Instant cursorTime, UUID cursorId, int fetchLimit);
+    long countProfilePosts(UUID userId, boolean owner);
+
     boolean isActiveResourceGroup(UUID groupId);
 
     void insertPost(

@@ -1,6 +1,7 @@
 package com.yieldengine.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.builder.AdminAndAnalyticsBuilder;
 import com.yieldengine.builder.AnalyticsDashboardAccumulator;
 import com.yieldengine.record.analytics.*;
@@ -84,7 +85,7 @@ public class SearchAndAnalyticsSyncService implements ApplicationRunner {
         if (!esGateway.isHealthy()) {
             return new ReindexResponse(
                     false, 0, 0, System.currentTimeMillis() - start,
-                    "Elasticsearch chưa kết nối — hệ thống đang đọc dữ liệu trực tiếp từ PostgreSQL DB."
+                    Messages.get("search.es_disconnected")
             );
         }
 
@@ -102,8 +103,7 @@ public class SearchAndAnalyticsSyncService implements ApplicationRunner {
                 bookingsIndexed,
                 courtsIndexed,
                 elapsed,
-                String.format("Đã đồng bộ %d đơn đặt sân & %d cụm sân từ PostgreSQL sang Elasticsearch trong %dms.",
-                        bookingsIndexed, courtsIndexed, elapsed)
+                Messages.get("search.sync_completed", bookingsIndexed, courtsIndexed, elapsed)
         );
     }
 

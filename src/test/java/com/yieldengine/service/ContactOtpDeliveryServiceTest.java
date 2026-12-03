@@ -5,9 +5,39 @@ import com.icegreen.greenmail.util.ServerSetup;
 import com.yieldengine.exception.OtpDeliveryException;
 import org.junit.jupiter.api.Test;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ContactOtpDeliveryServiceTest {
+    @Test
+    void springWiresSpeedSmsAndExposesPhoneReadinessWithoutTwilio() {
+        new ApplicationContextRunner().withUserConfiguration(ContactOtpDeliveryService.class, SpeedSmsOtpSender.class,
+                        SmtpOtpEmailSender.class, OtpEmailTemplateRenderer.class)
+                .withPropertyValues("account.verification.sms.provider=SPEEDSMS",
+                        "account.verification.sms.speedsms.access-token=fixture-token",
+                        "account.verification.sms.speedsms.enabled=true")
+                .run(context -> {
+                    assertNull(context.getStartupFailure());
+                    assertTrue(context.getBean(ContactOtpDeliveryService.class).available("PHONE"));
+                    assertFalse(context.getBean(ContactOtpDeliveryService.class).available("EMAIL"));
+                });
+    }
+
+    @Test
+    void explicitProviderDoesNotSilentlySwitchToAnotherConfiguredService() {
+        var speedSms = new SpeedSmsOtpSender("fixture-token", 2, "");
+        assertFalse(new ContactOtpDeliveryService(null, "", "", false,
+                "", "", "", "", speedSms, "TWILIO").available("PHONE"));
+        assertFalse(new ContactOtpDeliveryService(null, "", "", false,
+                "AC" + "0".repeat(32), "fixture", "+14155552671", "",
+                new SpeedSmsOtpSender("", 2, ""), "SPEEDSMS").available("PHONE"));
+        assertFalse(new ContactOtpDeliveryService(null, "", "", false,
+                "", "", "", "", speedSms, "INVALID").available("PHONE"));
+        assertFalse(new ContactOtpDeliveryService(null, "", "", false,
+                "AC" + "0".repeat(32), "fixture", "+14155552671", "",
+                new SpeedSmsOtpSender("fixture-token", 3, ""), "AUTO").available("PHONE"));
+    }
+
     @Test
     void sendsOtpThroughLocalSmtpWithTheProductionMailCompositionPath() throws Exception {
         GreenMail smtp = new GreenMail(new ServerSetup(0, "127.0.0.1", ServerSetup.PROTOCOL_SMTP));
@@ -21,7 +51,7 @@ class ContactOtpDeliveryServiceTest {
             service.send("EMAIL", "recipient@example.test", "123456");
             assertTrue(smtp.waitForIncomingEmail(2000, 1));
             assertTrue(smtp.getReceivedMessages()[0].getSubject().contains("ArenaPulse"));
-            assertTrue(smtp.getReceivedMessages()[0].getContent().toString().contains("123456"));
+            assertTrue(emailText(smtp.getReceivedMessages()[0]).contains("123456"));
         } finally { smtp.stop(); }
     }
 
@@ -33,4 +63,29 @@ class ContactOtpDeliveryServiceTest {
         assertThrows(OtpDeliveryException.class, () -> service.send("EMAIL", "test@example.test", "123456"));
         assertThrows(OtpDeliveryException.class, () -> service.send("PHONE", "+14155552671", "123456"));
     }
+    @Test
+    void tokenWithoutExplicitActivationDoesNotExposePhoneOtpReadiness() {
+        new ApplicationContextRunner().withUserConfiguration(ContactOtpDeliveryService.class, SpeedSmsOtpSender.class,
+                        SmtpOtpEmailSender.class, OtpEmailTemplateRenderer.class)
+                .withPropertyValues("account.verification.sms.provider=SPEEDSMS",
+                        "account.verification.sms.speedsms.access-token=fixture-token")
+                .run(context -> {
+                    assertNull(context.getStartupFailure());
+                    var delivery = context.getBean(ContactOtpDeliveryService.class);
+                    assertFalse(delivery.available("PHONE"));
+                    assertThrows(OtpDeliveryException.class,
+                            () -> delivery.send("PHONE", "+84912345678", "123456"));
+                });
+    }
+
+    private static String emailText(jakarta.mail.Part part) throws Exception {
+        if (part.isMimeType("text/*")) return (String) part.getContent();
+        if (part.getContent() instanceof jakarta.mail.Multipart multipart) {
+            StringBuilder text = new StringBuilder();
+            for (int i = 0; i < multipart.getCount(); i++) text.append(emailText(multipart.getBodyPart(i)));
+            return text.toString();
+        }
+        return "";
+    }
+
 }

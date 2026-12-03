@@ -16,6 +16,7 @@ import com.yieldengine.record.security.RoleGrant;
 import com.yieldengine.record.security.SessionPrincipal;
 import com.yieldengine.security.SessionStorePort;
 import com.yieldengine.utils.CommonTextAndPageUtils;
+import com.yieldengine.utils.CryptoHashUtils;
 import com.yieldengine.validate.AuthAndRbacValidator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -25,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -51,6 +53,9 @@ public class AuthService {
                 request.username(), request.email(), request.password(),
                 request.firstName(), request.lastName(), request.phone()
         );
+
+        user.setStatus("PENDING_VERIFICATION");
+        userRepository.save(user);
 
         Role userRoleEntity = roleRepository.findByCode(SystemConstant.ROLE_USER)
                 .orElseThrow(() -> new ResourceNotFoundException("Default USER role not seeded"));
@@ -82,7 +87,7 @@ public class AuthService {
         User user = userRepository.findByUsername(request.username().trim())
                 .orElseThrow(() -> new UnauthorizedException("AUTH_INVALID_CREDENTIALS", AuthAndRbacValidator.genericAuthError()));
 
-        authValidator.validateUserEligibleForLogin(user, now);
+        authValidator.validateUserEligibleForEmailVerification(user, now);
 
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             int attemptsUsed = loginAttemptService.recordFailedAttempt(user.getId(), now);
@@ -102,11 +107,131 @@ public class AuthService {
             throw new UnauthorizedException("AUTH_INVALID_CREDENTIALS", AuthAndRbacValidator.genericAuthError());
         }
 
+        if ("PENDING_VERIFICATION".equals(user.getStatus())) {
+            throw new com.yieldengine.exception.AppException("AUTH_EMAIL_VERIFICATION_REQUIRED",
+                    Messages.get("auth.email_verification_required"), org.springframework.http.HttpStatus.FORBIDDEN);
+        }
+
         user.setFailedLoginAttempts((short) 0);
         user.setLockedUntil(null);
         user.setLastLoginAt(now);
         userRepository.save(user);
 
+        return issueSessionForUser(user, "USER_LOGIN", now, Map.of());
+    }
+
+    @Transactional
+    public AuthResponse loginOrRegisterWithGoogle(
+            String rawEmail,
+            String givenName,
+            String familyName,
+            String fullName
+    ) {
+        Instant now = Instant.now();
+        String email = rawEmail.trim().toLowerCase(Locale.ROOT);
+        User user = userRepository.findByEmail(email).orElse(null);
+
+        if (user != null) {
+            authValidator.validateUserEligibleForLogin(user, now);
+            if (user.getEmailVerifiedAt() == null) {
+                throw new com.yieldengine.exception.BusinessConflictException(
+                        "AUTH_GOOGLE_UNVERIFIED_LOCAL_EMAIL",
+                        Messages.get("auth.google_unverified_local_email")
+                );
+            }
+            user.setFailedLoginAttempts((short) 0);
+            user.setLockedUntil(null);
+            user.setLastLoginAt(now);
+            user.setEmailVerificationSource("GOOGLE_OIDC");
+            userRepository.save(user);
+            return issueSessionForUser(user, "USER_LOGIN_GOOGLE", now, Map.of("provider", "GOOGLE"));
+        }
+
+        String resolvedFirst = sanitizeNamePart(givenName, null);
+        String resolvedLast = sanitizeNamePart(familyName, null);
+        if (resolvedFirst == null || resolvedLast == null) {
+            String fallbackFull = sanitizeNamePart(fullName, email.substring(0, email.indexOf('@')));
+            int spaceIdx = fallbackFull.lastIndexOf(' ');
+            if (spaceIdx > 0) {
+                if (resolvedLast == null) resolvedLast = fallbackFull.substring(0, spaceIdx).trim();
+                if (resolvedFirst == null) resolvedFirst = fallbackFull.substring(spaceIdx + 1).trim();
+            } else {
+                if (resolvedFirst == null) resolvedFirst = fallbackFull;
+                if (resolvedLast == null) resolvedLast = "User";
+            }
+        }
+
+        String generatedUsername = generateUniqueUsername(email);
+        String randomSecret = CryptoHashUtils.generateSecureUrlToken(32);
+
+        User created = User.builder()
+                .username(generatedUsername)
+                .email(email)
+                .passwordHash(passwordEncoder.encode(randomSecret))
+                .firstName(truncate(resolvedFirst, 80))
+                .lastName(truncate(resolvedLast, 80))
+                .status("ACTIVE")
+                .failedLoginAttempts((short) 0)
+                .emailVerifiedAt(now)
+                .emailVerificationSource("GOOGLE_OIDC")
+                .lastLoginAt(now)
+                .build();
+        created = userRepository.save(created);
+
+        Role userRoleEntity = roleRepository.findByCode(SystemConstant.ROLE_USER)
+                .orElseThrow(() -> new ResourceNotFoundException("Default USER role not seeded"));
+        UserRole assignment = UserRole.builder()
+                .user(created)
+                .role(userRoleEntity)
+                .roleScope(SystemConstant.SCOPE_PLATFORM)
+                .tenantId(null)
+                .build();
+        userRoleRepository.save(assignment);
+
+        auditLogService.record(
+                created.getId(),
+                SystemConstant.ROLE_USER,
+                null,
+                "USER_REGISTERED",
+                "USER",
+                created.getId().toString(),
+                Map.of("username", created.getUsername(), "provider", "GOOGLE")
+        );
+
+        return issueSessionForUser(created, "USER_LOGIN_GOOGLE", now, Map.of("provider", "GOOGLE"));
+    }
+
+    @Transactional
+    public UUID authenticateForEmailVerification(LoginRequest request) {
+        User user = userRepository.findByUsername(request.username().trim())
+                .orElseThrow(() -> new UnauthorizedException("AUTH_INVALID_CREDENTIALS", AuthAndRbacValidator.genericAuthError()));
+        Instant now = Instant.now();
+        authValidator.validateUserEligibleForEmailVerification(user, now);
+        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            loginAttemptService.recordFailedAttempt(user.getId(), now);
+            throw new UnauthorizedException("AUTH_INVALID_CREDENTIALS", AuthAndRbacValidator.genericAuthError());
+        }
+        if (!"PENDING_VERIFICATION".equals(user.getStatus())) {
+            throw new com.yieldengine.exception.BusinessConflictException("AUTH_EMAIL_ALREADY_VERIFIED", Messages.get("auth.email_already_verified"));
+        }
+        return user.getId();
+    }
+
+    @Transactional
+    public AuthResponse completeVerifiedRegistration(User user) {
+        authValidator.validateUserEligibleForLogin(user, Instant.now());
+        if (user.getEmailVerifiedAt() == null || !"EMAIL_OTP".equals(user.getEmailVerificationSource())) {
+            throw new UnauthorizedException("AUTH_EMAIL_VERIFICATION_REQUIRED", Messages.get("auth.email_verification_required"));
+        }
+        Instant now = Instant.now();
+        user.setFailedLoginAttempts((short) 0);
+        user.setLockedUntil(null);
+        user.setLastLoginAt(now);
+        userRepository.save(user);
+        return issueSessionForUser(user, "USER_LOGIN_EMAIL_VERIFIED", now, Map.of());
+    }
+
+    private AuthResponse issueSessionForUser(User user, String auditAction, Instant now, Map<String, Object> extraAudit) {
         List<UserRole> activeRoles = userRoleRepository.findActiveByUserId(user.getId());
         List<RoleGrant> grants = activeRoles.stream()
                 .map(ur -> new RoleGrant(
@@ -122,18 +247,21 @@ public class AuthService {
                 user.getUsername(),
                 grants,
                 now,
-                expiresAt
+                expiresAt,
+                "GOOGLE".equals(extraAudit.get("provider")) ? "GOOGLE" : "PASSWORD"
         );
         String sessionToken = sessionStore.createSession(principal, SESSION_TTL);
 
+        Map<String, Object> auditPayload = new java.util.HashMap<>(extraAudit);
+        auditPayload.put("rolesCount", grants.size());
         auditLogService.record(
                 user.getId(),
                 principal.primaryRoleCode(),
                 null,
-                "USER_LOGIN",
+                auditAction,
                 "USER",
                 user.getId().toString(),
-                Map.of("rolesCount", grants.size())
+                auditPayload
         );
 
         List<RoleAssignmentDto> roleDtos = grants.stream()
@@ -149,6 +277,40 @@ public class AuthService {
                 user.getFirstName() + " " + user.getLastName(),
                 roleDtos
         );
+    }
+
+    private String generateUniqueUsername(String email) {
+        String local = email.substring(0, email.indexOf('@'))
+                .toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9_]", "_");
+        local = local.replaceAll("_+", "_").replaceAll("^_+|_+$", "");
+        if (local.length() < 3) {
+            local = "user_" + local;
+        }
+        String base = truncate(local, 36);
+        if (!userRepository.existsByUsername(base)) {
+            return base;
+        }
+        for (int attempt = 0; attempt < 8; attempt++) {
+            String suffix = "_" + CryptoHashUtils.generateSecureUrlToken(4).toLowerCase(Locale.ROOT).replace("-", "x");
+            String candidate = truncate(base, 50 - suffix.length()) + suffix;
+            if (!userRepository.existsByUsername(candidate)) {
+                return candidate;
+            }
+        }
+        return "u_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+    }
+
+    private static String sanitizeNamePart(String value, String fallback) {
+        if (value == null || value.isBlank()) {
+            return fallback;
+        }
+        String cleaned = value.trim().replaceAll("\\s+", " ");
+        return cleaned.isBlank() ? fallback : cleaned;
+    }
+
+    private static String truncate(String value, int maxLen) {
+        return value.length() <= maxLen ? value : value.substring(0, maxLen);
     }
 
     public void logout() {

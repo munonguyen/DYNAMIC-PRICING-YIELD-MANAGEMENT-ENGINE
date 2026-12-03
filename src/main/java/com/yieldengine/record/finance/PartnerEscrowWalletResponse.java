@@ -56,7 +56,7 @@ public record PartnerEscrowWalletResponse(
                 commissionRatePct, commissionBasis, completedOrders, confirmedOrders, grossGmv, onlineEscrowCollected,
                 realizedCommissionDeducted, accruedCommissionPending, grossPartnerPayable, alreadyDisbursed,
                 withdrawableBalance, pendingRequests, settlementHistory, vatInvoices, bankKycRequests,
-                List.of("VIETQR_NAPAS", "MOMO_WALLET", "VNPAY_ESCROW"), 0, 0, 0);
+                List.of("PAYOS"), 0, 0, 0);
     }
 
     public record PayoutRequestReceipt(

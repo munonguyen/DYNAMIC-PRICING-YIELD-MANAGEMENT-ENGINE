@@ -43,5 +43,25 @@ public interface UnitTimeLockRepository extends JpaRepository<UnitTimeLock, UUID
           AND reservation_id IN (:reservationIds)
         """, nativeQuery = true)
     int deleteHoldLocksByReservationIds(@Param("reservationIds") java.util.List<UUID> reservationIds);
+
+    @Modifying
+    @Query(value = """
+        UPDATE unit_time_locks
+        SET period = tstzrange(lower(period), CAST(:stoppedAt AS timestamptz), '[)')
+        WHERE reservation_id = :reservationId
+          AND kind = 'BOOKING'
+          AND lower(period) < CAST(:stoppedAt AS timestamptz)
+          AND upper(period) > CAST(:stoppedAt AS timestamptz)
+        """, nativeQuery = true)
+    int truncateBookingLockAt(@Param("reservationId") UUID reservationId, @Param("stoppedAt") Instant stoppedAt);
+
+    @Modifying
+    @Query(value = """
+        DELETE FROM unit_time_locks
+        WHERE reservation_id = :reservationId
+          AND kind = 'BOOKING'
+          AND lower(period) >= CAST(:stoppedAt AS timestamptz)
+        """, nativeQuery = true)
+    int deleteBookingLocksAtOrAfter(@Param("reservationId") UUID reservationId, @Param("stoppedAt") Instant stoppedAt);
 }
 

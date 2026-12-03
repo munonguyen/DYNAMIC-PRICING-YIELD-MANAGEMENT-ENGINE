@@ -12,17 +12,18 @@ import com.yieldengine.dto.request.HoldSlotRequest;
 import com.yieldengine.dto.response.HoldSlotResponse;
 import com.yieldengine.entity.*;
 import com.yieldengine.enums.ReservationStatus;
-import com.yieldengine.enums.VnPayTransactionStatus;
 import com.yieldengine.exception.ForbiddenAccessException;
 import com.yieldengine.exception.BusinessConflictException;
 import com.yieldengine.exception.ResourceNotFoundException;
 import com.yieldengine.exception.SlotUnavailableException;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.mapper.BookingMapper;
 import com.yieldengine.repository.*;
 import com.yieldengine.repository.custom.DbClockRepositoryCustom;
 import com.yieldengine.repository.custom.DbClockRepositoryCustomImpl;
 import com.yieldengine.security.AuthContext;
 import com.yieldengine.record.security.SessionPrincipal;
+import com.yieldengine.record.marketplace.OperatingHoursWindow;
 import com.yieldengine.service.policy.CancellationRefundPolicyEvaluator;
 import com.yieldengine.utils.CommonTextAndPageUtils;
 import com.yieldengine.utils.CryptoHashUtils;
@@ -57,7 +58,7 @@ public class BookingOrchestratorService {
     private final BookingRepository bookingRepository;
     private final ReservationRepository reservationRepository;
     private final PaymentRepository paymentRepository;
-    private final VnPayTransactionRepository vnPayTransactionRepository;
+    private final LegacyPaymentHistoryRepository legacyHistory;
     private final ConsumedTokenRepository consumedTokenRepository;
     private final IdempotencyKeyRepository idempotencyKeyRepository;
     private final OutboxEventRepository outboxEventRepository;
@@ -87,7 +88,7 @@ public class BookingOrchestratorService {
             BookingRepository bookingRepository,
             ReservationRepository reservationRepository,
             PaymentRepository paymentRepository,
-            VnPayTransactionRepository vnPayTransactionRepository,
+            LegacyPaymentHistoryRepository legacyHistory,
             ConsumedTokenRepository consumedTokenRepository,
             IdempotencyKeyRepository idempotencyKeyRepository,
             OutboxEventRepository outboxEventRepository,
@@ -112,7 +113,7 @@ public class BookingOrchestratorService {
         this.bookingRepository = bookingRepository;
         this.reservationRepository = reservationRepository;
         this.paymentRepository = paymentRepository;
-        this.vnPayTransactionRepository = vnPayTransactionRepository;
+        this.legacyHistory = legacyHistory;
         this.consumedTokenRepository = consumedTokenRepository;
         this.idempotencyKeyRepository = idempotencyKeyRepository;
         this.outboxEventRepository = outboxEventRepository;
@@ -139,7 +140,7 @@ public class BookingOrchestratorService {
             BookingRepository bookingRepository,
             ReservationRepository reservationRepository,
             PaymentRepository paymentRepository,
-            VnPayTransactionRepository vnPayTransactionRepository,
+            LegacyPaymentHistoryRepository legacyHistory,
             ConsumedTokenRepository consumedTokenRepository,
             IdempotencyKeyRepository idempotencyKeyRepository,
             OutboxEventRepository outboxEventRepository,
@@ -159,7 +160,7 @@ public class BookingOrchestratorService {
         this(
                 resourceGroupRepository, timeSlotRepository, slotInventoryRepository,
                 unitRepository, unitTimeLockRepository, bookingRepository,
-                reservationRepository, paymentRepository, vnPayTransactionRepository,
+                reservationRepository, paymentRepository, legacyHistory,
                 consumedTokenRepository, idempotencyKeyRepository, outboxEventRepository,
                 priceLockTokenService, ticketPassService, pricingEngineService,
                 policyEvaluator, financeLedgerService, auditLogService,
@@ -177,7 +178,17 @@ public class BookingOrchestratorService {
 
         String idemKey = CommonTextAndPageUtils.resolveFirstNonBlank(headerIdempotencyKey, request.getIdempotencyKey());
         UUID requestedUnit = request.getUnitId();
-        int durationSlots = request.resolvedDurationSlots();
+        int durationSlots;
+        if (group.getRentalMode() == com.yieldengine.enums.RentalMode.METERED) {
+            if (group.getSlotMinutes() == null || group.getSlotMinutes() != 60) {
+                throw new BusinessConflictException("METERED_POLICY_INVALID", Messages.get("inventory.metered_config_invalid"));
+            }
+            durationSlots = group.resolvedMaxDurationHours();
+            // METERED reserves this whole interval for capacity protection; billing is based on START/STOP.
+            request.setDurationSlots(durationSlots);
+        } else {
+            durationSlots = request.resolvedDurationSlots();
+        }
         String requestHash = CryptoHashUtils.sha256Hex(
                 group.getId() + "|" + request.getSlotStart() + "|" + request.getUserId() + "|" + request.getPriceLockToken()
                 + (requestedUnit == null ? "" : "|" + requestedUnit)
@@ -205,18 +216,25 @@ public class BookingOrchestratorService {
         TimeSlot firstSlot = consecutiveSlots.get(0);
         Instant blockEnd = consecutiveSlots.get(consecutiveSlots.size() - 1).getSlotEnd();
 
+        if (!OperatingHoursWindow.scheduleCovers(group.getOperatingHours(), request.getSlotStart(), blockEnd,
+                TimeAndRangeUtils.resolveZoneId(group.getTimezone()))) {
+            throw new BusinessConflictException("VENUE_CLOSED", Messages.get("booking.venue_closed_in_window"));
+        }
+
         InventoryService.requireOpenForBooking(group, firstSlot, now);
         Unit unit = requestedUnit == null
                 ? unitRepository.findAndLockFirstAvailableUnit(group.getId(), request.getSlotStart(), blockEnd)
-                    .orElseThrow(() -> new SlotUnavailableException("Khung giờ này đã hết sân trống suốt " + durationSlots + " ca."))
+                    .orElseThrow(() -> new SlotUnavailableException(Messages.get("booking.no_unit_for_duration", durationSlots)))
                 : unitRepository.findAndLockAvailableUnit(group.getId(), requestedUnit, request.getSlotStart(), blockEnd)
-                    .orElseThrow(() -> new SlotUnavailableException("Sân bạn chọn vừa hết chỗ hoặc không đủ " + durationSlots + " giờ liên tiếp. Vui lòng chọn sân khác."));
+                    .orElseThrow(() -> new SlotUnavailableException(Messages.get("booking.selected_unit_unavailable", durationSlots)));
 
         unitTimeLockRepository.deleteExpiredHoldLocksForUnit(unit.getId());
 
         UUID reservationId = UUID.randomUUID();
         int ttlSeconds = group.getHoldTtlSeconds() != null ? group.getHoldTtlSeconds() : 600;
-        short depositPercent = group.getDepositPercent() != null ? group.getDepositPercent() : 0;
+        boolean meteredRental = group.getRentalMode() == com.yieldengine.enums.RentalMode.METERED;
+        short depositPercent = meteredRental ? (short) 100
+                : group.getDepositPercent() != null ? group.getDepositPercent() : 0;
         long depositAmount = policyEvaluator.calculateDepositAmount(payload.getLockedPrice(), depositPercent);
         Map<String, Object> policySnapshot = policyEvaluator.createPolicySnapshot(group.getCancellationPolicy(), depositPercent);
         Map<String, Object> pricingAudit = bookingMapper.buildPricingAudit(payload, now);
@@ -228,7 +246,15 @@ public class BookingOrchestratorService {
         BigDecimal rate = financeLedgerService.resolveCommissionRate(tenantId, sport, now, false);
         policySnapshot.put("rentalCommissionPct", rate);
         policySnapshot.put("forfeitCommissionPct", financeLedgerService.resolveCommissionRate(tenantId, sport, now, true));
-        policySnapshot.put("balancePaymentMode", group.getBalancePaymentMode());
+        policySnapshot.put("balancePaymentMode", meteredRental ? "FULL_PREPAY" : group.getBalancePaymentMode());
+        policySnapshot.put("rentalMode", group.getRentalMode() != null ? group.getRentalMode().name() : "FIXED_SLOT");
+        if (group.getRentalMode() == com.yieldengine.enums.RentalMode.METERED) {
+            policySnapshot.put("meteredHourlyRateVnd", group.getMeteredHourlyRateVnd());
+            policySnapshot.put("meteredBillingIncrementMinutes", group.getMeteredBillingIncrementMinutes());
+            policySnapshot.put("meteredMinimumBillableMinutes", group.getMeteredMinimumBillableMinutes());
+            policySnapshot.put("meteredMaximumDurationHours", group.resolvedMaxDurationHours());
+        }
+        policySnapshot.put("locale", Messages.currentLocale().toLanguageTag());
         String initialStatus = ReservationStatus.HELD.name();
         String lockKind = "HOLD";
         Instant holdExpiresAt = now.plusSeconds(ttlSeconds);
@@ -278,7 +304,7 @@ public class BookingOrchestratorService {
         for (TimeSlot coveredSlot : consecutiveSlots) {
             int updated = slotInventoryRepository.incrementHeldCountIfAvailable(request.getGroupId(), coveredSlot.getSlotStart());
             if (updated == 0) {
-                throw new SlotUnavailableException("Khung giờ này đã hết sân. Vui lòng chọn ca khác.");
+                throw new SlotUnavailableException(Messages.get("booking.slot_sold_out"));
             }
             emitOccupancyOutboxAndEvent(tenantId, request.getGroupId(), coveredSlot.getSlotStart(), reservationId, now);
         }
@@ -288,9 +314,14 @@ public class BookingOrchestratorService {
         HoldSlotResponse response = bookingMapper.toHoldSlotResponse(reservation, request.getUserId(), qrToken);
 
         eventPublisher.publishEvent(new AccountActivityNotificationEvent(
-                resolvedUserUuid, "HOLD_TIMER", "Đang giữ sân " + unit.getUnitNumber() + " (" + group.getName() + ")",
-                "Chỗ giữ sân có hiệu lực 10 phút. Vui lòng xác thực liên hệ và chốt đơn để nhận vé.",
-                reservationId, "PAYMENTS"));
+                resolvedUserUuid,
+                "HOLD_TIMER",
+                Messages.vi("notif.booking.hold_timer.title", unit.getUnitNumber(), group.getName()),
+                Messages.en("notif.booking.hold_timer.title", unit.getUnitNumber(), group.getName()),
+                Messages.vi("notif.booking.hold_timer.body"),
+                Messages.en("notif.booking.hold_timer.body"),
+                reservationId,
+                "PAYMENTS"));
 
         if (idemKey != null) {
             Map<String, Object> responseMap = objectMapper.convertValue(response, new TypeReference<>() {});
@@ -320,12 +351,12 @@ public class BookingOrchestratorService {
         if (!ReservationStatus.HELD.name().equals(reservation.getStatus())
                 || reservation.getHoldExpiresAt() == null || !reservation.getHoldExpiresAt().isAfter(now)
                 || !reservation.getSlotStart().isAfter(now)) {
-            throw new BusinessConflictException("Chỉ khởi tạo thanh toán cho lượt giữ sân còn hiệu lực.");
+            throw new BusinessConflictException(Messages.get("booking.payment_only_active_hold"));
         }
-        if (vnPayTransactionRepository.existsByReservationIdAndStatus(reservationId, VnPayTransactionStatus.PENDING)
+        if (legacyHistory.hasPending(reservationId)
                 || paymentRepository.existsByBookingIdAndProviderInAndStatus(
-                        reservation.getBookingId(), List.of("MOMO_WALLET", "VIETQR_NAPAS"), "PENDING")) {
-            throw new BusinessConflictException("Đơn đang có giao dịch chờ xử lý. Vui lòng kiểm tra giao dịch đã tạo.");
+                        reservation.getBookingId(), List.of("PAYOS"), "PENDING")) {
+            throw new BusinessConflictException(Messages.get("booking.pending_payment_exists"));
         }
         return reservation;
     }
@@ -354,7 +385,7 @@ public class BookingOrchestratorService {
         if (!accepted.contains(provider)) {
             throw new BusinessConflictException(
                     "PAYMENT_PROVIDER_NOT_ENABLED",
-                    "Chủ sân chưa kích hoạt phương thức thanh toán " + provider + " cho cơ sở này."
+                    Messages.get("booking.payment_provider_not_enabled", provider)
             );
         }
         if ("FULL_PREPAY".equals(reservation.balanceMode(group))
@@ -363,7 +394,7 @@ public class BookingOrchestratorService {
                 && requestedAmount != null
                 && requestedAmount < reservation.getLockedPrice()) {
             throw new IllegalArgumentException(
-                    "Cụm sân áp dụng thanh toán 100% khi đặt qua ký quỹ Escrow (" + reservation.getLockedPrice() + "đ)."
+                    Messages.get("booking.full_prepay_required", reservation.getLockedPrice())
             );
         }
     }
@@ -400,22 +431,22 @@ public class BookingOrchestratorService {
 
     @Transactional
     public Reservation processPaymentWebhook(PaymentWebhookRequest webhook) {
-        if (!List.of("VNPAY_ESCROW", "MOMO_WALLET", "VIETQR_NAPAS").contains(webhook.provider())) {
-            throw new IllegalArgumentException("Cổng thanh toán chưa được tích hợp.");
+        if (!List.of("PAYOS").contains(webhook.provider())) {
+            throw new IllegalArgumentException(Messages.get("booking.provider_not_supported"));
         }
         Reservation reservation = lockReservation(webhook.reservationId());
         if (webhook.slotStart() != null && !webhook.slotStart().equals(reservation.getSlotStart())) {
-            throw new IllegalArgumentException("Khung giờ giao dịch không khớp đơn đặt.");
+            throw new IllegalArgumentException(Messages.get("booking.slot_mismatch"));
         }
         var existing = paymentRepository.findByProviderAndProviderRef(webhook.provider(), webhook.providerRef());
-        if (!"VNPAY_ESCROW".equals(webhook.provider()) && existing.isEmpty()) {
-            throw new BusinessConflictException("Không tìm thấy phiên thanh toán của đơn.");
+        if (existing.isEmpty()) {
+            throw new BusinessConflictException(Messages.get("booking.payment_session_not_found"));
         }
         if (existing.isPresent()) {
             Payment payment = existing.get();
             if (reservation.getBookingId() == null || !reservation.getBookingId().equals(payment.getBooking().getId())
                     || !java.util.Objects.equals(payment.getAmount(), webhook.amount())) {
-                throw new BusinessConflictException("Giao dịch không khớp đơn đặt hoặc số tiền đã đăng ký.");
+                throw new BusinessConflictException(Messages.get("booking.payment_mismatch"));
             }
             if (!"PENDING".equals(payment.getStatus())) {
                 return reservation;
@@ -444,8 +475,10 @@ public class BookingOrchestratorService {
             eventPublisher.publishEvent(new AccountActivityNotificationEvent(
                     reservation.getUserId(),
                     "PAYMENT",
-                    "Giao dịch thanh toán chưa thành công",
-                    "Cổng " + webhook.provider() + " báo giao dịch " + webhook.providerRef() + " chưa hoàn tất.",
+                    Messages.vi("notif.booking.payment_failed.title"),
+                    Messages.en("notif.booking.payment_failed.title"),
+                    Messages.vi("notif.booking.payment_failed.body", webhook.provider(), webhook.providerRef()),
+                    Messages.en("notif.booking.payment_failed.body", webhook.provider(), webhook.providerRef()),
                     reservation.getReservationId(),
                     "PAYMENTS"
             ));
@@ -468,9 +501,10 @@ public class BookingOrchestratorService {
                 eventPublisher.publishEvent(new AccountActivityNotificationEvent(
                         reservation.getUserId(),
                         "PAYMENT",
-                        "Đã thanh toán đủ phần còn lại qua Ký quỹ",
-                        "Đã ghi nhận " + savedBalance.getAmount() + "đ qua " + savedBalance.getProvider()
-                                + " (" + savedBalance.getProviderRef() + ") cho " + group.getName() + ".",
+                        Messages.vi("notif.booking.balance_paid.title"),
+                        Messages.en("notif.booking.balance_paid.title"),
+                        Messages.vi("notif.booking.balance_paid.body", savedBalance.getAmount(), savedBalance.getProvider(), savedBalance.getProviderRef(), group.getName()),
+                        Messages.en("notif.booking.balance_paid.body", savedBalance.getAmount(), savedBalance.getProvider(), savedBalance.getProviderRef(), group.getName()),
                         reservation.getReservationId(),
                         "BOOKINGS"
                 ));
@@ -478,9 +512,10 @@ public class BookingOrchestratorService {
                 eventPublisher.publishEvent(new AccountActivityNotificationEvent(
                         reservation.getUserId(),
                         "PAYMENT",
-                        "Khoản thanh toán phần còn lại đang chờ đối soát",
-                        "Giao dịch " + savedBalance.getProviderRef() + " (" + savedBalance.getAmount()
-                                + "đ) đã được ghi nhận và chuyển kế toán đối soát.",
+                        Messages.vi("notif.booking.balance_review.title"),
+                        Messages.en("notif.booking.balance_review.title"),
+                        Messages.vi("notif.booking.payment_review.body", savedBalance.getProviderRef(), savedBalance.getAmount()),
+                        Messages.en("notif.booking.payment_review.body", savedBalance.getProviderRef(), savedBalance.getAmount()),
                         reservation.getReservationId(),
                         "PAYMENTS"
                 ));
@@ -528,8 +563,10 @@ public class BookingOrchestratorService {
             eventPublisher.publishEvent(new AccountActivityNotificationEvent(
                     reservation.getUserId(),
                     "TICKET_QR",
-                    "Thanh toán thành công & đã cấp vé QR",
-                    "Đã ghi nhận " + saved.getAmount() + "đ qua " + saved.getProvider() + " (" + saved.getProviderRef() + ") cho " + group.getName() + ".",
+                    Messages.vi("notif.booking.deposit_paid.title"),
+                    Messages.en("notif.booking.deposit_paid.title"),
+                    Messages.vi("notif.booking.deposit_paid.body", saved.getAmount(), saved.getProvider(), saved.getProviderRef(), group.getName()),
+                    Messages.en("notif.booking.deposit_paid.body", saved.getAmount(), saved.getProvider(), saved.getProviderRef(), group.getName()),
                     reservation.getReservationId(),
                     "BOOKINGS"
             ));
@@ -539,8 +576,10 @@ public class BookingOrchestratorService {
             eventPublisher.publishEvent(new AccountActivityNotificationEvent(
                     reservation.getUserId(),
                     "PAYMENT",
-                    "Khoản thanh toán đang chờ đối soát",
-                    "Giao dịch " + payment.getProviderRef() + " (" + saved.getAmount() + "đ) đã được ghi nhận và chuyển kế toán đối soát.",
+                    Messages.vi("notif.booking.payment_review.title"),
+                    Messages.en("notif.booking.payment_review.title"),
+                    Messages.vi("notif.booking.payment_review.body", payment.getProviderRef(), saved.getAmount()),
+                    Messages.en("notif.booking.payment_review.body", payment.getProviderRef(), saved.getAmount()),
                     reservation.getReservationId(),
                     "PAYMENTS"
             ));
@@ -551,18 +590,18 @@ public class BookingOrchestratorService {
     private void validateGatewayAmount(Reservation reservation, Long amount) {
         if (amount == null || amount <= 0 || (!amount.equals(reservation.getDepositAmount())
                 && !amount.equals(reservation.getLockedPrice()))) {
-            throw new IllegalArgumentException("Số tiền thanh toán phải khớp tiền cọc hoặc tổng giá đơn.");
+            throw new IllegalArgumentException(Messages.get("booking.amount_mismatch"));
         }
     }
 
     private Reservation lockReservation(UUID reservationId) {
         return reservationRepository.lockByReservationId(reservationId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt sân."));
+                .orElseThrow(() -> new ResourceNotFoundException(Messages.get("booking.not_found")));
     }
 
     static void requireOwner(Reservation reservation, UUID userId) {
         if (!userId.equals(reservation.getUserId())) {
-            throw new ForbiddenAccessException("Chỉ người đặt sân được truy cập thanh toán của đơn.");
+            throw new ForbiddenAccessException(Messages.get("booking.payment_owner_only"));
         }
     }
 
@@ -570,7 +609,7 @@ public class BookingOrchestratorService {
     public CancelBookingResponse cancelReservationWithPolicy(UUID reservationId, Instant slotStartHint, String reason) {
         Reservation reservation = lockReservation(reservationId);
         if (slotStartHint != null && !slotStartHint.equals(reservation.getSlotStart())) {
-            throw new IllegalArgumentException("Khung giờ không khớp đơn đặt.");
+            throw new IllegalArgumentException(Messages.get("booking.slot_mismatch"));
         }
         ReservationStatus currentStatus = ReservationStatus.valueOf(reservation.getStatus());
         SessionPrincipal actor = AuthContext.current().orElse(null);
@@ -682,10 +721,14 @@ public class BookingOrchestratorService {
         eventPublisher.publishEvent(new AccountActivityNotificationEvent(
                 reservation.getUserId(),
                 "BOOKING_CANCEL",
-                "Đã hủy lịch đặt sân " + group.getName(),
+                Messages.vi("notif.booking.cancelled.title", group.getName()),
+                Messages.en("notif.booking.cancelled.title", group.getName()),
                 refundAmount > 0
-                        ? "Đơn đã hủy. Số tiền đủ điều kiện hoàn theo chính sách: " + refundAmount + "đ."
-                        : "Đơn đặt sân đã được hủy theo yêu cầu và nhả sân trống trở lại.",
+                        ? Messages.vi("notif.booking.cancelled.refund_body", refundAmount)
+                        : Messages.vi("notif.booking.cancelled.no_refund_body"),
+                refundAmount > 0
+                        ? Messages.en("notif.booking.cancelled.refund_body", refundAmount)
+                        : Messages.en("notif.booking.cancelled.no_refund_body"),
                 reservationId,
                 "BOOKINGS"
         ));
@@ -766,6 +809,11 @@ public class BookingOrchestratorService {
     public void confirmPayAtVenue(UUID id, UUID owner, ConfirmPayAtVenueRequest contact) {
         Reservation reservation = lockReservation(id);
         requireOwner(reservation, owner);
+        if (reservation.getPolicySnapshot() != null
+                && "METERED".equals(reservation.getPolicySnapshot().get("rentalMode"))) {
+            throw new BusinessConflictException("METERED_PREPAYMENT_REQUIRED",
+                    Messages.get("booking.metered_prepayment_online_required"));
+        }
         if ("CONFIRMED".equals(reservation.getStatus()) && reservation.getPolicySnapshot() != null
                 && Boolean.TRUE.equals(reservation.getPolicySnapshot().get("payAtVenue"))) return;
         ResourceGroup group = resourceGroupRepository.findById(reservation.getGroupId()).orElseThrow();
@@ -780,12 +828,12 @@ public class BookingOrchestratorService {
                 || reservation.getHoldExpiresAt() == null
                 || !reservation.getHoldExpiresAt().isAfter(now)
                 || !reservation.getSlotStart().isAfter(now)) {
-            throw new BusinessConflictException("Lượt giữ không còn đủ điều kiện thanh toán tại sân.");
+            throw new BusinessConflictException(Messages.get("booking.direct_pay_ineligible"));
         }
         Booking booking = bookingRepository.findById(reservation.getBookingId()).orElseThrow();
         if (paymentRepository.findFirstByBookingIdOrderByCreatedAtDescIdDesc(booking.getId()).isPresent()
-                || vnPayTransactionRepository.findFirstByReservationIdOrderByCreatedAtDesc(id).isPresent()) {
-            throw new BusinessConflictException("Đơn đã khởi tạo giao dịch online.");
+                || legacyHistory.hasAnyAttempt(id)) {
+            throw new BusinessConflictException(Messages.get("booking.online_attempt_already_started"));
         }
         BigDecimal rate = new BigDecimal(reservation.getPolicySnapshot().get("rentalCommissionPct").toString());
         financeLedgerService.requireNoOtherDirectBooking(owner);
@@ -794,6 +842,7 @@ public class BookingOrchestratorService {
                 contact == null ? booking.getContactName() : contact.customerName(),
                 contact == null ? booking.getContactPhone() : contact.customerPhone(),
                 contact == null ? booking.getContactEmail() : contact.customerEmail());
+        booking.setContactEmail(verifiedContact.email());
         applyBookingContactFromWebhook(booking, new PaymentWebhookRequest(
                 "CONTACT_UPDATE", "CONTACT_" + id, id, reservation.getSlotStart(), 1L, "PENDING",
                 verifiedContact.fullName(), verifiedContact.phone(), verifiedContact.email(),
@@ -805,8 +854,15 @@ public class BookingOrchestratorService {
         reservation.getPolicySnapshot().put("depositPercent", 0);
         confirmActiveHold(reservation, booking, group, now);
         queueQrTicketEmailIfAddressPresent(reservation, booking);
-        eventPublisher.publishEvent(new AccountActivityNotificationEvent(owner, "TICKET_QR",
-                "Đã xác nhận trả tại sân", "Vé nhận sân đã có trong tài khoản của bạn.", id, "BOOKINGS"));
+        eventPublisher.publishEvent(new AccountActivityNotificationEvent(
+                owner,
+                "TICKET_QR",
+                Messages.vi("notif.booking.direct_confirmed.title"),
+                Messages.en("notif.booking.direct_confirmed.title"),
+                Messages.vi("notif.booking.direct_confirmed.body"),
+                Messages.en("notif.booking.direct_confirmed.body"),
+                id,
+                "BOOKINGS"));
     }
 
     private void confirmActiveHold(Reservation reservation, Booking booking, ResourceGroup group, Instant now) {
@@ -927,11 +983,19 @@ public class BookingOrchestratorService {
 
     private void queueQrTicketEmailIfAddressPresent(Reservation reservation, Booking booking) {
         if (booking.getContactEmail() != null && !booking.getContactEmail().isBlank()) {
+            String localeTag = org.springframework.context.i18n.LocaleContextHolder.getLocaleContext() != null
+                    ? Messages.currentLocale().toLanguageTag()
+                    : (reservation.getPolicySnapshot() != null
+                            && reservation.getPolicySnapshot().get("locale") instanceof String tag
+                            && !tag.isBlank()
+                            ? tag
+                            : Messages.currentLocale().toLanguageTag());
             outboxEventRepository.save(OutboxEvent.ofBookingQrEmailRequested(
                     reservation.getTenantId(),
                     reservation.getReservationId(),
                     booking.getContactEmail(),
-                    booking.getContactName()
+                    booking.getContactName(),
+                    localeTag
             ));
         }
     }
@@ -953,6 +1017,7 @@ public class BookingOrchestratorService {
         ResourceGroup group = resourceGroupRepository.findById(reservation.getGroupId())
                 .orElseThrow(() -> new ResourceNotFoundException("ResourceGroup not found"));
         Booking booking = ensureBookingLinked(reservation, group);
+        booking.setContactEmail(verifiedContact.email());
         applyBookingContactFromWebhook(booking, new PaymentWebhookRequest(
                 "CONTACT_UPDATE",
                 "CONTACT_" + reservationId,

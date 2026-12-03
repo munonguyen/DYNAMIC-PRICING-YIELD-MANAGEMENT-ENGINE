@@ -1,5 +1,6 @@
 package com.yieldengine.service;
 
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.repository.PartnerSettlementRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -18,12 +19,27 @@ public class DirectBookingFollowups {
     @Transactional
     public void requestAttendanceEvidence() {
         for (var rental : settlements.claimUnclosedDirectBookings()) {
-            notifications.recordNotification(rental.userId(), "PAYMENT", "Ca thuê chưa có biên nhận",
-                    "Nếu bạn đã chơi hoặc đã trả tiền, hãy phản hồi tại mục Khiếu nại quyết toán trong tài khoản.",
-                    rental.reservationId(), "BOOKINGS", true);
+            notifications.recordNotification(
+                    rental.userId(),
+                    "PAYMENT",
+                    Messages.vi("notif.direct_followup.customer.title"),
+                    Messages.en("notif.direct_followup.customer.title"),
+                    Messages.vi("notif.direct_followup.customer.body"),
+                    Messages.en("notif.direct_followup.customer.body"),
+                    rental.reservationId(),
+                    "BOOKINGS",
+                    true);
             for (UUID manager : settlements.findActiveManagerIds(rental.tenantId())) {
-                notifications.recordNotification(manager, "PAYMENT", "Đơn trả tại sân chưa chốt ca",
-                        "Hãy kiểm tra việc nhận sân và số tiền thực thu với khách.", rental.reservationId(), "BOOKINGS", true);
+                notifications.recordNotification(
+                        manager,
+                        "PAYMENT",
+                        Messages.vi("notif.direct_followup.manager.title"),
+                        Messages.en("notif.direct_followup.manager.title"),
+                        Messages.vi("notif.direct_followup.manager.body"),
+                        Messages.en("notif.direct_followup.manager.body"),
+                        rental.reservationId(),
+                        "BOOKINGS",
+                        true);
             }
         }
     }

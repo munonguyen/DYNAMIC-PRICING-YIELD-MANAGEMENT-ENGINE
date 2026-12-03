@@ -154,7 +154,7 @@ public class CommunityHubService {
 
         boolean canManage = actor.userId().equals(row.authorId()) || actor.hasPlatformRole("ADMIN", "MODERATOR");
         if (!canManage) {
-            throw new ForbiddenAccessException("AUTH_FORBIDDEN_POST", "Chỉ tác giả hoặc kiểm duyệt viên mới được cập nhật trạng thái kèo.");
+            throw new ForbiddenAccessException("AUTH_FORBIDDEN_POST", Messages.get("community.post_manage_forbidden"));
         }
 
         int slotsNeeded = row.slotsNeeded();
@@ -199,12 +199,12 @@ public class CommunityHubService {
                 .orElseThrow(() -> new ResourceNotFoundException("COMMUNITY_POST_NOT_FOUND", Messages.get("community.post_not_found")));
 
         if (!"APPROVED".equals(post.status())) {
-            throw new BusinessConflictException("COMMUNITY_POST_NOT_PUBLISHED", "Bài viết chưa được công khai để bình luận.");
+            throw new BusinessConflictException("COMMUNITY_POST_NOT_PUBLISHED", Messages.get("community.post_not_approved"));
         }
 
         UUID parentId = req.parentCommentId();
         if (parentId != null && !communityHubRepository.commentExistsInPost(parentId, postId)) {
-            throw new IllegalArgumentException("Bình luận gốc không tồn tại trong bài viết này.");
+            throw new IllegalArgumentException(Messages.get("community.parent_comment_not_found"));
         }
 
         AntiToxicScannerService.ScanVerdict scan = antiToxicScanner.scanText(req.body());
@@ -227,7 +227,7 @@ public class CommunityHubService {
         evictFeedCaches();
 
         CommunityCommentDto created = communityHubRepository.findCommentById(commentId)
-                .orElseThrow(() -> new ResourceNotFoundException("COMMUNITY_COMMENT_NOT_FOUND", "Không tìm thấy bình luận vừa tạo."));
+                .orElseThrow(() -> new ResourceNotFoundException("COMMUNITY_COMMENT_NOT_FOUND", Messages.get("community.comment_not_found")));
 
         if ("APPROVED".equals(commentStatus)) {
             int totalComments = communityHubRepository.findPostCommentCount(postId);
@@ -250,8 +250,8 @@ public class CommunityHubService {
                         .roleScope("USER")
                         .category("COMMUNITY_REPLY")
                         .priority("ACTION")
-                        .titleVi(authorName + " đã bình luận bài viết cộng đồng của bạn")
-                        .titleEn(authorName + " commented on your community post")
+                        .titleVi(Messages.vi("notif.community.comment_title", authorName))
+                        .titleEn(Messages.en("notif.community.comment_title", authorName))
                         .bodyVi("\"" + snippet + "\"")
                         .bodyEn("\"" + snippet + "\"")
                         .targetPage("community")
@@ -336,7 +336,7 @@ public class CommunityHubService {
                 communityHubRepository.incrementPostReportCount(targetId);
             } else if ("COMMENT".equals(type)) {
                 CommentReportStateRow cRow = communityHubRepository.incrementAndFetchCommentReportState(targetId)
-                        .orElseThrow(() -> new ResourceNotFoundException("REPORT_TARGET_NOT_FOUND", "Nội dung được báo cáo không tồn tại."));
+                        .orElseThrow(() -> new ResourceNotFoundException("REPORT_TARGET_NOT_FOUND", Messages.get("community.report_target_not_found")));
                 if (cRow.reportCount() >= 3 && "APPROVED".equals(cRow.status())) {
                     UUID postId = cRow.postId();
                     communityHubRepository.autoHideComment(targetId);
@@ -432,14 +432,14 @@ public class CommunityHubService {
 
     private void ensureReportTargetExists(String type, UUID targetId) {
         if (!communityHubRepository.reportTargetExists(type, targetId)) {
-            throw new ResourceNotFoundException("REPORT_TARGET_NOT_FOUND", "Nội dung được báo cáo không tồn tại.");
+            throw new ResourceNotFoundException("REPORT_TARGET_NOT_FOUND", Messages.get("community.report_target_not_found"));
         }
     }
 
     private UUID validateLinkedGroupIfPresent(UUID linkedGroupId) {
         if (linkedGroupId == null) return null;
         if (!communityHubRepository.isActiveResourceGroup(linkedGroupId)) {
-            throw new IllegalArgumentException("Cụm sân đính kèm không tồn tại hoặc đã ngừng hoạt động.");
+            throw new IllegalArgumentException(Messages.get("community.linked_group_invalid"));
         }
         return linkedGroupId;
     }

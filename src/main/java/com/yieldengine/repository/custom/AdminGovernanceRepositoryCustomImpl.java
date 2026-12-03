@@ -1,6 +1,7 @@
 package com.yieldengine.repository.custom;
 
 import com.yieldengine.builder.AdminAndAnalyticsBuilder;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.record.admin.*;
 import com.yieldengine.record.auth.RoleAssignmentDto;
 import lombok.RequiredArgsConstructor;
@@ -106,7 +107,7 @@ public class AdminGovernanceRepositoryCustomImpl implements AdminGovernanceRepos
                 rg.code,
                 rg.name,
                 COALESCE(st.code, 'OTHER') AS sport_code,
-                COALESCE(st.name, 'Khác') AS sport_name,
+                COALESCE(st.name, ?) AS sport_name,
                 rg.base_price,
                 rg.min_price,
                 rg.max_price,
@@ -122,6 +123,7 @@ public class AdminGovernanceRepositoryCustomImpl implements AdminGovernanceRepos
             LEFT JOIN res_counts rc ON rc.group_id = rg.id
             """ + whereClause + " ORDER BY t.name ASC, rg.name ASC";
 
+        params.add(Messages.get("common.other_sport"));
         return jdbcTemplate.query(sql, (rs, rowNum) -> AdminAndAnalyticsBuilder.venueGroupFromResultSet(rs), params.toArray());
     }
 
@@ -250,9 +252,9 @@ public class AdminGovernanceRepositoryCustomImpl implements AdminGovernanceRepos
             SELECT
                 cr.id,
                 cr.tenant_id,
-                COALESCE(t.name, 'Mặc định Toàn sàn') AS tenant_name,
+                COALESCE(t.name, ?) AS tenant_name,
                 cr.sport_type_id,
-                COALESCE(st.name, 'Tất cả bộ môn') AS sport_name,
+                COALESCE(st.name, ?) AS sport_name,
                 cr.rate_percent,
                 cr.commission_basis,
                 cr.applies_to_forfeit,
@@ -282,7 +284,7 @@ public class AdminGovernanceRepositoryCustomImpl implements AdminGovernanceRepos
                     rs.getString("status"),
                     toInstant(rs.getTimestamp("created_at"))
             );
-        });
+        }, Messages.get("common.platform_default"), Messages.get("common.all_sports"));
     }
 
     @Override
@@ -336,7 +338,7 @@ public class AdminGovernanceRepositoryCustomImpl implements AdminGovernanceRepos
                 COALESCE(u.username, 'system') AS actor_username,
                 COALESCE(a.actor_role, 'SYSTEM') AS actor_role,
                 a.tenant_id,
-                COALESCE(t.name, 'Toàn sàn (Platform)') AS tenant_name,
+                COALESCE(t.name, ?) AS tenant_name,
                 a.action,
                 a.entity_type,
                 a.entity_id,
@@ -349,6 +351,7 @@ public class AdminGovernanceRepositoryCustomImpl implements AdminGovernanceRepos
             """);
 
         List<Object> params = new ArrayList<>();
+        params.add(Messages.get("common.platform_tenant"));
         if (action != null && !action.isBlank() && !"ALL".equalsIgnoreCase(action)) {
             sql.append(" AND a.action = ? ");
             params.add(action.trim());

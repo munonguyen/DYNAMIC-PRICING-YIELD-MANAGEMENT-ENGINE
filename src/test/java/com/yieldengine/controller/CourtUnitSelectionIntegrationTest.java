@@ -161,7 +161,8 @@ class CourtUnitSelectionIntegrationTest {
     private Actor actor() {
         String username = "court_choice_" + UUID.randomUUID().toString().substring(0, 12);
         String password = "CourtChoiceTest2026!";
-        auth.register(new RegisterRequest(username, username + "@example.test", password, "Court", "Choice", null));
+        var user = auth.register(new RegisterRequest(username, username + "@example.test", password, "Court", "Choice", null));
+        com.yieldengine.fixtures.VerifiedContactFixtures.activateAccount(jdbc, user.id());
         var session = auth.login(new LoginRequest(username, password));
         return new Actor(session.userId(), "Bearer " + session.accessToken());
     }

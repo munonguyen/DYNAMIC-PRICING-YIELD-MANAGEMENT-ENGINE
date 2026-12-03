@@ -9,7 +9,7 @@ public record UpdateAccountSettingsRequest(
         boolean emailTicketEnabled,
         boolean emailReceiptEnabled,
         boolean inAppNotificationsEnabled,
-        @Size(max = 255, message = "Ghi chú mặc định tối đa 255 ký tự.")
+        @Size(max = 255, message = "{validation.account.default_checkin_note_size}")
         String defaultCheckinNote
 ) {
 }

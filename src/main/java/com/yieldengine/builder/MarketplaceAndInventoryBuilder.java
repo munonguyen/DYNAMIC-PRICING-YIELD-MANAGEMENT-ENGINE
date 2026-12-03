@@ -124,6 +124,10 @@ public final class MarketplaceAndInventoryBuilder {
                 .specs(specsDto)
                 .balancePaymentMode(group.getBalancePaymentMode())
                 .acceptedPaymentProviders(group.getTenant().resolveAcceptedPaymentProviders())
+                .rentalMode(group.getRentalMode() != null ? group.getRentalMode().name() : "FIXED_SLOT")
+                .meteredHourlyRateVnd(group.getMeteredHourlyRateVnd())
+                .meteredBillingIncrementMinutes(group.getMeteredBillingIncrementMinutes())
+                .meteredMinimumBillableMinutes(group.getMeteredMinimumBillableMinutes())
                 .build();
     }
 

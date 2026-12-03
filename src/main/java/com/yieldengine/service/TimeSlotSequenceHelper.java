@@ -1,6 +1,7 @@
 package com.yieldengine.service;
 
 import com.yieldengine.entity.ResourceGroup;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.entity.SlotId;
 import com.yieldengine.entity.TimeSlot;
 import com.yieldengine.exception.BusinessConflictException;
@@ -31,7 +32,7 @@ public final class TimeSlotSequenceHelper {
         if (slots < 1 || slots > maxAllowed) {
             throw new BusinessConflictException(
                     "DURATION_OUT_OF_RANGE",
-                    "Cụm sân này cho phép đặt tối đa " + maxAllowed + " giờ (ca) liên tiếp mỗi lượt."
+                    Messages.get("timeslot.duration_out_of_range", maxAllowed)
             );
         }
         return slots;
@@ -47,8 +48,8 @@ public final class TimeSlotSequenceHelper {
             throw new BusinessConflictException(
                     "BOOKING_HORIZON_EXCEEDED",
                     Boolean.TRUE.equals(group.getAllowNextMonthBooking())
-                            ? "Cụm sân mở đặt lịch trước tối đa " + maxDays + " ngày."
-                            : "Chủ sân chưa mở đặt trước sang tháng sau (tối đa " + maxDays + " ngày tới)."
+                            ? Messages.get("timeslot.horizon_exceeded", maxDays)
+                            : Messages.get("timeslot.horizon_next_month_locked", maxDays)
             );
         }
     }
@@ -66,7 +67,7 @@ public final class TimeSlotSequenceHelper {
                     .orElseThrow(() -> new ResourceNotFoundException(
                             "TimeSlot not found for group: " + group.getId() + " at: " + slotStart));
             if (requireOpen && !"OPEN".equals(slot.getStatus())) {
-                throw new SlotUnavailableException("Khung giờ này đã đóng. Vui lòng chọn ca khác.");
+                throw new SlotUnavailableException(Messages.get("timeslot.slot_closed"));
             }
             return List.of(slot);
         }
@@ -82,7 +83,7 @@ public final class TimeSlotSequenceHelper {
         List<TimeSlot> block = new ArrayList<>(count);
         TimeSlot prev = candidates.get(0);
         if (requireOpen && !"OPEN".equals(prev.getStatus())) {
-            throw new SlotUnavailableException("Khung giờ bắt đầu đã đóng. Vui lòng chọn ca khác.");
+            throw new SlotUnavailableException(Messages.get("timeslot.start_slot_closed"));
         }
         block.add(prev);
 
@@ -91,7 +92,7 @@ public final class TimeSlotSequenceHelper {
             if (next.getSlotStart().equals(prev.getSlotEnd())) {
                 if (requireOpen && !"OPEN".equals(next.getStatus())) {
                     throw new SlotUnavailableException(
-                            "Chuỗi " + count + " giờ liên tiếp có khung giờ đã đóng.");
+                            Messages.get("timeslot.sequence_contains_closed", count));
                 }
                 block.add(next);
                 prev = next;
@@ -102,7 +103,7 @@ public final class TimeSlotSequenceHelper {
 
         if (block.size() < count) {
             throw new SlotUnavailableException(
-                    "Cụm sân không đủ " + count + " ca liên tiếp còn mở từ khung giờ đã chọn.");
+                    Messages.get("timeslot.insufficient_consecutive_slots", count));
         }
         return block;
     }

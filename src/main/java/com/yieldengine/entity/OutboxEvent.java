@@ -1,5 +1,6 @@
 package com.yieldengine.entity;
 
+import com.yieldengine.i18n.Messages;
 import io.hypersistence.utils.hibernate.type.json.JsonType;
 import jakarta.persistence.*;
 import lombok.*;
@@ -80,11 +81,25 @@ public class OutboxEvent {
             String recipientEmail,
             String recipientName
     ) {
+        return ofBookingQrEmailRequested(tenantId, reservationId, recipientEmail, recipientName,
+                Messages.currentLocale().toLanguageTag());
+    }
+
+    public static OutboxEvent ofBookingQrEmailRequested(
+            UUID tenantId,
+            UUID reservationId,
+            String recipientEmail,
+            String recipientName,
+            String localeTag
+    ) {
         Map<String, Object> payload = new java.util.HashMap<>();
         payload.put("reservationId", reservationId.toString());
         payload.put("recipientEmail", recipientEmail);
         if (recipientName != null) {
             payload.put("recipientName", recipientName);
+        }
+        if (localeTag != null && !localeTag.isBlank()) {
+            payload.put("locale", localeTag);
         }
 
         return OutboxEvent.builder()

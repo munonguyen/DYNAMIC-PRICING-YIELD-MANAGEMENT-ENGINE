@@ -14,6 +14,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -124,10 +125,15 @@ public class OutboxRelayScheduler {
             }
             case "BOOKING_QR_EMAIL_REQUESTED" -> {
                 UUID reservationId = UUID.fromString(String.valueOf(payload.get("reservationId")));
+                Object rawLocale = payload.get("locale");
+                Locale locale = rawLocale instanceof String tag && !tag.isBlank()
+                        ? Locale.forLanguageTag(tag)
+                        : null;
                 var result = tickets.sendQrTicketEmailForReservation(
                         reservationId,
-                        (String) payload.get("recipientEmail"),
-                        (String) payload.get("recipientName")
+                        null, // Resolve the current verified profile email when the job actually runs.
+                        (String) payload.get("recipientName"),
+                        locale
                 );
                 if (!result.sentOverSmtp()) {
                     throw new TicketEmailNotDeliveredException();

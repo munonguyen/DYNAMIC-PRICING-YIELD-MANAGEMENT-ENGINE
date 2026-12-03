@@ -10,8 +10,18 @@ public record SessionPrincipal(
         String username,
         List<RoleGrant> roles,
         Instant issuedAt,
-        Instant expiresAt
+        Instant expiresAt,
+        String authenticationMethod
 ) {
+    public SessionPrincipal(UUID userId, String username, List<RoleGrant> roles, Instant issuedAt, Instant expiresAt) {
+        this(userId, username, roles, issuedAt, expiresAt, "PASSWORD");
+    }
+
+    public boolean recentlyAuthenticatedWithGoogle(Instant now) {
+        return "GOOGLE".equals(authenticationMethod) && issuedAt != null
+                && issuedAt.isAfter(now.minusSeconds(300)) && !issuedAt.isAfter(now.plusSeconds(30));
+    }
+
     public boolean hasPlatformRole(String... allowedRoles) {
         if (roles == null) {
             return false;

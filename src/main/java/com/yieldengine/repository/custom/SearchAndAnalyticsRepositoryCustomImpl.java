@@ -1,5 +1,6 @@
 package com.yieldengine.repository.custom;
 
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.record.analytics.CourtSearchResultDto;
 import com.yieldengine.record.analytics.IndexDoc;
 import lombok.RequiredArgsConstructor;
@@ -345,7 +346,7 @@ public class SearchAndAnalyticsRepositoryCustomImpl implements SearchAndAnalytic
                    r.locked_price,
                    COALESCE(NULLIF(BTRIM(b.contact_name), ''),
                        NULLIF(BTRIM(CONCAT_WS(' ', customer.first_name, customer.last_name)), ''),
-                       'Khách đặt sân') AS customer_name,
+                       ?) AS customer_name,
                    COALESCE(b.contact_phone, '') AS customer_phone,
                    COALESCE(p.provider, '—') AS payment_provider,
                    COALESCE(p.amount, 0) AS paid_amt, COALESCE(cash.amount,0) AS counter_amount
@@ -366,6 +367,9 @@ public class SearchAndAnalyticsRepositoryCustomImpl implements SearchAndAnalytic
             %s
             """.formatted(source, options);
 
+        Object[] queryArgs = new Object[args.length + 1];
+        queryArgs[0] = Messages.get("common.guest_customer");
+        System.arraycopy(args, 0, queryArgs, 1, args.length);
         return jdbcTemplate.query(sql, (rs, i) -> new VenueOrderRow(
                 UUID.fromString(rs.getString("res_id")),
                 UUID.fromString(rs.getString("group_id")),
@@ -382,7 +386,7 @@ public class SearchAndAnalyticsRepositoryCustomImpl implements SearchAndAnalytic
                 rs.getString("customer_phone"),
                 rs.getString("payment_provider"),
                 rs.getLong("paid_amt"), rs.getLong("counter_amount")
-        ), args);
+        ), queryArgs);
     }
 }
 

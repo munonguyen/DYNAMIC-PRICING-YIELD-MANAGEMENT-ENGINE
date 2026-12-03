@@ -1,5 +1,6 @@
 package com.yieldengine.mongo.document;
 
+import com.yieldengine.i18n.Messages;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -40,7 +41,7 @@ public class PlatformAnnouncementDocument {
     private String venueName;
 
     @Builder.Default
-    private String city = "Toàn quốc";
+    private String city = Messages.get("announcement.default_city");
 
     @Builder.Default
     private List<String> targetRoles = List.of("ALL");

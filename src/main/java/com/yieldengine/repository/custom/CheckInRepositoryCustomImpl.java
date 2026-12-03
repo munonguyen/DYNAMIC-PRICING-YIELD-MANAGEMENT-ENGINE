@@ -1,6 +1,7 @@
 package com.yieldengine.repository.custom;
 
 import com.yieldengine.builder.TicketAndCheckInBuilder;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.record.ops.CheckInHistoryItem;
 import com.yieldengine.utils.CommonTextAndPageUtils;
 import lombok.RequiredArgsConstructor;
@@ -21,10 +22,10 @@ public class CheckInRepositoryCustomImpl implements CheckInRepositoryCustom {
                    u.unit_number, r.slot_start,
                    COALESCE(NULLIF(BTRIM(b.contact_name), ''),
                        NULLIF(BTRIM(CONCAT_WS(' ', customer.first_name, customer.last_name)), ''),
-                       'Khách đặt sân') AS customer_name,
+                       :defaultCustomerName) AS customer_name,
                    COALESCE(b.contact_phone, customer.phone, '') AS customer_phone,
                    COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', verifier.first_name, verifier.last_name)), ''),
-                       verifier.username, 'Nhân viên quầy') AS scanned_by_name
+                       verifier.username, :defaultStaffName) AS scanned_by_name
             FROM check_ins ci
             JOIN reservations r ON r.id = ci.reservation_id AND r.slot_start = ci.slot_start
             JOIN resource_groups rg ON rg.id = r.group_id
@@ -51,7 +52,9 @@ public class CheckInRepositoryCustomImpl implements CheckInRepositoryCustom {
 
         var params = new MapSqlParameterSource()
                 .addValue("tenantId", tenantId)
-                .addValue("limit", safeLimit);
+                .addValue("limit", safeLimit)
+                .addValue("defaultCustomerName", Messages.get("common.guest_customer"))
+                .addValue("defaultStaffName", Messages.get("common.counter_staff"));
         String sql = HISTORY_ALL_METHODS_SQL;
         if (filterByMethod) {
             params.addValue("method", normalizedMethod);

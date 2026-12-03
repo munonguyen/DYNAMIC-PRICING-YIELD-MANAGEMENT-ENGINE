@@ -3,6 +3,7 @@ package com.yieldengine.mongo.store;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yieldengine.entity.AuditLog;
 import com.yieldengine.entity.AuditLogId;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.mongo.document.AuditLogDocument;
 import com.yieldengine.mongo.repository.AuditLogMongoRepository;
 import com.yieldengine.record.admin.AdminAuditLogDto;
@@ -38,7 +39,10 @@ public class MongoAuditLogStore {
 
     public static final String DEFAULT_ACTOR_USERNAME = "system";
     public static final String DEFAULT_ACTOR_ROLE = "SYSTEM";
-    public static final String DEFAULT_PLATFORM_TENANT_NAME = "Toàn sàn (Platform)";
+
+    public static String defaultPlatformTenantName() {
+        return Messages.get("common.platform_tenant");
+    }
 
     private final AuditLogMongoRepository auditRepo;
     private final MongoTemplate mongoTemplate;
@@ -67,7 +71,7 @@ public class MongoAuditLogStore {
                 .actorUsername(nonBlankOrDefault(actorUsername, DEFAULT_ACTOR_USERNAME))
                 .actorRole(nonBlankOrDefault(actorRole, DEFAULT_ACTOR_ROLE))
                 .tenantId(tenantId != null ? tenantId.toString() : null)
-                .tenantName(nonBlankOrDefault(tenantName, DEFAULT_PLATFORM_TENANT_NAME))
+                .tenantName(nonBlankOrDefault(tenantName, defaultPlatformTenantName()))
                 .action(action)
                 .entityType(entityType)
                 .entityId(entityId)
@@ -119,7 +123,7 @@ public class MongoAuditLogStore {
                 nonBlankOrDefault(d.getActorUsername(), DEFAULT_ACTOR_USERNAME),
                 nonBlankOrDefault(d.getActorRole(), DEFAULT_ACTOR_ROLE),
                 d.getTenantId() != null ? UUID.fromString(d.getTenantId()) : null,
-                nonBlankOrDefault(d.getTenantName(), DEFAULT_PLATFORM_TENANT_NAME),
+                nonBlankOrDefault(d.getTenantName(), defaultPlatformTenantName()),
                 d.getAction(),
                 d.getEntityType(),
                 d.getEntityId(),

@@ -88,10 +88,10 @@ public class ModerationService {
                         .roleScope("USER")
                         .category("COMMUNITY_MOD")
                         .priority("SUCCESS")
-                        .titleVi("Bài đăng cộng đồng của bạn đã được duyệt")
-                        .titleEn("Your community post has been approved")
-                        .bodyVi("Bài viết đã xuất hiện công khai trên Cộng đồng ArenaPulse.")
-                        .bodyEn("Your post is now live on the ArenaPulse Community Hub.")
+                        .titleVi(Messages.vi("moderation.post_approved_title"))
+                        .titleEn(Messages.en("moderation.post_approved_title"))
+                        .bodyVi(Messages.vi("moderation.post_approved_body"))
+                        .bodyEn(Messages.en("moderation.post_approved_body"))
                         .targetPage("community")
                         .entityType("COMMUNITY_POST")
                         .entityId(postId.toString())
@@ -110,14 +110,14 @@ public class ModerationService {
                         .roleScope("USER")
                         .category("COMMUNITY_MOD")
                         .priority("URGENT")
-                        .titleVi("Bài đăng cộng đồng cần chỉnh sửa / đã bị ẩn")
-                        .titleEn("Your community post was hidden or rejected")
+                        .titleVi(Messages.vi("moderation.post_hidden_title"))
+                        .titleEn(Messages.en("moderation.post_hidden_title"))
                         .bodyVi(note != null && !note.isBlank()
-                                ? "Ghi chú kiểm duyệt: " + note
-                                : "Bài viết không đáp ứng tiêu chuẩn cộng đồng.")
+                                ? Messages.vi("moderation.post_hidden_note", note)
+                                : Messages.vi("moderation.post_hidden_default"))
                         .bodyEn(note != null && !note.isBlank()
-                                ? "Moderation note: " + note
-                                : "The post did not meet community guidelines.")
+                                ? Messages.en("moderation.post_hidden_note", note)
+                                : Messages.en("moderation.post_hidden_default"))
                         .targetPage("community")
                         .entityType("COMMUNITY_POST")
                         .entityId(postId.toString())
@@ -132,7 +132,7 @@ public class ModerationService {
     public CommunityCommentDto decideComment(UUID moderatorId, UUID commentId, ModerationDecisionRequest req) {
         String action = normalizeDecision(req.action());
         UUID postId = moderationRepository.findCommentPostId(commentId)
-                .orElseThrow(() -> new ResourceNotFoundException("COMMUNITY_COMMENT_NOT_FOUND", "Không tìm thấy bình luận."));
+                .orElseThrow(() -> new ResourceNotFoundException("COMMUNITY_COMMENT_NOT_FOUND", Messages.get("moderation.comment_not_found")));
         String nextStatus = "APPROVE".equals(action) ? "APPROVED" : "REJECTED";
 
         moderationRepository.updateCommentStatus(commentId, nextStatus);
@@ -164,7 +164,7 @@ public class ModerationService {
     public Map<String, Object> decideReview(UUID moderatorId, UUID reviewId, ModerationDecisionRequest req) {
         String action = normalizeDecision(req.action());
         var scope = moderationRepository.findReviewScope(reviewId)
-                .orElseThrow(() -> new ResourceNotFoundException("REVIEW_NOT_FOUND", "Không tìm thấy đánh giá."));
+                .orElseThrow(() -> new ResourceNotFoundException("REVIEW_NOT_FOUND", Messages.get("moderation.review_not_found")));
         String nextStatus = "APPROVE".equals(action) ? "VISIBLE" : "HIDDEN_BY_MOD";
 
         moderationRepository.updateReviewStatus(reviewId, nextStatus, req.note());
@@ -188,7 +188,7 @@ public class ModerationService {
                 : "DISMISSED";
 
         var target = moderationRepository.findReportTarget(reportId)
-                .orElseThrow(() -> new ResourceNotFoundException("REPORT_NOT_FOUND", "Không tìm thấy báo cáo vi phạm."));
+                .orElseThrow(() -> new ResourceNotFoundException("REPORT_NOT_FOUND", Messages.get("moderation.report_not_found")));
 
         if ("RESOLVED_ACTIONED".equals(nextStatus)) {
             String targetType = target.targetType();
@@ -215,7 +215,7 @@ public class ModerationService {
             Instant until = Instant.now().plus(Math.min(hours, 24 * 365), ChronoUnit.HOURS);
             String reason = req.reason() != null && !req.reason().isBlank()
                     ? req.reason().trim()
-                    : "Vi phạm tiêu chuẩn ứng xử cộng đồng thể thao.";
+                    : Messages.get("moderation.default_mute_reason");
             moderationRepository.muteUserProfile(targetUserId, until, reason, moderatorId);
         }
         UserMuteStatusDto status = communityService.loadUserSafety(targetUserId);
@@ -250,7 +250,7 @@ public class ModerationService {
     public void deleteKeywordRule(UUID ruleId) {
         int removed = moderationRepository.deleteKeywordRuleById(ruleId);
         if (removed == 0) {
-            throw new ResourceNotFoundException("KEYWORD_RULE_NOT_FOUND", "Không tìm thấy quy tắc từ khóa.");
+            throw new ResourceNotFoundException("KEYWORD_RULE_NOT_FOUND", Messages.get("moderation.keyword_rule_not_found"));
         }
         antiToxicScanner.invalidateCache();
     }
@@ -258,7 +258,7 @@ public class ModerationService {
     private static String normalizeDecision(String raw) {
         String upper = raw != null ? raw.trim().toUpperCase(Locale.ROOT) : "";
         if (!Set.of("APPROVE", "REJECT", "HIDE").contains(upper)) {
-            throw new IllegalArgumentException("Quyết định kiểm duyệt không hợp lệ (APPROVE / REJECT / HIDE).");
+            throw new IllegalArgumentException(Messages.get("moderation.invalid_decision"));
         }
         return upper;
     }

@@ -7,8 +7,8 @@ import jakarta.validation.constraints.Pattern;
  * Request to issue an OTP verification challenge for EMAIL or PHONE.
  */
 public record AccountVerificationRequest(
-        @NotBlank(message = "Kênh xác thực không được để trống.")
-        @Pattern(regexp = "EMAIL|PHONE", message = "Kênh xác thực phải là EMAIL hoặc PHONE.")
+        @NotBlank(message = "{validation.account.verification_channel_required}")
+        @Pattern(regexp = "EMAIL|PHONE", message = "{validation.account.verification_channel_invalid}")
         String channel,
         String targetValue
 ) {

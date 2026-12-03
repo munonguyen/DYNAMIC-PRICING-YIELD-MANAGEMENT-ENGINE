@@ -3,6 +3,7 @@ package com.yieldengine.controller.lessor;
 import com.yieldengine.constant.SystemConstant;
 import com.yieldengine.entity.CancellationPolicy;
 import com.yieldengine.entity.Tenant;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.record.auth.CreateStaffRequest;
 import com.yieldengine.record.auth.UserSummaryResponse;
 import com.yieldengine.record.finance.CreatePartnerPayoutRequest;
@@ -70,7 +71,7 @@ public class LessorVenueSettingsController {
         SessionPrincipal actor = rbacGuard.requireAuthenticated();
         if (!actor.hasPlatformRole(SystemConstant.ROLE_ADMIN, SystemConstant.ROLE_ACCOUNTANT)
                 && !actor.hasTenantRole(id, SystemConstant.ROLE_MANAGER)) {
-            throw new com.yieldengine.exception.ForbiddenAccessException("Không có quyền truy cập ví đối soát của cơ sở này.");
+            throw new com.yieldengine.exception.ForbiddenAccessException(Messages.get("auth.forbidden_escrow_wallet"));
         }
         return ResponseEntity.ok(accountantRevenueService.getTenantEscrowWallet(id));
     }

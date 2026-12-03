@@ -9,6 +9,10 @@ import java.util.UUID;
 /** Pre-verified account fixture for payment tests; real OTP behavior has its own HTTP/DB suite. */
 public final class VerifiedContactFixtures {
     private VerifiedContactFixtures() { }
+    public static void activateAccount(JdbcTemplate jdbc, UUID user) {
+        profileEmail(jdbc, user);
+        jdbc.update("UPDATE users SET status='ACTIVE',email_verification_source='EMAIL_OTP' WHERE id=?", user);
+    }
     public static void profilePhone(JdbcTemplate jdbc, UUID user) {
         Timestamp at = Timestamp.from(Instant.now().truncatedTo(ChronoUnit.MICROS));
         jdbc.update("UPDATE users SET phone='+84912345678',phone_verified_at=? WHERE id=?", at, user);

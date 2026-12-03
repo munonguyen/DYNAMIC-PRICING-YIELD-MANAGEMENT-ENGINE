@@ -4,7 +4,9 @@ import com.yieldengine.entity.AccountVerificationChallenge;
 import com.yieldengine.entity.Reservation;
 import com.yieldengine.entity.User;
 import com.yieldengine.exception.*;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.record.account.*;
+import com.yieldengine.record.auth.PasswordResetChallengeResponse;
 import com.yieldengine.repository.AccountVerificationChallengeRepository;
 import com.yieldengine.repository.ReservationRepository;
 import com.yieldengine.repository.UserRepository;
@@ -55,8 +57,12 @@ public class ContactVerificationService {
         if (verified == null) return false;
         try {
             String target = target(channel, "EMAIL".equals(channel) ? user.getEmail() : user.getPhone(), "VN");
-            return challenges.existsByUserIdAndPurposeAndChannelAndTargetValueAndExternallyDeliveredTrueAndVerifiedAt(
+            if ("EMAIL".equals(channel) && "GOOGLE_OIDC".equals(user.getEmailVerificationSource())) return true;
+            boolean profileProof = challenges.existsByUserIdAndPurposeAndChannelAndTargetValueAndExternallyDeliveredTrueAndVerifiedAt(
                     user.getId(), "PROFILE", channel, target, verified);
+            return profileProof || ("EMAIL".equals(channel)
+                    && challenges.existsByUserIdAndPurposeAndChannelAndTargetValueAndExternallyDeliveredTrueAndVerifiedAt(
+                            user.getId(), "REGISTRATION", channel, target, verified));
         } catch (IllegalArgumentException exception) { return false; }
     }
 
@@ -64,12 +70,11 @@ public class ContactVerificationService {
     public AccountVerificationResponse requestProfile(UUID userId, AccountVerificationRequest request) {
         User user = lockedUser(userId);
         String channel = channel(request.channel());
-        requireEmailVerifiedBeforePhone(user, channel);
         String saved = "EMAIL".equals(channel) ? user.getEmail() : user.getPhone();
         String normalized = target(channel, request.targetValue() == null || request.targetValue().isBlank()
                 ? saved : request.targetValue(), "VN");
         if (!normalized.equals(target(channel, saved, "VN"))) {
-            throw new IllegalArgumentException("Vui lòng lưu thông tin mới trong Hồ sơ trước khi yêu cầu OTP. Bạn cũng có thể xác thực riêng ngay tại checkout.");
+            throw new IllegalArgumentException(Messages.get("contact_verify.save_profile_before_otp"));
         }
         return issue(userId, "PROFILE", null, channel, normalized);
     }
@@ -78,12 +83,14 @@ public class ContactVerificationService {
     public User verifyProfile(UUID userId, AccountVerifyCodeRequest request) {
         User user = lockedUser(userId);
         AccountVerificationChallenge challenge = checkCode(userId, "PROFILE", null, request);
-        requireEmailVerifiedBeforePhone(user, challenge.getChannel());
         String saved = "EMAIL".equals(challenge.getChannel()) ? user.getEmail() : user.getPhone();
         if (!challenge.getTargetValue().equals(target(challenge.getChannel(), saved, "VN"))) {
-            throw new BusinessConflictException("Thông tin hồ sơ đã thay đổi. Vui lòng gửi lại OTP cho thông tin mới.");
+            throw new BusinessConflictException(Messages.get("contact_verify.profile_changed"));
         }
-        if ("EMAIL".equals(challenge.getChannel())) user.setEmailVerifiedAt(challenge.getVerifiedAt());
+        if ("EMAIL".equals(challenge.getChannel())) {
+            user.setEmailVerifiedAt(challenge.getVerifiedAt());
+            user.setEmailVerificationSource("EMAIL_OTP");
+        }
         else {
             user.setPhone(challenge.getTargetValue());
             user.setPhoneVerifiedAt(challenge.getVerifiedAt());
@@ -96,7 +103,9 @@ public class ContactVerificationService {
         requireActiveHold(reservationId, userId);
         User user = lockedUser(userId); // Serialize per-user rate limits across both channels/purposes.
         String channel = channel(request.channel());
-        requireEmailVerifiedBeforePhone(user, channel);
+        if (!"PHONE".equals(channel)) {
+            throw new BusinessConflictException("CHECKOUT_PHONE_REQUIRED", Messages.get("contact_verify.checkout_phone_only"));
+        }
         return issue(userId, "CHECKOUT", reservationId, channel, target(channel, request.targetValue(), request.phoneCountry()));
     }
 
@@ -105,81 +114,179 @@ public class ContactVerificationService {
         requireActiveHold(reservationId, userId);
         User user = lockedUser(userId);
         AccountVerificationChallenge challenge = checkCode(userId, "CHECKOUT", reservationId, request);
-        requireEmailVerifiedBeforePhone(user, challenge.getChannel());
+        if (!"PHONE".equals(challenge.getChannel())) {
+            throw new BusinessConflictException("CHECKOUT_PHONE_REQUIRED", Messages.get("contact_verify.checkout_phone_only"));
+        }
         return grant(challenge);
     }
 
     @Transactional
     public VerifiedCheckoutContact checkoutGrant(UUID userId, UUID reservationId) {
         Reservation reservation = reservations.lockByReservationId(reservationId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt sân."));
+                .orElseThrow(() -> new ResourceNotFoundException(Messages.get("booking.not_found")));
         BookingOrchestratorService.requireOwner(reservation, userId);
         return challenges.findFirstByUserIdAndPurposeAndReservationIdAndExternallyDeliveredTrueAndVerifiedAtAfterOrderByVerifiedAtDesc(
-                userId, "CHECKOUT", reservationId, Instant.now().minusSeconds(GRANT_SECONDS)).map(this::grant).orElse(null);
+                userId, "CHECKOUT", reservationId, Instant.now().minusSeconds(GRANT_SECONDS))
+                .filter(challenge -> "PHONE".equals(challenge.getChannel())).map(this::grant).orElse(null);
     }
 
-    /** Called inside the same transaction/row lock as payment initiation or direct confirmation. */
+    /** Reuse both verified profile contacts, otherwise require a fresh reservation-bound PHONE OTP. */
     @Transactional
     public NormalizedContact requireVerifiedContact(Reservation reservation, UUID owner,
-                                                     String name, String rawPhone, String rawEmail) {
+                                                     String name, String rawPhone, String ignoredClientEmail) {
         BookingOrchestratorService.requireOwner(reservation, owner);
-        NormalizedContact contact = new NormalizedContact(ContactDetailsValidator.fullName(name),
-                ContactDetailsValidator.phone(rawPhone, "VN"), ContactDetailsValidator.email(rawEmail));
-        User user = requireUser(owner);
-        String selectedChannel = "EMAIL";
-        String selectedTarget = contact.email();
-        String source = "PROFILE";
-        Instant verifiedAt = null;
-        UUID challengeId = null;
-        if (trustedProfile(user, "EMAIL")
-                && contact.email().equals(target("EMAIL", user.getEmail(), "VN"))) {
-            verifiedAt = user.getEmailVerifiedAt();
+        String fullName = ContactDetailsValidator.fullName(name);
+        String phone = ContactDetailsValidator.phone(rawPhone, "VN");
+        User user = lockedUser(owner);
+        boolean profileProof = trustedProfile(user, "EMAIL") && trustedProfile(user, "PHONE")
+                && phone.equals(target("PHONE", user.getPhone(), "VN"));
+        var proof = challenges.findFirstByUserIdAndPurposeAndReservationIdAndChannelAndTargetValueAndExternallyDeliveredTrueAndVerifiedAtAfterOrderByVerifiedAtDesc(
+                owner, "CHECKOUT", reservation.getReservationId(), "PHONE", phone, Instant.now().minusSeconds(GRANT_SECONDS));
+        Map<String, Object> previousPolicy = reservation.getPolicySnapshot() == null ? Map.of() : reservation.getPolicySnapshot();
+        Object previous = previousPolicy.get("contactVerification");
+        // A confirmed order can retain its own established proof for later balance payments.
+        boolean confirmedProof = List.of("CONFIRMED", "COMPLETED").contains(reservation.getStatus())
+                && previous instanceof Map<?, ?> evidence && "PHONE".equals(evidence.get("channel"))
+                && List.of("PROFILE", "CHECKOUT").contains(evidence.get("source"))
+                && phone.equals(evidence.get("targetValue")) && evidence.get("verifiedAt") != null;
+        if (!profileProof && proof.isEmpty() && !confirmedProof) {
+            throw new BusinessConflictException("PHONE_VERIFICATION_REQUIRED", Messages.get("contact_verify.phone_required_for_booking"));
+        }
+        Map<String, Object> policy = new HashMap<>(previousPolicy);
+        if (profileProof) {
+            Map<String, Object> evidence = new HashMap<>();
+            evidence.put("channel", "PHONE");
+            evidence.put("targetValue", phone);
+            evidence.put("source", "PROFILE");
+            evidence.put("verifiedAt", user.getPhoneVerifiedAt().toString());
+            evidence.put("emailTarget", target("EMAIL", user.getEmail(), "VN"));
+            evidence.put("emailVerifiedAt", user.getEmailVerifiedAt().toString());
+            policy.put("contactVerification", evidence);
+        } else if (proof.isPresent()) {
+            var verified = proof.get();
+            Map<String, Object> evidence = new HashMap<>();
+            evidence.put("channel", "PHONE");
+            evidence.put("targetValue", phone);
+            evidence.put("source", "CHECKOUT");
+            evidence.put("verifiedAt", verified.getVerifiedAt().toString());
+            evidence.put("challengeId", verified.getId().toString());
+            policy.put("contactVerification", evidence);
+        }
+        // Never send a ticket to an arbitrary/unverified email posted by a checkout client.
+        String receiptEmail = trustedProfile(user, "EMAIL") ? target("EMAIL", user.getEmail(), "VN") : null;
+        if (receiptEmail != null) {
+            policy.put("receiptEmail", receiptEmail);
         } else {
-            var proof = challenges.findFirstByUserIdAndPurposeAndReservationIdAndChannelAndTargetValueAndExternallyDeliveredTrueAndVerifiedAtAfterOrderByVerifiedAtDesc(
-                    owner, "CHECKOUT", reservation.getReservationId(), "EMAIL", contact.email(), Instant.now().minusSeconds(GRANT_SECONDS));
-            if (proof.isPresent()) {
-                verifiedAt = proof.get().getVerifiedAt();
-                challengeId = proof.get().getId();
-                source = "CHECKOUT";
-            }
+            policy.remove("receiptEmail");
         }
-        if (verifiedAt == null) {
-            throw new BusinessConflictException("EMAIL_VERIFICATION_REQUIRED", "Vui lòng xác thực email trước khi tiếp tục đặt sân.");
-        }
-        Map<String, Object> evidence = new HashMap<>();
-        evidence.put("channel", selectedChannel);
-        evidence.put("targetValue", selectedTarget);
-        evidence.put("source", source);
-        evidence.put("verifiedAt", verifiedAt.toString());
-        if (challengeId != null) evidence.put("challengeId", challengeId.toString());
-        Map<String, Object> policy = new HashMap<>(reservation.getPolicySnapshot() == null ? Map.of() : reservation.getPolicySnapshot());
-        policy.put("contactVerification", evidence);
         reservation.setPolicySnapshot(policy);
         reservations.save(reservation);
-        return contact;
+        return new NormalizedContact(fullName, phone, receiptEmail);
     }
 
-    private void requireEmailVerifiedBeforePhone(User user, String channel) {
-        if ("PHONE".equals(channel) && !trustedProfile(user, "EMAIL")) {
-            throw new BusinessConflictException("EMAIL_VERIFICATION_REQUIRED",
-                    "Vui lòng xác thực email trước khi xác thực số điện thoại.");
+    @Transactional
+    public void invalidateProfileChallenges(UUID userId, String channel) {
+        challenges.expireOutstanding(userId, channel(channel), Instant.now());
+    }
+
+    @Transactional(noRollbackFor = OtpDeliveryException.class)
+    public AccountVerificationResponse requestRegistration(UUID userId) {
+        User user = lockedUser(userId);
+        if (!"PENDING_VERIFICATION".equals(user.getStatus())) {
+            throw new BusinessConflictException("AUTH_EMAIL_ALREADY_VERIFIED", Messages.get("auth.email_already_verified"));
         }
+        return issue(userId, "REGISTRATION", null, "EMAIL", target("EMAIL", user.getEmail(), "VN"));
+    }
+
+    @Transactional(noRollbackFor = OtpRejectedException.class)
+    public User verifyRegistration(AccountVerifyCodeRequest request) {
+        var existing = challenges.findById(request.challengeId())
+                .orElseThrow(() -> new ResourceNotFoundException(Messages.get("contact_verify.challenge_not_found")));
+        User user = lockedUser(existing.getUserId());
+        if (!"PENDING_VERIFICATION".equals(user.getStatus()) || !"EMAIL".equals(existing.getChannel())) {
+            throw new BusinessConflictException("AUTH_EMAIL_ALREADY_VERIFIED", Messages.get("auth.email_already_verified"));
+        }
+        var challenge = checkCode(user.getId(), "REGISTRATION", null, request);
+        if (!challenge.getTargetValue().equals(target("EMAIL", user.getEmail(), "VN"))) {
+            throw new BusinessConflictException(Messages.get("contact_verify.profile_changed"));
+        }
+        user.setEmailVerifiedAt(challenge.getVerifiedAt());
+        user.setEmailVerificationSource("EMAIL_OTP");
+        user.setStatus("ACTIVE");
+        return users.save(user);
+    }
+
+    /** Always returns the same response shape and status for known and unknown email addresses. */
+    @Transactional(noRollbackFor = OtpDeliveryException.class)
+    public PasswordResetChallengeResponse requestPasswordReset(String rawEmail) {
+        UUID requestId = UUID.randomUUID();
+        if (!delivery.available("EMAIL")) {
+            return new PasswordResetChallengeResponse(requestId, (int) OTP_SECONDS);
+        }
+
+        String email = target("EMAIL", rawEmail, "VN");
+        User candidate = users.findByEmail(email).orElse(null);
+        if (candidate == null || !"ACTIVE".equals(candidate.getStatus())) {
+            return new PasswordResetChallengeResponse(requestId, (int) OTP_SECONDS);
+        }
+
+        User user = lockedUser(candidate.getId());
+        if (!"ACTIVE".equals(user.getStatus())
+                || !email.equals(target("EMAIL", user.getEmail(), "VN"))) {
+            return new PasswordResetChallengeResponse(requestId, (int) OTP_SECONDS);
+        }
+        try {
+            AccountVerificationResponse issued = issue(user.getId(), "PASSWORD_RESET", null, "EMAIL", email);
+            requestId = issued.challengeId();
+        } catch (BusinessConflictException | OtpDeliveryException ignored) {
+            // Keep the public response indistinguishable when delivery is throttled or unavailable.
+        }
+        return new PasswordResetChallengeResponse(requestId, (int) OTP_SECONDS);
+    }
+
+    @Transactional(noRollbackFor = OtpRejectedException.class)
+    public User consumePasswordResetChallenge(UUID challengeId, String otpCode) {
+        // Do not load the challenge entity before the user lock: a concurrent reset could leave
+        // its pre-lock verifiedAt/attempts cached in this transaction's persistence context.
+        UUID owner = challenges.findOwnerIdByChallengeId(challengeId)
+                .orElseThrow(this::invalidPasswordReset);
+        try {
+            User user = lockedUser(owner);
+            AccountVerificationChallenge candidate = challenges.lockByIdAndUserId(challengeId, owner)
+                    .orElseThrow(this::invalidPasswordReset);
+            if (!"ACTIVE".equals(user.getStatus()) || !"PASSWORD_RESET".equals(candidate.getPurpose())
+                    || !"EMAIL".equals(candidate.getChannel()) || candidate.getReservationId() != null
+                    || !candidate.getTargetValue().equals(target("EMAIL", user.getEmail(), "VN"))) {
+                throw invalidPasswordReset();
+            }
+            checkCode(owner, "PASSWORD_RESET", null, new AccountVerifyCodeRequest(challengeId, otpCode));
+            return user;
+        } catch (OtpRejectedException | BusinessConflictException | ForbiddenAccessException | ResourceNotFoundException rejected) {
+            // The public completion response must not reveal whether a request UUID was real.
+            // Preserve OtpRejectedException so failed-attempt counters still commit.
+            throw invalidPasswordReset();
+        }
+    }
+
+    private OtpRejectedException invalidPasswordReset() {
+        return new OtpRejectedException(Messages.get("contact_verify.wrong_otp"));
     }
 
     private AccountVerificationResponse issue(UUID owner, String purpose, UUID reservationId, String channel, String target) {
         if (!delivery.available(channel)) {
-            throw new AppException("OTP_CHANNEL_UNAVAILABLE", "Kênh " + ("EMAIL".equals(channel) ? "email" : "SMS")
-                    + " chưa sẵn sàng. Vui lòng thử lại sau khi kênh được cấu hình.", HttpStatus.SERVICE_UNAVAILABLE);
+            throw new AppException("OTP_CHANNEL_UNAVAILABLE",
+                    Messages.get("EMAIL".equals(channel) ? "contact_verify.channel_unavailable.email" : "contact_verify.channel_unavailable.sms"),
+                    HttpStatus.SERVICE_UNAVAILABLE);
         }
         Instant now = Instant.now();
         challenges.lockDeliveryTarget(channel + ":" + target);
         if (challenges.countByUserIdAndCreatedAtAfter(owner, now.minusSeconds(900)) >= 5
                 || challenges.countByChannelAndTargetValueAndCreatedAtAfter(channel, target, now.minusSeconds(900)) >= 5) {
-            throw new BusinessConflictException("Bạn đã yêu cầu OTP quá 5 lần trong 15 phút. Vui lòng thử lại sau.");
+            throw new BusinessConflictException(Messages.get("contact_verify.rate_limited_15m"));
         }
         challenges.findFirstByUserIdAndChannelOrderByCreatedAtDesc(owner, channel).ifPresent(last -> {
             if (last.getCreatedAt() != null && last.getCreatedAt().plusSeconds(60).isAfter(now)) {
-                throw new BusinessConflictException("Vui lòng chờ 60 giây trước khi gửi lại OTP.");
+                throw new BusinessConflictException(Messages.get("contact_verify.cooldown_60s"));
             }
         });
         challenges.expireOutstanding(owner, channel, now);
@@ -188,7 +295,12 @@ public class ContactVerificationService {
                 .userId(owner).purpose(purpose).reservationId(reservationId).channel(channel).targetValue(target)
                 .otpSha256(encoder.encode(code)).expiresAt(now.plusSeconds(OTP_SECONDS)).attempts(0).build());
         try {
-            delivery.send(channel, target, code);
+            if ("PASSWORD_RESET".equals(purpose) || "REGISTRATION".equals(purpose)
+                    || "REGISTRATION_EMAIL".equals(purpose)) {
+                delivery.send(channel, target, code, purpose);
+            } else {
+                delivery.send(channel, target, code);
+            }
             challenge.setExternallyDelivered(true);
         } catch (OtpDeliveryException exception) {
             challenge.setExpiresAt(now);
@@ -197,25 +309,26 @@ public class ContactVerificationService {
         }
         challenges.save(challenge);
         int remainingSeconds = (int) Math.max(0, Duration.between(Instant.now(), challenge.getExpiresAt()).getSeconds());
-        return new AccountVerificationResponse(challenge.getId(), channel, mask(channel, target), remainingSeconds,
-                true, "Đã gửi mã OTP tới " + mask(channel, target) + ". Mã có hiệu lực 5 phút.", null);
+        String maskedTarget = mask(channel, target);
+        return new AccountVerificationResponse(challenge.getId(), channel, maskedTarget, remainingSeconds,
+                true, Messages.get("contact_verify.otp_sent", maskedTarget), null);
     }
 
     private AccountVerificationChallenge checkCode(UUID owner, String purpose, UUID reservationId, AccountVerifyCodeRequest request) {
         AccountVerificationChallenge challenge = challenges.lockByIdAndUserId(request.challengeId(), owner)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phiên xác thực OTP."));
+                .orElseThrow(() -> new ResourceNotFoundException(Messages.get("contact_verify.challenge_not_found")));
         if (!purpose.equals(challenge.getPurpose()) || !Objects.equals(reservationId, challenge.getReservationId())) {
-            throw new ForbiddenAccessException("Mã OTP không thuộc đơn hoặc mục đích xác thực này.");
+            throw new ForbiddenAccessException(Messages.get("contact_verify.challenge_mismatch"));
         }
-        if (!challenge.isExternallyDelivered()) throw new BusinessConflictException("OTP chưa được gửi qua kênh thật. Vui lòng yêu cầu mã mới.");
-        if (challenge.getVerifiedAt() != null) throw new BusinessConflictException("Mã OTP đã được sử dụng.");
-        if (!challenge.getExpiresAt().isAfter(Instant.now())) throw new OtpRejectedException("Mã OTP đã hết hạn. Vui lòng gửi lại mã.");
-        if (challenge.getAttempts() >= 5) throw new OtpRejectedException("Đã nhập sai OTP 5 lần. Vui lòng yêu cầu mã mới.");
+        if (!challenge.isExternallyDelivered()) throw new BusinessConflictException(Messages.get("contact_verify.not_delivered"));
+        if (challenge.getVerifiedAt() != null) throw new BusinessConflictException(Messages.get("contact_verify.already_used"));
+        if (!challenge.getExpiresAt().isAfter(Instant.now())) throw new OtpRejectedException(Messages.get("contact_verify.expired"));
+        if (challenge.getAttempts() >= 5) throw new OtpRejectedException(Messages.get("contact_verify.too_many_attempts"));
         challenge.setAttempts(challenge.getAttempts() + 1);
         if (request.otpCode() == null || !request.otpCode().matches("[0-9]{6}")
                 || !encoder.matches(request.otpCode(), challenge.getOtpSha256())) {
             challenges.save(challenge);
-            throw new OtpRejectedException("Mã OTP không chính xác. Vui lòng kiểm tra và nhập lại.");
+            throw new OtpRejectedException(Messages.get("contact_verify.wrong_otp"));
         }
         challenge.setVerifiedAt(Instant.now());
         challenges.save(challenge);
@@ -224,19 +337,19 @@ public class ContactVerificationService {
 
     private Reservation requireActiveHold(UUID id, UUID owner) {
         Reservation reservation = reservations.lockByReservationId(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt sân."));
+                .orElseThrow(() -> new ResourceNotFoundException(Messages.get("booking.not_found")));
         BookingOrchestratorService.requireOwner(reservation, owner);
         if (!"HELD".equals(reservation.getStatus()) || reservation.getHoldExpiresAt() == null
                 || !reservation.getHoldExpiresAt().isAfter(Instant.now()) || !reservation.getSlotStart().isAfter(Instant.now())) {
-            throw new BusinessConflictException("Lượt giữ sân đã hết hạn hoặc đã xác nhận. Vui lòng kiểm tra lại đơn.");
+            throw new BusinessConflictException(Messages.get("contact_verify.hold_expired_or_confirmed"));
         }
         return reservation;
     }
 
-    private User requireUser(UUID id) { return users.findById(id).orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản.")); }
-    private User lockedUser(UUID id) { return users.lockForContactVerification(id).orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản.")); }
+    private User requireUser(UUID id) { return users.findById(id).orElseThrow(() -> new ResourceNotFoundException(Messages.get("contact_verify.account_not_found"))); }
+    private User lockedUser(UUID id) { return users.lockForContactVerification(id).orElseThrow(() -> new ResourceNotFoundException(Messages.get("contact_verify.account_not_found"))); }
     private String channel(String value) {
-        if (!List.of("EMAIL", "PHONE").contains(value)) throw new IllegalArgumentException("Kênh xác thực không hợp lệ.");
+        if (!List.of("EMAIL", "PHONE").contains(value)) throw new IllegalArgumentException(Messages.get("contact_verify.channel_invalid"));
         return value;
     }
     private String target(String channel, String value, String country) {

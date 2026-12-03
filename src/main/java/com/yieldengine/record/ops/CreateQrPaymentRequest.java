@@ -12,7 +12,7 @@ public record CreateQrPaymentRequest(
         @NotNull @Min(1) Long amount,
         @NotBlank @Size(max = 150) String customerName,
         @NotBlank @Size(max = 25) String customerPhone,
-        @NotBlank @Email @Size(max = 160) String customerEmail,
+        @Email @Size(max = 160) String customerEmail,
         Boolean needVatInvoice,
         String vatCompanyName,
         String vatTaxCode,

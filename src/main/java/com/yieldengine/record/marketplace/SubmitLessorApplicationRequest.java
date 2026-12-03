@@ -40,16 +40,16 @@ public record SubmitLessorApplicationRequest(
         @NotBlank @Size(min = 4, max = 100) String propertyDocumentNumber,
         LocalDate propertyExpiryDate,
         @NotBlank @Size(min = 4, max = 100) String pcccCertificateNumber,
-        @AssertTrue(message = "Cơ sở bắt buộc đáp ứng điều kiện PCCC theo quy định.")
+        @AssertTrue(message = "{validation.lessor.fire_safety}")
         boolean fireSafetyConfirmed,
-        @AssertTrue(message = "Cơ sở vật chất phải đạt tiêu chuẩn hoạt động thể thao.")
+        @AssertTrue(message = "{validation.lessor.sport_safety}")
         boolean sportSafetyConfirmed,
         @NotBlank @Size(min = 2, max = 40) String bankCode,
         @NotBlank @Pattern(regexp = "\\d{6,19}") String bankAccountNumber,
         @NotBlank @Size(min = 3, max = 160) String bankAccountHolder,
         @Min(20) @Max(50) short proposedDepositPercent,
         @NotNull @DecimalMin("8.00") @DecimalMax("20.00") BigDecimal acceptedCommissionRate,
-        @AssertTrue(message = "Cần đồng ý đầy đủ các điều khoản hợp tác và ký quỹ.")
+        @AssertTrue(message = "{validation.lessor.legal_commitments}")
         boolean legalCommitmentsAccepted
 ) {
 }

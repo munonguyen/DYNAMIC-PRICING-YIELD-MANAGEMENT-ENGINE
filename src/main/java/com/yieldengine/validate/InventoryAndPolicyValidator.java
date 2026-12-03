@@ -11,6 +11,7 @@ import com.yieldengine.record.marketplace.AddCourtUnitsRequest;
 import com.yieldengine.record.marketplace.CourtAddOn;
 import com.yieldengine.record.marketplace.PolicyTierDto;
 import com.yieldengine.record.marketplace.UpdateCourtGroupRequest;
+import com.yieldengine.record.marketplace.OperatingHoursWindow;
 import com.yieldengine.repository.SportTypeRepository;
 import com.yieldengine.repository.UnitRepository;
 import com.yieldengine.repository.YieldRuleSetRepository;
@@ -67,7 +68,7 @@ public class InventoryAndPolicyValidator {
 
     public void validateResourceGroupRequest(ResourceGroupRequest request, CancellationPolicy resolvedPolicy) {
         if (request.getMinPrice() > request.getBasePrice() || request.getBasePrice() > request.getMaxPrice()) {
-            throw new IllegalArgumentException(Messages.get("inventory.price_bounds_invalid"));
+            throw new IllegalArgumentException(Messages.get("inventory.metered_config_invalid"));
         }
         short depositPct = request.getDepositPercent() != null ? request.getDepositPercent() : 0;
         if (depositPct < 0 || depositPct > 100) {
@@ -76,12 +77,49 @@ public class InventoryAndPolicyValidator {
         if (depositPct > 0 && resolvedPolicy == null) {
             throw new IllegalArgumentException(Messages.get("inventory.deposit_requires_policy"));
         }
+        int slotMinutes = request.getSlotMinutes() != null ? request.getSlotMinutes() : 60;
+        List<OperatingHoursWindow> operatingHours = request.getOperatingHours() != null
+                ? request.getOperatingHours()
+                : OperatingHoursWindow.standardWeeklySchedule(slotMinutes);
+        OperatingHoursWindow.validateSchedule(operatingHours, slotMinutes);
+        validateMeteredRentalConfig(request.getRentalMode(), request.getMeteredHourlyRateVnd(),
+                request.getMeteredBillingIncrementMinutes(), request.getMeteredMinimumBillableMinutes(),
+                request.getMaxDurationHours() != null ? request.getMaxDurationHours() : 5,
+                request.getSlotMinutes() != null ? request.getSlotMinutes() : 60);
+    }
+
+    public void validateMeteredRentalConfig(
+            String rentalMode,
+            Long hourlyRateVnd,
+            Integer billingIncrementMinutes,
+            Integer minimumBillableMinutes,
+            Integer maximumDurationHours,
+            Integer slotMinutes
+    ) {
+        String mode = rentalMode == null ? "FIXED_SLOT" : rentalMode;
+        if (!"METERED".equals(mode)) {
+            return;
+        }
+        if (hourlyRateVnd == null || hourlyRateVnd <= 0
+                || billingIncrementMinutes == null
+                || !List.of(1, 15, 30, 60).contains(billingIncrementMinutes)
+                || minimumBillableMinutes == null || minimumBillableMinutes < 1
+                || minimumBillableMinutes % billingIncrementMinutes != 0
+                || maximumDurationHours == null || maximumDurationHours < 1
+                || minimumBillableMinutes > maximumDurationHours * 60
+                || slotMinutes == null || slotMinutes != 60) {
+            throw new IllegalArgumentException(Messages.get("inventory.price_bounds_invalid"));
+        }
     }
 
     public void validateTimeSlotRequest(CreateTimeSlotRequest request) {
         if (!request.getSlotEnd().isAfter(request.getSlotStart())) {
             throw new IllegalArgumentException(Messages.get("inventory.slot_time_invalid"));
         }
+    }
+
+    public void validateOperatingHours(List<OperatingHoursWindow> schedule, Integer slotMinutes) {
+        OperatingHoursWindow.validateSchedule(schedule, slotMinutes != null && slotMinutes > 0 ? slotMinutes : 60);
     }
 
     public void validateGroupPublishable(UUID groupId, Instant checkTime) {

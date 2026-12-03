@@ -19,6 +19,9 @@ public interface AccountVerificationChallengeRepository extends JpaRepository<Ac
     void lockDeliveryTarget(@Param("key") String key);
     long countByUserIdAndChannelAndCreatedAtAfter(UUID userId, String channel, Instant after);
 
+    @Query("select c.userId from AccountVerificationChallenge c where c.id = :id")
+    Optional<UUID> findOwnerIdByChallengeId(@Param("id") UUID id);
+
     Optional<AccountVerificationChallenge> findByIdAndUserId(UUID id, UUID userId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

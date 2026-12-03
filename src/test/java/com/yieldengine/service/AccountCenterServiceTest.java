@@ -93,7 +93,8 @@ class AccountCenterServiceTest {
     @Test
     @DisplayName("Changing email requires current password and resets email verification timestamp")
     void changingEmailRequiresPasswordAndResetsVerification() {
-        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        lenient().when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        lenient().when(userRepository.lockForContactVerification(userId)).thenReturn(Optional.of(user));
 
         assertThrows(UnauthorizedException.class, () -> accountService.updateProfile(
                 userId,
@@ -127,7 +128,8 @@ class AccountCenterServiceTest {
     @Test
     @DisplayName("Changing password revokes existing sessions and issues a new token when requested")
     void changePasswordRevokesSessionsAndRefreshesToken() {
-        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        lenient().when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        lenient().when(userRepository.lockForContactVerification(userId)).thenReturn(Optional.of(user));
         Role role = Role.builder().code("USER").name("Player").scope("PLATFORM").build();
         when(userRoleRepository.findActiveByUserId(userId))
                 .thenReturn(List.of(UserRole.builder().user(user).role(role).roleScope("PLATFORM").build()));
@@ -159,7 +161,8 @@ class AccountCenterServiceTest {
     @DisplayName("Operational notifications respect user preference while security alerts always persist")
     void notificationPreferenceGatesOperationalAlerts() {
         user.setInAppNotificationsEnabled(false);
-        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        lenient().when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        lenient().when(userRepository.lockForContactVerification(userId)).thenReturn(Optional.of(user));
 
         notificationService.recordNotification(userId, "TICKET_QR", "Hold", "Body", UUID.randomUUID(), "BOOKINGS", false);
         verify(notificationRepository, never()).save(any());
@@ -169,5 +172,41 @@ class AccountCenterServiceTest {
         verify(notificationRepository).save(cap.capture());
         assertEquals("SECURITY", cap.getValue().getCategory());
     }
+    @Test
+    void changingPhoneRequiresPasswordAndInvalidatesOnlyItsVerification() {
+        when(userRepository.lockForContactVerification(userId)).thenReturn(Optional.of(user));
+        var request = new UpdateAccountProfileRequest("Nguyễn", "Quân", user.getEmail(), "+14155552671", null);
+        assertThrows(UnauthorizedException.class, () -> accountService.updateProfile(userId, request, actor));
+        when(userRepository.save(any(User.class))).thenAnswer(call -> call.getArgument(0));
+        when(userRoleRepository.findActiveByUserId(userId)).thenReturn(List.of());
+        Instant emailAt = user.getEmailVerifiedAt();
+        accountService.updateProfile(userId, new UpdateAccountProfileRequest("Nguyễn", "Quân", user.getEmail(), "+14155552671", "SecretPass123!"), actor);
+        assertNull(user.getPhoneVerifiedAt());
+        assertEquals(emailAt, user.getEmailVerifiedAt());
+        verify(contactVerification).invalidateProfileChallenges(userId, "PHONE");
+        verify(contactVerification, never()).invalidateProfileChallenges(userId, "EMAIL");
+    }
+
+    @Test
+    void recentlyAuthenticatedGoogleSessionCanUpdateContactsButStaleOrPasswordSessionsCannot() {
+        when(userRepository.lockForContactVerification(userId)).thenReturn(Optional.of(user));
+        var request = new UpdateAccountProfileRequest("Nguyễn", "Quân", user.getEmail(), "+14155552671", null);
+        var stale = new SessionPrincipal(userId, actor.username(), actor.roles(), Instant.now().minusSeconds(301), Instant.now().plusSeconds(3600), "GOOGLE");
+        assertThrows(UnauthorizedException.class, () -> accountService.updateProfile(userId, request, stale));
+        assertThrows(UnauthorizedException.class, () -> accountService.updateProfile(userId, request, actor));
+        var google = new SessionPrincipal(userId, actor.username(), actor.roles(), Instant.now(), Instant.now().plusSeconds(3600), "GOOGLE");
+        when(userRepository.save(any(User.class))).thenAnswer(call -> call.getArgument(0));
+        when(userRoleRepository.findActiveByUserId(userId)).thenReturn(List.of());
+        assertEquals("+14155552671", accountService.updateProfile(userId, request, google).phone());
+    }
+
+    @Test
+    void blankCurrentPasswordCannotChangeThePasswordWithoutGoogleReauthentication() {
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        assertThrows(UnauthorizedException.class, () -> accountService.changePassword(userId,
+                new ChangePasswordRequest(null, "NewStrongPass2026!", true), actor));
+        verify(sessionStore, never()).revokeAllUserSessions(any());
+    }
+
 }
 

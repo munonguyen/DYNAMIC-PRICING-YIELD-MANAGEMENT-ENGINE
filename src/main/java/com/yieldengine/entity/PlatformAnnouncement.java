@@ -1,5 +1,6 @@
 package com.yieldengine.entity;
 
+import com.yieldengine.i18n.Messages;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -33,7 +34,7 @@ public class PlatformAnnouncement extends BaseEntity {
 
     @Column(name = "city", nullable = false, length = 80)
     @Builder.Default
-    private String city = "Toàn quốc";
+    private String city = Messages.get("announcement.default_city");
 
     @Column(name = "target_roles", nullable = false, length = 120)
     @Builder.Default

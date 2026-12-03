@@ -2,6 +2,7 @@ package com.yieldengine.mongo.store;
 
 import com.yieldengine.entity.UserNotification;
 import com.yieldengine.exception.ResourceNotFoundException;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.mongo.document.UserNotificationDocument;
 import com.yieldengine.mongo.repository.UserNotificationMongoRepository;
 import com.yieldengine.record.account.NotificationCommand;
@@ -92,7 +93,7 @@ public class MongoUserNotificationStore {
 
     public UserNotification markAsRead(UUID userId, UUID notificationId) {
         UserNotificationDocument doc = repo.findByIdAndUserId(notificationId.toString(), userId.toString())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông báo."));
+                .orElseThrow(() -> new ResourceNotFoundException(Messages.get("notification.not_found")));
         if (!doc.isRead()) {
             doc.setRead(true);
             doc.setReadAt(Instant.now());

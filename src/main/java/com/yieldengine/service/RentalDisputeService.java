@@ -1,6 +1,7 @@
 package com.yieldengine.service;
 
 import com.yieldengine.exception.BusinessConflictException;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.exception.ResourceNotFoundException;
 import com.yieldengine.repository.PartnerSettlementRepository;
 import com.yieldengine.repository.ReservationRepository;
@@ -21,11 +22,11 @@ public class RentalDisputeService {
     @Transactional
     public void open(UUID id, UUID owner, String reason) {
         var booking = reservations.lockByReservationId(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn."));
+                .orElseThrow(() -> new ResourceNotFoundException(Messages.get("dispute.order_not_found")));
         BookingOrchestratorService.requireOwner(booking, owner);
         settlements.lockTenant(booking.getTenantId());
         if (!settlements.openSettlementDispute(id, owner, reason.trim())) {
-            throw new BusinessConflictException("Đã có khiếu nại hoặc đơn đã hết thời hạn tiếp nhận.");
+            throw new BusinessConflictException(Messages.get("dispute.already_open_or_expired"));
         }
     }
 
@@ -40,7 +41,7 @@ public class RentalDisputeService {
     @Transactional
     public void release(UUID id, UUID accountant, String decision) {
         if (!settlements.resolveSettlementDispute(id, accountant, decision.trim())) {
-            throw new BusinessConflictException("Không có khoản đang chờ xử lý.");
+            throw new BusinessConflictException(Messages.get("dispute.none_pending"));
         }
     }
 }

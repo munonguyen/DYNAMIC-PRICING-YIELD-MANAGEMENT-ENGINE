@@ -10,10 +10,10 @@ import java.util.UUID;
  * Request to verify a 6-digit OTP against an issued challenge.
  */
 public record AccountVerifyCodeRequest(
-        @NotNull(message = "Thiếu mã phiên xác thực.")
+        @NotNull(message = "{validation.account.challenge_id_required}")
         UUID challengeId,
-        @NotBlank(message = "Vui lòng nhập mã OTP.")
-        @Pattern(regexp = "\\d{6}", message = "Mã OTP gồm đúng 6 chữ số.")
+        @NotBlank(message = "{validation.account.otp_required}")
+        @Pattern(regexp = "\\d{6}", message = "{validation.account.otp_format}")
         String otpCode
 ) {
 }

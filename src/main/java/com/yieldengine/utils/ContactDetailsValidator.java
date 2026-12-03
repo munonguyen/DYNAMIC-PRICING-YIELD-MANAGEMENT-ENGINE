@@ -2,6 +2,7 @@ package com.yieldengine.utils;
 
 import com.google.i18n.phonenumbers.NumberParseException;
 import com.google.i18n.phonenumbers.PhoneNumberUtil;
+import com.yieldengine.i18n.Messages;
 import java.text.Normalizer;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -18,7 +19,7 @@ public final class ContactDetailsValidator {
         String[] parts = value.split(" ");
         if (value.length() > 150 || parts.length < 2
                 || java.util.Arrays.stream(parts).anyMatch(part -> !NAME_PART.matcher(part).matches())) {
-            throw new IllegalArgumentException("Vui lòng nhập đầy đủ họ và tên như trên giấy tờ (ít nhất 2 từ, không chứa số hoặc ký tự đặc biệt).");
+            throw new IllegalArgumentException(Messages.get("contact.full_name_invalid"));
         }
         return value;
     }
@@ -26,7 +27,7 @@ public final class ContactDetailsValidator {
     public static String email(String raw) {
         String value = raw == null ? "" : raw.strip().toLowerCase(Locale.ROOT);
         if (value.length() > 160 || !EMAIL.matcher(value).matches()) {
-            throw new IllegalArgumentException("Vui lòng nhập địa chỉ email hợp lệ.");
+            throw new IllegalArgumentException(Messages.get("contact.email_invalid"));
         }
         return value;
     }
@@ -34,18 +35,18 @@ public final class ContactDetailsValidator {
     public static String phone(String raw, String country) {
         String value = raw == null ? "" : raw.strip();
         if (value.length() > 40 || !value.matches("\\+?[0-9(). \\-]+")) {
-            throw new IllegalArgumentException("Số điện thoại không đúng định dạng quốc tế.");
+            throw new IllegalArgumentException(Messages.get("contact.phone_format_invalid"));
         }
         try {
             String region = country == null || country.isBlank() ? "VN" : country.toUpperCase(Locale.ROOT);
             var parsed = PHONES.parse(value, region);
             if (!PHONES.isValidNumber(parsed) || parsed.hasExtension()
                     || (!value.startsWith("+") && !PHONES.isValidNumberForRegion(parsed, region))) {
-                throw new IllegalArgumentException("Số điện thoại không hợp lệ theo quốc gia đã chọn.");
+                throw new IllegalArgumentException(Messages.get("contact.phone_country_invalid"));
             }
             return PHONES.format(parsed, PhoneNumberUtil.PhoneNumberFormat.E164);
         } catch (NumberParseException exception) {
-            throw new IllegalArgumentException("Số điện thoại không hợp lệ theo quốc gia đã chọn.");
+            throw new IllegalArgumentException(Messages.get("contact.phone_country_invalid"));
         }
     }
 }

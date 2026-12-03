@@ -2,6 +2,7 @@ package com.yieldengine.repository.custom;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yieldengine.builder.CommunityAndReviewBuilder;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.record.community.CommunityCommentDto;
 import com.yieldengine.record.community.CommunityPostDto;
 import com.yieldengine.record.community.UserMuteStatusDto;
@@ -25,14 +26,48 @@ public class CommunityHubRepositoryCustomImpl implements CommunityHubRepositoryC
     @Override
     public List<CommunityPostDto> findPostsByAuthor(UUID userId) {
         return jdbcTemplate.query("""
-                SELECT cp.*, rg.name AS linked_group_name, tn.name AS linked_venue_name
+                SELECT cp.*, rg.name AS linked_group_name, tn.name AS linked_venue_name,
+                       COALESCE(NULLIF(trim(profile_author.first_name || ' ' || profile_author.last_name), ''), cp.author_name) AS current_author_name,
+                       CASE WHEN pm.revision IS NOT NULL THEN '/api/v1/community/profiles/' || cp.author_id || '/media/AVATAR/' || pm.revision END AS author_avatar_url
                 FROM community_posts cp
+                LEFT JOIN users profile_author ON profile_author.id=cp.author_id
+                LEFT JOIN user_profile_media pm ON pm.user_id=cp.author_id AND pm.kind='AVATAR'
                 LEFT JOIN resource_groups rg ON rg.id = cp.linked_group_id
                 LEFT JOIN tenants tn ON tn.id = rg.tenant_id
                 WHERE cp.author_id = ?
                 ORDER BY cp.created_at DESC
                 LIMIT 40
                 """, (rs, i) -> mapPostRow(rs, null), userId);
+    }
+
+    @Override
+    public List<CommunityPostDto> findProfilePosts(UUID userId, boolean owner, Instant cursorTime, UUID cursorId, int fetchLimit) {
+        StringBuilder sql = new StringBuilder("""
+                SELECT cp.*, rg.name AS linked_group_name, tn.name AS linked_venue_name,
+                       COALESCE(NULLIF(trim(profile_author.first_name || ' ' || profile_author.last_name), ''), cp.author_name) AS current_author_name,
+                       CASE WHEN pm.revision IS NOT NULL THEN '/api/v1/community/profiles/' || cp.author_id || '/media/AVATAR/' || pm.revision END AS author_avatar_url
+                FROM community_posts cp
+                JOIN users profile_author ON profile_author.id=cp.author_id AND profile_author.status='ACTIVE'
+                LEFT JOIN user_profile_media pm ON pm.user_id=cp.author_id AND pm.kind='AVATAR'
+                LEFT JOIN resource_groups rg ON rg.id=cp.linked_group_id
+                LEFT JOIN tenants tn ON tn.id=rg.tenant_id
+                WHERE cp.author_id=?
+                """);
+        sql.append(owner ? " AND cp.status <> 'DELETED'" : " AND cp.status='APPROVED'");
+        List<Object> parameters=new ArrayList<>();parameters.add(userId);
+        if(cursorTime!=null && cursorId!=null){
+            sql.append(" AND (cp.created_at < ? OR (cp.created_at = ? AND cp.id < ?))");
+            parameters.add(Timestamp.from(cursorTime));parameters.add(Timestamp.from(cursorTime));parameters.add(cursorId);
+        }
+        sql.append(" ORDER BY cp.created_at DESC,cp.id DESC LIMIT ?");parameters.add(fetchLimit);
+        return jdbcTemplate.query(sql.toString(),(rs,index)->mapPostRow(rs,null),parameters.toArray());
+    }
+
+    @Override
+    public long countProfilePosts(UUID userId,boolean owner){
+        Long count=jdbcTemplate.queryForObject("SELECT count(*) FROM community_posts cp JOIN users u ON u.id=cp.author_id AND u.status='ACTIVE' WHERE cp.author_id=? AND "
+                +(owner ? "cp.status <> 'DELETED'" : "cp.status='APPROVED'"),Long.class,userId);
+        return count==null?0L:count;
     }
 
     @Override
@@ -275,7 +310,7 @@ public class CommunityHubRepositoryCustomImpl implements CommunityHubRepositoryC
             case "POST" -> "SELECT COUNT(*) FROM community_posts WHERE id = ?";
             case "COMMENT" -> "SELECT COUNT(*) FROM community_comments WHERE id = ?";
             case "REVIEW" -> "SELECT COUNT(*) FROM court_reviews WHERE id = ?";
-            default -> throw new IllegalArgumentException("Loại nội dung báo cáo không hợp lệ.");
+            default -> throw new IllegalArgumentException(Messages.get("community.report_target_invalid"));
         };
         Integer count = jdbcTemplate.queryForObject(sql, Integer.class, targetId);
         return count != null && count > 0;
@@ -377,8 +412,12 @@ public class CommunityHubRepositoryCustomImpl implements CommunityHubRepositoryC
     @Override
     public Optional<CommunityPostDto> findPostById(UUID postId) {
         return jdbcTemplate.query("""
-                SELECT cp.*, rg.name AS linked_group_name, tn.name AS linked_venue_name
+                SELECT cp.*, rg.name AS linked_group_name, tn.name AS linked_venue_name,
+                       COALESCE(NULLIF(trim(profile_author.first_name || ' ' || profile_author.last_name), ''), cp.author_name) AS current_author_name,
+                       CASE WHEN pm.revision IS NOT NULL THEN '/api/v1/community/profiles/' || cp.author_id || '/media/AVATAR/' || pm.revision END AS author_avatar_url
                 FROM community_posts cp
+                LEFT JOIN users profile_author ON profile_author.id=cp.author_id
+                LEFT JOIN user_profile_media pm ON pm.user_id=cp.author_id AND pm.kind='AVATAR'
                 LEFT JOIN resource_groups rg ON rg.id = cp.linked_group_id
                 LEFT JOIN tenants tn ON tn.id = rg.tenant_id
                 WHERE cp.id = ?
@@ -406,8 +445,12 @@ public class CommunityHubRepositoryCustomImpl implements CommunityHubRepositoryC
             int fetchLimit
     ) {
         StringBuilder sql = new StringBuilder("""
-                SELECT cp.*, rg.name AS linked_group_name, tn.name AS linked_venue_name
+                SELECT cp.*, rg.name AS linked_group_name, tn.name AS linked_venue_name,
+                       COALESCE(NULLIF(trim(profile_author.first_name || ' ' || profile_author.last_name), ''), cp.author_name) AS current_author_name,
+                       CASE WHEN pm.revision IS NOT NULL THEN '/api/v1/community/profiles/' || cp.author_id || '/media/AVATAR/' || pm.revision END AS author_avatar_url
                 FROM community_posts cp
+                LEFT JOIN users profile_author ON profile_author.id=cp.author_id
+                LEFT JOIN user_profile_media pm ON pm.user_id=cp.author_id AND pm.kind='AVATAR'
                 LEFT JOIN resource_groups rg ON rg.id = cp.linked_group_id
                 LEFT JOIN tenants tn ON tn.id = rg.tenant_id
                 WHERE cp.status = 'APPROVED'
@@ -464,7 +507,7 @@ public class CommunityHubRepositoryCustomImpl implements CommunityHubRepositoryC
     @Override
     public String resolveAuthorName(UUID userId, String fallback) {
         return jdbcTemplate.query("""
-                SELECT trim(concat_ws(' ', first_name, last_name)) AS full_name, username
+                SELECT left(trim(concat_ws(' ', first_name, last_name)),120) AS full_name, username
                 FROM users WHERE id = ?
                 """, rs -> {
             if (rs.next()) {
@@ -472,12 +515,15 @@ public class CommunityHubRepositoryCustomImpl implements CommunityHubRepositoryC
                 if (full != null && !full.isBlank()) return full;
                 return rs.getString("username");
             }
-            return fallback != null ? fallback : "Người chơi";
+            return fallback != null ? fallback : Messages.get("common.player");
         }, userId);
     }
 
     private CommunityPostDto mapPostRow(ResultSet rs, String viewerReaction) throws SQLException {
-        return CommunityAndReviewBuilder.fromPostResultSet(rs, objectMapper, viewerReaction);
+        return CommunityAndReviewBuilder.fromPostResultSet(rs, objectMapper, viewerReaction).toBuilder()
+                .authorName(rs.getString("current_author_name"))
+                .authorAvatarUrl(rs.getString("author_avatar_url"))
+                .build();
     }
 
     private static CommunityCommentDto mapCommentRow(ResultSet rs) throws SQLException {

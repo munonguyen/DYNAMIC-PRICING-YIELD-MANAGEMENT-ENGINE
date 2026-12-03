@@ -193,6 +193,8 @@ public final class RevenueReportAccumulator {
                 .estimatedVatPayable(estimatedVatPayable)
                 .estimatedGatewayFeeCost(estimatedGatewayFeeCost)
                 .netPlatformRevenueAfterVat(netPlatformRevenueAfterVat)
+                .taxTreatmentStatus("NOT_CONFIGURED_REVIEW_REQUIRED")
+                .taxTreatmentNote("VAT amount is a legacy estimate, not a tax determination. Validate the effective tax category, taxable base, invoicing treatment and seller withholding obligations with the accountant before filing.")
                 .totalPartnerGrossPayable(effectivePartnerGrossPayable)
                 .totalPartnerAccruedPayable(totalPartnerAccruedPayable)
                 .totalPartnerDisbursed(totalPartnerDisbursed)

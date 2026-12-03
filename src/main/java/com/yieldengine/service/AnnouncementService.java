@@ -94,17 +94,17 @@ public class AnnouncementService {
         SessionPrincipal actor = rbacGuard.requireAuthenticated();
         boolean isAdmin = actor.hasPlatformRole("ADMIN");
         if (!isAdmin && !actor.hasAnyRole("MANAGER")) {
-            throw new ForbiddenAccessException("Chỉ Quản trị viên hoặc Chủ sân mới có quyền phát hành thông báo.");
+            throw new ForbiddenAccessException(Messages.get("announcement.forbidden_create"));
         }
 
         UUID tenantId = req.tenantId();
-        String venueName = CommonTextAndPageUtils.resolveFirstNonBlank(req.venueName(), "Thông báo toàn hệ thống ArenaPulse");
-        String city = CommonTextAndPageUtils.resolveFirstNonBlank(req.city(), "Toàn quốc");
+        String venueName = CommonTextAndPageUtils.resolveFirstNonBlank(req.venueName(), Messages.get("announcement.default_venue_name"));
+        String city = CommonTextAndPageUtils.resolveFirstNonBlank(req.city(), Messages.get("announcement.default_city"));
 
         if (!isAdmin) {
             tenantId = rbacGuard.resolveAuthorizedTenantId(tenantId, "MANAGER");
             Tenant tenant = tenantRepository.findById(tenantId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cơ sở sân."));
+                    .orElseThrow(() -> new ResourceNotFoundException(Messages.get("venue.not_found")));
             venueName = tenant.getName();
             if (req.city() == null || req.city().isBlank()) {
                 city = CommonTextAndPageUtils.resolveFirstNonBlank(tenant.getAddress(), city);
@@ -150,7 +150,7 @@ public class AnnouncementService {
                 .titleEn(titleEn)
                 .summaryVi(req.summaryVi().trim())
                 .summaryEn(summaryEn)
-                .effectiveWindow(CommonTextAndPageUtils.resolveFirstNonBlank(req.effectiveWindow(), "Hiệu lực ngay"))
+                .effectiveWindow(CommonTextAndPageUtils.resolveFirstNonBlank(req.effectiveWindow(), Messages.get("announcement.default_effective_window")))
                 .relatedSportCode(CommonTextAndPageUtils.normalizeOptionalUpperCode(req.relatedSportCode()))
                 .actionLabel(CommonTextAndPageUtils.resolveFirstNonBlank(req.actionLabel(), null))
                 .actionTargetPage(CommonTextAndPageUtils.resolveFirstNonBlank(req.actionTargetPage(), "courts"))
@@ -182,13 +182,13 @@ public class AnnouncementService {
         SessionPrincipal actor = rbacGuard.requireAuthenticated();
         if (mongoStore != null) {
             if (mongoStore.findById(announcementId).isEmpty()) {
-                throw new ResourceNotFoundException("Không tìm thấy thông báo.");
+                throw new ResourceNotFoundException(Messages.get("announcement.not_found"));
             }
             mongoStore.markRead(actor.userId(), announcementId);
             return;
         }
         if (!announcementRepo.existsById(announcementId)) {
-            throw new ResourceNotFoundException("Không tìm thấy thông báo.");
+            throw new ResourceNotFoundException(Messages.get("announcement.not_found"));
         }
         AnnouncementReadId id = new AnnouncementReadId(actor.userId(), announcementId);
         if (!readRepo.existsById(id)) {
@@ -227,11 +227,11 @@ public class AnnouncementService {
         PlatformAnnouncement existing = (mongoStore != null
                 ? mongoStore.findById(announcementId)
                 : announcementRepo.findById(announcementId))
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông báo."));
+                .orElseThrow(() -> new ResourceNotFoundException(Messages.get("announcement.not_found")));
 
         if (!actor.hasPlatformRole("ADMIN")) {
             if (existing.getTenantId() == null) {
-                throw new ForbiddenAccessException("Chỉ Super Admin mới có quyền xóa thông báo toàn hệ thống.");
+                throw new ForbiddenAccessException(Messages.get("announcement.delete_superadmin_only"));
             }
             rbacGuard.requireTenantRoleOrAdmin(existing.getTenantId(), "MANAGER");
         }

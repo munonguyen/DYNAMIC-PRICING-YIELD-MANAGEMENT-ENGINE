@@ -19,6 +19,8 @@ public interface UnitRepository extends JpaRepository<Unit, UUID> {
             AND (utl.expires_at IS NULL OR utl.expires_at > NOW())
             """;
     String OVERLAPPING_LOCK = "EXISTS (SELECT 1 FROM unit_time_locks utl WHERE " + ACTIVE_SLOT_LOCK + ")";
+    String ACTIVE_METERED_SESSION = "EXISTS (SELECT 1 FROM metered_rental_sessions mrs "
+            + "WHERE mrs.unit_id = u.id AND mrs.status = 'ACTIVE' AND mrs.started_at < CAST(:slotEnd AS timestamptz))";
 
 
     List<Unit> findByResourceGroupId(UUID groupId);
@@ -31,7 +33,7 @@ public interface UnitRepository extends JpaRepository<Unit, UUID> {
         WHERE u.group_id = :groupId
           AND u.status = 'ACTIVE'
           AND NOT
-        """ + OVERLAPPING_LOCK + """
+        """ + OVERLAPPING_LOCK + " AND NOT " + ACTIVE_METERED_SESSION + """
         ORDER BY u.unit_number ASC
         LIMIT 1
         FOR UPDATE SKIP LOCKED
@@ -45,7 +47,7 @@ public interface UnitRepository extends JpaRepository<Unit, UUID> {
     @Query(value = """
         SELECT u.* FROM units u
         WHERE u.group_id = :groupId AND u.id = :unitId AND u.status = 'ACTIVE' AND NOT
-        """ + OVERLAPPING_LOCK + " FOR UPDATE SKIP LOCKED", nativeQuery = true)
+        """ + OVERLAPPING_LOCK + " AND NOT " + ACTIVE_METERED_SESSION + " FOR UPDATE SKIP LOCKED", nativeQuery = true)
     Optional<Unit> findAndLockAvailableUnit(@Param("groupId") UUID groupId, @Param("unitId") UUID unitId,
             @Param("slotStart") Instant slotStart, @Param("slotEnd") Instant slotEnd);
 
@@ -55,7 +57,10 @@ public interface UnitRepository extends JpaRepository<Unit, UUID> {
         FROM units u
         CROSS JOIN LATERAL (
             SELECT COALESCE(bool_or(utl.kind = 'MAINTENANCE'), false) AS maintenance,
-                   COALESCE(bool_or(utl.kind IN ('HOLD', 'BOOKING')), false) AS occupied
+                   (COALESCE(bool_or(utl.kind IN ('HOLD', 'BOOKING')), false)
+                    OR EXISTS (SELECT 1 FROM metered_rental_sessions mrs
+                               WHERE mrs.unit_id = u.id AND mrs.status = 'ACTIVE'
+                                 AND mrs.started_at < CAST(:slotEnd AS timestamptz))) AS occupied
             FROM unit_time_locks utl
             WHERE
         """ + ACTIVE_SLOT_LOCK + """

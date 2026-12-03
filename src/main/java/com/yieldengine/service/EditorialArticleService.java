@@ -1,6 +1,7 @@
 package com.yieldengine.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.yieldengine.i18n.Messages;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yieldengine.exception.ResourceNotFoundException;
 import com.yieldengine.record.security.SessionPrincipal;
@@ -40,7 +41,7 @@ public class EditorialArticleService {
     @Transactional(readOnly = true)
     public Article read(String slug) {
         return repository.findContentBySlug(slug).map(this::decode)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bài viết."));
+                .orElseThrow(() -> new ResourceNotFoundException(Messages.get("editorial.not_found")));
     }
 
     @Transactional
@@ -51,7 +52,7 @@ public class EditorialArticleService {
         String sapo = request.sapo().strip();
         var paragraphs = request.body().lines().map(String::strip).filter(line -> !line.isEmpty()).toList();
         String heading = request.heading() == null || request.heading().isBlank()
-                ? "Nội dung bài viết" : request.heading().strip();
+                ? Messages.get("editorial.default_heading") : request.heading().strip();
         String quote = request.quote() == null || request.quote().isBlank() ? sapo : request.quote().strip();
         String author = users.findById(actor.userId()).map(user -> {
             String first = Objects.toString(user.getFirstName(), "").strip();
@@ -63,11 +64,11 @@ public class EditorialArticleService {
                 id.toString(),
                 slug(title, id),
                 request.category(),
-                request.category().label,
+                request.category().label(),
                 title,
                 sapo,
                 author,
-                "Ban Biên Tập ArenaPulse",
+                Messages.get("editorial.default_author_role"),
                 VIETNAM_DATE.format(now),
                 Math.max(1, (words + 179) / 180),
                 "/images/sport-complex-aerial.jpg",
@@ -76,7 +77,7 @@ public class EditorialArticleService {
                 quote,
                 List.of(),
                 List.of(new Section(heading, paragraphs)),
-                "Xem danh sách sân",
+                Messages.get("editorial.default_cta"),
                 "courts"
         );
         repository.insertArticle(article.id(), article.slug(), now, encode(article));
@@ -95,7 +96,7 @@ public class EditorialArticleService {
         try {
             return json.readValue(content, Article.class);
         } catch (JsonProcessingException ex) {
-            throw new IllegalStateException("Không đọc được bài viết.", ex);
+            throw new IllegalStateException(Messages.get("editorial.read_failed"), ex);
         }
     }
 
@@ -103,18 +104,19 @@ public class EditorialArticleService {
         try {
             return json.writeValueAsString(article);
         } catch (JsonProcessingException ex) {
-            throw new IllegalStateException("Không ghi được bài viết.", ex);
+            throw new IllegalStateException(Messages.get("editorial.write_failed"), ex);
         }
     }
 
     public enum Category {
-        YIELD_TECH("Công nghệ & Định giá"),
-        COURT_GUIDE("Cẩm nang Mặt sân"),
-        COMMUNITY("Cộng đồng & Đối tác"),
-        FINANCE_LAW("Tài chính & Pháp lý");
+        YIELD_TECH,
+        COURT_GUIDE,
+        COMMUNITY,
+        FINANCE_LAW;
 
-        private final String label;
-        Category(String label) { this.label = label; }
+        public String label() {
+            return Messages.get("editorial.category." + name());
+        }
     }
 
     public record Section(String heading, List<String> paragraphs) {}

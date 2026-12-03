@@ -73,6 +73,18 @@ class UtilsAndValidatorsUnitTest {
                 .build();
         assertFalse(beanValidator.validate(invalidGroup).isEmpty());
 
+        ResourceGroupRequest ninetyMinuteDefault = ResourceGroupRequest.builder()
+                .code("COURT_90")
+                .name("Ninety Minute Group")
+                .totalUnits(2)
+                .minPrice(100_000L)
+                .basePrice(200_000L)
+                .maxPrice(300_000L)
+                .slotMinutes(90)
+                .build();
+        assertTrue(beanValidator.validate(ninetyMinuteDefault).stream()
+                .noneMatch(error -> error.getMessage().toLowerCase().contains("operating")));
+
         CreateTimeSlotRequest invalidSlot = CreateTimeSlotRequest.builder()
                 .groupId(UUID.randomUUID())
                 .slotStart(Instant.parse("2026-12-01T12:00:00Z"))

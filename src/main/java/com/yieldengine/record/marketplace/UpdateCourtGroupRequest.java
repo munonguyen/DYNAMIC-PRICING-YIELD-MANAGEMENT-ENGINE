@@ -22,7 +22,12 @@ public record UpdateCourtGroupRequest(
         @Min(1) @Max(8) Integer maxDurationHours,
         @Size(max = 4000) String description,
         @Valid CourtSpecsDto specs,
-        @Pattern(regexp = "AT_VENUE|ONLINE_OPTIONAL|ONLINE_REQUIRED|FULL_PREPAY|DIRECT_OPTIONAL") String balancePaymentMode
+        @Pattern(regexp = "AT_VENUE|ONLINE_OPTIONAL|ONLINE_REQUIRED|FULL_PREPAY|DIRECT_OPTIONAL") String balancePaymentMode,
+        @Size(max = 14) List<@Valid OperatingHoursWindow> operatingHours,
+        @Pattern(regexp = "FIXED_SLOT|METERED") String rentalMode,
+        @Min(1) Long meteredHourlyRateVnd,
+        Integer meteredBillingIncrementMinutes,
+        @Min(1) Integer meteredMinimumBillableMinutes
 ) {
     public UpdateCourtGroupRequest(
             Long basePrice,
@@ -32,7 +37,7 @@ public record UpdateCourtGroupRequest(
             String checkinMode,
             List<CourtAddOn> addOnServices
     ) {
-        this(basePrice, minPrice, maxPrice, depositPercent, checkinMode, addOnServices, null, null, null, null, null, null);
+        this(basePrice, minPrice, maxPrice, depositPercent, checkinMode, addOnServices, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     public UpdateCourtGroupRequest(
@@ -46,7 +51,7 @@ public record UpdateCourtGroupRequest(
             Boolean allowNextMonthBooking,
             Integer maxDurationHours
     ) {
-        this(basePrice, minPrice, maxPrice, depositPercent, checkinMode, addOnServices, maxAdvanceDays, allowNextMonthBooking, maxDurationHours, null, null, null);
+        this(basePrice, minPrice, maxPrice, depositPercent, checkinMode, addOnServices, maxAdvanceDays, allowNextMonthBooking, maxDurationHours, null, null, null, null, null, null, null, null);
     }
 
     public UpdateCourtGroupRequest(
@@ -62,6 +67,6 @@ public record UpdateCourtGroupRequest(
             String description,
             CourtSpecsDto specs
     ) {
-        this(basePrice, minPrice, maxPrice, depositPercent, checkinMode, addOnServices, maxAdvanceDays, allowNextMonthBooking, maxDurationHours, description, specs, null);
+        this(basePrice, minPrice, maxPrice, depositPercent, checkinMode, addOnServices, maxAdvanceDays, allowNextMonthBooking, maxDurationHours, description, specs, null, null, null, null, null, null);
     }
 }

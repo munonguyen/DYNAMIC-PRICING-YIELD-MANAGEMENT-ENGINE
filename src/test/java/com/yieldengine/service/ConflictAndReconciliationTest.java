@@ -56,7 +56,7 @@ class ConflictAndReconciliationTest {
     @Mock private BookingRepository bookingRepository;
     @Mock private ReservationRepository reservationRepository;
     @Mock private PaymentRepository paymentRepository;
-    @Mock private VnPayTransactionRepository vnPayTransactionRepository;
+    @Mock private LegacyPaymentHistoryRepository legacyHistory;
     @Mock private ConsumedTokenRepository consumedTokenRepository;
     @Mock private IdempotencyKeyRepository idempotencyKeyRepository;
     @Mock private OutboxEventRepository outboxEventRepository;
@@ -70,8 +70,7 @@ class ConflictAndReconciliationTest {
     @Mock private DbClockRepositoryCustom dbClockRepository;
     @Mock private ContactVerificationService contactVerification;
 
-    @Mock private VnPayPaymentService vnPayPaymentService;
-    @Mock private VietQrBankTransferRepository vietQrBankTransferRepository;
+    @Mock private PayOsPaymentRepository payOsPayments;
     @Mock private UserRoleRepository userRoleRepository;
     @Mock private UserNotificationService userNotificationService;
 
@@ -120,7 +119,7 @@ class ConflictAndReconciliationTest {
         BookingOrchestratorService orchestrator = new BookingOrchestratorService(
                 resourceGroupRepository, timeSlotRepository, slotInventoryRepository,
                 unitRepository, unitTimeLockRepository, bookingRepository,
-                reservationRepository, paymentRepository, vnPayTransactionRepository, consumedTokenRepository,
+                reservationRepository, paymentRepository, legacyHistory, consumedTokenRepository,
                 idempotencyKeyRepository, outboxEventRepository, priceLockTokenService,
                 ticketPassService, pricingEngineService, new CancellationRefundPolicyEvaluator(),
                 financeLedgerService, auditLogService, bookingValidator,
@@ -156,7 +155,7 @@ class ConflictAndReconciliationTest {
         Payment pendingPayment = Payment.builder()
                 .tenant(tenant)
                 .booking(booking)
-                .provider("VNPAY_ESCROW")
+                .provider("PAYOS")
                 .providerRef("VNP_LATE_GRACE")
                 .amount(70_000L)
                 .status("PENDING")
@@ -167,12 +166,12 @@ class ConflictAndReconciliationTest {
         when(reservationRepository.lockByReservationId(resId)).thenReturn(Optional.of(expiredRes));
         when(bookingRepository.findById(bookingId)).thenReturn(Optional.of(booking));
         when(resourceGroupRepository.findById(groupId)).thenReturn(Optional.of(group));
-        when(paymentRepository.findByProviderAndProviderRef("VNPAY_ESCROW", "VNP_LATE_GRACE"))
+        when(paymentRepository.findByProviderAndProviderRef("PAYOS", "VNP_LATE_GRACE"))
                 .thenReturn(Optional.of(pendingPayment));
         when(paymentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         orchestrator.processPaymentWebhook(new PaymentWebhookRequest(
-                "VNPAY_ESCROW", "VNP_LATE_GRACE", resId, expiredRes.getSlotStart(), 70_000L, "SUCCESS"
+                "PAYOS", "VNP_LATE_GRACE", resId, expiredRes.getSlotStart(), 70_000L, "SUCCESS"
         ));
 
         assertEquals("REVIEW_REQUIRED", pendingPayment.getStatus());
@@ -181,43 +180,25 @@ class ConflictAndReconciliationTest {
     }
 
     @Test
-    @DisplayName("Automatic scheduler reconciles stuck PENDING VNPAY rows and alerts ACCOUNTANT on unbalanced/review items")
+    @DisplayName("Daily reconciliation alerts ACCOUNTANT on unbalanced ledger and payOS review items")
     void schedulerReconcilesPendingAndAlertsAccountants() {
         PaymentAndLedgerReconciliationScheduler scheduler = new PaymentAndLedgerReconciliationScheduler(
-                vnPayTransactionRepository,
-                vnPayPaymentService,
-                paymentRepository,
-                vietQrBankTransferRepository,
-                financeLedgerService,
-                userRoleRepository,
-                userNotificationService,
-                auditLogService
-        );
-
-        when(vnPayPaymentService.isMerchantApiConfigured()).thenReturn(true);
-        VnPayTransaction t1 = VnPayTransaction.builder().txnRef("TXN_OK").build();
-        VnPayTransaction t2 = VnPayTransaction.builder().txnRef("TXN_ERR").build();
-        when(vnPayTransactionRepository.findStuckPendingForQueryDr(any(), any(), any(Pageable.class)))
-                .thenReturn(List.of(t1, t2));
-        when(vnPayPaymentService.reconcilePendingTransaction("TXN_OK")).thenReturn("RECONCILED_SUCCESS:CONFIRMED");
-        when(vnPayPaymentService.reconcilePendingTransaction("TXN_ERR")).thenThrow(new IllegalStateException("timeout"));
-
-        int resolved = scheduler.reconcileStuckPendingVnPay();
-        assertEquals(1, resolved);
+                paymentRepository, payOsPayments, legacyHistory, financeLedgerService,
+                userRoleRepository, userNotificationService, auditLogService);
 
         UUID accountantId = UUID.randomUUID();
         when(financeLedgerService.reconcile(isNull(), isNull(), any())).thenReturn(
                 new ReconciliationReportResponse(null, Instant.EPOCH, Instant.now(), 200_000L, 200_000L, 20_000L, 180_000L, 0L, 0L, 0L, false)
         );
         when(paymentRepository.countByStatus("REVIEW_REQUIRED")).thenReturn(2L);
-        when(vietQrBankTransferRepository.countByStatus("REVIEW_REQUIRED")).thenReturn(1L);
+        when(payOsPayments.pendingReviewCount()).thenReturn(1L);
         when(userRoleRepository.findActiveUserIdsByRoleCodes(List.of("ACCOUNTANT", "ADMIN")))
                 .thenReturn(List.of(accountantId));
 
         var summary = scheduler.runDailyLedgerReconciliation();
         assertFalse(summary.doubleEntryBalanced());
         assertEquals(2L, summary.pendingReviewPayments());
-        assertEquals(1L, summary.pendingReviewVietQr());
+        assertEquals(1L, summary.pendingReviewGatewayEvents());
 
         ArgumentCaptor<NotificationCommand> captor = ArgumentCaptor.forClass(NotificationCommand.class);
         verify(userNotificationService).notify(captor.capture());

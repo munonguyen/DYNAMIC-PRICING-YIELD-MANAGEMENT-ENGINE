@@ -51,6 +51,9 @@ public class User extends BaseEntity {
     @Column(name = "email_verified_at")
     private Instant emailVerifiedAt;
 
+    @Column(name = "email_verification_source", length = 20)
+    private String emailVerificationSource;
+
     @Column(name = "phone_verified_at")
     private Instant phoneVerifiedAt;
 
@@ -77,6 +80,29 @@ public class User extends BaseEntity {
 
     @Column(name = "deactivated_by")
     private UUID deactivatedBy;
+
+    @Column(length = 300)
+    private String bio;
+
+    @Column(length = 80)
+    private String city;
+
+    @Column(length = 80)
+    private String hometown;
+
+    @Column(length = 255)
+    private String website;
+
+    @Column(name = "date_of_birth")
+    private java.time.LocalDate dateOfBirth;
+
+    @Column(length = 24)
+    private String gender;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "favorite_sports", columnDefinition = "jsonb", nullable = false)
+    @Builder.Default
+    private java.util.List<String> favoriteSports = java.util.List.of();
 
     @Version
     @Column(nullable = false)

@@ -1,5 +1,6 @@
 package com.yieldengine.validate;
 
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.record.finance.SubmitPersonalIdentityKycRequest;
 import com.yieldengine.record.finance.SubmitTenantBankKycRequest;
 import org.springframework.stereotype.Component;
@@ -46,27 +47,27 @@ public class BankKycValidator {
     ) {
         String bankCode = req.bankCode() != null ? req.bankCode().trim().toUpperCase(Locale.ROOT) : "";
         if (!BANK_CODE_PATTERN.matcher(bankCode).matches()) {
-            throw new IllegalArgumentException("Mã ngân hàng không hợp lệ (chỉ gồm chữ in hoa và số 2-20 ký tự, VD: VCB, TCB, MB).");
+            throw new IllegalArgumentException(Messages.get("kyc.bank_code_invalid"));
         }
 
         String acc = req.bankAccountNumber() != null ? req.bankAccountNumber().replaceAll("\\s+", "") : "";
         if (!BANK_ACC_PATTERN.matcher(acc).matches()) {
-            throw new IllegalArgumentException("Số tài khoản ngân hàng phải gồm 6 đến 22 chữ số.");
+            throw new IllegalArgumentException(Messages.get("kyc.bank_account_invalid"));
         }
 
         String holder = LessorComplianceValidator.normalizeVietnameseName(req.bankAccountHolder());
         if (holder.split(" ").length < 2 || holder.length() < 4) {
-            throw new IllegalArgumentException("Tên chủ tài khoản ngân hàng phải đầy đủ và tối thiểu 4 ký tự.");
+            throw new IllegalArgumentException(Messages.get("kyc.bank_holder_invalid"));
         }
 
         String cccd = req.representativeCccd() != null ? req.representativeCccd().trim() : "";
         if (!CCCD_PATTERN.matcher(cccd).matches()) {
-            throw new IllegalArgumentException("Số CCCD người đại diện / chủ tài khoản phải gồm đúng 12 chữ số.");
+            throw new IllegalArgumentException(Messages.get("kyc.rep_cccd_invalid"));
         }
 
         String repName = LessorComplianceValidator.normalizeVietnameseName(req.representativeName());
         if (repName.split(" ").length < 2) {
-            throw new IllegalArgumentException("Họ tên người đại diện trên CCCD không hợp lệ.");
+            throw new IllegalArgumentException(Messages.get("kyc.rep_name_invalid"));
         }
 
         String tax = req.taxCode() != null ? req.taxCode().trim() : "";
@@ -111,11 +112,11 @@ public class BankKycValidator {
     public List<String> validateAndAssessPersonalIdentity(SubmitPersonalIdentityKycRequest req) {
         String fullName = req.fullName() != null ? req.fullName().trim() : "";
         if (fullName.split("\\s+").length < 2 || fullName.length() < 4 || fullName.length() > 160) {
-            throw new IllegalArgumentException("Họ tên trên CCCD phải đầy đủ họ và tên.");
+            throw new IllegalArgumentException(Messages.get("kyc.personal_full_name_invalid"));
         }
         String cccd = req.cccdNumber() != null ? req.cccdNumber().trim() : "";
         if (!CCCD_PATTERN.matcher(cccd).matches()) {
-            throw new IllegalArgumentException("Số CCCD cá nhân phải gồm đúng 12 chữ số.");
+            throw new IllegalArgumentException(Messages.get("kyc.personal_cccd_invalid"));
         }
 
         List<String> flags = new ArrayList<>();
@@ -124,7 +125,7 @@ public class BankKycValidator {
         if (req.dateOfBirth() != null) {
             LocalDate minAgeDate = LocalDate.now().minusYears(14);
             if (req.dateOfBirth().isAfter(minAgeDate)) {
-                throw new IllegalArgumentException("Người xác thực cá nhân phải từ 14 tuổi trở lên.");
+                throw new IllegalArgumentException(Messages.get("kyc.personal_min_age"));
             }
             String gender = req.gender() != null ? req.gender().trim().toUpperCase(Locale.ROOT) : "MALE";
             boolean consistent = LessorComplianceValidator.verifyCccdConsistency(cccd, req.dateOfBirth(), gender, "VN");

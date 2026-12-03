@@ -4,6 +4,7 @@ import com.yieldengine.entity.Conversation;
 import com.yieldengine.entity.Message;
 import com.yieldengine.entity.MessageId;
 import com.yieldengine.exception.ResourceNotFoundException;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.mongo.document.ChatConversationDocument;
 import com.yieldengine.mongo.document.ChatMessageDocument;
 import com.yieldengine.mongo.repository.ChatConversationMongoRepository;
@@ -37,7 +38,10 @@ import java.util.UUID;
 public class MongoChatStore {
 
     public static final String VENUE_UNREAD_BUCKET = "VENUE";
-    public static final String DEFAULT_CUSTOMER_NAME = "Khách đặt sân";
+
+    public static String defaultCustomerName() {
+        return Messages.get("common.guest_customer");
+    }
 
     private final ChatConversationMongoRepository conversationRepo;
     private final ChatMessageMongoRepository messageRepo;
@@ -54,7 +58,7 @@ public class MongoChatStore {
         String tid = tenantId.toString();
         String uid = userId.toString();
         String bid = bookingId != null ? bookingId.toString() : null;
-        String safeCustomerName = customerName != null && !customerName.isBlank() ? customerName : DEFAULT_CUSTOMER_NAME;
+        String safeCustomerName = customerName != null && !customerName.isBlank() ? customerName : defaultCustomerName();
         String safePhoneLast4 = customerPhoneLast4 != null ? customerPhoneLast4 : "";
 
         ChatConversationDocument doc = conversationRepo
@@ -151,7 +155,7 @@ public class MongoChatStore {
                     UUID.fromString(d.getTenantId()),
                     d.getVenueName(),
                     UUID.fromString(d.getUserId()),
-                    d.getCustomerName() != null ? d.getCustomerName() : DEFAULT_CUSTOMER_NAME,
+                    d.getCustomerName() != null ? d.getCustomerName() : defaultCustomerName(),
                     d.getCustomerPhoneLast4() != null ? d.getCustomerPhoneLast4() : "",
                     d.getBookingId() != null ? UUID.fromString(d.getBookingId()) : null,
                     d.getStatus(),

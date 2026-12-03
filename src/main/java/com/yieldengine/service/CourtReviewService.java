@@ -117,7 +117,7 @@ public class CourtReviewService {
     public CourtReviewItemDto submitReview(UUID userId, UUID groupId, SubmitReviewRequest req) {
         rateLimiter.checkAllowed(userId, "review_write", 10, Duration.ofMinutes(10));
         if (req.reservationId() == null) {
-            throw new IllegalArgumentException("Thiếu mã lượt đặt sân cần đánh giá.");
+            throw new IllegalArgumentException(Messages.get("review.reservation_id_required"));
         }
 
         AntiToxicScannerService.ScanVerdict scan = antiToxicScanner.scanText(req.commentText());
@@ -127,10 +127,10 @@ public class CourtReviewService {
         // reservations table
         EligibleReservationRow booking = courtReviewRepository.findReservationForReview(req.reservationId(), userId)
                 .orElseThrow(() -> new ResourceNotFoundException("REVIEW_BOOKING_NOT_FOUND",
-                        "Không tìm thấy lượt đặt sân thuộc tài khoản của bạn."));
+                        Messages.get("review.booking_not_found")));
 
         if (!groupId.equals(booking.groupId())) {
-            throw new IllegalArgumentException("Lượt đặt sân không thuộc cụm sân đang chọn.");
+            throw new IllegalArgumentException(Messages.get("review.booking_group_mismatch"));
         }
 
         if (!"COMPLETED".equalsIgnoreCase(booking.status()) && booking.checkedInAt() == null) {
@@ -185,14 +185,14 @@ public class CourtReviewService {
         validator.validateReviewSubmission(req, scan);
 
         ReviewEditTargetRow existing = courtReviewRepository.findReviewForEdit(reviewId)
-                .orElseThrow(() -> new ResourceNotFoundException("REVIEW_NOT_FOUND", "Không tìm thấy đánh giá."));
+                .orElseThrow(() -> new ResourceNotFoundException("REVIEW_NOT_FOUND", Messages.get("review.not_found")));
 
         if (!userId.equals(existing.userId())) {
             throw new ForbiddenAccessException("AUTH_FORBIDDEN_REVIEW",
-                    "Bạn không có quyền sửa đánh giá của người khác.");
+                    Messages.get("review.edit_forbidden"));
         }
         if (existing.editCount() >= 2) {
-            throw new BusinessConflictException("REVIEW_EDIT_LIMIT", "Mỗi đánh giá chỉ được chỉnh sửa tối đa 2 lần.");
+            throw new BusinessConflictException("REVIEW_EDIT_LIMIT", Messages.get("review.edit_limit_2"));
         }
 
         UUID groupId = existing.groupId();
@@ -217,7 +217,7 @@ public class CourtReviewService {
     public Map<String, Object> toggleHelpful(UUID userId, UUID reviewId) {
         rateLimiter.checkAllowed(userId, "review_helpful", 60, Duration.ofMinutes(1));
         UUID groupId = courtReviewRepository.findVisibleReviewGroupId(reviewId)
-                .orElseThrow(() -> new ResourceNotFoundException("REVIEW_NOT_FOUND", "Không tìm thấy đánh giá."));
+                .orElseThrow(() -> new ResourceNotFoundException("REVIEW_NOT_FOUND", Messages.get("review.not_found")));
 
         int deleted = courtReviewRepository.deleteHelpfulVote(reviewId, userId);
         boolean helpful;
@@ -245,10 +245,10 @@ public class CourtReviewService {
         validator.validateLessorReply(replyText, scan);
 
         ReviewReplyTargetRow target = courtReviewRepository.findReviewReplyTarget(reviewId)
-                .orElseThrow(() -> new ResourceNotFoundException("REVIEW_NOT_FOUND", "Không tìm thấy đánh giá."));
+                .orElseThrow(() -> new ResourceNotFoundException("REVIEW_NOT_FOUND", Messages.get("review.not_found")));
 
         if (!tenantId.equals(target.tenantId())) {
-            throw new ForbiddenAccessException("AUTH_FORBIDDEN_TENANT", "Đánh giá không thuộc cơ sở của bạn.");
+            throw new ForbiddenAccessException("AUTH_FORBIDDEN_TENANT", Messages.get("review.reply_tenant_mismatch"));
         }
 
         UUID groupId = target.groupId();
@@ -270,8 +270,8 @@ public class CourtReviewService {
                     .roleScope("USER")
                     .category("REVIEW_REPLY")
                     .priority("INFO")
-                    .titleVi("Chủ sân đã phản hồi đánh giá của bạn")
-                    .titleEn("Venue owner replied to your court review")
+                    .titleVi(Messages.vi("notif.review.reply_title"))
+                    .titleEn(Messages.en("notif.review.reply_title"))
                     .bodyVi("\"" + snippet + "\"")
                     .bodyEn("\"" + snippet + "\"")
                     .targetPage("courts")
@@ -340,7 +340,7 @@ public class CourtReviewService {
 
     private CourtReviewItemDto getSingleReview(UUID reviewId, UUID viewerId) {
         return courtReviewRepository.findReviewById(reviewId, viewerId)
-                .orElseThrow(() -> new ResourceNotFoundException("REVIEW_NOT_FOUND", "Không tìm thấy đánh giá."));
+                .orElseThrow(() -> new ResourceNotFoundException("REVIEW_NOT_FOUND", Messages.get("review.not_found")));
     }
 
     private List<String> sanitizeList(List<String> items, int max) {

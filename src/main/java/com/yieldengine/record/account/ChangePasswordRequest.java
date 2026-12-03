@@ -7,10 +7,10 @@ import jakarta.validation.constraints.Size;
  * Request to change authenticated user password.
  */
 public record ChangePasswordRequest(
-        @NotBlank(message = "Vui lòng nhập mật khẩu hiện tại.")
+        @Size(max = 100)
         String currentPassword,
-        @NotBlank(message = "Vui lòng nhập mật khẩu mới.")
-        @Size(min = 8, max = 100, message = "Mật khẩu mới phải từ 8 đến 100 ký tự.")
+        @NotBlank(message = "{validation.account.new_password_required}")
+        @Size(min = 8, max = 100, message = "{validation.account.new_password_size}")
         String newPassword,
         boolean revokeOtherSessions
 ) {

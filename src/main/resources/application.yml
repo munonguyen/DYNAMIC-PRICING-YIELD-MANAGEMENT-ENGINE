@@ -101,50 +101,19 @@ storage:
 account:
   verification:
     sms:
-      account-sid: ${TWILIO_ACCOUNT_SID:}
-      auth-token: ${TWILIO_AUTH_TOKEN:}
-      from: ${TWILIO_FROM:}
-      messaging-service-sid: ${TWILIO_MESSAGING_SERVICE_SID:}
+      provider: ${SMS_PROVIDER:BREVO}
+      brevo:
+        api-key: ${BREVO_SMS_API_KEY:}
+        sender: ${BREVO_SMS_SENDER:}
+        unicode-enabled: ${BREVO_SMS_UNICODE_ENABLED:false}
 
-momo:
-  gateway:
-    endpoint: ${MOMO_ENDPOINT:https://test-payment.momo.vn/v2/gateway/api/create}
-    sandbox-host: ${MOMO_SANDBOX_HOST:test-payment.momo.vn}
-    partner-code: ${MOMO_PARTNER_CODE:}
-    access-key: ${MOMO_ACCESS_KEY:}
-    secret-key: ${MOMO_SECRET_KEY:}
-    redirect-url: ${MOMO_REDIRECT_URL:http://127.0.0.1:5174/checkout}
-    ipn-url: ${MOMO_IPN_URL:}
-    live-http-enabled: ${MOMO_LIVE_HTTP_ENABLED:true}
-
-vietqr:
-  enabled: ${VIETQR_ENABLED:false}
-  mode: ${VIETQR_MODE:SANDBOX}
-  sandbox-base-url: ${VIETQR_SANDBOX_BASE_URL:https://dev.vietqr.org}
-  live-base-url: ${VIETQR_LIVE_BASE_URL:https://api.vietqr.org}
-  allowed-sandbox-host: ${VIETQR_ALLOWED_SANDBOX_HOST:dev.vietqr.org}
-  merchant-username: ${VIETQR_MERCHANT_USERNAME:}
-  merchant-password: ${VIETQR_MERCHANT_PASSWORD:}
-  callback-username: ${VIETQR_CALLBACK_USERNAME:}
-  callback-password: ${VIETQR_CALLBACK_PASSWORD:}
-  callback-secret: ${VIETQR_CALLBACK_SECRET:}
-  bank-code: ${VIETQR_BANK_CODE:}
-  bank-account: ${VIETQR_BANK_ACCOUNT:}
-  account-name: ${VIETQR_ACCOUNT_NAME:}
-
-vnpay:
-  pay-url: ${VNPAY_PAY_URL:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
-  api-url: ${VNPAY_API_URL:https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
-  tmn-code: ${VNPAY_TMN_CODE:}
-  hash-secret: ${VNPAY_HASH_SECRET:}
-  version: ${VNPAY_VERSION:2.1.0}
-  command-pay: ${VNPAY_COMMAND_PAY:pay}
-  curr-code: ${VNPAY_CURR_CODE:VND}
-  default-order-type: ${VNPAY_ORDER_TYPE:other}
-  default-locale: ${VNPAY_LOCALE:vn}
-  return-url: ${VNPAY_RETURN_URL:http://127.0.0.1:5174/checkout}
-  ipn-url: ${VNPAY_IPN_URL:http://localhost:${SERVER_PORT:8080}/api/v1/payments/vnpay/ipn}
-  expire-minutes: ${VNPAY_EXPIRE_MINUTES:15}
+payos:
+  enabled: ${PAYOS_ENABLED:false}
+  client-id: ${PAYOS_CLIENT_ID:}
+  api-key: ${PAYOS_API_KEY:}
+  checksum-key: ${PAYOS_CHECKSUM_KEY:}
+  return-url: ${PAYOS_RETURN_URL:https://arenapulse.online/checkout}
+  cancel-url: ${PAYOS_CANCEL_URL:https://arenapulse.online/checkout}
 
 server:
   port: ${SERVER_PORT:8080}
@@ -194,3 +163,15 @@ app:
   mongodb:
     enabled: ${APP_MONGODB_ENABLED:false}
     migrate-from-postgres: ${APP_MONGODB_MIGRATE_FROM_POSTGRES:true}
+
+google:
+  oauth:
+    client-id: ${GOOGLE_CLIENT_ID:}
+    client-secret: ${GOOGLE_CLIENT_SECRET:}
+    redirect-uri: ${GOOGLE_REDIRECT_URI:}
+    allowed-redirect-uris: ${GOOGLE_ALLOWED_REDIRECT_URIS:https://arenapulse.online/api/v1/auth/google/callback,http://localhost:8080/api/v1/auth/google/callback,http://localhost:5174/api/v1/auth/google/callback}
+    web-allowed-origins: ${GOOGLE_WEB_ALLOWED_ORIGINS:https://arenapulse.online,http://localhost:5174,http://127.0.0.1:5174}
+    public-base-url: ${GOOGLE_PUBLIC_BASE_URL:https://arenapulse.online}
+    auth-uri: ${GOOGLE_AUTH_URI:https://accounts.google.com/o/oauth2/v2/auth}
+    token-uri: ${GOOGLE_TOKEN_URI:https://oauth2.googleapis.com/token}
+    jwks-uri: ${GOOGLE_JWKS_URI:https://www.googleapis.com/oauth2/v3/certs}

@@ -1,5 +1,6 @@
 package com.yieldengine.builder;
 
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.record.analytics.*;
 import com.yieldengine.repository.custom.SearchAndAnalyticsRepositoryCustom.ActiveCourtGroupRow;
 import com.yieldengine.repository.custom.SearchAndAnalyticsRepositoryCustom.AnalyticsReservationRow;
@@ -18,7 +19,8 @@ public final class AnalyticsDashboardAccumulator {
 
     private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final DateTimeFormatter SHORT_DATE = DateTimeFormatter.ofPattern("dd/MM");
-    private static final DateTimeFormatter LABEL_DATE = DateTimeFormatter.ofPattern("EEE dd/MM", Locale.forLanguageTag("vi-VN"));
+    private static final DateTimeFormatter LABEL_DATE_VI = DateTimeFormatter.ofPattern("EEE dd/MM", Locale.forLanguageTag("vi-VN"));
+    private static final DateTimeFormatter LABEL_DATE_EN = DateTimeFormatter.ofPattern("EEE dd/MM", Locale.ENGLISH);
     private static final String[] CHANNEL_PALETTE = {"#16422C", "#0E4F7E", "#84CC16", "#F59E0B", "#64748B"};
 
     private final LocalDate today;
@@ -94,15 +96,17 @@ public final class AnalyticsDashboardAccumulator {
             Map<String, Long> bookedLedger,
             long startMs
     ) {
+        DateTimeFormatter labelDate = Messages.isEnglish() ? LABEL_DATE_EN : LABEL_DATE_VI;
+        String todayLabel = Messages.get("analytics.today");
         List<DailyRevenuePointDto> dailyList = new ArrayList<>();
         for (Map.Entry<LocalDate, long[]> e : dailyAgg.entrySet()) {
             LocalDate d = e.getKey();
             long rev = e.getValue()[0];
             int cnt = (int) e.getValue()[1];
             int occ = capacityByDate.getOrDefault(d, Capacity.EMPTY).percentage();
-            String label = d.equals(today) ? "Hôm nay" : d.format(SHORT_DATE);
+            String label = d.equals(today) ? todayLabel : d.format(SHORT_DATE);
             dailyList.add(new DailyRevenuePointDto(
-                    d.toString(), label, d.format(LABEL_DATE), rev, 0L, cnt, occ));
+                    d.toString(), label, d.format(labelDate), rev, 0L, cnt, occ));
         }
 
         List<HourlyOccupancyPointDto> hourlyList = new ArrayList<>();
@@ -110,7 +114,7 @@ public final class AnalyticsDashboardAccumulator {
             int hr = entry.getKey();
             long avgP = Math.round(hourlyPrices.getOrDefault(hr, List.of()).stream()
                     .mapToLong(Long::longValue).average().orElse(0));
-            String tier = hr >= 17 && hr <= 21 ? "GIỜ VÀNG" : hr < 12 ? "THẤP ĐIỂM" : "TIÊU CHUẨN";
+            String tier = hr >= 17 && hr <= 21 ? "PEAK" : hr < 12 ? "OFF_PEAK" : "STANDARD";
             hourlyList.add(new HourlyOccupancyPointDto(
                     String.format("%02dh", hr), entry.getValue().percentage(), avgP, tier));
         }
@@ -155,11 +159,12 @@ public final class AnalyticsDashboardAccumulator {
 
     public static String formatChannelName(String code) {
         return switch (code) {
-            case "VNPAY_ESCROW", "VNPAY" -> "VNPAY Ký quỹ";
-            case "MOMO_WALLET", "MOMO" -> "Ví MoMo";
-            case "INTL_CARD" -> "Thẻ Quốc tế 3DS";
-            case "VIETQR_NAPAS", "VIETQR" -> "VietQR Napas 247";
-            default -> "Chưa có xác nhận thanh toán online";
+            case "PAYOS" -> "payOS";
+            case "VNPAY_ESCROW", "VNPAY" -> Messages.get("analytics.channel.vnpay");
+            case "MOMO_WALLET", "MOMO" -> Messages.get("analytics.channel.momo");
+            case "INTL_CARD" -> Messages.get("analytics.channel.intl_card");
+            case "VIETQR_NAPAS", "VIETQR" -> Messages.get("analytics.channel.vietqr");
+            default -> Messages.get("analytics.channel.unpaid");
         };
     }
 

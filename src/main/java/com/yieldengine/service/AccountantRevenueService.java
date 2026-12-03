@@ -71,6 +71,36 @@ public class AccountantRevenueService {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public CommissionAuditResponse buildCommissionAudit(UUID tenantId, Instant from, Instant to, int page, int size) {
+        if (page < 0 || size < 1 || size > 200) {
+            throw new IllegalArgumentException("Audit pagination must use page >= 0 and size between 1 and 200.");
+        }
+        Instant effectiveFrom = from != null ? from : MIN_REPORT_INSTANT;
+        Instant effectiveTo = to != null ? to : Instant.now();
+        if (effectiveFrom.isAfter(effectiveTo)) {
+            throw new IllegalArgumentException("Audit start time must be earlier than or equal to end time.");
+        }
+        int offset;
+        try {
+            offset = Math.multiplyExact(page, size);
+        } catch (ArithmeticException overflow) {
+            throw new IllegalArgumentException("Audit page is outside the supported range.");
+        }
+
+        CommissionAuditTotals totals = accountantRevenueRepository.findCommissionAuditTotals(
+                tenantId, effectiveFrom, effectiveTo);
+        List<CommissionAuditResponse.Entry> entries = accountantRevenueRepository.findCommissionAuditEntries(
+                tenantId, effectiveFrom, effectiveTo, size, offset);
+        String note = "Ledger-only commission evidence. VAT, corporate income tax and any seller withholding are not calculated; tax treatment and invoice classification require approval for the legal entity and transaction model.";
+        return new CommissionAuditResponse(
+                tenantId, effectiveFrom, effectiveTo, totals.entryCount(), totals.journalCount(),
+                totals.credits(), totals.debits(), Math.subtractExact(totals.credits(), totals.debits()),
+                totals.unbalancedJournals(), page, size,
+                (long) offset + entries.size() < totals.entryCount(),
+                "NOT_CONFIGURED_REVIEW_REQUIRED", note, entries);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PartnerEscrowWalletResponse getTenantEscrowWallet(UUID tenantId) {
         Tenant tenant = tenantRepository.findById(tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cơ sở đối tác: " + tenantId));
@@ -306,105 +336,8 @@ public class AccountantRevenueService {
 
     @Transactional
     public Map<String, Object> issueVatInvoice(UUID bookingId, IssueVatInvoiceRequest request, SessionPrincipal actor) {
-        // Serialize creation and preserve an issued invoice's financial snapshot on retries.
-        accountantRevenueRepository.lockBookingForInvoice(bookingId);
-        Booking booking = bookingRepository.findById(bookingId)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Không tìm thấy đơn đặt sân để xuất hóa đơn: " + bookingId));
-
-        UUID bookingTenantId = booking.getTenant() != null ? booking.getTenant().getId() : null;
-        String invoiceNo = request.invoiceNumber().trim().toUpperCase(Locale.ROOT);
-        var issued = accountantRevenueRepository.findIssuedInvoice(bookingId);
-        if (issued.isPresent()) {
-            var invoice = issued.get();
-            if (!"ISSUED".equals(invoice.status()) || !invoice.invoiceNumber().equals(invoiceNo)) {
-                throw new BusinessConflictException("Đơn đã có hóa đơn được phát hành; cần quy trình điều chỉnh hóa đơn riêng.");
-            }
-            return Map.of("bookingId", bookingId.toString(), "invoiceNumber", invoice.invoiceNumber(),
-                    "companyName", invoice.companyName(), "taxCode", invoice.taxCode(),
-                    "vatAmount", invoice.vatAmount(), "issuedAt", invoice.issuedAt().toString());
-        }
-        String companyName = request.companyName() != null && !request.companyName().isBlank()
-                ? request.companyName().trim()
-                : (booking.getVatCompanyName() != null && !booking.getVatCompanyName().isBlank()
-                        ? booking.getVatCompanyName()
-                        : Objects.toString(booking.getContactName(), "Khách hàng Doanh nghiệp"));
-        String taxCode = request.taxCode() != null && !request.taxCode().isBlank()
-                ? request.taxCode().trim()
-                : Objects.toString(booking.getVatTaxCode(), "0100000000");
-        String note = request.note() != null ? request.note().trim() : "";
-
-        booking.setNeedVatInvoice(true);
-        booking.setVatCompanyName(companyName);
-        booking.setVatTaxCode(taxCode);
-        bookingRepository.saveAndFlush(booking);
-
-        // Use the same per-reservation frozen basis/journal as the revenue report.
-        BookingReservationTotalsRow calcSnap = accountantRevenueRepository.findBookingReservationTotals(
-                bookingId,
-                booking.getTotalAmount() != null ? booking.getTotalAmount() : 0L,
-                booking.getDepositTotal() != null ? booking.getDepositTotal() : 0L);
-
-        long grossAmt = Math.max(booking.getTotalAmount() != null ? booking.getTotalAmount() : 0L, calcSnap.grossAmt());
-        var invoiceRows = accountantRevenueRepository.findBookingRevenueOrderCalcInputs(bookingId);
-        if (invoiceRows.isEmpty()) throw new BusinessConflictException("Đơn chưa đủ điều kiện ghi nhận hoa hồng để xuất hóa đơn.");
-        long commissionAmt = invoiceRows.stream().mapToLong(RevenueReportAccumulator::commissionFor).sum();
-        long vatAmt = Math.round(commissionAmt * 10.0 / 110.0);
-        long netRev = Math.max(0L, commissionAmt - vatAmt);
-
-        UUID firstResId = calcSnap.firstReservationId();
-
-        try {
-            accountantRevenueRepository.upsertVatInvoice(
-                    UUID.randomUUID(),
-                    invoiceNo,
-                    bookingId,
-                    firstResId,
-                    bookingTenantId,
-                    companyName,
-                    taxCode,
-                    grossAmt,
-                    commissionAmt,
-                    vatAmt,
-                    netRev,
-                    note,
-                    actor.userId());
-        } catch (DataIntegrityViolationException ex) {
-            throw new BusinessConflictException("Số Hóa đơn Điện tử GTGT đã tồn tại: " + invoiceNo);
-        }
-
-        auditLogService.record(
-                actor.userId(),
-                actor.primaryRoleCode(),
-                bookingTenantId,
-                "VAT_INVOICE_ISSUED",
-                "BOOKING",
-                bookingId.toString(),
-                Map.of(
-                        "invoiceNumber", invoiceNo,
-                        "companyName", companyName,
-                        "taxCode", taxCode,
-                        "vatAmount", vatAmt,
-                        "note", note));
-
-        if (booking.getUserId() != null) {
-            userNotificationService.recordNotification(
-                    booking.getUserId(),
-                    "PAYMENT",
-                    "Hóa đơn Điện tử GTGT #" + invoiceNo + " đã phát hành",
-                    "Kế toán Sàn đã phát hành hóa đơn VAT cho đơn vị " + companyName + " (MST: " + taxCode + ").",
-                    firstResId,
-                    "PAYMENTS",
-                    true);
-        }
-
-        return Map.of(
-                "bookingId", bookingId.toString(),
-                "invoiceNumber", invoiceNo,
-                "companyName", companyName,
-                "taxCode", taxCode,
-                "vatAmount", vatAmt,
-                "issuedAt", Instant.now().toString());
+        throw new BusinessConflictException("TAX_TREATMENT_NOT_CONFIGURED",
+                "Chưa có hồ sơ phân loại thuế và mức thuế được phê duyệt; không thể phát hành hóa đơn với thuế suất mặc định.");
     }
 
     private Map<UUID, TenantDisbursementAggregate> loadTenantDisbursements(UUID tenantId, Instant from, Instant to) {

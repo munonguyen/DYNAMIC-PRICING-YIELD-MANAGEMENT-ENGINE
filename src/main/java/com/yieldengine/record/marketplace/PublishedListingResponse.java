@@ -37,6 +37,10 @@ public record PublishedListingResponse(
         String description,
         CourtSpecsDto specs,
         String balancePaymentMode,
-        List<String> acceptedPaymentProviders
+        List<String> acceptedPaymentProviders,
+        String rentalMode,
+        Long meteredHourlyRateVnd,
+        Integer meteredBillingIncrementMinutes,
+        Integer meteredMinimumBillableMinutes
 ) {
 }

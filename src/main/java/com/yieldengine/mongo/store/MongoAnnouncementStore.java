@@ -1,6 +1,7 @@
 package com.yieldengine.mongo.store;
 
 import com.yieldengine.entity.PlatformAnnouncement;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.mongo.document.AnnouncementReadDocument;
 import com.yieldengine.mongo.document.PlatformAnnouncementDocument;
 import com.yieldengine.mongo.repository.AnnouncementReadMongoRepository;
@@ -47,7 +48,7 @@ public class MongoAnnouncementStore {
                 .tenantId(entity.getTenantId() != null ? entity.getTenantId().toString() : null)
                 .locationId(CommonTextAndPageUtils.resolveFirstNonBlank(entity.getLocationId(), "ALL"))
                 .venueName(entity.getVenueName())
-                .city(CommonTextAndPageUtils.resolveFirstNonBlank(entity.getCity(), "Toàn quốc"))
+                .city(CommonTextAndPageUtils.resolveFirstNonBlank(entity.getCity(), Messages.get("announcement.default_city")))
                 .targetRoles(targetRoles != null && !targetRoles.isEmpty() ? targetRoles : List.of("ALL"))
                 .category(entity.getCategory())
                 .severity(CommonTextAndPageUtils.resolveFirstNonBlank(entity.getSeverity(), "INFO"))

@@ -1,6 +1,7 @@
 package com.yieldengine.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.yieldengine.i18n.Messages;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yieldengine.exception.BusinessConflictException;
 import com.yieldengine.exception.ResourceNotFoundException;
@@ -67,7 +68,7 @@ public class VenueMasterFloorService {
         int version = current == null ? 0 : current.version();
         if (request.version() != version) {
             throw new BusinessConflictException("VENUE_FLOOR_VERSION_CONFLICT",
-                    "Sơ đồ đã được cập nhật ở nơi khác. Hãy tải lại phiên bản mới.");
+                    Messages.get("masterfloor.version_conflict"));
         }
 
         var units = loadUnits(tenantId);
@@ -76,7 +77,7 @@ public class VenueMasterFloorService {
         validate(draft, inventory);
         boolean publish = request.action() == Action.PUBLISH;
         if (publish && draft.placements().stream().noneMatch(placement -> inventory.get(placement.unitId()).publicVisible())) {
-            throw new IllegalArgumentException("Hãy bố trí ít nhất một sân thuộc cụm đang mở cho khách trước khi công bố.");
+            throw new IllegalArgumentException(Messages.get("masterfloor.publish_needs_visible_court"));
         }
 
         int nextVersion = version + 1;
@@ -104,7 +105,7 @@ public class VenueMasterFloorService {
 
     private void lockVenue(UUID tenantId) {
         if (!masterFloorRepository.lockTenant(tenantId)) {
-            throw new ResourceNotFoundException("Không tìm thấy cơ sở.");
+            throw new ResourceNotFoundException(Messages.get("masterfloor.venue_not_found"));
         }
     }
 
@@ -112,17 +113,17 @@ public class VenueMasterFloorService {
         var courts = new HashSet<UUID>();
         var landmarkIds = new HashSet<UUID>();
         for (var landmark : plan.landmarks()) {
-            if (!landmarkIds.add(landmark.id())) throw new IllegalArgumentException("Mốc mặt bằng bị trùng.");
+            if (!landmarkIds.add(landmark.id())) throw new IllegalArgumentException(Messages.get("masterfloor.duplicate_landmark"));
             checkBounds(plan, landmark.rectangle(), landmark.label());
         }
         for (int index = 0; index < plan.placements().size(); index++) {
             var court = plan.placements().get(index);
             Unit unit = units.get(court.unitId());
             if (!courts.add(court.unitId()) || unit == null) {
-                throw new IllegalArgumentException("Sân bị trùng hoặc không thuộc cơ sở đang quản lý.");
+                throw new IllegalArgumentException(Messages.get("masterfloor.invalid_or_duplicate_court"));
             }
             if (court.modelCode() != null && !SPORT_MODELS.getOrDefault(unit.sportCode(), CUSTOM_MODELS).contains(court.modelCode())) {
-                throw new IllegalArgumentException("Mẫu sân không phù hợp với bộ môn của " + court.label() + ".");
+                throw new IllegalArgumentException(Messages.get("masterfloor.model_sport_mismatch", court.label()));
             }
             Rectangle rectangle = court.rectangle();
             checkBounds(plan, rectangle, court.label());
@@ -138,13 +139,13 @@ public class VenueMasterFloorService {
 
     private static void checkBounds(Plan plan, Rectangle rectangle, String label) {
         if (!VenueFloorGeometry.inside(rectangle, plan.widthCm(), plan.lengthCm())) {
-            throw new IllegalArgumentException(label + " vượt ranh giới mặt bằng.");
+            throw new IllegalArgumentException(Messages.get("masterfloor.out_of_bounds", label));
         }
     }
 
     private static void checkOverlap(Rectangle rectangle, String label, Rectangle other, String otherLabel) {
         if (VenueFloorGeometry.overlaps(rectangle, other)) {
-            throw new IllegalArgumentException(label + " chồng lên " + otherLabel + ".");
+            throw new IllegalArgumentException(Messages.get("masterfloor.overlap", label, otherLabel));
         }
     }
 
@@ -209,7 +210,7 @@ public class VenueMasterFloorService {
         try {
             return json.readValue(payload, Plan.class);
         } catch (JsonProcessingException ex) {
-            throw new IllegalStateException("Không đọc được sơ đồ tổng đã lưu.", ex);
+            throw new IllegalStateException(Messages.get("masterfloor.decode_failed"), ex);
         }
     }
 
@@ -218,7 +219,7 @@ public class VenueMasterFloorService {
         try {
             return json.writeValueAsString(plan);
         } catch (JsonProcessingException ex) {
-            throw new IllegalStateException("Không ghi được sơ đồ tổng.", ex);
+            throw new IllegalStateException(Messages.get("masterfloor.encode_failed"), ex);
         }
     }
 

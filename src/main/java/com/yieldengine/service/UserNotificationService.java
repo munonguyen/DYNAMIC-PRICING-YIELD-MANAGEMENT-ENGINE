@@ -56,7 +56,9 @@ public class UserNotificationService {
                 event.userId(),
                 event.category(),
                 event.title(),
+                event.titleEn(),
                 event.body(),
+                event.bodyEn(),
                 event.reservationId(),
                 event.targetTab(),
                 false
@@ -73,13 +75,30 @@ public class UserNotificationService {
             String targetTab,
             boolean forceAlways
     ) {
+        recordNotification(userId, category, title, null, body, null, reservationId, targetTab, forceAlways);
+    }
+
+    @Transactional
+    public void recordNotification(
+            UUID userId,
+            String category,
+            String titleVi,
+            String titleEn,
+            String bodyVi,
+            String bodyEn,
+            UUID reservationId,
+            String targetTab,
+            boolean forceAlways
+    ) {
         notify(NotificationCommand.builder()
                 .userId(userId)
                 .roleScope("USER")
                 .category(category)
                 .priority(resolveDefaultPriority(category))
-                .titleVi(title)
-                .bodyVi(body)
+                .titleVi(titleVi)
+                .titleEn(titleEn)
+                .bodyVi(bodyVi)
+                .bodyEn(bodyEn)
                 .reservationId(reservationId)
                 .targetTab(targetTab)
                 .entityType(reservationId != null ? "RESERVATION" : null)
@@ -221,7 +240,7 @@ public class UserNotificationService {
             return toDto(mongoNotificationStore.markAsRead(userId, notificationId));
         }
         UserNotification item = notificationRepository.findByIdAndUserId(notificationId, userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông báo."));
+                .orElseThrow(() -> new ResourceNotFoundException(Messages.get("notification.not_found")));
         if (!item.isRead()) {
             item.setRead(true);
             item.setReadAt(Instant.now());

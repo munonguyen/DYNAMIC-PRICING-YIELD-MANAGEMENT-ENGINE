@@ -1,6 +1,7 @@
 package com.yieldengine.dto.request;
 
 import com.yieldengine.record.marketplace.CourtSpecsDto;
+import com.yieldengine.record.marketplace.OperatingHoursWindow;
 import com.yieldengine.validate.annotation.ValidPriceBounds;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -15,6 +16,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.util.UUID;
+import java.util.List;
 
 @Data
 @Builder
@@ -52,6 +54,21 @@ public class ResourceGroupRequest {
 
     @Builder.Default
     private Integer slotMinutes = 60;
+
+    @Pattern(regexp = "FIXED_SLOT|METERED")
+    @Builder.Default
+    private String rentalMode = "FIXED_SLOT";
+
+    @Min(1)
+    private Long meteredHourlyRateVnd;
+
+    private Integer meteredBillingIncrementMinutes;
+
+    @Min(1)
+    private Integer meteredMinimumBillableMinutes;
+
+    @Valid
+    private List<OperatingHoursWindow> operatingHours;
 
     @Builder.Default
     private Integer holdTtlSeconds = 600;

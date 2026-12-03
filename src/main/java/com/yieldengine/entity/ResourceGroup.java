@@ -3,6 +3,8 @@ package com.yieldengine.entity;
 import jakarta.persistence.*;
 import com.yieldengine.record.marketplace.CourtAddOn;
 import com.yieldengine.record.marketplace.CourtSpecsDto;
+import com.yieldengine.record.marketplace.OperatingHoursWindow;
+import com.yieldengine.enums.RentalMode;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -50,6 +52,25 @@ public class ResourceGroup extends BaseEntity {
     @Column(name = "slot_minutes", nullable = false)
     @Builder.Default
     private Integer slotMinutes = 60;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "rental_mode", nullable = false, length = 20)
+    @Builder.Default
+    private RentalMode rentalMode = RentalMode.FIXED_SLOT;
+
+    @Column(name = "metered_hourly_rate_vnd")
+    private Long meteredHourlyRateVnd;
+
+    @Column(name = "metered_billing_increment_minutes")
+    private Integer meteredBillingIncrementMinutes;
+
+    @Column(name = "metered_minimum_billable_minutes")
+    private Integer meteredMinimumBillableMinutes;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "operating_hours", nullable = false, columnDefinition = "jsonb")
+    @Builder.Default
+    private List<OperatingHoursWindow> operatingHours = OperatingHoursWindow.standardWeeklySchedule();
 
     @Column(name = "hold_ttl_seconds", nullable = false)
     @Builder.Default

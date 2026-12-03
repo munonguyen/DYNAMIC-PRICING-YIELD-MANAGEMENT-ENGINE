@@ -1,5 +1,6 @@
 package com.yieldengine.utils;
 
+import com.yieldengine.i18n.Messages;
 import org.springframework.http.MediaType;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -17,7 +18,6 @@ import java.util.Arrays;
 public final class MediaImageBinaryUtils {
 
     private static final long MAX_IMAGE_BYTES = 10L * 1024L * 1024L;
-    private static final String DEFAULT_CAPTION = "Ảnh thực tế chủ sân tải lên • Góc nhìn trực tiếp tại sân";
 
     private MediaImageBinaryUtils() {
     }
@@ -26,10 +26,10 @@ public final class MediaImageBinaryUtils {
 
     public static ValidatedImage validateImageUpload(MultipartFile file) {
         if (file == null || file.isEmpty()) {
-            throw new IllegalArgumentException("Tệp ảnh tải lên không được để trống.");
+            throw new IllegalArgumentException(Messages.get("media.empty_file"));
         }
         if (file.getSize() > MAX_IMAGE_BYTES) {
-            throw new IllegalArgumentException("Dung lượng ảnh tối đa cho phép là 10MB.");
+            throw new IllegalArgumentException(Messages.get("media.size_exceeded"));
         }
         byte[] header = readHeaderBytes(file);
         String verifiedContentType = detectVerifiedImageType(header, file.getContentType());
@@ -40,7 +40,7 @@ public final class MediaImageBinaryUtils {
 
     public static String sanitizeCaption(String caption) {
         if (caption == null || caption.isBlank()) {
-            return DEFAULT_CAPTION;
+            return Messages.get("media.default_caption");
         }
         String trimmed = caption.trim();
         return trimmed.substring(0, Math.min(trimmed.length(), 240));
@@ -49,7 +49,7 @@ public final class MediaImageBinaryUtils {
     public static Path resolveSafeDiskPath(Path storageRootDir, String storageKey) {
         Path resolved = storageRootDir.resolve(storageKey).normalize();
         if (!resolved.startsWith(storageRootDir)) {
-            throw new IllegalArgumentException("Đường dẫn lưu trữ ảnh không hợp lệ.");
+            throw new IllegalArgumentException(Messages.get("media.invalid_storage_path"));
         }
         return resolved;
     }
@@ -61,7 +61,7 @@ public final class MediaImageBinaryUtils {
                 Files.copy(in, targetPath, StandardCopyOption.REPLACE_EXISTING);
             }
         } catch (IOException ex) {
-            throw new IllegalStateException("Không thể lưu tệp ảnh xuống thư mục lưu trữ.", ex);
+            throw new IllegalStateException(Messages.get("media.write_failed"), ex);
         }
     }
 
@@ -71,7 +71,7 @@ public final class MediaImageBinaryUtils {
             int read = in.readNBytes(buf, 0, buf.length);
             return Arrays.copyOf(buf, read);
         } catch (IOException ex) {
-            throw new IllegalArgumentException("Không thể đọc dữ liệu ảnh tải lên.", ex);
+            throw new IllegalArgumentException(Messages.get("media.read_failed"), ex);
         }
     }
 
@@ -90,7 +90,7 @@ public final class MediaImageBinaryUtils {
             return "image/webp";
         }
         throw new IllegalArgumentException(
-                "Định dạng ảnh không hợp lệ (" + declaredContentType + "). Chỉ chấp nhận JPEG, PNG hoặc WebP thực tế."
+                Messages.get("media.invalid_format", declaredContentType)
         );
     }
 

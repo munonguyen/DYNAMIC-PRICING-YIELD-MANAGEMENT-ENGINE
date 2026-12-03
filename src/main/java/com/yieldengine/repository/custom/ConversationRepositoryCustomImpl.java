@@ -1,5 +1,6 @@
 package com.yieldengine.repository.custom;
 
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.mongo.document.ChatConversationDocument;
 import com.yieldengine.mongo.store.MongoChatStore;
 import com.yieldengine.record.ops.ConversationSummaryResponse;
@@ -25,7 +26,7 @@ public class ConversationRepositoryCustomImpl implements ConversationRepositoryC
 
     private static final String BASE_SUMMARY_SELECT = """
             SELECT c.id, c.tenant_id, t.name AS venue_name, c.user_id, c.booking_id, c.status, c.last_message_at,
-                   COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.username, 'Khách đặt sân') AS customer_name,
+                   COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.username, :defaultCustomerName) AS customer_name,
                    COALESCE(u.phone, '') AS customer_phone,
                    lm.body AS last_message_body,
                    lm.sender_role AS last_sender_role,
@@ -110,6 +111,7 @@ public class ConversationRepositoryCustomImpl implements ConversationRepositoryC
         var params = new MapSqlParameterSource()
                 .addValue("viewerUserId", viewerUserId)
                 .addValue("scopeId", scopeId)
+                .addValue("defaultCustomerName", Messages.get("common.guest_customer"))
                 .addValue("limit", pageable.getPageSize())
                 .addValue("offset", pageable.getOffset());
         return jdbc.query(sql, params, (rs, idx) -> mapSummaryRow(rs));
@@ -138,7 +140,7 @@ public class ConversationRepositoryCustomImpl implements ConversationRepositoryC
             int offset
     ) {
         var params = new MapSqlParameterSource()
-                .addValue("defaultCustomerName", MongoChatStore.DEFAULT_CUSTOMER_NAME)
+                .addValue("defaultCustomerName", MongoChatStore.defaultCustomerName())
                 .addValue("limit", limit)
                 .addValue("offset", offset);
         return jdbc.query(BACKFILL_CONVERSATIONS_SQL, params, (rs, idx) -> {

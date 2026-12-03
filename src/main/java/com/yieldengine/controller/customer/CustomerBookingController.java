@@ -4,6 +4,7 @@ import com.yieldengine.constant.SystemConstant;
 import com.yieldengine.dto.request.HoldSlotRequest;
 import com.yieldengine.dto.response.HoldSlotResponse;
 import com.yieldengine.exception.BusinessConflictException;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.record.ops.*;
 import com.yieldengine.record.account.*;
 import com.yieldengine.service.ContactVerificationService;
@@ -73,7 +74,7 @@ public class CustomerBookingController {
     ) {
         String owner = rbacGuard.requireAuthenticated().userId().toString();
         if (!owner.equals(request.getUserId())) {
-            throw new com.yieldengine.exception.ForbiddenAccessException("Lượt giữ sân phải thuộc phiên đăng nhập hiện tại.");
+            throw new com.yieldengine.exception.ForbiddenAccessException(Messages.get("booking.hold_session_mismatch"));
         }
         HoldSlotResponse response = bookingOrchestratorService.holdSlot(request, idempotencyKey);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
@@ -125,7 +126,7 @@ public class CustomerBookingController {
         var status = checkoutPaymentService.getStatus(reservationId, rbacGuard.requireAuthenticated().userId());
         if (status.paymentStatus() != BookingPaymentStatus.State.VERIFIED
                 && status.paymentStatus() != BookingPaymentStatus.State.NO_DEPOSIT) {
-            throw new BusinessConflictException("Đơn chưa đủ điều kiện gửi vé.");
+            throw new BusinessConflictException(Messages.get("booking.email_not_eligible"));
         }
         return ResponseEntity.ok(qrTicketEmailService.sendQrTicketEmailForReservation(
                 reservationId, request.recipientEmail(), null
@@ -142,7 +143,7 @@ public class CustomerBookingController {
                 .body(scheduleService.load(customerId, weekStart));
     }
 
-    @Operation(summary = "[USER] List persistent e-tickets stored in user's account ('Vé của tôi')")
+    @Operation(summary = "[USER] List persistent e-tickets stored in user's account ('My Tickets')")
     @GetMapping("/my-tickets")
     public ResponseEntity<List<MyTicketResponse>> listMyTickets(
             @RequestParam(required = false) UUID reservationId,

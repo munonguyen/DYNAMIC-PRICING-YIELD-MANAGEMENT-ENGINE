@@ -16,6 +16,11 @@ public interface AccountantRevenueRepositoryCustom {
 
     List<RevenueOrderCalcInputRow> findBookingRevenueOrderCalcInputs(UUID bookingId);
 
+    CommissionAuditTotals findCommissionAuditTotals(UUID tenantId, Instant from, Instant to);
+
+    List<com.yieldengine.record.finance.CommissionAuditResponse.Entry> findCommissionAuditEntries(
+            UUID tenantId, Instant from, Instant to, int limit, int offset);
+
     void lockBookingForInvoice(UUID bookingId);
 
     java.util.Optional<IssuedInvoiceRow> findIssuedInvoice(UUID bookingId);
@@ -81,6 +86,8 @@ public interface AccountantRevenueRepositoryCustom {
     List<GatewayAggregateRow> findGatewayBreakdown(UUID tenantId, Instant from, Instant to);
 
     record TenantDisbursementAggregate(long totalDisbursed, Instant lastDisbursedAt) {}
+
+    record CommissionAuditTotals(long entryCount, long journalCount, long credits, long debits, long unbalancedJournals) {}
 
     record PartnerSeedRow(
             UUID tenantId,

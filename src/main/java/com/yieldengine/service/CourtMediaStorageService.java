@@ -5,6 +5,7 @@ import com.yieldengine.entity.ResourceGroup;
 import com.yieldengine.entity.ResourceGroupMedia;
 import com.yieldengine.exception.BusinessConflictException;
 import com.yieldengine.exception.ResourceNotFoundException;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.record.marketplace.CourtMediaDto;
 import com.yieldengine.record.marketplace.MediaBinaryPayload;
 import com.yieldengine.record.security.SessionPrincipal;
@@ -97,7 +98,7 @@ public class CourtMediaStorageService {
 
         long existingCount = mediaRepository.countByResourceGroupId(groupId);
         if (existingCount >= maxFilesPerGroup) {
-            throw new BusinessConflictException("Cụm sân đã đạt giới hạn tối đa " + maxFilesPerGroup + " ảnh thực tế.");
+            throw new BusinessConflictException(Messages.get("media.group_limit_exceeded", maxFilesPerGroup));
         }
 
         ValidatedImage validated = MediaImageBinaryUtils.validateImageUpload(file);

@@ -59,7 +59,7 @@ public class CourtFloorPlanService {
     public BookingAvailability loadBookingAvailability(UUID groupId, Instant slotStart, int durationSlots) {
         var group = inventory.getResourceGroup(groupId);
         if (!InventoryService.isPublishedForBooking(group)) {
-            throw new ResourceNotFoundException("Không tìm thấy cụm sân.");
+            throw new ResourceNotFoundException(Messages.get("inventory.group_not_found"));
         }
         int safeDuration = Math.max(1, Math.min(group.resolvedMaxDurationHours(), durationSlots));
         Instant now = floorPlanRepository.currentDbTime();
@@ -210,7 +210,7 @@ public class CourtFloorPlanService {
 
     private void requireGroup(UUID tenantId, UUID groupId, boolean forUpdate) {
         if (!floorPlanRepository.existsActiveGroup(tenantId, groupId, forUpdate)) {
-            throw new ResourceNotFoundException("Không tìm thấy cụm sân thuộc cơ sở này.");
+            throw new ResourceNotFoundException(Messages.get("booking.group_not_found_in_venue"));
         }
     }
 
@@ -266,7 +266,7 @@ public class CourtFloorPlanService {
                     venueModel,
                     landmarks);
         } catch (JsonProcessingException ex) {
-            throw new IllegalStateException("Không đọc được dữ liệu sơ đồ đã lưu.", ex);
+            throw new IllegalStateException(Messages.get("floorplan.decode_failed"), ex);
         }
     }
 
@@ -274,7 +274,7 @@ public class CourtFloorPlanService {
         try {
             return json.writeValueAsString(value);
         } catch (JsonProcessingException ex) {
-            throw new IllegalStateException("Không mã hóa được dữ liệu sơ đồ.", ex);
+            throw new IllegalStateException(Messages.get("floorplan.encode_failed"), ex);
         }
     }
 

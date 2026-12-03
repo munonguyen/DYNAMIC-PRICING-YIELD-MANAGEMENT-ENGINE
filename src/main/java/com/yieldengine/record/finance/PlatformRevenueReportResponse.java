@@ -34,6 +34,8 @@ public record PlatformRevenueReportResponse(
         long estimatedVatPayable,
         long estimatedGatewayFeeCost,
         long netPlatformRevenueAfterVat,
+        String taxTreatmentStatus,
+        String taxTreatmentNote,
         long totalPartnerGrossPayable,
         long totalPartnerAccruedPayable,
         long totalPartnerDisbursed,

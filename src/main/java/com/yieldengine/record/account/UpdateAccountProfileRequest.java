@@ -8,14 +8,14 @@ import jakarta.validation.constraints.Size;
  * Request to update user profile contact details. Changing email requires currentPassword.
  */
 public record UpdateAccountProfileRequest(
-        @NotBlank(message = "Họ không được để trống.")
-        @Size(max = 80, message = "Họ tối đa 80 ký tự.")
+        @NotBlank(message = "{validation.account.first_name_required}")
+        @Size(max = 80, message = "{validation.account.first_name_size}")
         String firstName,
-        @NotBlank(message = "Tên không được để trống.")
-        @Size(max = 80, message = "Tên tối đa 80 ký tự.")
+        @NotBlank(message = "{validation.account.last_name_required}")
+        @Size(max = 80, message = "{validation.account.last_name_size}")
         String lastName,
-        @NotBlank(message = "Email không được để trống.")
-        @Email(message = "Định dạng email không hợp lệ.")
+        @NotBlank(message = "{validation.account.email_required}")
+        @Email(message = "{validation.account.email_invalid}")
         @Size(max = 160)
         String email,
         @Size(max = 25)

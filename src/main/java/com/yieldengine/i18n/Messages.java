@@ -38,12 +38,15 @@ public class Messages {
         return source;
     }
 
-    public static Locale currentLocale() {
-        Locale locale = LocaleContextHolder.getLocale();
+    public static Locale normalizeLocale(Locale locale) {
         if (locale != null && "en".equalsIgnoreCase(locale.getLanguage())) {
             return Locale.ENGLISH;
         }
         return VI_LOCALE;
+    }
+
+    public static Locale currentLocale() {
+        return normalizeLocale(LocaleContextHolder.getLocale());
     }
 
     public static boolean isEnglish() {
@@ -56,6 +59,22 @@ public class Messages {
 
     public static String getOrDefault(String code, String defaultMsg, Object... args) {
         return activeSource.getMessage(code, args, defaultMsg, currentLocale());
+    }
+
+    public static String getForLocale(Locale locale, String code, Object... args) {
+        return activeSource.getMessage(code, args, code, normalizeLocale(locale));
+    }
+
+    public static String getOrDefaultForLocale(Locale locale, String code, String defaultMsg, Object... args) {
+        return activeSource.getMessage(code, args, defaultMsg, normalizeLocale(locale));
+    }
+
+    public static String vi(String code, Object... args) {
+        return activeSource.getMessage(code, args, code, VI_LOCALE);
+    }
+
+    public static String en(String code, Object... args) {
+        return activeSource.getMessage(code, args, code, Locale.ENGLISH);
     }
 
     public static String fieldLabel(String fieldName) {

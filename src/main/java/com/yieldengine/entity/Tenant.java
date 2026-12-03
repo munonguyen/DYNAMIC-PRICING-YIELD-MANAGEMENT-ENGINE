@@ -93,11 +93,11 @@ public class Tenant {
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "accepted_payment_providers", nullable = false, columnDefinition = "jsonb")
     @Builder.Default
-    private List<String> acceptedPaymentProviders = new ArrayList<>(List.of("VIETQR_NAPAS", "MOMO_WALLET", "VNPAY_ESCROW"));
+    private List<String> acceptedPaymentProviders = new ArrayList<>(List.of("PAYOS"));
 
     public List<String> resolveAcceptedPaymentProviders() {
         if (acceptedPaymentProviders == null || acceptedPaymentProviders.isEmpty()) {
-            return List.of("VIETQR_NAPAS", "MOMO_WALLET", "VNPAY_ESCROW");
+            return List.of("PAYOS");
         }
         return List.copyOf(acceptedPaymentProviders);
     }

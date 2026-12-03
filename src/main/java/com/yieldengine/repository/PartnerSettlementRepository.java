@@ -1,6 +1,7 @@
 package com.yieldengine.repository;
 
 import com.yieldengine.exception.BusinessConflictException;
+import com.yieldengine.i18n.Messages;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -17,8 +18,6 @@ public class PartnerSettlementRepository {
     private final JdbcTemplate jdbc;
 
     public record Balance(long held, long reserved, long available, long debt, long net) {}
-    public record DebtQrRow(String reference, String payload, Instant expiresAt) {}
-    public record DebtTransferAttempt(String reference, UUID tenantId, long expectedAmount, boolean matches) {}
     public record SettlementDisputeRow(UUID reservationId, UUID tenantId, String reason, Instant openedAt) {}
     public record MissingReceiptRow(UUID reservationId, UUID userId, UUID tenantId) {}
 
@@ -30,7 +29,7 @@ public class PartnerSettlementRepository {
                            COALESCE(SUM(CASE WHEN held THEN amount ELSE 0 END), 0)::bigint AS held
                     FROM (
                         SELECT e.amount, e.direction,
-                               (e.direction='CREDIT' AND r.policy_snapshot ? 'rentalCommissionPct' AND
+                               (e.direction='CREDIT' AND jsonb_exists(r.policy_snapshot, 'rentalCommissionPct') AND
                                 (d.reservation_id IS NOT NULL OR
                                  COALESCE(r.no_show_marked_at, r.cancelled_at, GREATEST(r.checked_in_at, r.slot_end), r.slot_start)
                                      + INTERVAL '24 hours' > now())) AS held
@@ -68,7 +67,7 @@ public class PartnerSettlementRepository {
                        AND NULLIF(trim(bank_code),'') IS NOT NULL AND NULLIF(trim(bank_account_holder),'') IS NOT NULL
                 FROM tenants WHERE id=? FOR UPDATE
                 """, Boolean.class, tenant));
-        if (!verified) throw new BusinessConflictException("Cần xác minh tài khoản ngân hàng nhận tiền.");
+        if (!verified) throw new BusinessConflictException(Messages.get("settlement.bank_verification_required"));
     }
 
     public void requireNoOtherDirectBooking(UUID owner) {
@@ -77,7 +76,7 @@ public class PartnerSettlementRepository {
                 SELECT EXISTS(SELECT 1 FROM reservations WHERE user_id=? AND status='CONFIRMED'
                     AND policy_snapshot->>'payAtVenue'='true' AND slot_end>now())
                 """, Boolean.class, owner));
-        if (occupied) throw new BusinessConflictException("Bạn đang có một lịch trả tại sân. Vui lòng chọn thanh toán online cho lịch mới.");
+        if (occupied) throw new BusinessConflictException(Messages.get("settlement.active_direct_booking_exists"));
     }
 
     public void requireCapacityForDirectBooking(UUID tenant, long fee) {
@@ -93,55 +92,12 @@ public class PartnerSettlementRepository {
                         AND policy_snapshot->>'rentalCommissionPct' IS NOT NULL)
                 """, Long.class, entity);
         if (exposure + fee > 500_000L) throw new BusinessConflictException(
-                "Cơ sở đã đạt hạn mức đặt không cọc. Vui lòng chọn thanh toán online.");
+                Messages.get("settlement.direct_booking_capacity_exceeded"));
     }
 
     public void recordCounterReceipt(UUID reservation, UUID tenant, long amount, UUID actor) {
         jdbc.update("INSERT INTO counter_rental_receipts(reservation_id,tenant_id,amount,received_by) VALUES (?,?,?,?)",
                 reservation, tenant, amount, actor);
-    }
-
-    public Optional<DebtQrRow> findActiveDebtQr(UUID tenantId, String mode, long amount) {
-        var existing = jdbc.query("""
-                SELECT reference,payload,expires_at FROM commission_debt_transfers WHERE tenant_id=? AND mode=?
-                AND amount=? AND applied_at IS NULL AND expires_at>now() ORDER BY expires_at DESC LIMIT 1
-                """, (r, i) -> new DebtQrRow(r.getString(1), r.getString(2), r.getTimestamp(3).toInstant()),
-                tenantId, mode, amount);
-        return existing.stream().findFirst();
-    }
-
-    public Instant insertDebtQr(
-            String reference,
-            UUID tenantId,
-            String mode,
-            long amount,
-            String payload,
-            String bankAccount,
-            String virtualAccount,
-            String content) {
-        return jdbc.queryForObject("""
-                INSERT INTO commission_debt_transfers(reference,tenant_id,mode,amount,payload,bank_account,virtual_account,content,expires_at)
-                VALUES (?,?,?,?,?,?,?,?,clock_timestamp()+interval '10 minutes') RETURNING expires_at
-                """, Timestamp.class, reference, tenantId, mode, amount, payload, bankAccount, virtualAccount, content).toInstant();
-    }
-
-    public List<DebtTransferAttempt> findMatchingDebtAttemptsForUpdate(
-            String mode,
-            String order,
-            String account,
-            String content,
-            Instant bankTime) {
-        return jdbc.query("""
-                SELECT reference,tenant_id,amount,(applied_at IS NULL AND ? BETWEEN date_trunc('second',created_at) AND expires_at AND content=?
-                      AND (bank_account=? OR virtual_account=?) AND (?='' OR reference=?)) AS matches
-                FROM commission_debt_transfers WHERE mode=? AND (reference=? OR content=?) FOR UPDATE
-                """, (r, i) -> new DebtTransferAttempt(
-                        r.getString(1), r.getObject(2, UUID.class), r.getLong(3), r.getBoolean(4)),
-                Timestamp.from(bankTime), content, account, account, order, order, mode, order, content);
-    }
-
-    public void markDebtTransferApplied(String reference) {
-        jdbc.update("UPDATE commission_debt_transfers SET applied_at=now() WHERE reference=?", reference);
     }
 
     public boolean openSettlementDispute(UUID reservationId, UUID ownerId, String reason) {
@@ -212,13 +168,13 @@ public class PartnerSettlementRepository {
         jdbc.update("""
                 INSERT INTO partner_payout_requests(id,request_code,tenant_id,requested_by,requested_amount,note,status,payout_week)
                 SELECT gen_random_uuid(), 'WK-' || substr(gen_random_uuid()::text,1,32),t.id,m.user_id,
-                       b.available,'Quyết toán tuần','PENDING',date_trunc('week',now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+                       b.available,?,'PENDING',date_trunc('week',now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
                 FROM tenants t JOIN partner_settlement_balances b ON b.tenant_id=t.id
                 JOIN LATERAL (SELECT ur.user_id FROM user_roles ur JOIN roles r ON r.id=ur.role_id
                     WHERE ur.tenant_id=t.id AND ur.revoked_at IS NULL AND r.code='MANAGER' ORDER BY ur.user_id LIMIT 1) m ON true
                 WHERE t.id=? AND t.bank_verified AND t.bank_account_number IS NOT NULL AND b.available>=1000
                 ON CONFLICT (tenant_id,payout_week) WHERE payout_week IS NOT NULL DO NOTHING
-                """, tenantId);
+                """, Messages.get("settlement.weekly_payout_note"), tenantId);
     }
 
     public UUID rejectPending(UUID id) {
@@ -226,7 +182,7 @@ public class PartnerSettlementRepository {
                 UPDATE partner_payout_requests SET status='REJECTED',resolved_at=clock_timestamp()
                 WHERE id=? AND status='PENDING' RETURNING tenant_id
                 """, UUID.class, id);
-        if (tenants.isEmpty()) throw new BusinessConflictException("Lệnh chi không còn chờ xử lý.");
+        if (tenants.isEmpty()) throw new BusinessConflictException(Messages.get("settlement.payout_not_pending"));
         return tenants.get(0);
     }
 
@@ -240,7 +196,7 @@ public class PartnerSettlementRepository {
                 FOR UPDATE
                 """, Long.class, tenant, requestId);
         if (amounts.size()!=1 || amounts.get(0)!=amount)
-            throw new BusinessConflictException("Yêu cầu rút đã thay đổi hoặc số tiền không khớp.");
+            throw new BusinessConflictException(Messages.get("settlement.payout_changed_or_mismatch"));
         return amount;
     }
 }

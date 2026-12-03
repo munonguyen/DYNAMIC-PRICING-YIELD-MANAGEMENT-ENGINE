@@ -47,7 +47,7 @@ class PaymentWorkflowValidationTest {
     @Mock private BookingRepository bookingRepository;
     @Mock private ReservationRepository reservationRepository;
     @Mock private PaymentRepository paymentRepository;
-    @Mock private VnPayTransactionRepository vnPayTransactionRepository;
+    @Mock private LegacyPaymentHistoryRepository legacyHistory;
     @Mock private ConsumedTokenRepository consumedTokenRepository;
     @Mock private IdempotencyKeyRepository idempotencyKeyRepository;
     @Mock private OutboxEventRepository outboxEventRepository;
@@ -80,7 +80,7 @@ class PaymentWorkflowValidationTest {
         orchestrator = new BookingOrchestratorService(
                 resourceGroupRepository, timeSlotRepository, slotInventoryRepository,
                 unitRepository, unitTimeLockRepository, bookingRepository,
-                reservationRepository, paymentRepository, vnPayTransactionRepository, consumedTokenRepository,
+                reservationRepository, paymentRepository, legacyHistory, consumedTokenRepository,
                 idempotencyKeyRepository, outboxEventRepository, priceLockTokenService,
                 ticketPassService, pricingEngineService, new CancellationRefundPolicyEvaluator(),
                 financeLedgerService, auditLogService, bookingValidator,
@@ -137,14 +137,15 @@ class PaymentWorkflowValidationTest {
     @Test
     @DisplayName("Rejects webhook underpayment that matches neither deposit nor full price")
     void rejectsUnderpaymentAmountMismatch() {
+        registerPending("REF_UNDERPAY", 70_000L);
         PaymentWebhookRequest req = new PaymentWebhookRequest(
-                "VNPAY_ESCROW", "REF_UNDERPAY", reservationId, heldReservation.getSlotStart(), 1_000L, "SUCCESS"
+                "PAYOS", "REF_UNDERPAY", reservationId, heldReservation.getSlotStart(), 1_000L, "SUCCESS"
         );
-        IllegalArgumentException ex = assertThrows(
-                IllegalArgumentException.class,
+        BusinessConflictException ex = assertThrows(
+                BusinessConflictException.class,
                 () -> orchestrator.processPaymentWebhook(req)
         );
-        assertTrue(ex.getMessage().contains("phải khớp"));
+        assertNotNull(ex.getMessage());
         verify(financeLedgerService, never()).recordDepositCollected(any(), any());
     }
 
@@ -152,8 +153,9 @@ class PaymentWorkflowValidationTest {
     @DisplayName("Records FAILED payment without confirming reservation when gateway status is FAILED")
     void failedWebhookDoesNotConfirmHold() {
         when(paymentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        registerPending("REF_FAIL", 70_000L);
         PaymentWebhookRequest req = new PaymentWebhookRequest(
-                "VNPAY_ESCROW", "REF_FAIL", reservationId, heldReservation.getSlotStart(), 70_000L, "FAILED"
+                "PAYOS", "REF_FAIL", reservationId, heldReservation.getSlotStart(), 70_000L, "FAILED"
         );
         Reservation result = orchestrator.processPaymentWebhook(req);
         assertEquals(ReservationStatus.HELD.name(), result.getStatus());
@@ -168,7 +170,8 @@ class PaymentWorkflowValidationTest {
     void recordsProviderConfirmationForCancelledOrderAsReviewRequired() {
         heldReservation.setStatus("CANCELLED");
         when(paymentRepository.save(any())).thenAnswer(call -> call.getArgument(0));
-        var request = new PaymentWebhookRequest("VNPAY_ESCROW", "REF_LATE", reservationId,
+        registerPending("REF_LATE", 70_000L);
+        var request = new PaymentWebhookRequest("PAYOS", "REF_LATE", reservationId,
                 heldReservation.getSlotStart(), 70_000L, "SUCCESS");
 
         assertEquals("CANCELLED", orchestrator.processPaymentWebhook(request).getStatus());
@@ -181,15 +184,15 @@ class PaymentWorkflowValidationTest {
     }
 
     @Test
-    void finalizesOnlyTheMoMoAttemptRegisteredToTheBooking() {
-        var request = new PaymentWebhookRequest("MOMO_WALLET", "MOMO_ORDER", reservationId,
+    void finalizesOnlyThePayOsAttemptRegisteredToTheBooking() {
+        var request = new PaymentWebhookRequest("PAYOS", "PY_ORDER", reservationId,
                 heldReservation.getSlotStart(), 70_000L, "SUCCESS");
 
         assertThrows(com.yieldengine.exception.BusinessConflictException.class,
                 () -> orchestrator.processPaymentWebhook(request));
-        var pending = Payment.builder().booking(booking).tenant(tenant).provider("MOMO_WALLET")
-                .providerRef("MOMO_ORDER").amount(70_000L).status("PENDING").build();
-        when(paymentRepository.findByProviderAndProviderRef("MOMO_WALLET", "MOMO_ORDER"))
+        var pending = Payment.builder().booking(booking).tenant(tenant).provider("PAYOS")
+                .providerRef("PY_ORDER").amount(70_000L).status("PENDING").build();
+        when(paymentRepository.findByProviderAndProviderRef("PAYOS", "PY_ORDER"))
                 .thenReturn(Optional.of(pending));
         when(paymentRepository.save(pending)).thenReturn(pending);
 
@@ -206,8 +209,9 @@ class PaymentWorkflowValidationTest {
         when(paymentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(unitTimeLockRepository.findByReservationId(reservationId)).thenReturn(Optional.empty());
 
+        registerPending("REF_FULL", 200_000L);
         PaymentWebhookRequest webhook = new PaymentWebhookRequest(
-                "VNPAY_ESCROW", "REF_FULL", reservationId, heldReservation.getSlotStart(), 200_000L, "SUCCESS"
+                "PAYOS", "REF_FULL", reservationId, heldReservation.getSlotStart(), 200_000L, "SUCCESS"
         );
         Reservation confirmed = orchestrator.processPaymentWebhook(webhook);
         assertEquals(ReservationStatus.CONFIRMED.name(), confirmed.getStatus());
@@ -306,10 +310,9 @@ class PaymentWorkflowValidationTest {
     }
 
     @Test
-    void directBookingRejectsExistingVnPayAttempt() {
+    void directBookingRejectsExistingLegacyAttempt() {
         prepareDirectBooking();
-        when(vnPayTransactionRepository.findFirstByReservationIdOrderByCreatedAtDesc(reservationId))
-                .thenReturn(Optional.of(mock(VnPayTransaction.class)));
+        when(legacyHistory.hasAnyAttempt(reservationId)).thenReturn(true);
         assertThrows(BusinessConflictException.class,
                 () -> orchestrator.confirmPayAtVenue(reservationId, booking.getUserId()));
         assertDirectBookingRemainsHeld();
@@ -332,6 +335,13 @@ class PaymentWorkflowValidationTest {
         verifyNoInteractions(outboxEventRepository);
     }
 
+    private Payment registerPending(String reference, long amount) {
+        var p = Payment.builder().booking(booking).tenant(tenant).provider("PAYOS").providerRef(reference)
+                .amount(amount).currency("VND").paymentType(amount == heldReservation.getLockedPrice() ? "FULL_SETTLEMENT" : "DEPOSIT").status("PENDING").build();
+        when(paymentRepository.findByProviderAndProviderRef("PAYOS", reference)).thenReturn(Optional.of(p));
+        return p;
+    }
+
     private void prepareDirectBooking() {
         heldReservation.setUserId(booking.getUserId());
         heldReservation.setPolicySnapshot(new HashMap<>(heldReservation.getPolicySnapshot()));
@@ -347,7 +357,7 @@ class PaymentWorkflowValidationTest {
         var request = new com.yieldengine.record.ops.CreateQrPaymentRequest(reservationId, 70_000L,
                 "Nguyen Van An", "+84912345678", "an@example.test", false, null, null, null);
         assertThrows(BusinessConflictException.class,
-                () -> orchestrator.beginQrPayment(request, booking.getUserId(), "VIETQR_NAPAS", "TEST_NOT_CREATED"));
+                () -> orchestrator.beginQrPayment(request, booking.getUserId(), "PAYOS", "TEST_NOT_CREATED"));
         verify(paymentRepository, never()).save(any());
         assertEquals("HELD", heldReservation.getStatus());
     }

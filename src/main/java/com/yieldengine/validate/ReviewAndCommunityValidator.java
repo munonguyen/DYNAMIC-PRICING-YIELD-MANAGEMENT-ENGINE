@@ -48,7 +48,7 @@ public class ReviewAndCommunityValidator {
             throw new IllegalArgumentException(Messages.get("review.comment_too_long"));
         }
         if (req.mediaUrls() != null && req.mediaUrls().size() > 6) {
-            throw new IllegalArgumentException("Tối đa 6 hình ảnh cho mỗi đánh giá.");
+            throw new IllegalArgumentException(Messages.get("review.media_limit_exceeded"));
         }
         if (scan.blockedImmediate()) {
             throw new BusinessConflictException(
@@ -78,7 +78,7 @@ public class ReviewAndCommunityValidator {
             String untilStr = VI_TIME_FMT.format(mutedUntil);
             throw new BusinessConflictException(
                     "COMMUNITY_USER_MUTED",
-                    Messages.get("community.user_muted", untilStr, muteReason != null ? muteReason : "Vi phạm quy tắc cộng đồng")
+                    Messages.get("community.user_muted", untilStr, muteReason != null ? muteReason : Messages.get("community.default_mute_reason"))
             );
         }
     }
@@ -86,20 +86,20 @@ public class ReviewAndCommunityValidator {
     public void validatePostCreation(CreatePostRequest req, AntiToxicScannerService.ScanVerdict scan) {
         String type = req.postType() != null ? req.postType().trim().toUpperCase() : "";
         if (!VALID_POST_TYPES.contains(type)) {
-            throw new IllegalArgumentException("Loại bài đăng không hợp lệ.");
+            throw new IllegalArgumentException(Messages.get("community.post_type_invalid"));
         }
         if (req.sportCode() == null || req.sportCode().trim().isEmpty() || req.sportCode().trim().length() > 40) {
-            throw new IllegalArgumentException("Vui lòng chọn bộ môn thể thao hợp lệ.");
+            throw new IllegalArgumentException(Messages.get("community.sport_code_required"));
         }
         String body = req.body() != null ? req.body().trim() : "";
         if (body.length() < 10 || body.length() > 3000) {
             throw new IllegalArgumentException(Messages.get("community.post_body_invalid"));
         }
         if (req.title() != null && req.title().trim().length() > 180) {
-            throw new IllegalArgumentException("Tiêu đề bài viết tối đa 180 ký tự.");
+            throw new IllegalArgumentException(Messages.get("community.post_title_too_long"));
         }
         if (req.slotsNeeded() != null && (req.slotsNeeded() < 0 || req.slotsNeeded() > 40)) {
-            throw new IllegalArgumentException("Số người cần tuyển phải từ 0 đến 40.");
+            throw new IllegalArgumentException(Messages.get("community.slots_needed_range"));
         }
         if (scan.blockedImmediate()) {
             throw new BusinessConflictException(
@@ -126,7 +126,7 @@ public class ReviewAndCommunityValidator {
         String upper = raw != null ? raw.trim().toUpperCase() : "";
         if (!VALID_REACTIONS.contains(upper)) {
             throw new IllegalArgumentException(
-                    "Loại cảm xúc không hợp lệ (chấp nhận LIKE, LOVE, FIRE, HAHA, WOW, SAD, ANGRY)."
+                    Messages.get("community.reaction_invalid")
             );
         }
         return upper;
@@ -135,13 +135,13 @@ public class ReviewAndCommunityValidator {
     public void validateReportSubmission(SubmitReportRequest req) {
         String targetType = req.targetType() != null ? req.targetType().trim().toUpperCase() : "";
         if (!VALID_REPORT_TARGETS.contains(targetType)) {
-            throw new IllegalArgumentException("Đối tượng báo cáo không hợp lệ.");
+            throw new IllegalArgumentException(Messages.get("community.report_target_invalid"));
         }
         if (req.targetId() == null) {
-            throw new IllegalArgumentException("Thiếu mã nội dung cần báo cáo.");
+            throw new IllegalArgumentException(Messages.get("community.report_target_id_required"));
         }
         if (req.reasonCode() == null || req.reasonCode().trim().isEmpty() || req.reasonCode().trim().length() > 40) {
-            throw new IllegalArgumentException("Vui lòng chọn lý do báo cáo hợp lệ.");
+            throw new IllegalArgumentException(Messages.get("community.report_reason_required"));
         }
     }
 
@@ -152,11 +152,11 @@ public class ReviewAndCommunityValidator {
         }
         String cat = req.category() != null ? req.category().trim().toUpperCase() : "";
         if (!VALID_KEYWORD_CATEGORIES.contains(cat)) {
-            throw new IllegalArgumentException("Danh mục từ khóa không hợp lệ.");
+            throw new IllegalArgumentException(Messages.get("community.keyword_category_invalid"));
         }
         String sev = req.severity() != null ? req.severity().trim().toUpperCase() : "";
         if (!VALID_KEYWORD_SEVERITIES.contains(sev)) {
-            throw new IllegalArgumentException("Mức độ xử lý từ khóa không hợp lệ.");
+            throw new IllegalArgumentException(Messages.get("community.keyword_severity_invalid"));
         }
     }
 
@@ -167,7 +167,7 @@ public class ReviewAndCommunityValidator {
     }
 
     private static String formatFlags(List<String> flags) {
-        if (flags == null || flags.isEmpty()) return "Quy chuẩn ngôn từ";
+        if (flags == null || flags.isEmpty()) return Messages.get("community.default_flag_label");
         return flags.get(0).split(":")[0];
     }
 }

@@ -2,6 +2,7 @@ package com.yieldengine.repository.custom;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.mongo.document.AnnouncementReadDocument;
 import com.yieldengine.mongo.document.AuditLogDocument;
 import com.yieldengine.mongo.document.ChatMessageDocument;
@@ -83,7 +84,7 @@ public class PostgresMongoBackfillRepositoryImpl implements PostgresMongoBackfil
                         .build(),
                 MongoAuditLogStore.DEFAULT_ACTOR_USERNAME,
                 MongoAuditLogStore.DEFAULT_ACTOR_ROLE,
-                MongoAuditLogStore.DEFAULT_PLATFORM_TENANT_NAME,
+                MongoAuditLogStore.defaultPlatformTenantName(),
                 limit,
                 offset
         );
@@ -138,7 +139,7 @@ public class PostgresMongoBackfillRepositoryImpl implements PostgresMongoBackfil
                 .tenantId(rs.getString("tenant_id"))
                 .locationId(CommonTextAndPageUtils.resolveFirstNonBlank(rs.getString("location_id"), "ALL"))
                 .venueName(rs.getString("venue_name"))
-                .city(CommonTextAndPageUtils.resolveFirstNonBlank(rs.getString("city"), "Toàn quốc"))
+                .city(CommonTextAndPageUtils.resolveFirstNonBlank(rs.getString("city"), Messages.get("announcement.default_city")))
                 .targetRoles(MongoAnnouncementStore.parseRolesCsv(rs.getString("target_roles")))
                 .category(rs.getString("category"))
                 .severity(CommonTextAndPageUtils.resolveFirstNonBlank(rs.getString("severity"), "INFO"))

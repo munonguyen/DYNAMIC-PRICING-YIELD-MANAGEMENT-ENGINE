@@ -7,6 +7,7 @@ import com.yieldengine.exception.BusinessConflictException;
 import com.yieldengine.entity.Reservation;
 import com.yieldengine.entity.ResourceGroup;
 import com.yieldengine.entity.Tenant;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.repository.BookingRepository;
 import com.yieldengine.repository.PaymentRepository;
 import com.yieldengine.repository.ResourceGroupRepository;
@@ -60,7 +61,7 @@ public class TicketPassService {
         Tenant tenant = group != null ? group.getTenant() : null;
         String venueName = tenant != null ? tenant.getName() : "ArenaPulse Sports Complex";
         String venueAddress = tenant != null ? tenant.getAddress() : "";
-        String groupName = group != null ? group.getName() : "Cụm sân thể thao";
+        String groupName = group != null ? group.getName() : Messages.get("ticket.default_group_name");
         String unitNumber = reservation.getUnit() != null ? reservation.getUnit().getUnitNumber() : "SAN_01";
         String effectiveMode = group != null ? group.resolveEffectiveCheckinMode() : "QR_STAFF";
 
@@ -83,7 +84,7 @@ public class TicketPassService {
 
         String customerName = booking != null && StringUtils.hasText(booking.getContactName())
                 ? booking.getContactName().trim()
-                : "Khách đã xác thực tài khoản";
+                : Messages.get("ticket.default_verified_customer");
         String rawPhone = booking != null && booking.getContactPhone() != null
                 ? booking.getContactPhone().trim()
                 : "";
@@ -118,7 +119,7 @@ public class TicketPassService {
 
     public void requirePaymentForPass(Reservation reservation) {
         if (!hasPaymentForPass(reservation)) {
-            throw new BusinessConflictException("Chưa có xác nhận thanh toán từ cổng cho đơn này.");
+            throw new BusinessConflictException(Messages.get("ticket.payment_unconfirmed"));
         }
     }
 

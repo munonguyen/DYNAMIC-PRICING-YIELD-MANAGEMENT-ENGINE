@@ -1,6 +1,7 @@
 package com.yieldengine.service;
 
 import com.yieldengine.builder.MarketplaceAndInventoryBuilder;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.constant.SystemConstant;
 import com.yieldengine.record.marketplace.*;
 import com.yieldengine.entity.*;
@@ -83,8 +84,7 @@ public class LessorOnboardingService {
 
         Instant fifteenMinAgo = Instant.now().minus(15, ChronoUnit.MINUTES);
         if (otpRepository.countByContactPhoneAndCreatedAtAfter(cleanPhone, fifteenMinAgo) >= 5) {
-            throw new BusinessConflictException(
-                    "Bạn đã yêu cầu OTP quá số lần cho phép. Vui lòng thử lại sau 15 phút.");
+            throw new BusinessConflictException(Messages.get("onboarding.otp_rate_limited"));
         }
 
         String rawOtp = String.format("%06d", SECURE_RANDOM.nextInt(1_000_000));
@@ -110,16 +110,16 @@ public class LessorOnboardingService {
     @Transactional
     public OtpVerifyResponse verifyOtpChallenge(OtpVerifyRequest request) {
         LessorOtpVerification challenge = otpRepository.findById(request.challengeId())
-                .orElseThrow(() -> new ResourceNotFoundException("Phiên xác thực OTP không tồn tại."));
+                .orElseThrow(() -> new ResourceNotFoundException(Messages.get("onboarding.otp_not_found")));
 
         if (challenge.getConsumedAt() != null) {
-            throw new BusinessConflictException("Mã OTP này đã được sử dụng.");
+            throw new BusinessConflictException(Messages.get("onboarding.otp_consumed"));
         }
         if (Instant.now().isAfter(challenge.getExpiresAt())) {
-            throw new IllegalArgumentException("Mã OTP đã hết hạn (5 phút). Vui lòng yêu cầu mã mới.");
+            throw new IllegalArgumentException(Messages.get("onboarding.otp_expired"));
         }
         if (challenge.getAttempts() >= OTP_MAX_ATTEMPTS) {
-            throw new BusinessConflictException("Đã vượt quá số lần nhập sai OTP tối đa.");
+            throw new BusinessConflictException(Messages.get("onboarding.otp_max_attempts"));
         }
 
         String candidateHash = sha256Hex(request.otpCode().trim().getBytes(StandardCharsets.UTF_8));
@@ -128,7 +128,7 @@ public class LessorOnboardingService {
                 challenge.getOtpSha256().getBytes(StandardCharsets.UTF_8))) {
             challenge.setAttempts(challenge.getAttempts() + 1);
             otpRepository.save(challenge);
-            throw new IllegalArgumentException("Mã OTP không đúng.");
+            throw new IllegalArgumentException(Messages.get("onboarding.otp_invalid"));
         }
 
         String token = UUID.randomUUID().toString().replace("-", "") + UUID.randomUUID().toString().replace("-", "");
@@ -151,14 +151,14 @@ public class LessorOnboardingService {
         // 1. Verify & consume OTP ownership proof bound to exact phone + email
         LessorOtpVerification otpRecord = otpRepository
                 .findByVerificationTokenAndConsumedAtIsNull(request.otpVerificationToken().trim())
-                .orElseThrow(() -> new IllegalArgumentException("Chưa hoàn tất xác thực OTP SĐT/Email hợp lệ."));
+                .orElseThrow(() -> new IllegalArgumentException(Messages.get("onboarding.otp_incomplete")));
 
         if (otpRecord.getVerifiedAt() == null || Instant.now().isAfter(otpRecord.getExpiresAt().plusSeconds(600))) {
-            throw new IllegalArgumentException("Phiên xác thực OTP đã hết hạn. Vui lòng xác thực lại.");
+            throw new IllegalArgumentException(Messages.get("onboarding.otp_session_expired"));
         }
         if (!otpRecord.getContactPhone().equals(request.contactPhone().trim())
                 || !otpRecord.getContactEmail().equalsIgnoreCase(request.contactEmail().trim())) {
-            throw new IllegalArgumentException("SĐT hoặc Email trên hồ sơ không khớp với phiên OTP đã xác thực.");
+            throw new IllegalArgumentException(Messages.get("onboarding.otp_contact_mismatch"));
         }
 
         // 2. Run strict internal statutory + anti-fraud validation
@@ -173,16 +173,14 @@ public class LessorOnboardingService {
         if (applicationRepository.existsByTaxCodeAndStatusIn(normalizedTax, List.of("PENDING_REVIEW", "APPROVED"))
                 || applicationRepository.existsByCccdNumberAndStatusIn(normalizedCccd,
                         List.of("PENDING_REVIEW", "APPROVED"))) {
-            throw new BusinessConflictException(
-                    "Hồ sơ định danh hoặc mã số thuế này hiện đã được đăng ký trên hệ thống.");
+            throw new BusinessConflictException(Messages.get("onboarding.duplicate_identity_or_tax"));
         }
 
         // 3. Require 4 genuine files + SHA-256 hash deduplication (no
         // identical/recycled documents)
         if (cccdFront == null || cccdFront.isEmpty() || cccdBack == null || cccdBack.isEmpty()
                 || businessDoc == null || businessDoc.isEmpty() || courtPhoto == null || courtPhoto.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Bắt buộc tải đủ CCCD mặt trước, mặt sau, ĐKKD/HĐ mặt bằng và ảnh thực tế sân.");
+            throw new IllegalArgumentException(Messages.get("onboarding.missing_required_files"));
         }
 
         String appRef = "KYC-" + today.getYear() + "-"
@@ -198,12 +196,11 @@ public class LessorOnboardingService {
                 docStored.sha256(),
                 courtStored.sha256()));
         if (distinctHashes.size() < 4) {
-            throw new IllegalArgumentException("Không được tải trùng cùng một tệp ảnh cho nhiều mục hồ sơ khác nhau.");
+            throw new IllegalArgumentException(Messages.get("onboarding.duplicate_file_uploads"));
         }
         if (applicationRepository.existsByCccdFrontSha256OrBusinessDocSha256OrCourtPhotoSha256(
                 frontStored.sha256(), docStored.sha256(), courtStored.sha256())) {
-            throw new BusinessConflictException(
-                    "Một hoặc nhiều tài liệu/hình ảnh đã tồn tại trong hồ sơ khác trên hệ thống.");
+            throw new BusinessConflictException(Messages.get("onboarding.recycled_document_detected"));
         }
 
         otpRecord.setConsumedAt(Instant.now());
@@ -296,10 +293,10 @@ public class LessorOnboardingService {
             ReviewLessorApplicationRequest request,
             SessionPrincipal adminActor) {
         LessorApplication app = applicationRepository.findById(applicationId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ đối tác: " + applicationId));
+                .orElseThrow(() -> new ResourceNotFoundException(Messages.get("onboarding.application_not_found", applicationId)));
 
         if (!"PENDING_REVIEW".equals(app.getStatus())) {
-            throw new BusinessConflictException("Hồ sơ " + app.getReferenceCode() + " đã được xử lý trước đó.");
+            throw new BusinessConflictException(Messages.get("onboarding.application_already_reviewed", app.getReferenceCode()));
         }
 
         UUID provisionedTenantId = null;
@@ -361,13 +358,13 @@ public class LessorOnboardingService {
 
     private StoredFileInfo storeComplianceFile(String appRef, String prefix, MultipartFile file, boolean allowPdf) {
         if (file.getSize() > MAX_DOCUMENT_BYTES) {
-            throw new IllegalArgumentException("Tài liệu đính kèm vượt quá giới hạn 10MB.");
+            throw new IllegalArgumentException(Messages.get("onboarding.file_too_large"));
         }
         byte[] bytes;
         try {
             bytes = file.getBytes();
         } catch (IOException ex) {
-            throw new IllegalArgumentException("Không thể đọc tệp đính kèm.", ex);
+            throw new IllegalArgumentException(Messages.get("onboarding.file_unreadable"), ex);
         }
         String ext = detectAllowedDocOrImageExtension(bytes, allowPdf);
         String hash = sha256Hex(bytes);
@@ -375,7 +372,7 @@ public class LessorOnboardingService {
         String key = appRef + "/" + prefix + "-" + UUID.randomUUID() + "." + ext;
         Path dest = kycStorageRootDir.resolve(key).normalize();
         if (!dest.startsWith(kycStorageRootDir)) {
-            throw new IllegalArgumentException("Đường dẫn lưu trữ hồ sơ không hợp lệ.");
+            throw new IllegalArgumentException(Messages.get("onboarding.storage_path_invalid"));
         }
         try {
             Files.createDirectories(dest.getParent());
@@ -384,7 +381,7 @@ public class LessorOnboardingService {
             }
             return new StoredFileInfo(key, hash);
         } catch (IOException ex) {
-            throw new IllegalStateException("Không thể lưu tài liệu KYC lên hệ thống lưu trữ.", ex);
+            throw new IllegalStateException(Messages.get("onboarding.storage_failed"), ex);
         }
     }
 
@@ -405,8 +402,8 @@ public class LessorOnboardingService {
         }
         throw new IllegalArgumentException(
                 allowPdf
-                        ? "Tài liệu pháp lý chỉ chấp nhận tệp PDF, JPG, PNG hoặc WebP thực tế."
-                        : "Ảnh tải lên chỉ chấp nhận tệp JPG, PNG hoặc WebP thực tế.");
+                        ? Messages.get("onboarding.unsupported_legal_doc")
+                        : Messages.get("onboarding.unsupported_image_file"));
     }
 
     private static String sha256Hex(byte[] data) {

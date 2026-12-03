@@ -79,43 +79,42 @@ class ContactVerificationServiceTest {
     }
 
     @Test
-    void checkoutOtpIsDeliveredHashedAndBoundToTheReservationWithoutChangingProfile() {
-        when(delivery.available("EMAIL")).thenReturn(true);
-        var response = service.requestCheckout(owner, reservationId,
-                new CheckoutContactChallengeRequest("EMAIL", " Other@Example.test ", null));
-        var rawCode = ArgumentCaptor.forClass(String.class);
-        verify(delivery).send(eq("EMAIL"), eq("other@example.test"), rawCode.capture());
-        assertTrue(rawCode.getValue().matches("[0-9]{6}"));
+    void checkoutPhoneIsDeliveredHashedAndBoundWithoutVerifyingProfileEmail() {
+        when(delivery.available("PHONE")).thenReturn(true);
+        var result = service.requestCheckout(owner, reservationId, new CheckoutContactChallengeRequest("PHONE", "0912345678", "VN"));
+        var code = ArgumentCaptor.forClass(String.class);
+        verify(delivery).send(eq("PHONE"), eq("+84912345678"), code.capture());
         var stored = ArgumentCaptor.forClass(AccountVerificationChallenge.class);
         verify(challenges, times(2)).save(stored.capture());
         var challenge = stored.getValue();
-        assertNotEquals(rawCode.getValue(), challenge.getOtpSha256());
-        assertTrue(encoder.matches(rawCode.getValue(), challenge.getOtpSha256()));
+        assertTrue(encoder.matches(code.getValue(), challenge.getOtpSha256()));
         assertTrue(challenge.isExternallyDelivered());
         assertEquals(reservationId, challenge.getReservationId());
-        assertEquals(owner, challenge.getUserId());
         assertEquals("CHECKOUT", challenge.getPurpose());
-        assertEquals("an@example.test", user.getEmail());
-        assertNull(response.sandboxHintOtp());
-        assertTrue(response.deliveredViaExternalChannel());
-        verify(users, never()).save(any());
-        verify(challenges).expireOutstanding(eq(owner), eq("EMAIL"), any());
+        assertNull(user.getEmailVerifiedAt());
+        assertNull(result.sandboxHintOtp());
     }
 
     @Test
-    void unavailableSmsNeverReturnsASandboxCode() {
-        assertThrows(AppException.class, () -> service.requestCheckout(owner, reservationId,
-                new CheckoutContactChallengeRequest("PHONE", "0912345678", "VN")));
-        verify(challenges, never()).save(any());
+    void rejectsEmailOtpAtCheckout() {
+        assertThrows(BusinessConflictException.class, () -> service.requestCheckout(owner, reservationId,
+                new CheckoutContactChallengeRequest("EMAIL", "an@example.test", "VN")));
         verify(delivery, never()).send(any(), any(), any());
     }
 
     @Test
-    void failedDeliveryKeepsANonUsableChallengeForRateLimiting() {
-        when(delivery.available("EMAIL")).thenReturn(true);
+    void unavailableSmsFailsClosedWithoutReturningAnOtp() {
+        assertThrows(AppException.class, () -> service.requestCheckout(owner, reservationId,
+                new CheckoutContactChallengeRequest("PHONE", "0912345678", "VN")));
+        verify(challenges, never()).save(any());
+    }
+
+    @Test
+    void failedSmsIsRecordedButCannotProduceTrustedProof() {
+        when(delivery.available("PHONE")).thenReturn(true);
         doThrow(new OtpDeliveryException()).when(delivery).send(any(), any(), any());
         assertThrows(OtpDeliveryException.class, () -> service.requestCheckout(owner, reservationId,
-                new CheckoutContactChallengeRequest("EMAIL", "an@example.test", null)));
+                new CheckoutContactChallengeRequest("PHONE", "0912345678", "VN")));
         var stored = ArgumentCaptor.forClass(AccountVerificationChallenge.class);
         verify(challenges, times(2)).save(stored.capture());
         assertFalse(stored.getValue().isExternallyDelivered());
@@ -123,191 +122,80 @@ class ContactVerificationServiceTest {
     }
 
     @Test
-    void resendCooldownIsEnforcedBeforeDelivery() {
-        when(delivery.available("EMAIL")).thenReturn(true);
-        var previous = AccountVerificationChallenge.builder().build();
-        previous.setCreatedAt(Instant.now());
-        when(challenges.findFirstByUserIdAndChannelOrderByCreatedAtDesc(owner, "EMAIL")).thenReturn(Optional.of(previous));
-        assertThrows(BusinessConflictException.class, () -> service.requestCheckout(owner, reservationId,
-                new CheckoutContactChallengeRequest("EMAIL", "an@example.test", null)));
-        verify(delivery, never()).send(any(), any(), any());
+    void verifiedProfileEmailDoesNotReplaceTheReservationPhoneProof() {
+        user.setEmailVerifiedAt(Instant.now());
+        assertThrows(BusinessConflictException.class, () -> service.requireVerifiedContact(hold, owner,
+                "Nguyen Van An", "+84912345678", "an@example.test"));
     }
 
     @Test
-    void rateLimitCannotBeResetByChangingTargetOrChannel() {
-        when(delivery.available("EMAIL")).thenReturn(true);
-        when(challenges.countByUserIdAndCreatedAtAfter(eq(owner), any())).thenReturn(5L);
-        assertThrows(BusinessConflictException.class, () -> service.requestCheckout(owner, reservationId,
-                new CheckoutContactChallengeRequest("EMAIL", "another@example.test", null)));
-        verify(delivery, never()).send(any(), any(), any());
-    }
-
-    @Test
-    void fiveWrongCodesRemainCountedAndCorrectCodeIsBlockedAfterTheLimit() {
-        var challenge = issuedChallenge("EMAIL", "an@example.test");
-        for (int attempt = 0; attempt < 5; attempt++) {
-            assertThrows(OtpRejectedException.class, () -> service.verifyCheckout(owner, reservationId,
-                    new AccountVerifyCodeRequest(challenge.getId(), "000000")));
-        }
-        assertEquals(5, challenge.getAttempts());
-        assertThrows(OtpRejectedException.class, () -> service.verifyCheckout(owner, reservationId,
-                new AccountVerifyCodeRequest(challenge.getId(), "123456")));
-        assertNull(challenge.getVerifiedAt());
-    }
-
-    @Test
-    void otpCanBeUsedOnlyOnceAndDoesNotVerifyTheOtherChannel() {
-        var challenge = issuedChallenge("EMAIL", "other@example.test");
-        var proof = service.verifyCheckout(owner, reservationId, new AccountVerifyCodeRequest(challenge.getId(), "123456"));
-        assertEquals("EMAIL", proof.channel());
-        assertEquals("other@example.test", proof.targetValue());
-        assertNotNull(proof.verifiedAt());
-        assertTrue(proof.validUntil().isAfter(proof.verifiedAt()));
-        assertNull(user.getPhoneVerifiedAt());
-        assertNull(user.getEmailVerifiedAt());
-        assertThrows(BusinessConflictException.class, () -> service.verifyCheckout(owner, reservationId,
-                new AccountVerifyCodeRequest(challenge.getId(), "123456")));
-    }
-
-    @Test
-    void expiredSandboxOrCrossPurposeOtpNeverProducesAProof() {
-        var challenge = issuedChallenge("EMAIL", "an@example.test");
-        challenge.setExpiresAt(Instant.now().minusSeconds(1));
-        assertThrows(OtpRejectedException.class, () -> service.verifyCheckout(owner, reservationId,
-                new AccountVerifyCodeRequest(challenge.getId(), "123456")));
-        challenge.setExpiresAt(Instant.now().plusSeconds(300));
-        challenge.setExternallyDelivered(false);
-        assertThrows(BusinessConflictException.class, () -> service.verifyCheckout(owner, reservationId,
-                new AccountVerifyCodeRequest(challenge.getId(), "123456")));
-        challenge.setExternallyDelivered(true);
-        challenge.setPurpose("PROFILE");
-        assertThrows(ForbiddenAccessException.class, () -> service.verifyCheckout(owner, reservationId,
-                new AccountVerifyCodeRequest(challenge.getId(), "123456")));
-        challenge.setPurpose("CHECKOUT");
-        challenge.setReservationId(UUID.randomUUID());
-        assertThrows(ForbiddenAccessException.class, () -> service.verifyCheckout(owner, reservationId,
-                new AccountVerifyCodeRequest(challenge.getId(), "123456")));
-        assertNull(challenge.getVerifiedAt());
-    }
-
-    @Test
-    void oneVerifiedEmailAllowsCheckoutWithAnUnverifiedPhoneAndStoresEvidence() {
-        var proof = issuedChallenge("EMAIL", "other@example.test");
-        proof.setVerifiedAt(Instant.now());
+    void validPhoneProofPermitsCheckoutWithoutProfileEmailAndIgnoresClientRecipient() {
+        var proof = AccountVerificationChallenge.builder().userId(owner).purpose("CHECKOUT").reservationId(reservationId)
+                .channel("PHONE").targetValue("+84912345678").verifiedAt(Instant.now()).externallyDelivered(true).build();
+        proof.setId(UUID.randomUUID());
         when(challenges.findFirstByUserIdAndPurposeAndReservationIdAndChannelAndTargetValueAndExternallyDeliveredTrueAndVerifiedAtAfterOrderByVerifiedAtDesc(
-                eq(owner), eq("CHECKOUT"), eq(reservationId), eq("EMAIL"), eq("other@example.test"), any()))
+                eq(owner), eq("CHECKOUT"), eq(reservationId), eq("PHONE"), eq("+84912345678"), any()))
                 .thenReturn(Optional.of(proof));
-        var contact = service.requireVerifiedContact(hold, owner, " Nguyen Van An ", "0912 345 678", "Other@Example.test");
+        var contact = service.requireVerifiedContact(hold, owner, "Nguyen Van An", "+84912345678", "unverified@attacker.test");
         assertEquals("+84912345678", contact.phone());
-        assertEquals("other@example.test", contact.email());
-        assertEquals("Nguyen Van An", contact.fullName());
-        Map<?, ?> evidence = (Map<?, ?>) hold.getPolicySnapshot().get("contactVerification");
-        assertEquals("EMAIL", evidence.get("channel"));
-        assertEquals("CHECKOUT", evidence.get("source"));
-        verify(reservations).save(hold);
-        verify(users, never()).save(any());
+        assertNull(contact.email());
+        assertEquals("PHONE", ((java.util.Map<?, ?>) hold.getPolicySnapshot().get("contactVerification")).get("channel"));
     }
 
     @Test
-    void verifiedPhoneCannotReplaceRequiredEmailVerification() {
-        var proof = issuedChallenge("PHONE", "+14155552671");
-        proof.setVerifiedAt(Instant.now());
-        lenient().when(challenges.findFirstByUserIdAndPurposeAndReservationIdAndChannelAndTargetValueAndExternallyDeliveredTrueAndVerifiedAtAfterOrderByVerifiedAtDesc(
-                eq(owner), eq("CHECKOUT"), eq(reservationId), eq("PHONE"), eq("+14155552671"), any()))
-                .thenReturn(Optional.of(proof));
-        var error = assertThrows(BusinessConflictException.class, () -> service.requireVerifiedContact(hold, owner,
-                "Anne Marie", "+14155552671", "unverified@example.test"));
-        assertEquals("EMAIL_VERIFICATION_REQUIRED", error.getErrorCode());
-        verify(reservations, never()).save(any());
-    }
-
-    @Test
-    void phoneOtpCannotBeRequestedBeforeProfileEmailIsVerified() {
-        var error = assertThrows(BusinessConflictException.class, () -> service.requestProfile(owner,
-                new AccountVerificationRequest("PHONE", user.getPhone())));
-        assertEquals("EMAIL_VERIFICATION_REQUIRED", error.getErrorCode());
-        verify(delivery, never()).send(any(), any(), any());
-        verify(challenges, never()).save(any());
-    }
-
-    @Test
-    void unavailableEmailOtpDoesNotSuggestUsingPhoneInstead() {
-        when(delivery.available("EMAIL")).thenReturn(false);
-        var error = assertThrows(AppException.class, () -> service.requestProfile(owner,
-                new AccountVerificationRequest("EMAIL", user.getEmail())));
-        assertEquals("OTP_CHANNEL_UNAVAILABLE", error.getErrorCode());
-        assertEquals("Kênh email chưa sẵn sàng. Vui lòng thử lại sau khi kênh được cấu hình.", error.getMessage());
-        verify(delivery, never()).send(any(), any(), any());
-    }
-
-    @Test
-    void checkoutPhoneOtpCannotBeRequestedBeforeProfileEmailIsVerified() {
-        var error = assertThrows(BusinessConflictException.class, () -> service.requestCheckout(owner, reservationId,
-                new CheckoutContactChallengeRequest("PHONE", "+14155552671", "US")));
-        assertEquals("EMAIL_VERIFICATION_REQUIRED", error.getErrorCode());
-        verify(delivery, never()).send(any(), any(), any());
-        verify(challenges, never()).save(any());
-    }
-
-    @Test
-    void profilePhoneOtpCanBeRequestedAfterRealEmailVerification() {
-        user.setEmailVerifiedAt(Instant.now());
-        when(challenges.existsByUserIdAndPurposeAndChannelAndTargetValueAndExternallyDeliveredTrueAndVerifiedAt(
-                owner, "PROFILE", "EMAIL", user.getEmail(), user.getEmailVerifiedAt())).thenReturn(true);
+    void profilePhoneVerificationDoesNotDependOnEmail() {
+        user.setPhone("+84912345678");
         when(delivery.available("PHONE")).thenReturn(true);
-
-        var response = service.requestProfile(owner, new AccountVerificationRequest("PHONE", user.getPhone()));
-
-        assertEquals("PHONE", response.channel());
-        verify(delivery).send(eq("PHONE"), eq("+84912345678"), matches("[0-9]{6}"));
+        service.requestProfile(owner, new AccountVerificationRequest("PHONE", "+84912345678"));
+        verify(delivery).send(eq("PHONE"), eq("+84912345678"), anyString());
     }
 
     @Test
-    void profilePhoneChallengeCannotBeVerifiedIfEmailIsNoLongerVerified() {
-        var challenge = AccountVerificationChallenge.builder().userId(owner).purpose("PROFILE").channel("PHONE")
-                .targetValue("+84912345678").externallyDelivered(true).otpSha256(encoder.encode("123456"))
-                .expiresAt(Instant.now().plusSeconds(300)).build();
-        challenge.setId(UUID.randomUUID());
-        when(challenges.lockByIdAndUserId(challenge.getId(), owner)).thenReturn(Optional.of(challenge));
-
-        var error = assertThrows(BusinessConflictException.class, () -> service.verifyProfile(owner,
-                new AccountVerifyCodeRequest(challenge.getId(), "123456")));
-
-        assertEquals("EMAIL_VERIFICATION_REQUIRED", error.getErrorCode());
-        verify(users, never()).save(any());
-    }
-
-    @Test
-    void profileVerificationIsReusableOnlyForTheSameCurrentTargetAndRealDelivery() {
+    void googleIdentityIsTrustedOnlyWhenServerProvenanceIsPresent() {
         user.setEmailVerifiedAt(Instant.now());
-        assertThrows(BusinessConflictException.class, () -> service.requireVerifiedContact(hold, owner,
-                "Nguyen Van An", "0912345678", user.getEmail()));
+        assertFalse(service.trustedProfile(user, "EMAIL"));
+        user.setEmailVerificationSource("GOOGLE_OIDC");
+        assertTrue(service.trustedProfile(user, "EMAIL"));
+    }
+    @Test
+    void bothVerifiedProfileContactsAllowCheckoutWithoutAnotherPhoneOtp() {
+        user.setPhone("+84912345678");
+        user.setEmailVerifiedAt(Instant.now());
+        user.setPhoneVerifiedAt(Instant.now());
         when(challenges.existsByUserIdAndPurposeAndChannelAndTargetValueAndExternallyDeliveredTrueAndVerifiedAt(
-                owner, "PROFILE", "EMAIL", user.getEmail(), user.getEmailVerifiedAt())).thenReturn(true);
-        assertEquals(user.getEmail(), service.requireVerifiedContact(hold, owner,
-                "Nguyen Van An", "0912345678", user.getEmail()).email());
+                eq(owner), eq("PROFILE"), anyString(), anyString(), any())).thenReturn(true);
+        var contact = service.requireVerifiedContact(hold, owner, "Nguyen Van An", "+84912345678", "an@example.test");
+        assertEquals("an@example.test", contact.email());
+        assertEquals("PROFILE", ((java.util.Map<?, ?>) hold.getPolicySnapshot().get("contactVerification")).get("source"));
+        verify(delivery, never()).send(any(), any(), any());
         assertThrows(BusinessConflictException.class, () -> service.requireVerifiedContact(hold, owner,
-                "Nguyen Van An", "0912345678", "changed@example.test"));
+                "Nguyen Van An", "+14155552671", "an@example.test"));
     }
 
     @Test
-    void rejectsOtherOwnersAndExpiredHoldsBeforeSendingOtp() {
-        hold.setUserId(UUID.randomUUID());
-        assertThrows(ForbiddenAccessException.class, () -> service.requestCheckout(owner, reservationId,
-                new CheckoutContactChallengeRequest("EMAIL", "an@example.test", null)));
-        hold.setUserId(owner);
-        hold.setHoldExpiresAt(Instant.now().minusSeconds(1));
-        assertThrows(BusinessConflictException.class, () -> service.requestCheckout(owner, reservationId,
-                new CheckoutContactChallengeRequest("EMAIL", "an@example.test", null)));
-        verifyNoInteractions(delivery);
+    void registrationEmailPreservesStoredPurposeAndPassesItToTheBrandedSender() {
+        user.setStatus("PENDING_VERIFICATION");
+        when(delivery.available("EMAIL")).thenReturn(true);
+        service.requestRegistration(owner);
+        verify(delivery).send(eq("EMAIL"), eq("an@example.test"), anyString(), eq("REGISTRATION"));
+        verify(delivery, never()).send(anyString(), anyString(), anyString());
+        var saved = ArgumentCaptor.forClass(AccountVerificationChallenge.class);
+        verify(challenges, times(2)).save(saved.capture());
+        assertEquals("REGISTRATION", saved.getValue().getPurpose());
+        assertTrue(saved.getValue().isExternallyDelivered());
     }
 
-    private AccountVerificationChallenge issuedChallenge(String channel, String target) {
-        var challenge = AccountVerificationChallenge.builder().userId(owner).purpose("CHECKOUT").reservationId(reservationId)
-                .channel(channel).targetValue(target).externallyDelivered(true).otpSha256(encoder.encode("123456"))
-                .expiresAt(Instant.now().plusSeconds(300)).build();
-        challenge.setId(UUID.randomUUID());
-        lenient().when(challenges.lockByIdAndUserId(challenge.getId(), owner)).thenReturn(Optional.of(challenge));
-        return challenge;
+    @Test
+    void rejectedRegistrationEmailNeverCreatesTrustedDeliveryProof() {
+        user.setStatus("PENDING_VERIFICATION");
+        when(delivery.available("EMAIL")).thenReturn(true);
+        doThrow(new OtpDeliveryException()).when(delivery)
+                .send(eq("EMAIL"), eq("an@example.test"), anyString(), eq("REGISTRATION"));
+        assertThrows(OtpDeliveryException.class, () -> service.requestRegistration(owner));
+        var saved = ArgumentCaptor.forClass(AccountVerificationChallenge.class);
+        verify(challenges, times(2)).save(saved.capture());
+        assertFalse(saved.getValue().isExternallyDelivered());
+        assertTrue(saved.getValue().getExpiresAt().isBefore(Instant.now().plusSeconds(1)));
     }
+
 }

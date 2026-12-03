@@ -31,6 +31,7 @@ public class PublicCatalogueController {
     private final SearchAndAnalyticsSyncService syncService;
     private final PricingEngineService pricingEngineService;
     private final CourtFloorPlanService floorPlans;
+    private final com.yieldengine.service.CourtDiscoveryService discovery;
 
     @Operation(summary = "[PUBLIC] Read court positions and availability for the selected slot & duration")
     @GetMapping("/listings/{groupId}/court-availability")
@@ -69,14 +70,30 @@ public class PublicCatalogueController {
         return ResponseEntity.ok(inventoryService.browsePublishedListings(sport, tenant, from, to));
     }
 
-    @Operation(summary = "[PUBLIC] Fast full-text court search powered by Elasticsearch with PostgreSQL fallback")
+    @Operation(summary = "[PUBLIC] Canonical court discovery with sport, format, players and rental-mode filters")
     @GetMapping("/search/courts")
-    public ResponseEntity<CourtSearchResponse> searchCourts(
-            @RequestParam(required = false, defaultValue = "") String q,
-            @RequestParam(required = false, defaultValue = "ALL") String sport,
-            @RequestParam(required = false) UUID tenantId
-    ) {
-        return ResponseEntity.ok(syncService.searchCourts(q, sport, tenantId));
+    public ResponseEntity<com.yieldengine.record.discovery.CourtDiscoverySearchResponse> searchCourts(
+            @RequestParam(required=false,defaultValue="") String q,
+            @RequestParam(required=false,defaultValue="ALL") String sport,
+            @RequestParam(required=false) UUID tenantId,
+            @RequestParam(required=false) String formatCode,
+            @RequestParam(required=false) Integer players,
+            @RequestParam(required=false) String rentalMode,
+            @RequestParam(defaultValue="50") int limit,
+            @RequestParam(defaultValue="0") int offset) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(discovery.search(q,sport,tenantId,formatCode,players,rentalMode,limit,offset));
+    }
+
+    @GetMapping("/catalogue/court-formats")
+    public ResponseEntity<com.yieldengine.record.discovery.CourtFormatCatalogue> courtFormats() {
+        return ResponseEntity.ok().body(discovery.catalogue());
+    }
+
+    @GetMapping("/catalogue/court-play-profiles")
+    public ResponseEntity<List<com.yieldengine.record.discovery.CourtPlayProfileResponse>> courtProfiles(
+            @RequestParam(required=false) List<UUID> groupIds) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(discovery.profiles(groupIds));
     }
 
     @Operation(

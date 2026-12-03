@@ -18,6 +18,34 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class InventoryRepositoryCustomImpl implements InventoryRepositoryCustom {
 
+    private static final String OPERATING_HOURS_PREDICATE = """
+                  AND EXISTS (
+                      SELECT 1
+                      FROM jsonb_array_elements(COALESCE(rg.operating_hours, '[]'::jsonb)) AS op(opening_window)
+                      WHERE (
+                            (
+                              (op.opening_window->>'dayOfWeek')::int =
+                                EXTRACT(ISODOW FROM (ts.slot_start AT TIME ZONE COALESCE(NULLIF(rg.timezone, ''), 'Asia/Ho_Chi_Minh')))::int
+                              AND (ts.slot_start AT TIME ZONE COALESCE(NULLIF(rg.timezone, ''), 'Asia/Ho_Chi_Minh')) >=
+                                date_trunc('day', ts.slot_start AT TIME ZONE COALESCE(NULLIF(rg.timezone, ''), 'Asia/Ho_Chi_Minh')) + (op.opening_window->>'opensAt')::time
+                              AND (ts.slot_end AT TIME ZONE COALESCE(NULLIF(rg.timezone, ''), 'Asia/Ho_Chi_Minh')) <=
+                                date_trunc('day', ts.slot_start AT TIME ZONE COALESCE(NULLIF(rg.timezone, ''), 'Asia/Ho_Chi_Minh')) + (op.opening_window->>'closesAt')::time
+                                + CASE WHEN COALESCE((op.opening_window->>'closesNextDay')::boolean, false) THEN INTERVAL '1 day' ELSE INTERVAL '0 day' END
+                            )
+                            OR
+                            (
+                              COALESCE((op.opening_window->>'closesNextDay')::boolean, false)
+                              AND (op.opening_window->>'dayOfWeek')::int =
+                                EXTRACT(ISODOW FROM ((ts.slot_start AT TIME ZONE COALESCE(NULLIF(rg.timezone, ''), 'Asia/Ho_Chi_Minh')) - INTERVAL '1 day'))::int
+                              AND (ts.slot_start AT TIME ZONE COALESCE(NULLIF(rg.timezone, ''), 'Asia/Ho_Chi_Minh')) >=
+                                date_trunc('day', (ts.slot_start AT TIME ZONE COALESCE(NULLIF(rg.timezone, ''), 'Asia/Ho_Chi_Minh')) - INTERVAL '1 day') + (op.opening_window->>'opensAt')::time
+                              AND (ts.slot_end AT TIME ZONE COALESCE(NULLIF(rg.timezone, ''), 'Asia/Ho_Chi_Minh')) <=
+                                date_trunc('day', (ts.slot_start AT TIME ZONE COALESCE(NULLIF(rg.timezone, ''), 'Asia/Ho_Chi_Minh')) - INTERVAL '1 day') + (op.opening_window->>'closesAt')::time + INTERVAL '1 day'
+                            )
+                      )
+                  )
+                """;
+
     private final NamedParameterJdbcTemplate catalogueJdbc;
 
     @Override
@@ -219,6 +247,7 @@ public class InventoryRepositoryCustomImpl implements InventoryRepositoryCustom 
                   AND ts.status = 'OPEN'
                   AND EXTRACT(SECOND FROM ts.slot_start) = 0
                   AND MOD(EXTRACT(MINUTE FROM (ts.slot_start AT TIME ZONE COALESCE(NULLIF(rg.timezone, ''), 'Asia/Ho_Chi_Minh')))::int, 30) = 0
+                """ + OPERATING_HOURS_PREDICATE + """
                 GROUP BY ts.group_id
                 """, slotParams, row -> {
             Number lowObj = (Number) row.getObject("lowest_price");
@@ -267,6 +296,7 @@ public class InventoryRepositoryCustomImpl implements InventoryRepositoryCustom 
                       AND ts.status = 'OPEN'
                       AND EXTRACT(SECOND FROM ts.slot_start) = 0
                       AND MOD(EXTRACT(MINUTE FROM (ts.slot_start AT TIME ZONE COALESCE(NULLIF(rg.timezone, ''), 'Asia/Ho_Chi_Minh')))::int, 30) = 0
+                """ + OPERATING_HOURS_PREDICATE + """
                 )
                 SELECT group_id, slot_start, slot_end, total_capacity, available, price
                 FROM ranked

@@ -2,6 +2,7 @@ package com.yieldengine.repository.custom;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yieldengine.builder.CommunityAndReviewBuilder;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.record.review.CourtRatingSummaryDto;
 import com.yieldengine.record.review.CourtReviewItemDto;
 import com.yieldengine.record.review.EligibleBookingForReviewDto;
@@ -410,7 +411,7 @@ public class CourtReviewRepositoryCustomImpl implements CourtReviewRepositoryCus
                 if (full != null && !full.isBlank()) return full;
                 return rs.getString("username");
             }
-            return "Người chơi ArenaPulse";
+            return Messages.get("common.arenapulse_player");
         }, userId);
     }
 

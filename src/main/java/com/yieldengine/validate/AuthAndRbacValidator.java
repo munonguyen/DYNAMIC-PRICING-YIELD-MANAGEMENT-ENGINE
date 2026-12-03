@@ -54,6 +54,14 @@ public class AuthAndRbacValidator {
         }
     }
 
+    public void validateUserEligibleForEmailVerification(User user, Instant now) {
+        if (!"PENDING_VERIFICATION".equals(user.getStatus())) {
+            validateUserEligibleForLogin(user, now);
+        } else if (user.isTemporarilyLocked(now)) {
+            throw new UnauthorizedException("AUTH_ACCOUNT_LOCKED", Messages.get("auth.account_locked_now", 15));
+        }
+    }
+
     public void validateAccountStatusTransition(User target, String newStatus, boolean isTargetAdmin) {
         if (!"ACTIVE".equals(newStatus) && !"INACTIVE".equals(newStatus)) {
             throw new IllegalArgumentException(Messages.get("auth.status_invalid"));

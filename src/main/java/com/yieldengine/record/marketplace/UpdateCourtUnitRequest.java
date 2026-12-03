@@ -7,7 +7,7 @@ import lombok.Builder;
 @Builder
 public record UpdateCourtUnitRequest(
         @Size(min = 1, max = 20) String unitNumber,
-        @Pattern(regexp = "ACTIVE|MAINTENANCE|RETIRED", message = "Trạng thái sân phải là ACTIVE, MAINTENANCE hoặc RETIRED.") String status,
+        @Pattern(regexp = "ACTIVE|MAINTENANCE|RETIRED", message = "{validation.court_unit.status}") String status,
         Boolean reassignActiveOrders
 ) {
     public UpdateCourtUnitRequest(String unitNumber, String status) {

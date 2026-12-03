@@ -1,6 +1,7 @@
 package com.yieldengine.builder;
 
 import com.yieldengine.entity.Reservation;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.record.ops.CheckInHistoryItem;
 import com.yieldengine.record.ops.MyTicketResponse;
 import com.yieldengine.record.ops.QrInspectResponse;
@@ -134,7 +135,7 @@ public final class TicketAndCheckInBuilder {
                 .reservationId(row.id())
                 .venueName(CommonTextAndPageUtils.resolveFirstNonBlank(row.venueName(), "ArenaPulse Sports Complex"))
                 .venueAddress(row.venueAddress() == null ? "" : row.venueAddress())
-                .groupName(CommonTextAndPageUtils.resolveFirstNonBlank(row.groupName(), "Cụm sân thể thao"))
+                .groupName(CommonTextAndPageUtils.resolveFirstNonBlank(row.groupName(), Messages.get("ticket.default_group_name")))
                 .unitNumber(CommonTextAndPageUtils.resolveFirstNonBlank(row.unitNumber(), "SAN_01"))
                 .slotStart(start)
                 .slotEnd(end)

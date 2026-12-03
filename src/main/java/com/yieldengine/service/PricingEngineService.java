@@ -1,11 +1,13 @@
 package com.yieldengine.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.yieldengine.i18n.Messages;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yieldengine.dto.PricingAuditDto;
 import com.yieldengine.dto.response.PriceQuoteResponse;
 import com.yieldengine.entity.*;
 import com.yieldengine.enums.TokenPurpose;
+import com.yieldengine.exception.BusinessConflictException;
 import com.yieldengine.exception.ResourceNotFoundException;
 import com.yieldengine.repository.*;
 import com.yieldengine.utils.MoneyMathUtils;
@@ -47,9 +49,12 @@ public class PricingEngineService {
     @Transactional(readOnly = true)
     public PriceQuoteResponse getPriceQuote(UUID groupId, Instant slotStart, String userId, int durationSlots) {
         ResourceGroup group = resourceGroupRepository.findById(groupId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cụm sân."));
+                .orElseThrow(() -> new ResourceNotFoundException(Messages.get("pricing.group_not_found")));
         Instant now = Instant.now();
         TimeSlotSequenceHelper.validateAdvanceHorizon(group, slotStart, now);
+        if (group.getRentalMode() == com.yieldengine.enums.RentalMode.METERED) {
+            return computeMeteredCapQuote(group, slotStart, userId, now);
+        }
         List<TimeSlot> slots = TimeSlotSequenceHelper.resolveConsecutiveSlots(
                 timeSlotRepository, group, slotStart, durationSlots, true
         );
@@ -58,6 +63,62 @@ public class PricingEngineService {
             return computeQuote(slots.get(0), userId, now);
         }
         return computeMultiSlotQuote(slots, userId, now);
+    }
+
+    private PriceQuoteResponse computeMeteredCapQuote(ResourceGroup group, Instant slotStart, String userId, Instant now) {
+        if (group.getSlotMinutes() == null || group.getSlotMinutes() != 60
+                || group.getMeteredHourlyRateVnd() == null || group.getMeteredHourlyRateVnd() <= 0) {
+            throw new BusinessConflictException("METERED_POLICY_INVALID", Messages.get("inventory.metered_config_invalid"));
+        }
+        int capSlots = group.resolvedMaxDurationHours();
+        List<TimeSlot> slots = TimeSlotSequenceHelper.resolveConsecutiveSlots(
+                timeSlotRepository, group, slotStart, capSlots, true
+        );
+        TimeSlot first = slots.get(0);
+        TimeSlot last = slots.get(slots.size() - 1);
+        InventoryService.requireOpenForBooking(group, first, now);
+        if (!com.yieldengine.record.marketplace.OperatingHoursWindow.scheduleCovers(
+                group.getOperatingHours(), slotStart, last.getSlotEnd(),
+                TimeAndRangeUtils.resolveZoneId(group.getTimezone()))) {
+            throw new BusinessConflictException("VENUE_CLOSED", Messages.get("booking.venue_closed_in_window"));
+        }
+
+        long capPrice = BigDecimal.valueOf(group.getMeteredHourlyRateVnd())
+                .multiply(BigDecimal.valueOf(capSlots))
+                .setScale(0, RoundingMode.HALF_UP)
+                .longValueExact();
+        UUID tokenJti = UUID.randomUUID();
+        Instant expiresAt = now.plus(Duration.ofMinutes(10));
+        String kid = getActivePriceKeyId();
+        String token = priceLockTokenService.generateToken(
+                kid, tokenJti, group.getTenant().getId(), userId, group.getId(), slotStart,
+                last.getSlotEnd(), capSlots, capPrice, expiresAt
+        );
+        BigDecimal rateOne = BigDecimal.ONE;
+        PricingAuditDto audit = PricingAuditDto.builder()
+                .basePrice(capPrice)
+                .timeMultiplier(rateOne)
+                .matrixMultiplier(rateOne)
+                .contextMultiplier(rateOne)
+                .rawPrice(BigDecimal.valueOf(capPrice))
+                .clampedPrice(capPrice)
+                .occupancyPercentage(BigDecimal.ZERO)
+                .leadHours(BigDecimal.valueOf(Duration.between(now, slotStart).toSeconds())
+                        .divide(BigDecimal.valueOf(3600), 4, RoundingMode.HALF_UP))
+                .calculatedAt(now)
+                .build();
+        return PriceQuoteResponse.builder()
+                .groupId(group.getId())
+                .slotStart(slotStart)
+                .slotEnd(last.getSlotEnd())
+                .durationSlots(capSlots)
+                .currentPrice(capPrice)
+                .priceLockToken(token)
+                .tokenJti(tokenJti)
+                .kid(kid)
+                .expiresAt(expiresAt)
+                .audit(audit)
+                .build();
     }
 
     public PriceQuoteResponse computeQuote(TimeSlot timeSlot, String userId, Instant calculationTime) {
@@ -217,7 +278,7 @@ public class PricingEngineService {
                     now.toEpochMilli()
             );
         } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Không mã hóa được dữ liệu giá của ca sân.", e);
+            throw new IllegalStateException(Messages.get("pricing.encode_failed"), e);
         }
     }
 

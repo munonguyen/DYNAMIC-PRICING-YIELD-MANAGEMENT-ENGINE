@@ -120,7 +120,7 @@ public class InventoryService {
             tenant.setIsStaffChatEnabled(request.isStaffChatEnabled());
         }
         if (request.acceptedPaymentProviders() != null) {
-            Set<String> supported = Set.of("VIETQR_NAPAS", "MOMO_WALLET", "VNPAY_ESCROW");
+            Set<String> supported = Set.of("PAYOS");
             List<String> normalizedProviders = request.acceptedPaymentProviders().stream()
                     .filter(Objects::nonNull)
                     .map(code -> code.trim().toUpperCase(Locale.ROOT))
@@ -129,7 +129,7 @@ public class InventoryService {
                     .toList();
             if (normalizedProviders.isEmpty()) {
                 throw new IllegalArgumentException(
-                        "Cần chọn ít nhất 1 cổng thanh toán online hợp lệ (VIETQR_NAPAS, MOMO_WALLET, VNPAY_ESCROW).");
+                        "Cần chọn ít nhất 1 cổng thanh toán online hợp lệ (PAYOS).");
             }
             tenant.setAcceptedPaymentProviders(new ArrayList<>(normalizedProviders));
         }
@@ -299,10 +299,39 @@ public class InventoryService {
         long base = request.basePrice() != null ? request.basePrice() : group.getBasePrice();
         long max = request.maxPrice() != null ? request.maxPrice() : group.getMaxPrice();
         inventoryValidator.validateGroupUpdate(group, request, min, base, max);
+        String rentalMode = request.rentalMode() != null
+                ? request.rentalMode()
+                : (group.getRentalMode() != null ? group.getRentalMode().name() : "FIXED_SLOT");
+        Long meteredHourlyRateVnd = request.meteredHourlyRateVnd() != null
+                ? request.meteredHourlyRateVnd() : group.getMeteredHourlyRateVnd();
+        Integer meteredBillingIncrementMinutes = request.meteredBillingIncrementMinutes() != null
+                ? request.meteredBillingIncrementMinutes() : group.getMeteredBillingIncrementMinutes();
+        Integer meteredMinimumBillableMinutes = request.meteredMinimumBillableMinutes() != null
+                ? request.meteredMinimumBillableMinutes() : group.getMeteredMinimumBillableMinutes();
+        Integer maximumDurationHours = request.maxDurationHours() != null
+                ? request.maxDurationHours() : group.resolvedMaxDurationHours();
+        inventoryValidator.validateMeteredRentalConfig(rentalMode, meteredHourlyRateVnd,
+                meteredBillingIncrementMinutes, meteredMinimumBillableMinutes, maximumDurationHours,
+                group.getSlotMinutes());
+        if (request.operatingHours() != null) {
+            inventoryValidator.validateOperatingHours(request.operatingHours(), group.getSlotMinutes());
+        }
         boolean changedPrice = min != group.getMinPrice() || base != group.getBasePrice() || max != group.getMaxPrice();
         group.setMinPrice(min);
         group.setBasePrice(base);
         group.setMaxPrice(max);
+        if (request.rentalMode() != null) {
+            group.setRentalMode(com.yieldengine.enums.RentalMode.valueOf(request.rentalMode()));
+        }
+        if (request.meteredHourlyRateVnd() != null) {
+            group.setMeteredHourlyRateVnd(request.meteredHourlyRateVnd());
+        }
+        if (request.meteredBillingIncrementMinutes() != null) {
+            group.setMeteredBillingIncrementMinutes(request.meteredBillingIncrementMinutes());
+        }
+        if (request.meteredMinimumBillableMinutes() != null) {
+            group.setMeteredMinimumBillableMinutes(request.meteredMinimumBillableMinutes());
+        }
         if (request.depositPercent() != null)
             group.setDepositPercent(request.depositPercent());
         if (request.checkinMode() != null)
@@ -339,10 +368,28 @@ public class InventoryService {
         if (request.specs() != null) {
             group.setCourtSpecs(request.specs().normalized());
         }
+        if (request.operatingHours() != null) {
+            group.setOperatingHours(List.copyOf(request.operatingHours()));
+        }
         if (changedPrice) {
             inventoryRepository.clearFutureSlotPrices(groupId);
         }
-        return resourceGroupRepository.save(group);
+        ResourceGroup saved = resourceGroupRepository.save(group);
+        if (request.operatingHours() != null) {
+            auditLogService.record(null, null, group.getTenant().getId(), "OPERATING_HOURS_UPDATED",
+                    "RESOURCE_GROUP", groupId.toString(), Map.of("operatingHours", group.getOperatingHours()));
+        }
+        if (request.rentalMode() != null || request.meteredHourlyRateVnd() != null
+                || request.meteredBillingIncrementMinutes() != null || request.meteredMinimumBillableMinutes() != null) {
+            auditLogService.record(null, null, group.getTenant().getId(), "RENTAL_MODE_UPDATED",
+                    "RESOURCE_GROUP", groupId.toString(), Map.of(
+                            "rentalMode", rentalMode,
+                            "meteredHourlyRateVnd", meteredHourlyRateVnd != null ? meteredHourlyRateVnd : 0L,
+                            "meteredBillingIncrementMinutes", meteredBillingIncrementMinutes != null ? meteredBillingIncrementMinutes : 0,
+                            "meteredMinimumBillableMinutes", meteredMinimumBillableMinutes != null ? meteredMinimumBillableMinutes : 0
+                    ));
+        }
+        return saved;
     }
 
     /**
@@ -373,14 +420,19 @@ public class InventoryService {
                             : "Chủ sân hiện chỉ mở đặt lịch trước tối đa " + maxDays + " ngày (chưa mở tháng sau).");
         }
 
-        int durationSlots = TimeSlotSequenceHelper.validateDurationSlots(group, rawDurationSlots);
+        int durationSlots = group.getRentalMode() == com.yieldengine.enums.RentalMode.METERED
+                ? group.resolvedMaxDurationHours()
+                : TimeSlotSequenceHelper.validateDurationSlots(group, rawDurationSlots);
+        ensureOperationalSlotsForDate(group, targetDate.minusDays(1));
         ensureOperationalSlotsForDate(group, targetDate);
 
         Instant dayStart = targetDate.atStartOfDay(zone).toInstant();
         Instant dayEnd = targetDate.plusDays(1).atStartOfDay(zone).toInstant();
         Instant minSlotStart = targetDate.equals(today) ? now : dayStart.minusSeconds(1);
 
-        var rawSlots = inventoryRepository.findOpenRawSlots(groupId, minSlotStart, dayEnd);
+        var rawSlots = inventoryRepository.findOpenRawSlots(groupId, minSlotStart, dayEnd).stream()
+                .filter(r -> OperatingHoursWindow.scheduleCovers(group.getOperatingHours(), r.start(), r.end(), zone))
+                .toList();
         if (rawSlots.isEmpty()) {
             return List.of();
         }
@@ -390,9 +442,10 @@ public class InventoryService {
             var zdt = r.start().atZone(zone);
             return zdt.getSecond() == 0 && zdt.getNano() == 0 && (zdt.getMinute() % minuteMod == 0);
         }).toList();
-        if (!alignedSlots.isEmpty()) {
-            rawSlots = alignedSlots;
+        if (alignedSlots.isEmpty()) {
+            return List.of();
         }
+        rawSlots = alignedSlots;
 
         List<UUID> activeUnitIds = inventoryRepository.findActiveUnitIds(groupId);
         var activeLocks = inventoryRepository.findActiveUnitLocks(
@@ -464,25 +517,30 @@ public class InventoryService {
             return;
         }
 
-        Instant cursor = date.atTime(LocalTime.of(6, 0)).atZone(zone).toInstant();
-        Instant closing = date.atTime(LocalTime.of(23, 0)).atZone(zone).toInstant();
-        while (!cursor.plus(Duration.ofMinutes(stepMinutes)).isAfter(closing)) {
-            Instant slotEnd = cursor.plus(Duration.ofMinutes(stepMinutes));
-            if (cursor.isAfter(now)) {
-                if (inventoryRepository.insertTimeSlotAndInventoryIfAbsent(
-                        group.getId(), group.getTenant().getId(), cursor, slotEnd, activeCapacity)) {
-                    TimeSlot ts = TimeSlot.builder()
-                            .id(new SlotId(group.getId(), cursor))
-                            .tenantId(group.getTenant().getId())
-                            .slotEnd(slotEnd)
-                            .totalCapacity(activeCapacity)
-                            .status("OPEN")
-                            .contextMultiplier(java.math.BigDecimal.ONE)
-                            .build();
-                    pricingEngineService.recalculateAndSnapshot(ts);
+        List<OperatingHoursWindow> schedule = group.getOperatingHours() == null
+                ? List.of() : group.getOperatingHours();
+        for (OperatingHoursWindow window : schedule) {
+            if (window.dayOfWeek() != date.getDayOfWeek().getValue()) continue;
+            Instant cursor = window.startAt(date).atZone(zone).toInstant();
+            Instant closing = window.endAt(date).atZone(zone).toInstant();
+            while (!cursor.plus(Duration.ofMinutes(stepMinutes)).isAfter(closing)) {
+                Instant slotEnd = cursor.plus(Duration.ofMinutes(stepMinutes));
+                if (cursor.isAfter(now)) {
+                    if (inventoryRepository.insertTimeSlotAndInventoryIfAbsent(
+                            group.getId(), group.getTenant().getId(), cursor, slotEnd, activeCapacity)) {
+                        TimeSlot ts = TimeSlot.builder()
+                                .id(new SlotId(group.getId(), cursor))
+                                .tenantId(group.getTenant().getId())
+                                .slotEnd(slotEnd)
+                                .totalCapacity(activeCapacity)
+                                .status("OPEN")
+                                .contextMultiplier(java.math.BigDecimal.ONE)
+                                .build();
+                        pricingEngineService.recalculateAndSnapshot(ts);
+                    }
                 }
+                cursor = slotEnd;
             }
-            cursor = slotEnd;
         }
     }
 
@@ -517,14 +575,15 @@ public class InventoryService {
                     ? translationService.localizeAddOns(group.getAddOnServices())
                     : group.getAddOnServices();
 
-            List<SlotListingQuoteDto> topSlots = slots.getOrDefault(group.getId(), List.of());
+            boolean metered = group.getRentalMode() == com.yieldengine.enums.RentalMode.METERED;
+            List<SlotListingQuoteDto> topSlots = metered ? List.of() : slots.getOrDefault(group.getId(), List.of());
             RatingSnap ratingSnap = ratings.getOrDefault(group.getId(), new RatingSnap(0.0, 0));
-            SummaryAgg agg = slotAggs.get(group.getId());
+            SummaryAgg agg = metered ? null : slotAggs.get(group.getId());
             SlotListingQuoteDto nextOpen = topSlots.stream()
                     .filter(s -> s.availableCourts() > 0)
                     .findFirst()
                     .orElse(topSlots.isEmpty() ? null : topSlots.get(0));
-            ListingSlotSummaryDto slotSummary = new ListingSlotSummaryDto(
+            ListingSlotSummaryDto slotSummary = metered ? null : new ListingSlotSummaryDto(
                     agg != null ? agg.openCnt() : 0,
                     agg != null ? agg.morningCnt() : 0,
                     agg != null ? agg.afternoonCnt() : 0,
@@ -915,6 +974,10 @@ public class InventoryService {
     public TimeSlot createTimeSlot(CreateTimeSlotRequest request) {
         inventoryValidator.validateTimeSlotRequest(request);
         ResourceGroup group = getResourceGroup(request.getGroupId());
+        ZoneId zone = com.yieldengine.utils.TimeAndRangeUtils.resolveZoneId(group.getTimezone());
+        if (!OperatingHoursWindow.scheduleCovers(group.getOperatingHours(), request.getSlotStart(), request.getSlotEnd(), zone)) {
+            throw new BusinessConflictException("VENUE_CLOSED", "Khung giờ nằm ngoài giờ hoạt động đã cài đặt.");
+        }
         if (timeSlotRepository.existsById(new SlotId(group.getId(), request.getSlotStart()))) {
             throw new BusinessConflictException("SLOT_ALREADY_EXISTS", "Khung giờ này đã được tạo cho cụm sân.");
         }
