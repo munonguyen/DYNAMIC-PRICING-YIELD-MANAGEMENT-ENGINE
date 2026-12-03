@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Pause, Play } from 'lucide-react';
 import type {
@@ -24,17 +25,9 @@ interface HomeShowcaseSectionsProps {
   onOpenLessorShop?: (providerId: string) => void;
 }
 
-interface SportSpotlightItem {
+interface SportSpotlightSpec {
   code: string;
   indexLabel: string;
-  name: string;
-  shortTab: string;
-  tagline: string;
-  standard: string;
-  surface: string;
-  lighting: string;
-  proShopPerk: string;
-  priceFrom: string;
   image: string;
   video: {
     webm: string;
@@ -42,134 +35,60 @@ interface SportSpotlightItem {
     startSec?: number;
     endSec?: number;
   };
-  highlights: string[];
 }
 
-const SPORT_SPOTLIGHTS: SportSpotlightItem[] = [
+const SPORT_SPOTLIGHT_MEDIA: SportSpotlightSpec[] = [
   {
     code: 'FOOTBALL',
     indexLabel: '01',
-    name: 'Bóng đá Sân cỏ 5v5 & 7v7',
-    shortTab: 'Bóng đá',
-    tagline:
-      'Mặt cỏ nhân tạo sợi kim cương chuẩn FIFA Quality Pro, độ đàn hồi cao và hệ thống thoát nước ngầm tức thì.',
-    standard: 'FIFA Quality Turf',
-    surface: 'Cỏ nhân tạo 50mm + hạt cao su EPDM nguyên sinh',
-    lighting: 'Đèn pha LED 450 Lux chống chói ban đêm',
-    proShopPerk: 'Thùng nước ướp lạnh, áo bib khử khuẩn, trọng tài & quay Highlight AI',
-    priceFrom: 'Từ 280.000₫/ca',
     image: '/images/sport-football-pitch.jpg',
     video: {
       webm: '/videos/showcase-football.webm?v=2',
       mp4: '/videos/showcase-football.mp4?v=2',
     },
-    highlights: [
-      'Cụm 6 sân liên hoàn tại Mỹ Đình hỗ trợ ghép sân 11v11 cho giải doanh nghiệp',
-      'Hoàn tiền cọc 100% tự động nếu trời mưa bão không thể thi đấu',
-      'Đặt kèm thùng nước đá & trọng tài ngay trong cùng một hóa đơn giữ sân',
-    ],
   },
   {
     code: 'PICKLEBALL',
     indexLabel: '02',
-    name: 'Pickleball & Padel Mái vòm',
-    shortTab: 'Pickleball',
-    tagline:
-      'Hệ thống sân mái vòm cách nhiệt phủ Acrylic Cushion 7 lớp êm khớp, thi đấu xuyên suốt bất kể nắng mưa.',
-    standard: 'USAPA Tournament Spec',
-    surface: 'Acrylic Cushion 7 lớp độ nảy chuẩn giải đấu',
-    lighting: 'LED trần gián tiếp không lóa mắt khi lob bóng',
-    proShopPerk: 'Thuê vợt Carbon T700 / Joola Pro, bóng Franklin X-40 & HLV kèm riêng',
-    priceFrom: 'Từ 120.000₫/ca',
     image: '/images/court-pickleball-padel.jpg',
     video: {
       webm: '/videos/showcase-pickleball.webm?v=2',
       mp4: '/videos/showcase-pickleball.mp4?v=2',
     },
-    highlights: [
-      '10 sân mái vòm tại Bách Khoa & cụm sân ven sông Thủ Thiêm thông thoáng',
-      'Khoảng lùi cuối sân rộng 2.8m an toàn cho các pha cứu bóng tốc độ cao',
-      'Giá ưu đãi tự động giảm sâu vào khung giờ sáng 07:00 – 11:00',
-    ],
   },
   {
     code: 'BADMINTON',
     indexLabel: '03',
-    name: 'Cầu lông Nhà thi đấu BWF',
-    shortTab: 'Cầu lông',
-    tagline:
-      'Không gian trần cao 11m khép kín chống gió lùa hoàn toàn, trải thảm PVC Yonex giảm chấn đạt chuẩn thi đấu.',
-    standard: 'BWF Grade Floor',
-    surface: 'Thảm PVC 4.8mm giảm chấn bảo vệ cổ chân & đầu gối',
-    lighting: 'Dải LED tuyến tính dọc hai biên không chiếu thẳng mắt',
-    proShopPerk: 'Ống cầu Thành Công / Yonex AS-30, máy căng vợt điện tử lấy ngay',
-    priceFrom: 'Từ 95.000₫/ca',
     image: '/images/court-badminton-arena.jpg',
     video: {
       webm: '/videos/showcase-badminton.webm?v=2',
       mp4: '/videos/showcase-badminton.mp4?v=2',
     },
-    highlights: [
-      'Hệ thống tường tiêu âm kết hợp thông gió đối lưu mát mẻ quanh năm',
-      'Cho thuê giày cầu lông đế kếp khử khuẩn UV đủ size ngay tại sảnh',
-      'Quét mã QR nhận sân tức thì, không cần chờ xác nhận thủ công',
-    ],
   },
   {
     code: 'TENNIS',
     indexLabel: '04',
-    name: 'Quần vợt Hardcourt Ngoài trời',
-    shortTab: 'Tennis',
-    tagline:
-      'Cụm sân Hardcourt thoáng đãng ven Hồ Tây với mặt sơn Acrylic đa lớp và dịch vụ máy bắn bóng tự động.',
-    standard: 'ITF Pace Category 3',
-    surface: 'Sơn phủ Acrylic đa lớp chống trơn trượt',
-    lighting: 'Trụ đèn cao áp 12m chuẩn thi đấu ban đêm',
-    proShopPerk: 'Hộp bóng Wilson US Open, máy bắn bóng 60 quả & Ball Boy nhặt bóng',
-    priceFrom: 'Từ 220.000₫/ca',
     image: '/images/sport-tennis-sunny.jpg',
     video: {
       webm: '/videos/showcase-tennis.webm?v=2',
       mp4: '/videos/showcase-tennis.mp4?v=2',
     },
-    highlights: [
-      'Mái hiên nghỉ vận động viên riêng biệt kèm xô đá lạnh & khăn mát từng sân',
-      'Hỗ trợ đặt Sparring Partner bán chuyên tập luyện theo giờ',
-      'Ưu đãi giảm tới 20% khi đặt lịch sớm trên 48 giờ',
-    ],
   },
   {
     code: 'BASKETBALL',
     indexLabel: '05',
-    name: 'Bóng rổ FIBA 5v5 & 3x3',
-    shortTab: 'Bóng rổ',
-    tagline:
-      'Sân bóng rổ mái che kiến trúc gỗ Maple Bắc Mỹ hiện đại, vành rổ lò xo tiêu chuẩn và bảng điểm điện tử 24s.',
-    standard: 'FIBA Pro Maple',
-    surface: 'Sàn gỗ Maple giảm chấn / Polyurethane kháng UV',
-    lighting: 'Chiếu sáng đồng đều 420 Lux đạt chuẩn ghi hình trận đấu',
-    proShopPerk: 'Bóng da Molten BG4500, nhân sự bấm bảng điểm 24s & băng keo thể thao',
-    priceFrom: 'Từ 240.000₫/ca',
     image: '/images/sport-basketball-ocean.jpg',
     video: {
       webm: '/videos/showcase-basketball.webm?v=2',
       mp4: '/videos/showcase-basketball.mp4?v=2',
     },
-    highlights: [
-      'Tích hợp đồng thời sân 5v5 tiêu chuẩn và khu đấu 3x3 sôi động tại Thủ Thiêm',
-      'Hỗ trợ xuất hóa đơn VAT điện tử cho giải đấu CLB, trường học & doanh nghiệp',
-      'Khu ghế đội dự bị trang bị sẵn thùng nước điện giải ướp lạnh',
-    ],
   },
 ];
 
-const STATUS_BADGE: Record<
-  VenueLocationInfo['operationalStatus'],
-  { label: string; className: string }
-> = {
-  NORMAL: { label: 'Đang mở đón khách', className: 'bg-[#E7F7D4] text-[#204E18]' },
-  WEATHER_WATCH: { label: 'Theo dõi thời tiết', className: 'bg-amber-100 text-amber-900' },
-  PARTIAL_MAINTENANCE: { label: 'Bảo trì 1 phần', className: 'bg-[#E6F1F8] text-[#0E4F7E]' },
+const STATUS_BADGE_CLASSES: Record<VenueLocationInfo['operationalStatus'], string> = {
+  NORMAL: 'bg-[#E7F7D4] text-[#204E18]',
+  WEATHER_WATCH: 'bg-amber-100 text-amber-900',
+  PARTIAL_MAINTENANCE: 'bg-[#E6F1F8] text-[#0E4F7E]',
 };
 
 export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
@@ -181,12 +100,34 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
   onSelectCourt,
   onOpenLessorShop,
 }) => {
+  const { t } = useTranslation();
   const prefersReduced = useReducedMotion();
   const [activeSportIdx, setActiveSportIdx] = useState<number>(0);
   const [archPaused, setArchPaused] = useState(false);
   const [spotlightPaused, setSpotlightPaused] = useState(false);
 
-  const activeSpotlight = SPORT_SPOTLIGHTS[activeSportIdx];
+  const sportSpotlights = useMemo(
+    () =>
+      SPORT_SPOTLIGHT_MEDIA.map((spec) => ({
+        ...spec,
+        name: t(`home.sports.${spec.code}.name`),
+        shortTab: t(`home.sports.${spec.code}.shortTab`),
+        tagline: t(`home.sports.${spec.code}.tagline`),
+        standard: t(`home.sports.${spec.code}.standard`),
+        surface: t(`home.sports.${spec.code}.surface`),
+        lighting: t(`home.sports.${spec.code}.lighting`),
+        proShopPerk: t(`home.sports.${spec.code}.proShopPerk`),
+        priceFrom: t(`home.sports.${spec.code}.priceFrom`),
+        highlights: [
+          t(`home.sports.${spec.code}.h1`),
+          t(`home.sports.${spec.code}.h2`),
+          t(`home.sports.${spec.code}.h3`),
+        ],
+      })),
+    [t]
+  );
+
+  const activeSpotlight = sportSpotlights[activeSportIdx];
 
   const featuredListings = useMemo(() => listings.slice(0, 3), [listings]);
 
@@ -202,9 +143,7 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
 
   return (
     <div className="bg-white">
-      {/* ===================================================================== */}
-      {/* SECTION 01: EXECUTIVE TRUST & ESCROW INFRASTRUCTURE RIBBON            */}
-      {/* ===================================================================== */}
+      {/* SECTION 01: EXECUTIVE TRUST & ESCROW INFRASTRUCTURE RIBBON */}
       <section className="border-b border-neutral-200/75 bg-[#FAFBFA]">
         <div className="mx-auto max-w-[1440px] px-4 py-5 sm:px-8">
           <ScrollReveal
@@ -214,24 +153,22 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
             <div className="flex items-center gap-2.5 text-neutral-500">
               <span className="inline-flex h-2 w-2 rounded-full bg-[#16422C]" />
               <span className="font-semibold uppercase tracking-[0.12em] text-[#0F172A]">
-                Hạ tầng Bảo lãnh &amp; Thanh toán Chính thức
+                {t('home.ribbonTitle')}
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-              {[
-                { label: 'VNPAY Ký Quỹ', sub: 'Xác thực đa lớp' },
-                { label: 'Ví MoMo', sub: 'Xác nhận 1 chạm' },
-                { label: 'VietQR Napas 24/7', sub: 'Đối soát tức thì' },
-                { label: 'Khóa giá giữ chỗ', sub: 'Giữ giá cứng 10 phút' },
-                { label: 'Bảo hiểm Mưa bão', sub: 'Hoàn cọc 100%' },
-              ].map((pill) => (
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-3">
+              {(['payos', 'directPay', 'qrCheckin', 'pricelock', 'weather'] as const).map((key) => (
                 <div
-                  key={pill.label}
-                  className="inline-flex items-center gap-2 rounded-full border border-neutral-200/85 bg-white px-3.5 py-1.5 shadow-2xs"
+                  key={key}
+                  className="flex min-w-0 flex-col items-start justify-center gap-0.5 rounded-xl border border-neutral-200/85 bg-white px-3 py-2.5 shadow-2xs sm:inline-flex sm:flex-row sm:items-center sm:gap-2 sm:rounded-full sm:px-3.5 sm:py-1.5"
                 >
-                  <span className="font-semibold text-[#0F172A]">{pill.label}</span>
-                  <span className="text-[10.5px] font-medium text-[#16422C]">• {pill.sub}</span>
+                  <span className="font-semibold text-[#0F172A]">
+                    {t(`home.ribbonItems.${key}.label`)}
+                  </span>
+                  <span className="text-[10.5px] font-medium text-[#16422C]">
+                    • {t(`home.ribbonItems.${key}.sub`)}
+                  </span>
                 </div>
               ))}
             </div>
@@ -239,31 +176,28 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
         </div>
       </section>
 
-      {/* ===================================================================== */}
-      {/* SECTION 02: ASYMMETRIC ARCHITECTURAL BENTO SHOWCASE                   */}
-      {/* ===================================================================== */}
-      <section className="mx-auto max-w-[1440px] px-4 py-16 sm:px-8 sm:py-22">
+      {/* SECTION 02: ASYMMETRIC ARCHITECTURAL BENTO SHOWCASE */}
+      <section className="mx-auto max-w-[1440px] px-4 py-10 sm:px-8 sm:py-22">
         <ScrollReveal className="flex flex-col gap-4 border-b border-neutral-200/80 pb-8 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
             <span className="inline-flex items-center gap-2 rounded-full border border-[#16422C]/20 bg-[#F4F8F4] px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-[#16422C]">
-              Chuẩn mực Nền tảng Sân Thể Thao Thế Hệ Mới
+              {t('home.bentoBadge')}
             </span>
             <h2 className="mt-3 text-3xl sm:text-[42px] font-semibold tracking-[-0.03em] leading-[1.1] text-[#0F172A]">
-              Kiến trúc vận hành minh bạch từ mặt sân đến ví ký quỹ
+              {t('home.bentoHeading')}
             </h2>
           </div>
           <p className="max-w-md text-xs sm:text-sm leading-relaxed text-neutral-500">
-            Kết hợp công nghệ định giá động dưới 1ms, bảo lãnh đặt cọc hai chiều và chuỗi dịch vụ
-            Pro-Shop giao tận đường biên trong một trải nghiệm liền mạch.
+            {t('home.bentoSubheading')}
           </p>
         </ScrollReveal>
 
         <div className="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Bento Card 1 (7 cols): Flagship Architectural Complex with Live Consumer Action Video */}
-          <ScrollReveal className="group relative overflow-hidden rounded-[30px] bg-[#0B2217] text-white lg:col-span-7 min-h-[360px] flex flex-col justify-between p-6 sm:p-8 shadow-[0_24px_60px_rgba(11,34,23,0.16)]">
+          {/* Bento Card 1 */}
+          <ScrollReveal className="group relative overflow-hidden rounded-[24px] sm:rounded-[30px] bg-[#0B2217] text-white lg:col-span-7 min-h-[360px] flex flex-col justify-between p-5 sm:p-8 shadow-[0_24px_60px_rgba(11,34,23,0.16)]">
             <AmbientVideoLayer
               posterSrc="/videos/poster-architecture-live.jpg"
-              alt="Người chơi trải nghiệm tổ hợp sân thể thao ArenaPulse"
+              alt={t('home.archImgAlt')}
               webmSrc="/videos/showcase-architecture.webm?v=2"
               mp4Src="/videos/showcase-architecture.mp4?v=2"
               paused={archPaused}
@@ -273,41 +207,40 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
 
             <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
               <span className="rounded-full bg-white/15 px-3.5 py-1 text-[11px] font-semibold text-[#E7F7D4] backdrop-blur-md border border-white/15">
-                Flagship Multi-Sport Architecture
+                {t('home.archBadge')}
               </span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setArchPaused((p) => !p)}
-                  aria-label={archPaused ? 'Phát video kiến trúc tổ hợp' : 'Tạm dừng video kiến trúc tổ hợp'}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-black/50 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md border border-white/20 hover:bg-black/75 transition cursor-pointer"
+                  aria-label={archPaused ? t('home.archPlayAria') : t('home.archPauseAria')}
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-black/50 sm:min-h-0 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md border border-white/20 hover:bg-black/75 transition cursor-pointer"
                 >
                   {archPaused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
-                  {archPaused ? 'Phát' : 'Video Tổ hợp'}
+                  {archPaused ? t('home.archPlayBtn') : t('home.archPauseBtn')}
                 </button>
                 <span className="rounded-full bg-[#E7F7D4] px-3 py-1 tabular-nums text-[11px] font-bold text-[#0B2217]">
-                  Mở cửa 05:30 – 24:00
+                  {t('home.archHours')}
                 </span>
               </div>
             </div>
 
-            <div className="relative z-10 mt-28 space-y-5">
+            <div className="relative z-10 mt-16 space-y-5 sm:mt-28">
               <div className="max-w-xl">
                 <h3 className="text-2xl sm:text-[28px] font-semibold tracking-tight leading-snug">
-                  Tổ hợp mái vòm &amp; sân cỏ đạt kiểm định thi đấu quốc tế
+                  {t('home.archTitle')}
                 </h3>
                 <p className="mt-2 text-xs sm:text-sm leading-relaxed text-white/80">
-                  100% đối tác chủ sân trên ArenaPulse trải qua quy trình thẩm định pháp lý KYC 7
-                  bước, kiểm tra độ nảy mặt sân, độ rọi đèn LED và an toàn PCCC định kỳ.
+                  {t('home.archDesc')}
                 </p>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 {[
-                  { num: '71+', label: 'Sân chuẩn quốc tế' },
-                  { num: '6 đối tác', label: 'Chủ sân KYC Mall' },
-                  { num: '< 1ms', label: 'Báo giá Realtime' },
-                  { num: '0₫', label: 'Phí nền tảng người chơi' },
+                  { num: t('home.archMetrics.courtsNum'), label: t('home.archMetrics.courtsLabel') },
+                  { num: t('home.archMetrics.partnersNum'), label: t('home.archMetrics.partnersLabel') },
+                  { num: t('home.archMetrics.quoteNum'), label: t('home.archMetrics.quoteLabel') },
+                  { num: t('home.archMetrics.feeNum'), label: t('home.archMetrics.feeLabel') },
                 ].map((m) => (
                   <div
                     key={m.label}
@@ -321,57 +254,56 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
             </div>
           </ScrollReveal>
 
-          {/* Bento Card 2 (5 cols): Dynamic Price-Lock Shield */}
+          {/* Bento Card 2 */}
           <ScrollReveal
             delay={0.06}
-            className="flex flex-col justify-between rounded-[30px] border border-neutral-200/90 bg-[#F6F8F6] p-6 sm:p-8 lg:col-span-5"
+            className="flex flex-col justify-between rounded-[24px] sm:rounded-[30px] border border-neutral-200/90 bg-[#F6F8F6] p-5 sm:p-8 lg:col-span-5"
           >
             <div>
               <div className="flex items-center justify-between gap-2">
                 <span className="rounded-full bg-[#16422C] px-3 py-1 text-[10.5px] font-bold uppercase tracking-wider text-[#E7F7D4]">
-                  Khóa giá giữ chỗ 10 phút
+                  {t('home.priceShieldBadge')}
                 </span>
                 <span className="tabular-nums text-xs font-semibold text-[#16422C]">
-                  Tiết kiệm tới 30%
+                  {t('home.priceShieldSave')}
                 </span>
               </div>
 
               <h3 className="mt-4 text-xl sm:text-2xl font-semibold tracking-tight text-[#0F172A]">
-                Giá thuê linh hoạt theo khung giờ, đóng băng ngay khi bạn chọn ca
+                {t('home.priceShieldTitle')}
               </h3>
               <p className="mt-2 text-xs sm:text-[13px] leading-relaxed text-neutral-600">
-                Ưu đãi sâu cho ca sáng &amp; đầu giờ chiều; khi bấm giữ chỗ, hệ thống cấp mã khóa
-                giá cố định 10 phút giúp bạn thanh toán an tâm không lo biến động.
+                {t('home.priceShieldDesc')}
               </p>
             </div>
 
             <div className="mt-6 space-y-2.5">
               {[
                 {
-                  slot: 'Ca sáng thấp điểm (06:00 – 11:00)',
-                  tag: 'Ưu đãi -22%',
-                  price: '155.000₫',
+                  slot: t('home.priceTiers.morningSlot'),
+                  tag: t('home.priceTiers.morningTag'),
+                  price: t('home.priceTiers.morningPrice'),
                   tone: 'bg-white border-neutral-200/80 text-[#16422C]',
                 },
                 {
-                  slot: 'Ca chiều tiêu chuẩn (14:00 – 17:00)',
-                  tag: 'Giá chuẩn',
-                  price: '198.000₫',
+                  slot: t('home.priceTiers.afternoonSlot'),
+                  tag: t('home.priceTiers.afternoonTag'),
+                  price: t('home.priceTiers.afternoonPrice'),
                   tone: 'bg-white border-neutral-200/80 text-[#0F172A]',
                 },
                 {
-                  slot: 'Ca tối sôi động (18:00 – 21:00)',
-                  tag: 'Khóa giá 10p',
-                  price: '255.000₫',
+                  slot: t('home.priceTiers.eveningSlot'),
+                  tag: t('home.priceTiers.eveningTag'),
+                  price: t('home.priceTiers.eveningPrice'),
                   tone: 'bg-[#16422C] border-[#16422C] text-[#E7F7D4]',
                 },
               ].map((row) => (
                 <div
                   key={row.slot}
-                  className={`flex items-center justify-between rounded-2xl border px-4 py-3 text-xs ${row.tone}`}
+                  className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-2xl border px-3 py-3 text-xs sm:px-4 ${row.tone}`}
                 >
                   <span className="font-medium">{row.slot}</span>
-                  <div className="flex items-center gap-2.5">
+                  <div className="ml-auto flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1">
                     <span className="opacity-80 text-[11px]">{row.tag}</span>
                     <strong className="tabular-nums text-sm">{row.price}</strong>
                   </div>
@@ -380,52 +312,51 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
             </div>
           </ScrollReveal>
 
-          {/* Bento Card 3 (5 cols): 2-Way Escrow Guarantee */}
+          {/* Bento Card 3 */}
           <ScrollReveal
             delay={0.04}
-            className="flex flex-col justify-between rounded-[30px] border border-[#0E4F7E]/20 bg-[#F4F8FB] p-6 sm:p-7 lg:col-span-5"
+            className="flex flex-col justify-between rounded-[24px] sm:rounded-[30px] border border-[#0E4F7E]/20 bg-[#F4F8FB] p-5 sm:p-7 lg:col-span-5"
           >
             <div>
               <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#0E4F7E]">
-                Bảo vệ Ký quỹ Hai Chiều
+                {t('home.escrowEyebrow')}
               </span>
               <h3 className="mt-2 text-xl font-semibold tracking-tight text-[#0F172A]">
-                Cam kết hoàn cọc tự động minh bạch theo thời gian thực
+                {t('home.escrowTitle')}
               </h3>
               <p className="mt-1.5 text-xs leading-relaxed text-neutral-600">
-                Tiền đặt cọc được giữ an toàn tại tài khoản ký quỹ trung gian và chỉ giải ngân cho
-                chủ sân sau khi bạn quét QR vào sân thành công.
+                {t('home.escrowDesc')}
               </p>
             </div>
 
             <div className="mt-5 grid grid-cols-3 gap-2 text-center text-xs">
-              <div className="rounded-2xl bg-white p-3.5 border border-[#0E4F7E]/15">
+              <div className="min-w-0 rounded-2xl border border-[#0E4F7E]/15 bg-white px-2 py-3 sm:p-3.5">
                 <div className="tabular-nums text-base font-extrabold text-[#16422C]">100%</div>
-                <div className="mt-0.5 text-[10.5px] text-neutral-500">Hủy trước ≥ 11h</div>
+                <div className="mt-0.5 text-[10.5px] text-neutral-500">{t('home.escrowRule1')}</div>
               </div>
-              <div className="rounded-2xl bg-white p-3.5 border border-[#0E4F7E]/15">
+              <div className="min-w-0 rounded-2xl border border-[#0E4F7E]/15 bg-white px-2 py-3 sm:p-3.5">
                 <div className="tabular-nums text-base font-extrabold text-[#0E4F7E]">50%</div>
-                <div className="mt-0.5 text-[10.5px] text-neutral-500">Từ 4h – dưới 11h</div>
+                <div className="mt-0.5 text-[10.5px] text-neutral-500">{t('home.escrowRule2')}</div>
               </div>
-              <div className="rounded-2xl bg-[#E7F7D4] p-3.5 text-[#204E18]">
+              <div className="min-w-0 rounded-2xl bg-[#E7F7D4] px-2 py-3 text-[#204E18] sm:p-3.5">
                 <div className="tabular-nums text-base font-extrabold">100%</div>
-                <div className="mt-0.5 text-[10.5px] font-semibold">Mưa bão / Lỗi sân</div>
+                <div className="mt-0.5 text-[10.5px] font-semibold">{t('home.escrowRule3')}</div>
               </div>
             </div>
           </ScrollReveal>
 
-          {/* Bento Card 4 (7 cols): Sideline Add-on Pro-Shop Visual */}
+          {/* Bento Card 4 */}
           <ScrollReveal
             delay={0.08}
-            className="flex flex-col justify-between rounded-[30px] border border-neutral-200/90 bg-white p-6 sm:p-7 shadow-2xs lg:col-span-7"
+            className="flex flex-col justify-between rounded-[24px] sm:rounded-[30px] border border-neutral-200/90 bg-white p-5 sm:p-7 shadow-2xs lg:col-span-7"
           >
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#16422C]">
-                  Dịch vụ Đi kèm Tận Đường Biên
+                  {t('home.proShopEyebrow')}
                 </span>
                 <h3 className="mt-1 text-xl font-semibold tracking-tight text-[#0F172A]">
-                  Đặt sẵn nước ướp lạnh, vợt thi đấu &amp; trọng tài cùng đơn thuê sân
+                  {t('home.proShopTitle')}
                 </h3>
               </div>
               <ActionButton
@@ -433,9 +364,9 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
                 size="sm"
                 arrow="right"
                 onClick={() => onNavigate('courts')}
-                className="self-start sm:self-auto shrink-0"
+                className="min-h-11 w-full shrink-0 sm:w-auto sm:self-auto"
               >
-                Trải nghiệm ngay
+                {t('home.proShopCta')}
               </ActionButton>
             </div>
 
@@ -443,21 +374,21 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
               {[
                 {
                   img: '/images/services/service-water-drinks.jpg',
-                  title: 'Nước khoáng & Điện giải',
-                  price: 'Từ 15.000₫',
-                  sub: 'Ướp đá sẵn giao tận ghế nghỉ',
+                  title: t('home.proShopItems.drinksTitle'),
+                  price: t('home.proShopItems.drinksPrice'),
+                  sub: t('home.proShopItems.drinksSub'),
                 },
                 {
                   img: '/images/services/service-pickleball-paddle.jpg',
-                  title: 'Vợt Carbon & Bóng chuẩn',
-                  price: 'Từ 45.000₫',
-                  sub: 'USAPA / FIFA / BWF / Wilson',
+                  title: t('home.proShopItems.gearTitle'),
+                  price: t('home.proShopItems.gearPrice'),
+                  sub: t('home.proShopItems.gearSub'),
                 },
                 {
                   img: '/images/services/service-referee.jpg',
-                  title: 'Trọng tài & Highlight AI',
-                  price: 'Từ 120.000₫',
-                  sub: 'Điều hành trận & trả clip Full HD',
+                  title: t('home.proShopItems.refereeTitle'),
+                  price: t('home.proShopItems.refereePrice'),
+                  sub: t('home.proShopItems.refereeSub'),
                   videoWebm: '/videos/showcase-football.webm?v=2',
                   videoMp4: '/videos/showcase-football.mp4?v=2',
                 },
@@ -478,7 +409,7 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
                         />
                         <span className="absolute bottom-1.5 left-1.5 z-10 inline-flex items-center gap-1 rounded-md bg-black/65 px-1.5 py-0.5 text-[9.5px] font-bold text-white backdrop-blur-xs">
                           <span className="h-1.5 w-1.5 rounded-full bg-[#84CC16] animate-pulse" />
-                          Highlight
+                          {t('home.proShopHighlightTag')}
                         </span>
                       </>
                     ) : (
@@ -504,19 +435,17 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
         </div>
       </section>
 
-      {/* ===================================================================== */}
-      {/* SECTION 03: LIVE FEATURED COURTS & VERIFIED LESSOR PROFILES           */}
-      {/* ===================================================================== */}
+      {/* SECTION 03: LIVE FEATURED COURTS & VERIFIED LESSOR PROFILES */}
       {featuredListings.length > 0 && (
-        <section className="bg-[#F5F7F5] py-16 sm:py-22">
+        <section className="bg-[#F5F7F5] py-10 sm:py-22">
           <div className="mx-auto max-w-[1440px] px-4 sm:px-8 space-y-10">
             <ScrollReveal className="flex flex-col gap-4 border-b border-neutral-200/85 pb-7 sm:flex-row sm:items-end sm:justify-between">
               <div className="max-w-2xl">
                 <span className="text-xs font-bold uppercase tracking-[0.12em] text-[#16422C]">
-                  Lịch Sân Trực Tuyến Nổi Bật Hôm Nay
+                  {t('home.featuredEyebrow')}
                 </span>
                 <h2 className="mt-2 text-3xl sm:text-[40px] font-semibold tracking-[-0.03em] leading-[1.12] text-[#0F172A]">
-                  Chọn ca trống &amp; giữ sân ngay trong 30 giây
+                  {t('home.featuredHeading')}
                 </h2>
               </div>
 
@@ -525,13 +454,13 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
                 size="md"
                 arrow="right"
                 onClick={() => onNavigate('courts')}
-                className="self-start sm:self-auto"
+                className="min-h-11 w-full sm:w-auto sm:self-auto"
               >
-                Xem toàn bộ {listings.length} cụm sân
+                {t('home.featuredViewAll', { count: listings.length })}
               </ActionButton>
             </ScrollReveal>
 
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-3 md:gap-6 md:overflow-visible md:px-0 md:pb-0">
               {featuredListings.map((listing, idx) => {
                 const maxAvail = Math.max(
                   0,
@@ -544,7 +473,7 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
                   <ScrollReveal
                     key={listing.groupId}
                     delay={idx * 0.06}
-                    className="group flex flex-col justify-between overflow-hidden rounded-[26px] border border-neutral-200/90 bg-white p-3.5 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:border-[#16422C]/50 hover:shadow-[0_22px_50px_rgba(22,66,44,0.12)]"
+                    className="group flex w-[82vw] max-w-[330px] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-[24px] border border-neutral-200/90 bg-white p-3.5 shadow-2xs transition-all duration-300 md:w-auto md:max-w-none md:rounded-[26px] hover:-translate-y-1 hover:border-[#16422C]/50 hover:shadow-[0_22px_50px_rgba(22,66,44,0.12)]"
                   >
                     <div>
                       <div
@@ -574,11 +503,11 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
                             {listing.sportName}
                           </span>
                           <span className="rounded-full bg-[#16422C] px-2.5 py-1 tabular-nums text-[11px] font-semibold text-[#E7F7D4]">
-                            Còn {maxAvail} sân
+                            {t('home.featuredAvail', { count: maxAvail })}
                           </span>
                         </div>
                         <div className="absolute bottom-0 right-0 rounded-tl-[16px] bg-white px-3.5 py-1.5 tabular-nums text-xs font-bold text-[#16422C]">
-                          Cọc {listing.depositPercent}%
+                          {t('home.featuredDeposit', { pct: listing.depositPercent })}
                         </div>
                       </div>
 
@@ -608,14 +537,14 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
                           {listing.groupName}
                         </h3>
                         <p className="mt-1 truncate text-xs text-neutral-500">
-                          {listing.district}, {listing.city} • {listing.slotMinutes} phút/ca
+                          {listing.district}, {listing.city} • {t('home.featuredPerSlot', { minutes: listing.slotMinutes })}
                         </p>
 
                         {openSlot && (
                           <div className="mt-3.5 flex items-center justify-between rounded-xl border border-neutral-200/80 bg-[#F8FAF8] px-3.5 py-2.5 text-xs">
                             <div>
                               <span className="text-[10.5px] text-neutral-400 block">
-                                Ca trống gần nhất
+                                {t('home.featuredNextSlot')}
                               </span>
                               <span className="tabular-nums font-semibold text-[#0F172A]">
                                 {formatSlotWindow(openSlot.slotStart, openSlot.slotEnd)}
@@ -626,7 +555,7 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
                                 {formatVnd(openSlot.currentDynamicPrice)}
                               </span>
                               <span className="text-[10px] font-medium text-[#0E4F7E]">
-                                Khóa giá 10p
+                                {t('home.featuredLock10m')}
                               </span>
                             </div>
                           </div>
@@ -636,7 +565,8 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
 
                     <div className="mt-4 flex items-center justify-between border-t border-neutral-100 px-2 pt-3">
                       <span className="tabular-nums text-xs text-neutral-500">
-                        Từ <strong className="text-[#0F172A]">{formatVnd(listing.minPrice)}</strong>
+                        {t('home.featuredFrom')}{' '}
+                        <strong className="text-[#0F172A]">{formatVnd(listing.minPrice)}</strong>
                       </span>
                       <button
                         type="button"
@@ -645,9 +575,9 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
                             ? onSelectCourt(listing, openSlot?.slotStart)
                             : onNavigate('courts')
                         }
-                        className="text-xs font-bold text-[#16422C] hover:underline"
+                        className="inline-flex min-h-11 items-center justify-end text-xs font-bold text-[#16422C] hover:underline sm:min-h-0"
                       >
-                        Chọn ca &amp; dịch vụ →
+                        {t('home.featuredChooseSlot')}
                       </button>
                     </div>
                   </ScrollReveal>
@@ -655,28 +585,27 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
               })}
             </div>
 
-            {/* Verified Partner Lessors Strip */}
             {verifiedProviders.length > 0 && (
               <ScrollReveal className="rounded-[26px] border border-neutral-200/90 bg-white p-5 sm:p-6 shadow-2xs">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-neutral-100">
                   <div>
                     <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#0E4F7E]">
-                      Đối tác Vận hành Tiêu biểu
+                      {t('home.partnersEyebrow')}
                     </span>
                     <h3 className="text-base sm:text-lg font-bold text-[#0F172A]">
-                      Xem hồ sơ pháp lý &amp; gian sân chính thức của các Chủ sân lớn
+                      {t('home.partnersHeading')}
                     </h3>
                   </div>
                   <button
                     type="button"
                     onClick={() => onNavigate('rankings')}
-                    className="text-xs font-semibold text-[#16422C] hover:underline"
+                    className="inline-flex min-h-11 items-center text-xs font-semibold text-[#16422C] hover:underline sm:min-h-0"
                   >
-                    Xem Bảng xếp hạng Chủ sân →
+                    {t('home.partnersRankingsCta')}
                   </button>
                 </div>
 
-                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="no-scrollbar -mx-2 mt-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-2 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4">
                   {verifiedProviders.map((prov) => (
                     <button
                       key={prov.providerId}
@@ -684,7 +613,7 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
                       onClick={() =>
                         onOpenLessorShop ? onOpenLessorShop(prov.providerId) : onNavigate('courts')
                       }
-                      className="group flex items-center gap-3.5 rounded-2xl border border-neutral-200/80 bg-[#F8FAFC] p-3.5 text-left transition-all hover:border-[#16422C] hover:bg-white hover:shadow-sm"
+                      className="group flex w-[72vw] max-w-[260px] shrink-0 snap-start items-center gap-3.5 rounded-2xl border border-neutral-200/80 bg-[#F8FAFC] p-3.5 text-left transition-all sm:w-auto sm:max-w-none hover:border-[#16422C] hover:bg-white hover:shadow-sm"
                     >
                       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#16422C] text-xs font-bold text-[#E7F7D4]">
                         {prov.providerName
@@ -699,8 +628,11 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
                           {prov.providerName}
                         </div>
                         <div className="mt-0.5 text-[11px] text-neutral-500 truncate">
-                          {prov.totalManagedCourts} sân • Phản hồi {prov.responseRatePct}% •{' '}
-                          {prov.city}
+                          {t('home.partnersStats', {
+                            courts: prov.totalManagedCourts,
+                            rate: prov.responseRatePct,
+                            city: prov.city,
+                          })}
                         </div>
                       </div>
                     </button>
@@ -712,26 +644,24 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
         </section>
       )}
 
-      {/* ===================================================================== */}
-      {/* SECTION 04: INTERACTIVE 5-SPORT TECHNICAL SPOTLIGHT                   */}
-      {/* ===================================================================== */}
-      <section className="mx-auto max-w-[1440px] px-4 py-16 sm:px-8 sm:py-22">
+      {/* SECTION 04: INTERACTIVE 5-SPORT TECHNICAL SPOTLIGHT */}
+      <section className="mx-auto max-w-[1440px] px-4 py-10 sm:px-8 sm:py-22">
         <ScrollReveal className="flex flex-col gap-5 border-b border-neutral-200/80 pb-7 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
             <div className="text-xs font-bold uppercase tracking-[0.12em] text-[#16422C]">
-              Tiêu Chuẩn Kỹ Thuật 5 Bộ Môn
+              {t('home.spotlightEyebrow')}
             </div>
             <h2 className="mt-2 text-3xl sm:text-[40px] font-semibold tracking-[-0.03em] leading-[1.12] text-[#0F172A]">
-              Khám phá chuẩn mặt sân &amp; tiện ích chuyên sâu từng môn
+              {t('home.spotlightHeading')}
             </h2>
           </div>
 
           <div
             role="tablist"
-            aria-label="Chọn bộ môn thể thao để xem tiêu chuẩn"
-            className="flex flex-wrap gap-1.5 rounded-2xl sm:rounded-full bg-[#F3F4F6] p-1.5 border border-neutral-200/80"
+            aria-label={t('home.spotlightTabAria')}
+            className="no-scrollbar flex max-w-full flex-nowrap gap-1.5 overflow-x-auto rounded-2xl border border-neutral-200/80 bg-[#F3F4F6] p-1.5 sm:flex-wrap sm:rounded-full"
           >
-            {SPORT_SPOTLIGHTS.map((item, idx) => {
+            {sportSpotlights.map((item, idx) => {
               const active = idx === activeSportIdx;
               return (
                 <button
@@ -740,7 +670,7 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
                   aria-selected={active}
                   type="button"
                   onClick={() => setActiveSportIdx(idx)}
-                  className={`relative rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`relative min-h-11 shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-semibold transition-colors sm:min-h-0 sm:py-1.5 ${
                     active ? 'text-white' : 'text-neutral-600 hover:text-[#0F172A]'
                   }`}
                 >
@@ -795,27 +725,29 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
                   <button
                     type="button"
                     onClick={() => setSpotlightPaused((p) => !p)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-slate-950/75 px-3 py-1 text-[10.5px] font-semibold text-white backdrop-blur-md border border-white/15 hover:bg-slate-900 transition cursor-pointer"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-slate-950/75 sm:min-h-0 px-3 py-1 text-[10.5px] font-semibold text-white backdrop-blur-md border border-white/15 hover:bg-slate-900 transition cursor-pointer"
                   >
                     {spotlightPaused ? (
                       <Play className="h-3 w-3 text-[#84CC16]" />
                     ) : (
                       <span className="h-1.5 w-1.5 rounded-full bg-[#84CC16] animate-pulse" />
                     )}
-                    {spotlightPaused ? 'Phát tiếp video' : `Reels ${activeSpotlight.shortTab}`}
+                    {spotlightPaused
+                      ? t('home.spotlightResume')
+                      : t('home.spotlightReels', { shortTab: activeSpotlight.shortTab })}
                   </button>
                 </div>
 
                 <div className="absolute bottom-5 left-5 right-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <div className="rounded-2xl bg-black/55 p-3.5 text-white backdrop-blur-md border border-white/15">
                     <div className="text-[10px] uppercase tracking-wider text-[#E7F7D4]">
-                      Cấu trúc bề mặt sân
+                      {t('home.spotlightSurfaceLabel')}
                     </div>
                     <div className="mt-0.5 text-xs font-medium">{activeSpotlight.surface}</div>
                   </div>
                   <div className="rounded-2xl bg-black/55 p-3.5 text-white backdrop-blur-md border border-white/15">
                     <div className="text-[10px] uppercase tracking-wider text-[#E7F7D4]">
-                      Chiếu sáng tiêu chuẩn
+                      {t('home.spotlightLightingLabel')}
                     </div>
                     <div className="mt-0.5 text-xs font-medium">{activeSpotlight.lighting}</div>
                   </div>
@@ -824,7 +756,7 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
             </AnimatePresence>
           </div>
 
-          <div className="lg:col-span-5 flex flex-col justify-between rounded-[28px] border border-neutral-200/85 bg-[#FAFBF9] p-6 sm:p-8">
+          <div className="lg:col-span-5 flex flex-col justify-between rounded-[28px] border border-neutral-200/85 bg-[#FAFBF9] p-5 sm:p-8">
             <AnimatePresence mode="wait">
               <motion.div
                 key={`detail-${activeSpotlight.code}`}
@@ -836,7 +768,7 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
               >
                 <div>
                   <span className="tabular-nums text-xs font-bold uppercase tracking-[0.14em] text-[#0E4F7E]">
-                    Phân khu {activeSpotlight.indexLabel} / 05
+                    {t('home.spotlightZone', { index: activeSpotlight.indexLabel })}
                   </span>
                   <h3 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#0F172A]">
                     {activeSpotlight.name}
@@ -848,7 +780,7 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
 
                 <div className="rounded-2xl border border-[#16422C]/20 bg-white p-4 shadow-2xs">
                   <div className="text-[11px] font-bold uppercase tracking-wider text-[#16422C]">
-                    Gói dịch vụ đi kèm tại sân
+                    {t('home.spotlightAddonTitle')}
                   </div>
                   <div className="mt-1 text-xs sm:text-[13px] font-medium text-[#0F172A]">
                     {activeSpotlight.proShopPerk}
@@ -871,7 +803,7 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200/80 pt-5">
               <span className="text-xs font-medium text-neutral-500">
-                Đặt kèm nước &amp; dụng cụ trực tuyến
+                {t('home.spotlightAddonHint')}
               </span>
               <ActionButton
                 variant="ink"
@@ -879,25 +811,23 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
                 arrow="right"
                 onClick={() => onBrowseSportPage(activeSpotlight.code)}
               >
-                Đặt sân {activeSpotlight.shortTab}
+                {t('home.spotlightBookCta', { shortTab: activeSpotlight.shortTab })}
               </ActionButton>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ===================================================================== */}
-      {/* SECTION 05: FLAGSHIP LOCATIONS & DUAL ECOSYSTEM FINALE                */}
-      {/* ===================================================================== */}
-      <section className="bg-[#F6F8F6] py-16 sm:py-22">
+      {/* SECTION 05: FLAGSHIP LOCATIONS & DUAL ECOSYSTEM FINALE */}
+      <section className="bg-[#F6F8F6] py-10 sm:py-22">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-8 space-y-12">
           <ScrollReveal className="flex flex-col gap-4 border-b border-neutral-200/80 pb-7 sm:flex-row sm:items-end sm:justify-between">
             <div className="max-w-2xl">
               <span className="text-xs font-bold uppercase tracking-[0.12em] text-[#0E4F7E]">
-                Mạng Lưới Tổ Hợp Trọng Điểm
+                {t('home.locationsEyebrow')}
               </span>
               <h2 className="mt-1.5 text-3xl sm:text-[40px] font-semibold tracking-[-0.03em] leading-[1.12] text-[#0F172A]">
-                Trạng thái vận hành trực tiếp tại Hà Nội &amp; TP. Hồ Chí Minh
+                {t('home.locationsHeading')}
               </h2>
             </div>
 
@@ -906,20 +836,20 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
               size="md"
               arrow="right"
               onClick={() => onNavigate('announcements')}
-              className="self-start sm:self-auto"
+              className="min-h-11 w-full sm:w-auto sm:self-auto"
             >
-              Xem bản tin vận hành cơ sở
+              {t('home.locationsCta')}
             </ActionButton>
           </ScrollReveal>
 
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4">
             {locations.map((loc, idx) => {
-              const badge = STATUS_BADGE[loc.operationalStatus];
+              const badgeClass = STATUS_BADGE_CLASSES[loc.operationalStatus];
               return (
                 <ScrollReveal
                   key={loc.locationId}
                   delay={idx * 0.05}
-                  className="group flex flex-col justify-between overflow-hidden rounded-[26px] border border-neutral-200/85 bg-white p-3 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_48px_rgba(15,23,42,0.08)]"
+                  className="group flex w-[78vw] max-w-[300px] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-[24px] border border-neutral-200/85 bg-white p-3 transition-all duration-300 sm:w-auto sm:max-w-none sm:rounded-[26px] hover:-translate-y-1 hover:shadow-[0_20px_48px_rgba(15,23,42,0.08)]"
                 >
                   <div>
                     <div className="relative h-42 w-full overflow-hidden rounded-[18px]">
@@ -937,9 +867,9 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
 
                     <div className="px-2 pt-3.5">
                       <span
-                        className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${badge.className}`}
+                        className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${badgeClass}`}
                       >
-                        {badge.label}
+                        {t(`home.locationStatus.${loc.operationalStatus}`)}
                       </span>
                       <h3 className="mt-2 text-[15px] font-semibold leading-snug text-[#0F172A]">
                         {loc.venueName}
@@ -960,7 +890,7 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
                       onClick={() => onBrowseVenueCourts(loc.venueName)}
                       className="font-bold text-[#16422C] hover:underline"
                     >
-                      Đặt sân →
+                      {t('home.locationsBookCta')}
                     </button>
                   </div>
                 </ScrollReveal>
@@ -968,12 +898,11 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
             })}
           </div>
 
-          {/* Dual Ecosystem Finale: For Players & For Partner Lessors */}
           <ScrollReveal className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-            <div className="relative overflow-hidden flex flex-col justify-between rounded-[30px] bg-[#0B2217] p-7 sm:p-9 text-white shadow-[0_24px_60px_rgba(11,34,23,0.2)] lg:col-span-7">
+            <div className="relative overflow-hidden flex flex-col justify-between rounded-[24px] sm:rounded-[30px] bg-[#0B2217] p-7 sm:p-9 text-white shadow-[0_24px_60px_rgba(11,34,23,0.2)] lg:col-span-7">
               <AmbientVideoLayer
                 posterSrc="/videos/poster-community-live.jpg"
-                alt="Không khí người chơi & dịch vụ tại hệ thống sân ArenaPulse"
+                alt={t('home.finalePlayerAlt')}
                 webmSrc="/videos/showcase-community.webm?v=2"
                 mp4Src="/videos/showcase-community.mp4?v=2"
                 videoOpacityClass="opacity-50"
@@ -981,14 +910,13 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
               <div className="absolute inset-0 bg-gradient-to-br from-[#0B2217]/95 via-[#123624]/82 to-[#16422C]/75" />
               <div className="relative z-10 space-y-3">
                 <span className="inline-block rounded-full bg-[#E7F7D4] px-3 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-[#0B2217]">
-                  Dành cho Người chơi &amp; CLB Thể thao
+                  {t('home.finalePlayerBadge')}
                 </span>
                 <h3 className="text-2xl sm:text-3xl font-semibold tracking-tight leading-snug">
-                  Sẵn sàng ra sân với mức giá tốt nhất &amp; quyền lợi Hội viên Diamond?
+                  {t('home.finalePlayerTitle')}
                 </h3>
                 <p className="max-w-xl text-xs sm:text-sm leading-relaxed text-white/80">
-                  Tích lũy điểm Arena sau mỗi lượt quét vé QR đúng giờ, đua Top Bảng xếp hạng tháng
-                  và đọc các bài phân tích chuyên sâu trên Tạp chí ArenaPulse.
+                  {t('home.finalePlayerDesc')}
                 </p>
               </div>
 
@@ -998,36 +926,35 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
                   onClick={() => onNavigate('courts')}
                   className="rounded-full bg-[#E7F7D4] px-6 py-3 text-xs sm:text-[13px] font-bold text-[#0B2217] transition-colors hover:bg-white"
                 >
-                  Đặt lịch sân ngay →
+                  {t('home.finalePlayerBookCta')}
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigate('rankings')}
                   className="rounded-full border border-white/30 bg-white/10 px-5 py-3 text-xs sm:text-[13px] font-semibold text-white transition-colors hover:bg-white/20"
                 >
-                  Bảng xếp hạng Vinh danh
+                  {t('home.finalePlayerRankingsCta')}
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigate('news')}
                   className="rounded-full border border-white/20 px-5 py-3 text-xs sm:text-[13px] font-semibold text-white/85 transition-colors hover:text-white"
                 >
-                  Tạp chí &amp; Cẩm nang
+                  {t('home.finalePlayerNewsCta')}
                 </button>
               </div>
             </div>
 
-            <div className="flex flex-col justify-between rounded-[30px] border border-neutral-200/90 bg-white p-7 sm:p-9 shadow-xs lg:col-span-5">
+            <div className="flex flex-col justify-between rounded-[24px] sm:rounded-[30px] border border-neutral-200/90 bg-white p-7 sm:p-9 shadow-xs lg:col-span-5">
               <div className="space-y-3">
                 <span className="inline-block rounded-full bg-[#E6F1F8] px-3 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-[#0E4F7E]">
-                  Dành cho Chủ đầu tư &amp; Đơn vị Vận hành Sân
+                  {t('home.finalePartnerBadge')}
                 </span>
                 <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#0F172A]">
-                  Tăng 24% hiệu suất lấp đầy nhờ Động cơ Định giá Động
+                  {t('home.finalePartnerTitle')}
                 </h3>
                 <p className="text-xs sm:text-sm leading-relaxed text-neutral-600">
-                  Đưa cơ sở của bạn lên sàn ArenaPulse với hồ sơ Gian hàng riêng, đối soát sổ cái
-                  kép tự động qua VNPAY/MoMo và hệ thống quản trị phân quyền nội bộ.
+                  {t('home.finalePartnerDesc')}
                 </p>
               </div>
 
@@ -1038,7 +965,7 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
                   arrow="up-right"
                   onClick={() => onNavigate('governance')}
                 >
-                  Đăng ký Đối tác Chủ sân
+                  {t('home.finalePartnerCta')}
                 </ActionButton>
               </div>
             </div>

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import type {
   LessorApplicationPayload,
@@ -27,7 +28,7 @@ const DEFAULT_PAYLOAD: LessorApplicationPayload = {
   representativeGender: 'MALE',
   cccdNumber: '',
   cccdIssueDate: '',
-  cccdIssuePlace: 'Cục Cảnh sát QLHC về TTXH',
+  cccdIssuePlace: 'C\u1ee5c C\u1ea3nh s\u00e1t QLHC v\u1ec1 TTXH',
   contactPhone: '',
   contactEmail: '',
   taxCode: '',
@@ -35,7 +36,7 @@ const DEFAULT_PAYLOAD: LessorApplicationPayload = {
   businessLicenseIssuedDate: '',
   venueName: '',
   venueAddress: '',
-  city: 'Hà Nội',
+  city: 'H\u00e0 N\u1ed9i',
   district: '',
   sportCodes: ['PICKLEBALL'],
   totalCourts: 4,
@@ -67,6 +68,7 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
   sports,
   onNavigateInternalLogin,
 }) => {
+  const { t } = useTranslation();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [form, setForm] = useState<LessorApplicationPayload>(DEFAULT_PAYLOAD);
 
@@ -127,7 +129,7 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
 
   const handleRequestOtp = async () => {
     if (!form.contactPhone.trim() || !form.contactEmail.trim()) {
-      setStepError('Vui lòng nhập SĐT di động và Email liên hệ trước khi lấy mã xác thực OTP.');
+      setStepError(t('lessorExtra.onboarding.otpMissingContactError'));
       return;
     }
     setOtpBusy(true);
@@ -141,11 +143,14 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
       setOtpChallenge(challenge);
       setOtpMessage(
         challenge.sandboxOtpHint
-          ? `Đã gửi mã xác thực tới ${challenge.maskedTarget} (Mã xác thực nhanh: ${challenge.sandboxOtpHint})`
-          : `Đã gửi mã xác thực 6 chữ số tới ${challenge.maskedTarget} (hiệu lực 5 phút).`
+          ? t('lessorExtra.onboarding.otpSentWithHint', {
+              target: challenge.maskedTarget,
+              hint: challenge.sandboxOtpHint,
+            })
+          : t('lessorExtra.onboarding.otpSent', { target: challenge.maskedTarget })
       );
     } catch (err) {
-      setStepError(err instanceof Error ? err.message : 'Không thể tạo phiên xác thực OTP.');
+      setStepError(err instanceof Error ? err.message : t('lessorExtra.onboarding.otpCreateError'));
     } finally {
       setOtpBusy(false);
     }
@@ -153,7 +158,7 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
 
   const handleVerifyOtp = async () => {
     if (!otpChallenge || otpInput.trim().length !== 6) {
-      setStepError('Vui lòng nhập đủ 6 chữ số OTP.');
+      setStepError(t('lessorExtra.onboarding.otpInvalidLengthError'));
       return;
     }
     setOtpBusy(true);
@@ -162,10 +167,10 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
       const res = await marketplaceApi.verifyLessorOtp(otpChallenge.challengeId, otpInput.trim());
       if (res.verified) {
         updateField('otpVerificationToken', res.verificationToken);
-        setOtpMessage('✓ Đã xác thực thành công SĐT & Email chính chủ.');
+        setOtpMessage(t('lessorExtra.onboarding.otpVerifiedMsg'));
       }
     } catch (err) {
-      setStepError(err instanceof Error ? err.message : 'Mã OTP chưa chính xác.');
+      setStepError(err instanceof Error ? err.message : t('lessorExtra.onboarding.otpIncorrectError'));
     } finally {
       setOtpBusy(false);
     }
@@ -179,7 +184,7 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
         return;
       }
       if (!cccdFront || !cccdBack) {
-        setStepError('Vui lòng tải lên đầy đủ ảnh CCCD mặt trước và mặt sau.');
+        setStepError(t('lessorExtra.onboarding.missingCccdFilesError'));
         return;
       }
     }
@@ -190,7 +195,7 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
         return;
       }
       if (!businessDoc || !courtPhoto) {
-        setStepError('Vui lòng đính kèm bản chụp Giấy ĐKKD/Hợp đồng mặt bằng và ảnh chụp thực tế cụm sân.');
+        setStepError(t('lessorExtra.onboarding.missingVenueDocsError'));
         return;
       }
     }
@@ -206,7 +211,7 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
       return;
     }
     if (!cccdFront || !cccdBack || !businessDoc || !courtPhoto) {
-      setStepError('Thiếu tài liệu đính kèm eKYC bắt buộc.');
+      setStepError(t('lessorExtra.onboarding.missingAllEkycError'));
       return;
     }
     setStepError(null);
@@ -221,7 +226,7 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
       setSubmittedReceipt(res);
     } catch (err) {
       setStepError(
-        err instanceof Error ? err.message : 'Hồ sơ chưa hợp lệ hoặc chưa thể gửi lúc này.'
+        err instanceof Error ? err.message : t('lessorExtra.onboarding.submitError')
       );
     } finally {
       setSubmitting(false);
@@ -234,19 +239,19 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
         <ScrollReveal className="flex flex-col gap-5 border-b border-neutral-200/80 pb-7 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
             <div className="text-xs font-semibold uppercase tracking-[0.12em] text-[#16422C]">
-              Cổng Đăng Ký Đối Tác Cho Thuê Sân • Sàn Trung Gian ArenaPulse
+              {t('lessorExtra.onboarding.eyebrow')}
             </div>
             <h2 className="mt-2 text-3xl sm:text-[40px] font-semibold tracking-[-0.03em] leading-[1.12] text-[#0F172A]">
-              Đăng ký mở gian hàng cụm sân tại cơ sở của bạn
+              {t('lessorExtra.onboarding.heading')}
             </h2>
             <p className="mt-2.5 text-sm text-neutral-600 leading-relaxed">
-              Hoàn tất hồ sơ pháp nhân, xác thực định danh chủ cơ sở qua OTP &amp; giấy tờ gốc để đội ngũ kiểm duyệt nội bộ kích hoạt nhận lịch đặt sân và đối soát thanh toán tự động.
+              {t('lessorExtra.onboarding.subtitle')}
             </p>
           </div>
 
           <div className="shrink-0 rounded-2xl border border-[#16422C]/20 bg-white px-4 py-3 text-xs">
-            <div className="font-semibold text-[#16422C]">Tiến độ hồ sơ hiện tại</div>
-            <div className="mt-0.5 tabular-nums font-bold text-[#0F172A]">Bước {step} / 3</div>
+            <div className="font-semibold text-[#16422C]">{t('lessorExtra.onboarding.progressTitle')}</div>
+            <div className="mt-0.5 tabular-nums font-bold text-[#0F172A]">{t('lessorExtra.onboarding.progressStep', { step })}</div>
           </div>
         </ScrollReveal>
 
@@ -259,19 +264,19 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="rounded-full bg-[#E7F7D4] px-3.5 py-1 text-xs font-bold text-[#204E18]">
-                ĐÃ TIẾP NHẬN HỒ SƠ • CHỜ THẨM ĐỊNH NỘI BỘ
+                {t('lessorExtra.onboarding.receiptBadge')}
               </span>
               <span className="tabular-nums text-xs font-semibold text-[#0E4F7E]">
-                Mã tiếp nhận: {submittedReceipt.receipt.referenceCode}
+                {t('lessorExtra.onboarding.receiptCode', { code: submittedReceipt.receipt.referenceCode })}
               </span>
             </div>
 
             <div>
               <h3 className="text-2xl font-semibold text-[#0F172A]">
-                Cảm ơn đối tác đã đăng ký cơ sở “{submittedReceipt.receipt.venueName}”
+                {t('lessorExtra.onboarding.receiptHeading', { venueName: submittedReceipt.receipt.venueName })}
               </h3>
               <p className="mt-2 text-sm text-neutral-600">
-                Hồ sơ pháp lý và tệp chứng từ đã được mã hóa lưu trữ. Bộ phận kiểm duyệt nội bộ sẽ đối chiếu giấy tờ thực tế và phản hồi kết quả kích hoạt tài khoản Quản lý cụm sân qua Email/SĐT trong vòng 24 giờ làm việc.
+                {t('lessorExtra.onboarding.receiptDesc')}
               </p>
             </div>
 
@@ -293,7 +298,7 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
                   setStep(1);
                 }}
               >
-                Đăng ký thêm cơ sở khác
+                {t('lessorExtra.onboarding.registerAnotherBtn')}
               </ActionButton>
             </div>
           </motion.div>
@@ -306,9 +311,9 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
             >
               <div className="grid grid-cols-3 gap-2 rounded-2xl bg-[#F3F4F6] p-1.5 text-xs">
                 {[
-                  { num: 1 as const, label: '1. Chủ thể & Định danh' },
-                  { num: 2 as const, label: '2. Thuế & Cơ sở sân' },
-                  { num: 3 as const, label: '3. Tài khoản & Xác nhận' },
+                  { num: 1 as const, label: t('lessorExtra.onboarding.step1Tab') },
+                  { num: 2 as const, label: t('lessorExtra.onboarding.step2Tab') },
+                  { num: 3 as const, label: t('lessorExtra.onboarding.step3Tab') },
                 ].map((s) => {
                   const active = step === s.num;
                   return (
@@ -339,16 +344,16 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-lg font-semibold text-[#0F172A]">
-                      Thông tin Chủ thể &amp; Người đại diện
+                      {t('lessorExtra.onboarding.step1Title')}
                     </h3>
                     <PillSelect
-                      prefix="Loại hình:"
-                      ariaLabel="Chọn loại hình chủ thể kinh doanh"
+                      prefix={t('lessorExtra.onboarding.businessTypePrefix')}
+                      ariaLabel={t('lessorExtra.onboarding.businessTypeAria')}
                       value={form.businessType}
                       onChange={(v) => updateField('businessType', v as LessorBusinessType)}
                       options={[
-                        { value: 'HOUSEHOLD_BUSINESS', label: 'Hộ kinh doanh cá thể' },
-                        { value: 'ENTERPRISE', label: 'Doanh nghiệp / Công ty' },
+                        { value: 'HOUSEHOLD_BUSINESS', label: t('lessorExtra.onboarding.businessTypeHousehold') },
+                        { value: 'ENTERPRISE', label: t('lessorExtra.onboarding.businessTypeEnterprise') },
                       ]}
                     />
                   </div>
@@ -356,12 +361,12 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                       <label className="mb-1 block text-xs font-medium text-neutral-700">
-                        Tên Doanh nghiệp / Hộ kinh doanh *
+                        {t('lessorExtra.onboarding.legalEntityLabel')}
                       </label>
                       <input
                         type="text"
                         required
-                        placeholder="VD: Công ty TNHH Thể Thao Bách Khoa"
+                        placeholder={t('lessorExtra.onboarding.legalEntityPlaceholder')}
                         value={form.legalEntityName}
                         onChange={(e) => updateField('legalEntityName', e.target.value)}
                         className="w-full rounded-xl border border-neutral-200 bg-[#F8F9FA] px-3.5 py-2.5 text-sm text-[#0F172A]"
@@ -369,12 +374,12 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-medium text-neutral-700">
-                        Họ tên Người đại diện hợp pháp *
+                        {t('lessorExtra.onboarding.repNameLabel')}
                       </label>
                       <input
                         type="text"
                         required
-                        placeholder="VD: Nguyễn Văn Minh"
+                        placeholder={t('lessorExtra.onboarding.repNamePlaceholder')}
                         value={form.representativeFullName}
                         onChange={(e) => updateField('representativeFullName', e.target.value)}
                         className="w-full rounded-xl border border-neutral-200 bg-[#F8F9FA] px-3.5 py-2.5 text-sm text-[#0F172A]"
@@ -382,7 +387,7 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-medium text-neutral-700">
-                        Ngày sinh *
+                        {t('lessorExtra.onboarding.dobLabel')}
                       </label>
                       <input
                         type="date"
@@ -394,17 +399,17 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-medium text-neutral-700">
-                        Giới tính *
+                        {t('lessorExtra.onboarding.genderLabel')}
                       </label>
                       <div className="pt-1">
                         <PillSelect
-                          prefix="Giới tính:"
-                          ariaLabel="Giới tính"
+                          prefix={t('lessorExtra.onboarding.genderPrefix')}
+                          ariaLabel={t('lessorExtra.onboarding.genderAria')}
                           value={form.representativeGender}
                           onChange={(v) => updateField('representativeGender', v as 'MALE' | 'FEMALE')}
                           options={[
-                            { value: 'MALE', label: 'Nam' },
-                            { value: 'FEMALE', label: 'Nữ' },
+                            { value: 'MALE', label: t('lessorExtra.onboarding.genderMale') },
+                            { value: 'FEMALE', label: t('lessorExtra.onboarding.genderFemale') },
                           ]}
                         />
                       </div>
@@ -412,13 +417,13 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
 
                     <div>
                       <label className="mb-1 block text-xs font-medium text-neutral-700">
-                        Số CCCD gắn chip (12 chữ số) *
+                        {t('lessorExtra.onboarding.cccdNumberLabel')}
                       </label>
                       <input
                         type="text"
                         required
                         maxLength={12}
-                        placeholder="Nhập chính xác 12 số CCCD"
+                        placeholder={t('lessorExtra.onboarding.cccdNumberPlaceholder')}
                         value={form.cccdNumber}
                         onChange={(e) => updateField('cccdNumber', e.target.value.replace(/\D/g, ''))}
                         className="w-full rounded-xl border border-neutral-200 bg-[#F8F9FA] px-3.5 py-2.5 tabular-nums text-sm text-[#0F172A]"
@@ -426,7 +431,7 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-medium text-neutral-700">
-                        Ngày cấp CCCD *
+                        {t('lessorExtra.onboarding.cccdIssueDateLabel')}
                       </label>
                       <input
                         type="date"
@@ -447,9 +452,9 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
                         }}
                         className="sr-only"
                       />
-                      <span className="font-semibold text-[#16422C]">Ảnh CCCD mặt trước (chụp rõ nét) *</span>
+                      <span className="font-semibold text-[#16422C]">{t('lessorExtra.onboarding.cccdFrontLabel')}</span>
                       <span className="mt-1 truncate text-neutral-500">
-                        {cccdFront ? `Đã chọn: ${cccdFront.name}` : 'Tải lên ảnh JPG, PNG hoặc WebP…'}
+                        {cccdFront ? t('lessorExtra.onboarding.fileSelected', { name: cccdFront.name }) : t('lessorExtra.onboarding.uploadImageHint')}
                       </span>
                     </label>
 
@@ -463,15 +468,15 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
                         }}
                         className="sr-only"
                       />
-                      <span className="font-semibold text-[#16422C]">Ảnh CCCD mặt sau (chụp rõ mã QR) *</span>
+                      <span className="font-semibold text-[#16422C]">{t('lessorExtra.onboarding.cccdBackLabel')}</span>
                       <span className="mt-1 truncate text-neutral-500">
-                        {cccdBack ? `Đã chọn: ${cccdBack.name}` : 'Tải lên ảnh JPG, PNG hoặc WebP…'}
+                        {cccdBack ? t('lessorExtra.onboarding.fileSelected', { name: cccdBack.name }) : t('lessorExtra.onboarding.uploadImageHint')}
                       </span>
                     </label>
 
                     <div>
                       <label className="mb-1 block text-xs font-medium text-neutral-700">
-                        Số điện thoại liên hệ chính chủ *
+                        {t('lessorExtra.onboarding.phoneLabel')}
                       </label>
                       <input
                         type="tel"
@@ -485,7 +490,7 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-medium text-neutral-700">
-                        Email nhận thông báo &amp; đối soát *
+                        {t('lessorExtra.onboarding.emailLabel')}
                       </label>
                       <input
                         type="email"
@@ -502,7 +507,7 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
                   <div className="rounded-2xl border border-[#0E4F7E]/25 bg-[#F4F8FB] p-4 space-y-3 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-[#0E4F7E]">
-                        Xác thực SĐT &amp; Email chính chủ (Bắt buộc)
+                        {t('lessorExtra.onboarding.otpSectionTitle')}
                       </span>
                       <ActionButton
                         variant="outline"
@@ -511,10 +516,10 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
                         onClick={handleRequestOtp}
                       >
                         {form.otpVerificationToken
-                          ? 'Đã xác thực OTP ✓'
+                          ? t('lessorExtra.onboarding.otpBtnVerified')
                           : otpChallenge
-                            ? 'Gửi lại mã OTP'
-                            : 'Gửi mã OTP'}
+                            ? t('lessorExtra.onboarding.otpBtnResend')
+                            : t('lessorExtra.onboarding.otpBtnSend')}
                       </ActionButton>
                     </div>
 
@@ -523,13 +528,13 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
                         <input
                           type="text"
                           maxLength={6}
-                          placeholder="Nhập 6 số OTP…"
+                          placeholder={t('lessorExtra.onboarding.otpInputPlaceholder')}
                           value={otpInput}
                           onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, ''))}
                           className="w-44 rounded-xl border border-neutral-200 bg-white px-3.5 py-2 tabular-nums text-xs text-[#0F172A]"
                         />
                         <ActionButton variant="ink" size="sm" disabled={otpBusy} onClick={handleVerifyOtp}>
-                          Xác nhận mã OTP
+                          {t('lessorExtra.onboarding.otpVerifyBtn')}
                         </ActionButton>
                       </div>
                     )}
@@ -545,7 +550,7 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
 
                   <div className="flex justify-end pt-3 border-t border-neutral-100">
                     <ActionButton variant="forest" size="md" arrow="right" onClick={() => goToStep(2)}>
-                      Tiếp tục Bước 2
+                      {t('lessorExtra.onboarding.continueStep2Btn')}
                     </ActionButton>
                   </div>
                 </div>
@@ -554,19 +559,19 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
               {step === 2 && (
                 <div className="space-y-4">
                   <h3 className="text-lg font-semibold text-[#0F172A]">
-                    Hồ sơ Thuế, Mặt bằng Sân &amp; An toàn PCCC
+                    {t('lessorExtra.onboarding.step2Title')}
                   </h3>
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                       <label className="mb-1 block text-xs font-medium text-neutral-700">
-                        Mã số thuế (10 số hoặc mã chi nhánh) *
+                        {t('lessorExtra.onboarding.taxCodeLabel')}
                       </label>
                       <input
                         type="text"
                         required
                         maxLength={14}
-                        placeholder="Nhập chính xác Mã số thuế"
+                        placeholder={t('lessorExtra.onboarding.taxCodePlaceholder')}
                         value={form.taxCode}
                         onChange={(e) => updateField('taxCode', e.target.value)}
                         className="w-full rounded-xl border border-neutral-200 bg-[#F8F9FA] px-3.5 py-2.5 tabular-nums text-sm text-[#0F172A]"
@@ -574,12 +579,12 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-medium text-neutral-700">
-                        Số Giấy chứng nhận ĐKKD / Hộ KD *
+                        {t('lessorExtra.onboarding.licenseNumberLabel')}
                       </label>
                       <input
                         type="text"
                         required
-                        placeholder="Theo bản gốc ĐKKD"
+                        placeholder={t('lessorExtra.onboarding.licenseNumberPlaceholder')}
                         value={form.businessLicenseNumber}
                         onChange={(e) => updateField('businessLicenseNumber', e.target.value)}
                         className="w-full rounded-xl border border-neutral-200 bg-[#F8F9FA] px-3.5 py-2.5 text-sm text-[#0F172A]"
@@ -587,7 +592,7 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-medium text-neutral-700">
-                        Ngày cấp Giấy ĐKKD *
+                        {t('lessorExtra.onboarding.licenseDateLabel')}
                       </label>
                       <input
                         type="date"
@@ -599,12 +604,12 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-medium text-neutral-700">
-                        Tên Cụm sân kinh doanh *
+                        {t('lessorExtra.onboarding.venueNameLabel')}
                       </label>
                       <input
                         type="text"
                         required
-                        placeholder="VD: Tổ Hợp Pickleball Cầu Giấy"
+                        placeholder={t('lessorExtra.onboarding.venueNamePlaceholder')}
                         value={form.venueName}
                         onChange={(e) => updateField('venueName', e.target.value)}
                         className="w-full rounded-xl border border-neutral-200 bg-[#F8F9FA] px-3.5 py-2.5 text-sm text-[#0F172A]"
@@ -613,12 +618,12 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
 
                     <div className="sm:col-span-2">
                       <label className="mb-1 block text-xs font-medium text-neutral-700">
-                        Địa chỉ thực tế cơ sở sân *
+                        {t('lessorExtra.onboarding.venueAddressLabel')}
                       </label>
                       <input
                         type="text"
                         required
-                        placeholder="Số nhà, đường, phường/xã…"
+                        placeholder={t('lessorExtra.onboarding.venueAddressPlaceholder')}
                         value={form.venueAddress}
                         onChange={(e) => updateField('venueAddress', e.target.value)}
                         className="w-full rounded-xl border border-neutral-200 bg-[#F8F9FA] px-3.5 py-2.5 text-sm text-[#0F172A]"
@@ -626,7 +631,7 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
                     </div>
 
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-neutral-700">Tỉnh / Thành phố *</label>
+                      <label className="mb-1 block text-xs font-medium text-neutral-700">{t('lessorExtra.onboarding.cityLabel')}</label>
                       <input
                         type="text"
                         required
@@ -636,11 +641,11 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-neutral-700">Quận / Huyện *</label>
+                      <label className="mb-1 block text-xs font-medium text-neutral-700">{t('lessorExtra.onboarding.districtLabel')}</label>
                       <input
                         type="text"
                         required
-                        placeholder="VD: Cầu Giấy / Quận 7"
+                        placeholder={t('lessorExtra.onboarding.districtPlaceholder')}
                         value={form.district}
                         onChange={(e) => updateField('district', e.target.value)}
                         className="w-full rounded-xl border border-neutral-200 bg-[#F8F9FA] px-3.5 py-2.5 text-sm text-[#0F172A]"
@@ -649,7 +654,7 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
 
                     <div className="sm:col-span-2">
                       <div className="mb-1.5 text-xs font-medium text-neutral-700">
-                        Lĩnh vực sân cho thuê *
+                        {t('lessorExtra.onboarding.sportsLabel')}
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {sports.map((sp) => {
@@ -674,28 +679,28 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
 
                     <div>
                       <label className="mb-1 block text-xs font-medium text-neutral-700">
-                        Hồ sơ mặt bằng sân *
+                        {t('lessorExtra.onboarding.propertyRightLabel')}
                       </label>
                       <PillSelect
-                        prefix="Loại:"
-                        ariaLabel="Loại hồ sơ mặt bằng"
+                        prefix={t('lessorExtra.onboarding.propertyRightPrefix')}
+                        ariaLabel={t('lessorExtra.onboarding.propertyRightAria')}
                         value={form.propertyRightType}
                         onChange={(v) => updateField('propertyRightType', v as PropertyRightType)}
                         options={[
-                          { value: 'LEASE_WITH_SUBLEASE', label: 'Hợp đồng thuê mặt bằng' },
-                          { value: 'OWNERSHIP_CERT', label: 'Giấy CN Quyền sử dụng đất' },
-                          { value: 'PPP_CONCESSION', label: 'Hợp đồng hợp tác khai thác' },
+                          { value: 'LEASE_WITH_SUBLEASE', label: t('lessorExtra.onboarding.propertyTypeLease') },
+                          { value: 'OWNERSHIP_CERT', label: t('lessorExtra.onboarding.propertyTypeOwnership') },
+                          { value: 'PPP_CONCESSION', label: t('lessorExtra.onboarding.propertyTypePpp') },
                         ]}
                       />
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-medium text-neutral-700">
-                        Số Hợp đồng mặt bằng / Số GCN *
+                        {t('lessorExtra.onboarding.propertyDocNumberLabel')}
                       </label>
                       <input
                         type="text"
                         required
-                        placeholder="Nhập số hợp đồng hoặc mã sổ"
+                        placeholder={t('lessorExtra.onboarding.propertyDocNumberPlaceholder')}
                         value={form.propertyDocumentNumber}
                         onChange={(e) => updateField('propertyDocumentNumber', e.target.value)}
                         className="w-full rounded-xl border border-neutral-200 bg-[#F8F9FA] px-3.5 py-2.5 text-sm text-[#0F172A]"
@@ -704,7 +709,7 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
 
                     <div>
                       <label className="mb-1 block text-xs font-medium text-neutral-700">
-                        Ngày hết hạn quyền sử dụng đất/thuê *
+                        {t('lessorExtra.onboarding.propertyExpiryLabel')}
                       </label>
                       <input
                         type="date"
@@ -716,12 +721,12 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-medium text-neutral-700">
-                        Số biên bản nghiệm thu / hồ sơ PCCC *
+                        {t('lessorExtra.onboarding.pcccNumberLabel')}
                       </label>
                       <input
                         type="text"
                         required
-                        placeholder="Nhập mã hồ sơ PCCC tại cơ sở"
+                        placeholder={t('lessorExtra.onboarding.pcccNumberPlaceholder')}
                         value={form.pcccCertificateNumber}
                         onChange={(e) => updateField('pcccCertificateNumber', e.target.value)}
                         className="w-full rounded-xl border border-neutral-200 bg-[#F8F9FA] px-3.5 py-2.5 text-sm text-[#0F172A]"
@@ -738,9 +743,9 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
                         }}
                         className="sr-only"
                       />
-                      <span className="font-semibold text-[#16422C]">Bản chụp ĐKKD / Hợp đồng mặt bằng *</span>
+                      <span className="font-semibold text-[#16422C]">{t('lessorExtra.onboarding.businessDocLabel')}</span>
                       <span className="mt-1 truncate text-neutral-500">
-                        {businessDoc ? `Đã chọn: ${businessDoc.name}` : 'Tải lên PDF, JPG, PNG hoặc WebP…'}
+                        {businessDoc ? t('lessorExtra.onboarding.fileSelected', { name: businessDoc.name }) : t('lessorExtra.onboarding.uploadPdfOrImageHint')}
                       </span>
                     </label>
 
@@ -754,9 +759,9 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
                         }}
                         className="sr-only"
                       />
-                      <span className="font-semibold text-[#16422C]">Ảnh chụp toàn cảnh sân thực tế *</span>
+                      <span className="font-semibold text-[#16422C]">{t('lessorExtra.onboarding.courtPhotoLabel')}</span>
                       <span className="mt-1 truncate text-neutral-500">
-                        {courtPhoto ? `Đã chọn: ${courtPhoto.name}` : 'Tải lên ảnh chụp thực tế tại sân…'}
+                        {courtPhoto ? t('lessorExtra.onboarding.fileSelected', { name: courtPhoto.name }) : t('lessorExtra.onboarding.uploadCourtPhotoHint')}
                       </span>
                     </label>
                   </div>
@@ -770,7 +775,7 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
                         className="mt-0.5 accent-[#16422C]"
                       />
                       <span>
-                        Cơ sở trang bị đầy đủ phương tiện PCCC và lối thoát hiểm an toàn.
+                        {t('lessorExtra.onboarding.fireSafetyCheck')}
                       </span>
                     </label>
                     <label className="flex items-start gap-2.5 cursor-pointer">
@@ -781,7 +786,7 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
                         className="mt-0.5 accent-[#16422C]"
                       />
                       <span>
-                        Mặt sân, ánh sáng và thiết bị tập luyện đạt điều kiện an toàn cho người chơi.
+                        {t('lessorExtra.onboarding.sportSafetyCheck')}
                       </span>
                     </label>
                   </div>
@@ -794,10 +799,10 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
 
                   <div className="flex items-center justify-between pt-3 border-t border-neutral-100">
                     <ActionButton variant="outline" size="md" arrow="back" onClick={() => setStep(1)}>
-                      Quay lại Bước 1
+                      {t('lessorExtra.onboarding.backStep1Btn')}
                     </ActionButton>
                     <ActionButton variant="forest" size="md" arrow="right" onClick={() => goToStep(3)}>
-                      Tiếp tục Bước 3
+                      {t('lessorExtra.onboarding.continueStep3Btn')}
                     </ActionButton>
                   </div>
                 </div>
@@ -806,15 +811,15 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
               {step === 3 && (
                 <div className="space-y-4">
                   <h3 className="text-lg font-semibold text-[#0F172A]">
-                    Tài khoản Nhận Thanh Toán &amp; Cam kết Hợp tác
+                    {t('lessorExtra.onboarding.step3Title')}
                   </h3>
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-neutral-700">Ngân hàng thụ hưởng *</label>
+                      <label className="mb-1 block text-xs font-medium text-neutral-700">{t('lessorExtra.onboarding.bankLabel')}</label>
                       <PillSelect
-                        prefix="Ngân hàng:"
-                        ariaLabel="Chọn ngân hàng"
+                        prefix={t('lessorExtra.onboarding.bankPrefix')}
+                        ariaLabel={t('lessorExtra.onboarding.bankAria')}
                         value={form.bankCode}
                         onChange={(v) => updateField('bankCode', v)}
                         options={BANK_OPTIONS}
@@ -822,13 +827,13 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-medium text-neutral-700">
-                        Số tài khoản nhận giải ngân *
+                        {t('lessorExtra.onboarding.bankAccountNumberLabel')}
                       </label>
                       <input
                         type="text"
                         required
                         maxLength={19}
-                        placeholder="Nhập số tài khoản ngân hàng"
+                        placeholder={t('lessorExtra.onboarding.bankAccountNumberPlaceholder')}
                         value={form.bankAccountNumber}
                         onChange={(e) => updateField('bankAccountNumber', e.target.value.replace(/\D/g, ''))}
                         className="w-full rounded-xl border border-neutral-200 bg-[#F8F9FA] px-3.5 py-2.5 tabular-nums text-sm text-[#0F172A]"
@@ -836,12 +841,12 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
                     </div>
                     <div className="sm:col-span-2">
                       <label className="mb-1 block text-xs font-medium text-neutral-700">
-                        Tên chủ tài khoản ngân hàng *
+                        {t('lessorExtra.onboarding.bankAccountHolderLabel')}
                       </label>
                       <input
                         type="text"
                         required
-                        placeholder="Trùng khớp tên pháp nhân hoặc người đại diện"
+                        placeholder={t('lessorExtra.onboarding.bankAccountHolderPlaceholder')}
                         value={form.bankAccountHolder}
                         onChange={(e) => updateField('bankAccountHolder', e.target.value)}
                         className="w-full rounded-xl border border-neutral-200 bg-[#F8F9FA] px-3.5 py-2.5 text-sm uppercase text-[#0F172A]"
@@ -851,14 +856,14 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
 
                   <div className="space-y-2.5 rounded-2xl border border-[#16422C]/20 bg-[#F4F8F4] p-4 text-xs">
                     <div className="font-semibold text-[#16422C]">
-                      Cam kết trách nhiệm đối tác cho thuê sân:
+                      {t('lessorExtra.onboarding.commitmentsHeading')}
                     </div>
                     {[
-                      'Cam kết toàn bộ thông tin định danh và chứng từ cung cấp là xác thực, chịu trách nhiệm trước pháp luật.',
-                      'Đồng ý để ArenaPulse giữ hộ tiền cọc ký quỹ và hoàn trả 100% cho người chơi nếu sân hủy lịch hoặc không đạt chuẩn.',
-                      'Đồng ý mức chiết khấu hoa hồng sàn 10% trên tiền cọc thu hộ và nghĩa vụ kê khai thuế theo quy định.',
-                      'Duy trì đầy đủ điều kiện an toàn sân bãi, ánh sáng và phòng cháy chữa cháy trong suốt quá trình mở bán.',
-                      'Chấp thuận quy trình kiểm duyệt hồ sơ và xác minh thực địa trước khi gian hàng được kích hoạt.',
+                      t('lessorExtra.onboarding.commitment1'),
+                      t('lessorExtra.onboarding.commitment2'),
+                      t('lessorExtra.onboarding.commitment3'),
+                      t('lessorExtra.onboarding.commitment4'),
+                      t('lessorExtra.onboarding.commitment5'),
                     ].map((text, idx) => (
                       <label key={idx} className="flex items-start gap-2.5 cursor-pointer text-[#0F172A]">
                         <input
@@ -880,10 +885,10 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
 
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-neutral-100">
                     <ActionButton variant="outline" size="md" arrow="back" onClick={() => setStep(2)}>
-                      Quay lại Bước 2
+                      {t('lessorExtra.onboarding.backStep2Btn')}
                     </ActionButton>
                     <ActionButton type="submit" variant="forest" size="lg" arrow="right" disabled={submitting}>
-                      {submitting ? 'Đang gửi hồ sơ xác thực…' : 'Nộp hồ sơ Đăng ký Đối tác'}
+                      {submitting ? t('lessorExtra.onboarding.submittingBtn') : t('lessorExtra.onboarding.submitBtn')}
                     </ActionButton>
                   </div>
                 </div>
@@ -894,33 +899,33 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
             <aside className="rounded-[28px] border border-neutral-200/90 bg-white p-6 shadow-xs lg:col-span-4 space-y-5 h-fit">
               <div>
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-[#0E4F7E]">
-                  Hướng dẫn hồ sơ
+                  {t('lessorExtra.onboarding.guideEyebrow')}
                 </span>
                 <h3 className="mt-1 text-lg font-semibold text-[#0F172A]">
-                  Hồ sơ đối tác cần chuẩn bị
+                  {t('lessorExtra.onboarding.guideHeading')}
                 </h3>
                 <p className="mt-1.5 text-xs leading-relaxed text-neutral-500">
-                  Để quá trình kiểm duyệt diễn ra nhanh chóng trong 24 giờ, vui lòng chuẩn bị sẵn ảnh chụp rõ nét các chứng từ gốc dưới đây:
+                  {t('lessorExtra.onboarding.guideSubtitle')}
                 </p>
               </div>
 
               <ul className="space-y-3 text-xs text-neutral-700">
                 {[
                   {
-                    title: '1. Giấy tờ định danh chính chủ',
-                    desc: 'Ảnh chụp CCCD gắn chip 2 mặt của người đại diện và SĐT/Email xác thực OTP.',
+                    title: t('lessorExtra.onboarding.guide1Title'),
+                    desc: t('lessorExtra.onboarding.guide1Desc'),
                   },
                   {
-                    title: '2. Giấy phép ĐKKD & Quyền mặt bằng',
-                    desc: 'Bản chụp Giấy đăng ký doanh nghiệp/Hộ kinh doanh kèm Sổ đỏ hoặc Hợp đồng thuê mặt bằng còn hạn.',
+                    title: t('lessorExtra.onboarding.guide2Title'),
+                    desc: t('lessorExtra.onboarding.guide2Desc'),
                   },
                   {
-                    title: '3. Hình ảnh sân thực tế & PCCC',
-                    desc: 'Ảnh chụp trực tiếp bề mặt sân tại cơ sở cùng mã biên bản nghiệm thu an toàn PCCC.',
+                    title: t('lessorExtra.onboarding.guide3Title'),
+                    desc: t('lessorExtra.onboarding.guide3Desc'),
                   },
                   {
-                    title: '4. Tài khoản ngân hàng thụ hưởng',
-                    desc: 'Tài khoản đứng tên doanh nghiệp hoặc người đại diện hợp pháp để đối soát ký quỹ.',
+                    title: t('lessorExtra.onboarding.guide4Title'),
+                    desc: t('lessorExtra.onboarding.guide4Desc'),
                   },
                 ].map((item) => (
                   <li
@@ -939,11 +944,11 @@ export const LessorOnboardingSection: React.FC<LessorOnboardingSectionProps> = (
         {/* Internal Portal Entry Footer */}
         <ScrollReveal className="flex flex-col justify-between gap-3 rounded-2xl border border-neutral-200/90 bg-white px-5 py-4 sm:flex-row sm:items-center text-xs">
           <div className="text-neutral-600">
-            <strong className="text-[#0F172A]">Cổng Quản trị &amp; Đối soát Nội bộ</strong> chỉ dành cho
-            Quản trị viên, Kế toán sàn, Chủ sân đã phê duyệt và Nhân viên vận hành sau khi đăng nhập.
+            <strong className="text-[#0F172A]">{t('lessorExtra.onboarding.internalFooterTitle')}</strong>{' '}
+            {t('lessorExtra.onboarding.internalFooterDesc')}
           </div>
           <ActionButton variant="ink" size="sm" arrow="up-right" onClick={onNavigateInternalLogin} className="shrink-0">
-            Đăng nhập Hệ thống Nội bộ
+            {t('lessorExtra.onboarding.internalLoginBtn')}
           </ActionButton>
         </ScrollReveal>
       </div>

@@ -1,21 +1,22 @@
+import i18n from '@shared/i18n';
 import type { LessorApplicationPayload } from '@shared/types/marketplace';
 
-/** Internal Vietnam CCCD 63 province code map used quietly for strict anti-fraud checking. */
-const CCCD_PROVINCE_CODES: Record<string, string> = {
-  '001': 'Hà Nội', '002': 'Hà Giang', '004': 'Cao Bằng', '006': 'Bắc Kạn', '008': 'Tuyên Quang',
-  '010': 'Lào Cai', '011': 'Điện Biên', '012': 'Lai Châu', '014': 'Sơn La', '015': 'Yên Bái',
-  '017': 'Hòa Bình', '019': 'Thái Nguyên', '020': 'Lạng Sơn', '022': 'Quảng Ninh', '024': 'Bắc Giang',
-  '025': 'Phú Thọ', '026': 'Vĩnh Phúc', '027': 'Bắc Ninh', '030': 'Hải Dương', '031': 'Hải Phòng',
-  '033': 'Hưng Yên', '034': 'Thái Bình', '035': 'Hà Nam', '036': 'Nam Định', '037': 'Ninh Bình',
-  '038': 'Thanh Hóa', '040': 'Nghệ An', '042': 'Hà Tĩnh', '044': 'Quảng Bình', '045': 'Quảng Trị',
-  '046': 'Thừa Thiên Huế', '048': 'Đà Nẵng', '049': 'Quảng Nam', '051': 'Quảng Ngãi', '052': 'Bình Định',
-  '054': 'Phú Yên', '056': 'Khánh Hòa', '058': 'Ninh Thuận', '060': 'Bình Thuận', '062': 'Kon Tum',
-  '064': 'Gia Lai', '066': 'Đắk Lắk', '067': 'Đắk Nông', '068': 'Lâm Đồng', '070': 'Bình Phước',
-  '072': 'Tây Ninh', '074': 'Bình Dương', '075': 'Đồng Nai', '077': 'Bà Rịa - Vũng Tàu',
-  '079': 'TP. Hồ Chí Minh', '080': 'Long An', '082': 'Tiền Giang', '083': 'Bến Tre', '084': 'Trà Vinh',
-  '086': 'Vĩnh Long', '087': 'Đồng Tháp', '089': 'An Giang', '091': 'Kiên Giang', '092': 'Cần Thơ',
-  '093': 'Hậu Giang', '094': 'Sóc Trăng', '095': 'Bạc Liêu', '096': 'Cà Mau',
-};
+/** Internal Vietnam CCCD 63 province code set used quietly for strict anti-fraud checking. */
+const CCCD_PROVINCE_CODES = new Set([
+  '001', '002', '004', '006', '008',
+  '010', '011', '012', '014', '015',
+  '017', '019', '020', '022', '024',
+  '025', '026', '027', '030', '031',
+  '033', '034', '035', '036', '037',
+  '038', '040', '042', '044', '045',
+  '046', '048', '049', '051', '052',
+  '054', '056', '058', '060', '062',
+  '064', '066', '067', '068', '070',
+  '072', '074', '075', '077',
+  '079', '080', '082', '083', '084',
+  '086', '087', '089', '091', '092',
+  '093', '094', '095', '096',
+]);
 
 const MST_WEIGHTS = [31, 29, 23, 19, 17, 13, 7, 5, 3];
 const VN_PHONE_REGEX = /^0(3[2-9]|5[25689]|7[06-9]|8[1-9]|9[0-9])\d{7}$/;
@@ -72,23 +73,23 @@ export function validateLessorStep(
 
   if (step === 1) {
     if (payload.legalEntityName.trim().length < 3 || payload.representativeFullName.trim().length < 3) {
-      return { valid: false, error: 'Vui lòng nhập đầy đủ tên đơn vị kinh doanh và họ tên người đại diện.' };
+      return { valid: false, error: i18n.t('sharedExtra.validator.missingEntityOrRep') };
     }
     const entityNorm = normalizeVietnameseName(payload.legalEntityName);
     if (
       payload.businessType === 'HOUSEHOLD_BUSINESS' &&
       (entityNorm.includes('TAP DOAN') || entityNorm.includes('CO PHAN') || entityNorm.includes('TNHH'))
     ) {
-      return { valid: false, error: 'Tên đơn vị chưa khớp với loại hình Hộ kinh doanh đã chọn.' };
+      return { valid: false, error: i18n.t('sharedExtra.validator.householdEntityMismatch') };
     }
     const age = calcAgeYears(payload.representativeDob, todayMidnight);
     if (age === null || age < 18 || age > 95) {
-      return { valid: false, error: 'Ngày sinh người đại diện chưa hợp lệ hoặc chưa đủ độ tuổi quy định.' };
+      return { valid: false, error: i18n.t('sharedExtra.validator.invalidRepDob') };
     }
     const cccd = payload.cccdNumber.trim();
     const dob = new Date(`${payload.representativeDob}T00:00:00`);
     const issue = payload.cccdIssueDate ? new Date(`${payload.cccdIssueDate}T00:00:00`) : null;
-    const provinceOk = Boolean(CCCD_PROVINCE_CODES[cccd.slice(0, 3)]);
+    const provinceOk = CCCD_PROVINCE_CODES.has(cccd.slice(0, 3));
     const birthYear = dob.getFullYear();
     const genderDigit =
       birthYear >= 2000
@@ -111,24 +112,24 @@ export function validateLessorStep(
     if (!cccdMatch || !issueOk) {
       return {
         valid: false,
-        error: 'Thông tin số CCCD, ngày sinh, giới tính hoặc ngày cấp không trùng khớp.',
+        error: i18n.t('sharedExtra.validator.cccdMismatch'),
       };
     }
     if (!VN_PHONE_REGEX.test(payload.contactPhone.trim())) {
-      return { valid: false, error: 'Số điện thoại liên hệ chưa đúng định dạng di động Việt Nam.' };
+      return { valid: false, error: i18n.t('sharedExtra.validator.invalidPhone') };
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.contactEmail.trim())) {
-      return { valid: false, error: 'Địa chỉ email liên hệ chưa hợp lệ.' };
+      return { valid: false, error: i18n.t('sharedExtra.validator.invalidEmail') };
     }
     if (!payload.otpVerificationToken) {
-      return { valid: false, error: 'Vui lòng hoàn tất xác thực mã OTP qua SĐT / Email trước khi tiếp tục.' };
+      return { valid: false, error: i18n.t('sharedExtra.validator.missingOtp') };
     }
     return { valid: true, error: null };
   }
 
   if (step === 2) {
     if (!isValidVietnamTaxCode(payload.taxCode)) {
-      return { valid: false, error: 'Mã số thuế chưa hợp lệ theo giấy chứng nhận đăng ký thuế.' };
+      return { valid: false, error: i18n.t('sharedExtra.validator.invalidTaxCode') };
     }
     const licDate = payload.businessLicenseIssuedDate
       ? new Date(`${payload.businessLicenseIssuedDate}T00:00:00`)
@@ -140,7 +141,7 @@ export function validateLessorStep(
       licDate > todayMidnight ||
       licDate.getFullYear() < 1990
     ) {
-      return { valid: false, error: 'Số giấy phép kinh doanh hoặc ngày cấp chưa hợp lệ.' };
+      return { valid: false, error: i18n.t('sharedExtra.validator.invalidBusinessLicense') };
     }
     if (
       payload.venueName.trim().length < 3 ||
@@ -148,17 +149,17 @@ export function validateLessorStep(
       payload.district.trim().length < 2 ||
       payload.sportCodes.length === 0
     ) {
-      return { valid: false, error: 'Vui lòng điền đầy đủ thông tin địa điểm cụm sân và bộ môn hoạt động.' };
+      return { valid: false, error: i18n.t('sharedExtra.validator.missingVenueDetails') };
     }
     const exp = payload.propertyExpiryDate ? new Date(`${payload.propertyExpiryDate}T00:00:00`) : null;
     const minValid = new Date(todayMidnight.getTime() + 180 * 86_400_000);
     if (payload.propertyDocumentNumber.trim().length < 4) {
-      return { valid: false, error: 'Vui lòng nhập số chứng từ quyền sở hữu hoặc hợp đồng thuê mặt bằng.' };
+      return { valid: false, error: i18n.t('sharedExtra.validator.missingPropertyDoc') };
     }
     if (payload.propertyRightType !== 'OWNERSHIP_CERT' && (!exp || exp < minValid)) {
       return {
         valid: false,
-        error: 'Hợp đồng mặt bằng phải còn hiệu lực tối thiểu 6 tháng để đảm bảo lịch đặt sân ổn định.',
+        error: i18n.t('sharedExtra.validator.leaseTooShort'),
       };
     }
     if (
@@ -166,7 +167,7 @@ export function validateLessorStep(
       !payload.fireSafetyConfirmed ||
       !payload.sportSafetyConfirmed
     ) {
-      return { valid: false, error: 'Vui lòng cung cấp số hồ sơ PCCC và xác nhận đủ điều kiện an toàn cơ sở.' };
+      return { valid: false, error: i18n.t('sharedExtra.validator.missingSafetyDocs') };
     }
     return { valid: true, error: null };
   }
@@ -175,7 +176,7 @@ export function validateLessorStep(
   const repNorm = normalizeVietnameseName(payload.representativeFullName);
   const entityNorm = normalizeVietnameseName(payload.legalEntityName);
   if (!/^\d{6,19}$/.test(payload.bankAccountNumber.trim())) {
-    return { valid: false, error: 'Số tài khoản ngân hàng chưa hợp lệ.' };
+    return { valid: false, error: i18n.t('sharedExtra.validator.invalidBankAccount') };
   }
   const holderOk =
     bankNorm.split(' ').length >= 2 &&
@@ -188,11 +189,11 @@ export function validateLessorStep(
   if (!holderOk) {
     return {
       valid: false,
-      error: 'Tên chủ tài khoản nhận giải ngân phải trùng khớp tên đơn vị kinh doanh hoặc người đại diện.',
+      error: i18n.t('sharedExtra.validator.bankHolderMismatch'),
     };
   }
   if (!payload.legalCommitmentsAccepted) {
-    return { valid: false, error: 'Vui lòng xác nhận đầy đủ các cam kết hợp tác và bảo vệ tiền cọc.' };
+    return { valid: false, error: i18n.t('sharedExtra.validator.missingCommitments') };
   }
   return { valid: true, error: null };
 }

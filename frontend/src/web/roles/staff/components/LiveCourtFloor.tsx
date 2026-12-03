@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ChevronRight, Compass, Expand, MapPin, PencilRuler } from 'lucide-react';
 import type { CourtFloorLayout, LessorBookingOrder, PublishedListing, VenueCourt } from '@shared/types/marketplace';
 import { resolveCourtThumbnail } from '@shared/data/courtServicesData';
@@ -48,6 +49,7 @@ export function LiveCourtFloor({
   onOpenOrder,
   bookingTime,
 }: LiveCourtFloorProps) {
+  const { t } = useTranslation();
   const [filter, setFilter] = useState<VenueCourt['status'] | null>(null);
   const [localArchetype, setLocalArchetype] = useState<VenueFloorArchetype>(archetype);
   const [preferSavedLayout, setPreferSavedLayout] = useState<boolean>(Boolean(layout));
@@ -88,16 +90,22 @@ export function LiveCourtFloor({
     <div className="space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs font-medium text-[#476458]">
-          {courts.length} sân vật lý
+          {t('opsExtra.staff.liveFloor.physicalCourtsCount', { count: courts.length })}
           {' · '}
           <strong className="text-[#15382A]">
-            {usingSavedLayout ? 'Bố trí đã lưu của cơ sở' : `Kiểu: ${activeArchetypeMeta?.label ?? 'Dãy mặt tiền'}`}
+            {usingSavedLayout
+              ? t('opsExtra.staff.liveFloor.savedVenueLayout')
+              : t('opsExtra.staff.liveFloor.archetypePrefix', {
+                  name: activeArchetypeMeta
+                    ? t(`opsExtra.staff.archetype.${activeArchetypeMeta.id}.label`)
+                    : t('opsExtra.staff.liveFloor.defaultArchetype'),
+                })}
           </strong>
         </p>
         {onEdit && (
           <button type="button" onClick={onEdit}
             className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-[#C7DCCD] bg-[#EAF4EC] px-3 text-xs font-bold text-[#16422C] hover:bg-[#DDEFE2]">
-            <PencilRuler aria-hidden="true" size={15} /> {layout ? 'Chỉnh sơ đồ' : 'Thiết lập sơ đồ'}
+            <PencilRuler aria-hidden="true" size={15} /> {layout ? t('opsExtra.staff.liveFloor.editFloor') : t('opsExtra.staff.liveFloor.setupFloor')}
           </button>
         )}
       </div>
@@ -107,15 +115,17 @@ export function LiveCourtFloor({
         <div className="rounded-2xl border border-[#DFECE7] bg-[#F7FBFA] p-3 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
             <span className="font-bold uppercase tracking-wider text-[#145D4A]">
-              Phân loại Kiểu Mô Hình Sân Tổng
+              {t('opsExtra.staff.liveFloor.archetypeBarTitle')}
             </span>
             <span className="text-[#526674]">
               {usingSavedLayout
-                ? 'Đang hiển thị sơ đồ tùy chỉnh đã lưu'
-                : activeArchetypeMeta?.shortDesc}
+                ? t('opsExtra.staff.liveFloor.showingSavedLayout')
+                : activeArchetypeMeta
+                  ? t(`opsExtra.staff.archetype.${activeArchetypeMeta.id}.shortDesc`)
+                  : ''}
             </span>
           </div>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Chọn kiểu mô hình sân tổng">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('opsExtra.staff.liveFloor.chooseArchetypeAria')}>
             {layout && (
               <button
                 type="button"
@@ -126,7 +136,7 @@ export function LiveCourtFloor({
                     : 'border-[#DCEAE7] bg-white text-[#355246] hover:bg-[#EAF4EF]'
                 }`}
               >
-                Bố trí đã lưu
+                {t('opsExtra.staff.liveFloor.savedLayoutBtn')}
               </button>
             )}
             {VENUE_FLOOR_ARCHETYPES.map((arch) => {
@@ -142,7 +152,7 @@ export function LiveCourtFloor({
                       : 'border-[#DCEAE7] bg-white text-[#355246] hover:bg-[#EAF4EF]'
                   }`}
                 >
-                  {arch.label}
+                  {t(`opsExtra.staff.archetype.${arch.id}.label`)}
                 </button>
               );
             })}
@@ -150,9 +160,9 @@ export function LiveCourtFloor({
         </div>
       )}
 
-      {courts.length === 0 ? <p className="rounded-xl border border-dashed border-[#D8E5DC] p-4 text-sm text-[#476458]">Cụm này chưa có sân vật lý.</p> : (
+      {courts.length === 0 ? <p className="rounded-xl border border-dashed border-[#D8E5DC] p-4 text-sm text-[#476458]">{t('opsExtra.staff.liveFloor.noPhysicalCourts')}</p> : (
         <>
-          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5" aria-label="Lọc trạng thái trên sơ đồ">
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5" aria-label={t('opsExtra.staff.liveFloor.filterStatusAria')}>
             {states.map(state => {
               const style = floorStatuses[state];
               return (
@@ -167,22 +177,22 @@ export function LiveCourtFloor({
                     ${filter === state ? 'ring-2 ring-[#376853] ring-offset-1' : ''}`}>
                   <span className="flex items-start gap-1.5 leading-tight">
                     <span aria-hidden="true" className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${state === 'RENTED' ? 'bg-[#1C554D]' : style.dot}`} />
-                    {style.label}
+                    {t(`opsExtra.staff.courtFloorStatus.${state}`)}
                   </span>
                   <span className="text-base font-bold tabular-nums">{counts[state]}</span>
                 </button>
               );
             })}
           </div>
-          {remaining > 0 && <p className="text-xs font-medium text-amber-900">{remaining} sân chưa có vị trí trên sơ đồ. Có thể chọn sân trong danh sách bên cạnh.</p>}
+          {remaining > 0 && <p className="text-xs font-medium text-amber-900">{t('opsExtra.staff.liveFloor.unplacedNotice', { count: remaining })}</p>}
           <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
             <CourtFloorCanvas draft={draft} selectedId={selected?.id ?? null} onSelect={onSelectCourt}
               statuses={statuses} unitCodes={unitCodes} dimmedIds={dimmed} schematic={!usingSavedLayout}
               archetype={effectiveArchetype}
               sportCode={sportCode} sportName={sportName} defaultView="3d" showViewToggle />
             {selected && (
-              <aside aria-label="Chi tiết sân đang chọn" className="min-w-0 space-y-3 self-start rounded-[22px] border border-[#DCEAE7] bg-[#FAFCFA] p-3.5 shadow-2xs sm:p-4">
-                <PillSelect variant="soft" ariaLabel="Chọn sân trên mặt bằng" value={selected.id} onChange={onSelectCourt}
+              <aside aria-label={t('opsExtra.staff.liveFloor.selectedCourtAria')} className="min-w-0 space-y-3 self-start rounded-[22px] border border-[#DCEAE7] bg-[#FAFCFA] p-3.5 shadow-2xs sm:p-4">
+                <PillSelect variant="soft" ariaLabel={t('opsExtra.staff.liveFloor.selectCourtOnFloorAria')} value={selected.id} onChange={onSelectCourt}
                   options={courts.map(court => ({ value: court.id, label: `${court.unitNumber} · ${placements.get(court.id)?.label ?? courtDisplayName(court.unitNumber)}` }))} />
                 <div className="relative h-32 w-full overflow-hidden rounded-xl border border-[#DCEAE7] bg-[#132A26]">
                   <img
@@ -194,7 +204,7 @@ export function LiveCourtFloor({
                     {selected.unitNumber}
                   </span>
                   <span className={`absolute bottom-2.5 left-2.5 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold shadow-2xs ${floorStatuses[selected.status].tile}`}>
-                    {floorStatuses[selected.status].label}
+                    {t(`opsExtra.staff.courtFloorStatus.${selected.status}`)}
                   </span>
                 </div>
                 <div className="space-y-2 border-t border-[#E5EDE7] pt-3">
@@ -224,7 +234,7 @@ export function LiveCourtFloor({
                       className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#C7DCCD] bg-white px-3 py-2 text-xs font-bold text-[#16422C] transition hover:bg-[#EAF4EC]"
                     >
                       <Expand aria-hidden="true" size={13} />
-                      Xem ảnh &amp; chỉ dẫn vị trí
+                      {t('opsExtra.staff.liveFloor.inspectPhotosAndDirections')}
                     </button>
                   )}
                   {order && (
@@ -233,7 +243,7 @@ export function LiveCourtFloor({
                       <p className="tabular-nums">{bookingTime(order)}</p>
                       <button type="button" onClick={() => onOpenOrder(order.reservationId)}
                         className="inline-flex min-h-9 cursor-pointer items-center gap-1 font-bold text-[#16422C] hover:underline">
-                        Chi tiết đơn <ChevronRight aria-hidden="true" size={14} />
+                        {t('opsExtra.staff.liveFloor.orderDetailsBtn')} <ChevronRight aria-hidden="true" size={14} />
                       </button>
                     </div>
                   )}

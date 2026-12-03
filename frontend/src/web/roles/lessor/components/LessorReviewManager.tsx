@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import { Flag, MessageSquareReply, RefreshCw, Star } from 'lucide-react';
 import { marketplaceApi } from '@shared/api/marketplaceApi';
@@ -18,6 +19,8 @@ export const LessorReviewManager: React.FC<LessorReviewManagerProps> = ({
   canReply = true,
   onFlashToast,
 }) => {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage?.startsWith('en') ? 'en-US' : 'vi-VN';
   const [reviews, setReviews] = useState<CourtReviewItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [starFilter, setStarFilter] = useState<number | null>(null);
@@ -39,12 +42,12 @@ export const LessorReviewManager: React.FC<LessorReviewManagerProps> = ({
       if (!signal?.aborted) setReviews(list);
     } catch (err) {
       if (!signal?.aborted) {
-        setError(describeSystemError(err, 'Không thể tải danh sách đánh giá khách hàng.').message);
+        setError(describeSystemError(err, t('lessorExtra.reviewManager.loadError')).message);
       }
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [tenantId, starFilter, unrepliedOnly]);
+  }, [tenantId, starFilter, unrepliedOnly, t]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -60,9 +63,9 @@ export const LessorReviewManager: React.FC<LessorReviewManagerProps> = ({
       const updated = await marketplaceApi.replyToCourtReview(reviewId, text, tenantId);
       setReviews((prev) => prev.map((r) => (r.id === reviewId ? updated : r)));
       setReplyDrafts((prev) => ({ ...prev, [reviewId]: '' }));
-      onFlashToast?.('Đã đăng phản hồi chính thức của Chủ sân.');
+      onFlashToast?.(t('lessorExtra.reviewManager.replySuccess'));
     } catch (err) {
-      onFlashToast?.(describeSystemError(err, 'Không thể gửi phản hồi.').message);
+      onFlashToast?.(describeSystemError(err, t('lessorExtra.reviewManager.replyError')).message);
     } finally {
       setReplyingId(null);
     }
@@ -74,11 +77,11 @@ export const LessorReviewManager: React.FC<LessorReviewManagerProps> = ({
         targetType: 'REVIEW',
         targetId: reviewId,
         reasonCode: 'ABUSIVE_OR_FALSE',
-        details: 'Chủ sân đề nghị Kiểm duyệt viên (MODERATOR) rà soát đánh giá có dấu hiệu công kích/sai sự thật.',
+        details: t('lessorExtra.reviewManager.reportDetails'),
       });
-      onFlashToast?.('Đã chuyển đánh giá sang hàng đợi Kiểm duyệt viên Sàn.');
+      onFlashToast?.(t('lessorExtra.reviewManager.reportSuccess'));
     } catch (err) {
-      onFlashToast?.(describeSystemError(err, 'Không thể gửi báo cáo.').message);
+      onFlashToast?.(describeSystemError(err, t('lessorExtra.reviewManager.reportError')).message);
     }
   };
 
@@ -88,13 +91,13 @@ export const LessorReviewManager: React.FC<LessorReviewManagerProps> = ({
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E7F7D4] px-3 py-1 text-[11px] font-bold text-[#16422C]">
             <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-            Quản trị Đánh giá Sân (Shopee Review)
+            {t('lessorExtra.reviewManager.badge')}
           </span>
           <h3 className="mt-2 text-lg font-bold text-[#0F172A]">
-            Phản hồi &amp; Chăm sóc Khách hàng Sau Trải nghiệm
+            {t('lessorExtra.reviewManager.heading')}
           </h3>
           <p className="mt-0.5 text-xs text-neutral-500">
-            Chủ sân phản hồi trực tiếp dưới từng đánh giá đã check-in. Để đảm bảo minh bạch, chủ sân không thể tự xóa đánh giá — chỉ có thể báo cáo tới Kiểm duyệt viên nếu phát hiện toxic.
+            {t('lessorExtra.reviewManager.subtitle')}
           </p>
         </div>
 
@@ -108,23 +111,23 @@ export const LessorReviewManager: React.FC<LessorReviewManagerProps> = ({
                 : 'border-neutral-200 bg-white text-neutral-700'
             }`}
           >
-            {unrepliedOnly ? '✓ Chỉ xem chưa phản hồi' : 'Chưa phản hồi'}
+            {unrepliedOnly ? t('lessorExtra.reviewManager.unrepliedActive') : t('lessorExtra.reviewManager.unrepliedFilter')}
           </button>
           <select
             value={starFilter ?? ''}
             onChange={(e) => setStarFilter(e.target.value ? Number(e.target.value) : null)}
             className="rounded-full border border-neutral-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-neutral-700"
           >
-            <option value="">Tất cả số sao</option>
+            <option value="">{t('lessorExtra.reviewManager.allStars')}</option>
             {[5, 4, 3, 2, 1].map((s) => (
               <option key={s} value={s}>
-                {s} Sao
+                {t('lessorExtra.reviewManager.starOption', { count: s })}
               </option>
             ))}
           </select>
           <ActionButton variant="outline" size="sm" onClick={() => void load()}>
             <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-            Làm mới
+            {t('lessorExtra.reviewManager.refresh')}
           </ActionButton>
         </div>
       </div>
@@ -141,7 +144,7 @@ export const LessorReviewManager: React.FC<LessorReviewManagerProps> = ({
         </div>
       ) : reviews.length === 0 ? (
         <div className="rounded-[24px] border border-dashed border-neutral-200 bg-white p-10 text-center text-xs text-neutral-500">
-          Không có đánh giá nào khớp bộ lọc hiện tại.
+          {t('lessorExtra.reviewManager.empty')}
         </div>
       ) : (
         <div className="space-y-3">
@@ -165,12 +168,15 @@ export const LessorReviewManager: React.FC<LessorReviewManagerProps> = ({
                     </span>
                     {rev.status === 'REPORTED' && (
                       <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[10px] font-bold text-rose-800">
-                        Đang chờ Moderator xử lý
+                        {t('lessorExtra.reviewManager.reportedBadge')}
                       </span>
                     )}
                   </div>
                   <div className="mt-1 text-[11px] text-neutral-500">
-                    Đánh giá lúc {new Date(rev.createdAt).toLocaleString('vi-VN')} · Hữu ích ({rev.helpfulCount})
+                    {t('lessorExtra.reviewManager.reviewedMeta', {
+                      date: new Date(rev.createdAt).toLocaleString(locale),
+                      count: rev.helpfulCount,
+                    })}
                   </div>
                 </div>
 
@@ -180,7 +186,7 @@ export const LessorReviewManager: React.FC<LessorReviewManagerProps> = ({
                   className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-neutral-200 px-3 py-1 text-[11px] font-semibold text-neutral-600 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"
                 >
                   <Flag className="h-3 w-3" />
-                  Báo cáo tới Moderator
+                  {t('lessorExtra.reviewManager.reportButton')}
                 </button>
               </div>
 
@@ -190,7 +196,7 @@ export const LessorReviewManager: React.FC<LessorReviewManagerProps> = ({
                 <div className="rounded-2xl border border-[#16422C]/20 bg-[#F4F8F4] p-3.5 text-xs">
                   <div className="flex items-center gap-1.5 font-bold text-[#16422C]">
                     <MessageSquareReply className="h-3.5 w-3.5" />
-                    Phản hồi của bạn
+                    {t('lessorExtra.reviewManager.yourReply')}
                   </div>
                   <p className="mt-1 text-neutral-700">{rev.lessorReply}</p>
                 </div>
@@ -200,7 +206,7 @@ export const LessorReviewManager: React.FC<LessorReviewManagerProps> = ({
                     type="text"
                     value={replyDrafts[rev.id] ?? ''}
                     onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [rev.id]: e.target.value }))}
-                    placeholder="Nhập lời cảm ơn hoặc giải thích lịch sự tới khách hàng..."
+                    placeholder={t('lessorExtra.reviewManager.replyPlaceholder')}
                     className="flex-1 rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-xs"
                   />
                   <ActionButton
@@ -209,7 +215,7 @@ export const LessorReviewManager: React.FC<LessorReviewManagerProps> = ({
                     disabled={replyingId === rev.id || !(replyDrafts[rev.id] ?? '').trim()}
                     onClick={() => void handleSendReply(rev.id)}
                   >
-                    {replyingId === rev.id ? 'Đang gửi...' : 'Gửi phản hồi'}
+                    {replyingId === rev.id ? t('lessorExtra.reviewManager.sending') : t('lessorExtra.reviewManager.sendReply')}
                   </ActionButton>
                 </div>
               ) : null}

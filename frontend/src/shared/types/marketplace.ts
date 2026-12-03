@@ -30,7 +30,7 @@ export interface VenueProviderInfo {
   responseRatePct: number;
   responseTimeLabel: string;
   totalManagedCourts: number;
-  commissionRatePct: number; // Hoa hồng sàn thu từ đối tác (%)
+  commissionRatePct: number; // Platform commission rate (%)
   platformGuarantee: string;
   followersCount?: number;
   followingCount?: number;
@@ -102,7 +102,22 @@ export interface ListingSlotSummary {
   nextSlotPrice?: number | null;
 }
 
+export interface CourtFormatOption {
+  code: string; sportCode: string; labelVi: string; labelEn: string;
+  playersPerSide: number; simultaneousPlayers: number; sourceUrl: string; aliases: string[];
+}
+export interface CourtPlayProfile {
+  groupId: string; sportCode: string; version: number; configured: boolean;
+  formatCodes: string[]; formats: CourtFormatOption[]; simultaneousPlayerCounts: number[];
+}
+export interface CourtDiscoveryFilters { formatCode?: string; players?: number; rentalMode?: 'FIXED_SLOT' | 'METERED' }
+
 export interface PublishedListing {
+  playProfile?: CourtPlayProfile;
+  rentalMode?: 'FIXED_SLOT' | 'METERED';
+  meteredHourlyRateVnd?: number | null;
+  meteredBillingIncrementMinutes?: number | null;
+  meteredMinimumBillableMinutes?: number | null;
   totalUnits?: number;
   staffChatEnabled?: boolean;
   groupId: string;
@@ -245,13 +260,13 @@ export interface CustomerSchedule {
   bookings: CustomerScheduleBooking[];
 }
 
-export type PaymentGatewayCode = 'VIETQR_NAPAS' | 'VNPAY_ESCROW' | 'MOMO_WALLET' | 'INTL_CARD';
+export type PaymentGatewayCode = 'PAYOS';
 
-export type CheckoutProvider = 'VNPAY_ESCROW' | 'MOMO_WALLET' | 'VIETQR_NAPAS';
+export type CheckoutProvider = 'PAYOS';
 
 export type BalancePaymentMode = 'AT_VENUE' | 'ONLINE_OPTIONAL' | 'ONLINE_REQUIRED' | 'FULL_PREPAY' | 'DIRECT_OPTIONAL';
 
-export interface VietQrBankTransfer {
+export interface BankTransferDetails {
   bankCode: string;
   bankName: string;
   bankAccount: string;
@@ -266,12 +281,12 @@ export interface VietQrBankTransfer {
   lessorBankHolder?: string;
 }
 
-export interface VietQrReviewItem {
+export interface PayOsReviewItem {
   id: string;
+  orderCode: number;
   reservationId: string | null;
   reference: string;
   amount: number;
-  content: string;
   reason: string;
   receivedAt: string;
 }
@@ -289,7 +304,7 @@ export interface BookingPaymentStatus {
   provider: CheckoutProvider | null;
   providerReference: string | null;
   verifiedAt: string | null;
-  paymentQr: { payload: string; holdUntil: string; sandbox: boolean; transfer: VietQrBankTransfer | null } | null;
+  paymentQr: { payload: string; holdUntil: string; sandbox: boolean; transfer: BankTransferDetails | null } | null;
   balancePayment: {
     state: 'AVAILABLE' | 'PENDING' | 'REVIEW_REQUIRED';
     amount: number;
@@ -300,36 +315,6 @@ export interface BookingPaymentStatus {
     paymentUrl?: string | null;
   } | null;
   paymentUrl?: string | null;
-}
-
-export interface MoMoPaymentSession {
-  partnerCode: string;
-  orderId: string;
-  requestId: string;
-  amount: number;
-  payUrl: string;
-  qrCodeUrl: string;
-  deeplink?: string;
-  resultCode: number;
-  message: string;
-  liveGatewayResponse: boolean;
-}
-
-export interface VnPayReturnResult {
-  code: string;
-  message: string;
-  signatureValid: boolean;
-  paymentSucceeded: boolean;
-  txnRef?: string | null;
-  reservationId?: string | null;
-  reservationStatus?: string | null;
-  transactionNo?: string | null;
-  bankCode?: string | null;
-  cardType?: string | null;
-  payDate?: string | null;
-  responseCode?: string | null;
-  transactionStatus?: string | null;
-  amountVnd: number;
 }
 
 export type PaymentPlanMode = 'DEPOSIT_ESCROW' | 'FULL_ONLINE' | 'AT_VENUE';
@@ -420,28 +405,6 @@ export interface ReconciliationSummary {
   totalCustomerRefundsPending: number;
   totalForfeitedDeposits: number;
   doubleEntryBalanced: boolean;
-}
-
-export interface VnPayQueryDrResult {
-  txnRef: string;
-  responseCode: string;
-  message: string;
-  transactionNo: string;
-  transactionStatus: string;
-  amountVnd: number;
-  bankCode: string;
-  payDate: string;
-  liveGatewayResponse: boolean;
-}
-
-export interface VnPayRefundResult {
-  txnRef: string;
-  responseCode: string;
-  message: string;
-  refundAmountVnd: number;
-  transactionType: string;
-  status: string;
-  liveGatewayResponse: boolean;
 }
 
 export interface QrInspectResult {
@@ -692,7 +655,7 @@ export interface HourlyOccupancyPoint {
   hourLabel: string;
   occupancyPct: number;
   avgPrice: number;
-  tier: 'THẤP ĐIỂM' | 'TIÊU CHUẨN' | 'GIỜ VÀNG' | string;
+  tier: 'TH\u1ea4P \u0110I\u1ec2M' | 'TI\u00caU CHU\u1ea8N' | 'GI\u1edc V\u00c0NG' | string;
 }
 
 export interface ChannelBreakdownItem {
@@ -737,7 +700,7 @@ export interface CourtSearchResponseData {
   dataSource: 'ELASTICSEARCH_CQRS' | 'POSTGRESQL_DB' | 'LOCAL_FILTER' | string;
   queryLatencyMs: number;
   totalHits: number;
-  hits: { groupId: string; score: number }[];
+  hits: { groupId: string; score: number; rentalMode?: string; playProfile?: CourtPlayProfile }[];
 }
 
 export interface ReindexResultData {
@@ -761,7 +724,9 @@ export type AppPageId =
   | 'pricing'
   | 'governance'
   | 'account'
-  | 'login';
+  | 'login'
+  | 'privacy'
+  | 'terms';
 
 export type AccountTabId = 'PAYMENTS' | 'BOOKINGS' | 'NOTIFICATIONS' | 'PROFILE' | 'SETTINGS';
 
@@ -1477,6 +1442,8 @@ export interface PlatformRevenueReport {
   estimatedVatPayable: number;
   estimatedGatewayFeeCost: number;
   netPlatformRevenueAfterVat: number;
+  taxTreatmentStatus?: string;
+  taxTreatmentNote?: string;
   totalPartnerGrossPayable: number;
   totalPartnerAccruedPayable: number;
   totalPartnerDisbursed: number;
@@ -1703,6 +1670,7 @@ export interface CommunityPostItem {
   id: string;
   authorId: string;
   authorName: string;
+  authorAvatarUrl?: string | null;
   authorRole: RoleCode | string;
   postType: CommunityPostType;
   sportCode: string;
@@ -1804,4 +1772,57 @@ export interface ToxicKeywordRuleItem {
   category: 'PROFANITY' | 'HARASSMENT' | 'GAMBLING_SCAM' | 'SPAM_LINK' | 'HATE_SPEECH' | string;
   severity: 'BLOCK_IMMEDIATE' | 'HOLD_FOR_REVIEW' | string;
   active: boolean;
+}
+
+export interface OperatingHoursWindow {
+  dayOfWeek: number;
+  opensAt: string;
+  closesAt: string;
+  closesNextDay: boolean;
+}
+
+export interface ResourceGroupDetail {
+  id: string;
+  code?: string;
+  name?: string;
+  timezone: string;
+  slotMinutes: number;
+  operatingHours?: OperatingHoursWindow[];
+}
+
+export interface CommissionAuditEntry {
+  ledgerEntryId: string;
+  journalId: string;
+  reservationId?: string | null;
+  bookingId?: string | null;
+  tenantId: string;
+  eventType: string;
+  idempotencyKey: string;
+  recognizedAt: string;
+  serviceAt?: string | null;
+  direction: 'CREDIT' | 'DEBIT' | string;
+  amount: number;
+  currency: string;
+  commissionBasisAmount?: number | null;
+  commissionRatePct?: number | null;
+  commissionSnapshotStatus: 'FROZEN_BOOKING_SNAPSHOT' | 'LEGACY_JOURNAL_ONLY' | string;
+  taxTreatmentCode: string;
+}
+
+export interface CommissionAuditResponse {
+  tenantId?: string | null;
+  fromTime: string;
+  toTime: string;
+  totalEntries: number;
+  journalCount: number;
+  commissionCredits: number;
+  commissionDebits: number;
+  netCommissionRevenue: number;
+  unbalancedJournalCount: number;
+  page: number;
+  size: number;
+  hasMore: boolean;
+  taxTreatmentStatus: string;
+  taxTreatmentNote: string;
+  entries: CommissionAuditEntry[];
 }

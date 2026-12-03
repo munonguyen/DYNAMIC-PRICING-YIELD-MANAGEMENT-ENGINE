@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
+import i18n from '@shared/i18n';
 import type { VenueMessage } from '@shared/api/marketplaceApi';
 
 export interface RealtimeChatMessage extends VenueMessage {
@@ -86,7 +87,7 @@ export function useChatSocket({
       }
       setTypingByConv((prev) => ({
         ...prev,
-        [convId]: { userId: payload.userId!, fullName: payload.fullName || 'Đang nhập...' },
+        [convId]: { userId: payload.userId!, fullName: payload.fullName || i18n.t('common.typingIndicator') },
       }));
       typingTimeoutsRef.current[convId] = window.setTimeout(() => {
         setTypingByConv((prev) => ({ ...prev, [convId]: null }));

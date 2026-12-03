@@ -1,10 +1,15 @@
+import { CourtPlayProfileEditor } from './CourtPlayProfileEditor';
+import '@shared/i18n/courtDiscovery';
 import { QRCodeSVG } from 'qrcode.react';
 import React, { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Camera,
   Check,
   ChevronRight,
+  Clock,
   ExternalLink,
   History,
   LayoutGrid,
@@ -35,9 +40,11 @@ import type {
   CourtServiceOption,
   CourtSpecsInfo,
   LessorBookingOrder,
+  OperatingHoursWindow,
   PartnerEscrowWallet,
   PhysicalCourtUnit,
   PublishedListing,
+  ResourceGroupDetail,
   RoleCode,
   SlotListingQuote,
   SportTypeItem,
@@ -81,6 +88,120 @@ import { VenueChatWorkspace } from '@shared/components/chat/VenueChatWorkspace';
 import { getActiveLessorServices, resolveCourtThumbnail } from '@shared/data/courtServicesData';
 import { LessorReviewManager } from './LessorReviewManager';
 import { LessorBankKycPanel } from './LessorBankKycPanel';
+
+const OPERATING_DAYS = [
+  { dayOfWeek: 1, labelKey: 'lessorExtra.portal.days.mon' },
+  { dayOfWeek: 2, labelKey: 'lessorExtra.portal.days.tue' },
+  { dayOfWeek: 3, labelKey: 'lessorExtra.portal.days.wed' },
+  { dayOfWeek: 4, labelKey: 'lessorExtra.portal.days.thu' },
+  { dayOfWeek: 5, labelKey: 'lessorExtra.portal.days.fri' },
+  { dayOfWeek: 6, labelKey: 'lessorExtra.portal.days.sat' },
+  { dayOfWeek: 7, labelKey: 'lessorExtra.portal.days.sun' },
+] as const;
+
+function buildDefaultOperatingHours(): OperatingHoursWindow[] {
+  return OPERATING_DAYS.map((d) => ({
+    dayOfWeek: d.dayOfWeek,
+    opensAt: '06:00:00',
+    closesAt: '23:00:00',
+    closesNextDay: false,
+  }));
+}
+
+function normalizeTimeToApi(value: string): string {
+  const trimmed = value.trim();
+  if (/^\d{2}:\d{2}:\d{2}$/.test(trimmed)) return trimmed;
+  if (/^\d{2}:\d{2}$/.test(trimmed)) return `${trimmed}:00`;
+  return trimmed;
+}
+
+function toShortTime(value: string): string {
+  return /^\d{2}:\d{2}/.test(value) ? value.slice(0, 5) : value;
+}
+
+function parseTimeMinutes(value: string): number | null {
+  const match = /^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value.trim());
+  if (!match) return null;
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  const s = Number(match[3] ?? '0');
+  if (h < 0 || h > 23 || m < 0 || m > 59 || s !== 0) return null;
+  return h * 60 + m;
+}
+
+function validateOperatingHoursDraft(
+  windows: OperatingHoursWindow[],
+  slotMinutes: number,
+  t: TFunction
+): string | null {
+  if (windows.length > 14) {
+    return t('lessorExtra.portal.hoursValidation.maxWindows');
+  }
+  const safeSlot = slotMinutes > 0 ? slotMinutes : 60;
+  const grid = safeSlot % 60 === 0 ? 60 : 30;
+  const intervals: [number, number][] = [];
+  for (const w of windows) {
+    const openMin = parseTimeMinutes(w.opensAt);
+    const closeMin = parseTimeMinutes(w.closesAt);
+    if (openMin === null || closeMin === null || w.dayOfWeek < 1 || w.dayOfWeek > 7) {
+      return t('lessorExtra.portal.hoursValidation.invalidFormat');
+    }
+    const validOrder = w.closesNextDay ? closeMin <= openMin : closeMin > openMin;
+    if (!validOrder) {
+      return w.closesNextDay
+        ? t('lessorExtra.portal.hoursValidation.midnightOrder')
+        : t('lessorExtra.portal.hoursValidation.closeAfterOpen');
+    }
+    const duration = (w.closesNextDay ? 24 * 60 : 0) + closeMin - openMin;
+    if (openMin % grid !== 0 || closeMin % grid !== 0 || duration <= 0 || duration % safeSlot !== 0) {
+      return t('lessorExtra.portal.hoursValidation.slotAlign', { slotMinutes: safeSlot });
+    }
+    const start = (w.dayOfWeek - 1) * 24 * 60 + openMin;
+    intervals.push([start, start + duration]);
+  }
+  const weekMinutes = 7 * 24 * 60;
+  for (let i = 0; i < intervals.length; i += 1) {
+    const [ls, le] = intervals[i];
+    for (let j = 0; j < intervals.length; j += 1) {
+      if (i === j) continue;
+      const [rs, re] = intervals[j];
+      for (const shift of [-weekMinutes, 0, weekMinutes]) {
+        if (ls < re + shift && le > rs + shift) {
+          return t('lessorExtra.portal.hoursValidation.overlap');
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function canonicalOperatingHours(windows: OperatingHoursWindow[]): string {
+  return JSON.stringify(
+    [...windows]
+      .map((w) => ({
+        dayOfWeek: w.dayOfWeek,
+        opensAt: normalizeTimeToApi(w.opensAt),
+        closesAt: normalizeTimeToApi(w.closesAt),
+        closesNextDay: Boolean(w.closesNextDay),
+      }))
+      .sort(
+        (a, b) =>
+          a.dayOfWeek - b.dayOfWeek ||
+          a.opensAt.localeCompare(b.opensAt) ||
+          a.closesAt.localeCompare(b.closesAt)
+      )
+  );
+}
+
+const HOURS_ERROR_ALIGN_RE = /align|slot|409|kh\u1edbp|overlap|ch\u1ed3ng/i;
+
+function formatOperatingHoursSaveError(err: unknown, slotMinutes: number, t: TFunction): string {
+  const raw = err instanceof Error ? err.message : t('lessorExtra.portal.hoursValidation.saveFallback');
+  if (HOURS_ERROR_ALIGN_RE.test(raw)) {
+    return `${raw} ${t('lessorExtra.portal.hoursValidation.alignSuffix', { slotMinutes })}`;
+  }
+  return raw;
+}
 
 export type LessorPortalTabId =
   | 'OVERVIEW'
@@ -128,7 +249,7 @@ interface LessorPartnerPortalProps {
   onUpdateListingServices: (groupId: string, nextServices: CourtServiceOption[]) => void;
   onToggleListingPublished: (groupId: string) => void;
   onCreateListingSlot: (groupId: string, start: string, end: string) => Promise<void>;
-  onCreateNewListing: (newListing: PublishedListing) => Promise<void>;
+  onCreateNewListing: (newListing: PublishedListing) => Promise<string | void>;
   onUpdateProviderProfile: (
     providerId: string,
     patch: Partial<Pick<VenueProviderInfo, 'shopSlogan' | 'voucherLabel' | 'responseTimeLabel'>>
@@ -143,13 +264,13 @@ interface LessorPartnerPortalProps {
   embeddedForAdmin?: boolean;
 }
 
-const PRESET_COURT_COVERS: { label: string; url: string }[] = [
-  { label: 'Sân Pickleball Mái Vòm Chuẩn Giải', url: '/images/court-pickleball-dome.jpg' },
-  { label: 'Sân Pickleball Ngoài Trời', url: '/images/real-pickleball-outdoor.jpg' },
-  { label: 'Sân Bóng Đá Cỏ Nhân Tạo Đèn Đêm', url: '/images/court-football-night.jpg' },
-  { label: 'Sân Cầu Lông Thảm BWF Trong Nhà', url: '/images/court-badminton-arena.jpg' },
-  { label: 'Sân Tennis Acrylic Tiêu Chuẩn', url: '/images/court-tennis-pro.jpg' },
-  { label: 'Sân Bóng Rổ Sàn Gỗ FIBA', url: '/images/court-basketball-fiba.jpg' },
+const PRESET_COURT_COVER_SPECS: { labelKey: string; url: string }[] = [
+  { labelKey: 'lessorExtra.portal.covers.pickleballDome', url: '/images/court-pickleball-dome.jpg' },
+  { labelKey: 'lessorExtra.portal.covers.pickleballOutdoor', url: '/images/real-pickleball-outdoor.jpg' },
+  { labelKey: 'lessorExtra.portal.covers.footballNight', url: '/images/court-football-night.jpg' },
+  { labelKey: 'lessorExtra.portal.covers.badmintonArena', url: '/images/court-badminton-arena.jpg' },
+  { labelKey: 'lessorExtra.portal.covers.tennisPro', url: '/images/court-tennis-pro.jpg' },
+  { labelKey: 'lessorExtra.portal.covers.basketballFiba', url: '/images/court-basketball-fiba.jpg' },
 ];
 
 export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
@@ -174,6 +295,12 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
   onLogout,
   embeddedForAdmin = false,
 }) => {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage?.startsWith('en') ? 'en-US' : 'vi-VN';
+  const presetCovers = useMemo(
+    () => PRESET_COURT_COVER_SPECS.map((c) => ({ label: t(c.labelKey), url: c.url })),
+    [t]
+  );
   const isStaffOnly = activeRole === 'STAFF';
   const isAdminInspector = activeRole === 'ADMIN';
   const canEditFloor = activeRole === 'MANAGER';
@@ -258,7 +385,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
   const [analyticsLoading, setAnalyticsLoading] = useState<boolean>(false);
   const [reindexingEs, setReindexingEs] = useState<boolean>(false);
 
-  // Setting sân vật lý & mô hình mặt bằng (tùy biến số lượng/mã sân theo từng cơ sở)
+  // Physical court units & floor model settings (customizable per venue)
   const [managingUnitsGroupId, setManagingUnitsGroupId] = useState<string | null>(null);
   const [groupUnitsByGroup, setGroupUnitsByGroup] = useState<Record<string, PhysicalCourtUnit[]>>({});
   const [loadingUnitsGroupId, setLoadingUnitsGroupId] = useState<string | null>(null);
@@ -281,7 +408,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
         return next;
       });
     } catch (error) {
-      flashToast(error instanceof Error ? error.message : 'Không tải được danh sách sân vật lý.');
+      flashToast(error instanceof Error ? error.message : t('lessorExtra.portal.toasts.loadUnitsError'));
     } finally {
       setLoadingUnitsGroupId(null);
     }
@@ -303,7 +430,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
           ? { unitNumbers: customList }
           : { count: Math.max(1, Math.min(40, unitAddCount)), prefix: unitAddPrefix.trim() || 'SAN_' };
       if (mode === 'CUSTOM' && customList.length === 0) {
-        flashToast('Nhập ít nhất 1 mã sân riêng (ví dụ: VIP_01, A2).');
+        flashToast(t('lessorExtra.portal.toasts.customUnitRequired'));
         return;
       }
       const nextUnits = await marketplaceApi.addGroupUnits(groupId, payload);
@@ -315,9 +442,9 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
       });
       setUnitCustomCodes('');
       setCourtRefresh((r) => r + 1);
-      flashToast(`✓ Đã cập nhật "${groupName}" lên ${nextUnits.length} sân vật lý. Hãy mở Sơ đồ để sắp xếp vị trí sân mới.`);
+      flashToast(t('lessorExtra.portal.toasts.unitsUpdated', { groupName, count: nextUnits.length }));
     } catch (error) {
-      flashToast(error instanceof Error ? error.message : 'Không thêm được sân vật lý.');
+      flashToast(error instanceof Error ? error.message : t('lessorExtra.portal.toasts.addUnitsError'));
     } finally {
       setUnitBusyId(null);
     }
@@ -344,7 +471,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
       setCourtRefresh((r) => r + 1);
       flashToast(successMsg);
     } catch (error) {
-      flashToast(error instanceof Error ? error.message : 'Không cập nhật được sân vật lý.');
+      flashToast(error instanceof Error ? error.message : t('lessorExtra.portal.toasts.updateUnitError'));
     } finally {
       setUnitBusyId(null);
     }
@@ -360,7 +487,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
         const orders = await marketplaceApi.getVenueOrders(tenantId);
         if (active) setProviderOrders(orders);
       } catch (error) {
-        if (active) setToastMsg(error instanceof Error ? error.message : 'Không tải được danh sách đơn.');
+        if (active) setToastMsg(error instanceof Error ? error.message : t('lessorExtra.portal.toasts.loadOrdersError'));
       }
     };
     void poll();
@@ -422,7 +549,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
         setCourtStatusError(null);
       } catch (error) {
         if (!controller.signal.aborted) {
-          setCourtStatusError(error instanceof Error ? error.message : 'Không tải được trạng thái sân.');
+          setCourtStatusError(error instanceof Error ? error.message : t('lessorExtra.portal.toasts.loadCourtStatusError'));
         }
       } finally {
         pending = false;
@@ -445,7 +572,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
     try {
       setAnalyticsData(await marketplaceApi.fetchLessorAnalytics(analyticsDays, tenantId));
     } catch (error) {
-      flashToast(error instanceof Error ? error.message : 'Không tải được báo cáo.');
+      flashToast(error instanceof Error ? error.message : t('lessorExtra.portal.toasts.loadAnalyticsError'));
     } finally {
       setAnalyticsLoading(false);
     }
@@ -464,7 +591,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
         const data = await marketplaceApi.fetchLessorAnalytics(analyticsDays, tenantId);
         if (live) setAnalyticsData(data);
       } catch (error) {
-        if (live) setToastMsg(error instanceof Error ? error.message : 'Không tải được báo cáo.');
+        if (live) setToastMsg(error instanceof Error ? error.message : t('lessorExtra.portal.toasts.loadAnalyticsError'));
       } finally {
         loading = false;
         if (live) setAnalyticsLoading(false);
@@ -480,13 +607,13 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
       if (status === 'NO_SHOW') {
         const order = selectedDetailOrder?.orderId === orderId
           ? selectedDetailOrder : actionableOrders.find(item => item.orderId === orderId);
-        if (!order) throw new Error('Không tìm thấy đơn đặt sân để cập nhật.');
+        if (!order) throw new Error(t('lessorExtra.portal.toasts.orderNotFound'));
         await marketplaceApi.markNoShow(order.reservationId);
-        flashToast(`Đã đánh dấu đơn ${orderId} bỏ lịch.`);
+        flashToast(t('lessorExtra.portal.toasts.markedNoShow', { orderId }));
       }
       setOrderRevision((revision) => revision + 1);
     } catch (error) {
-      flashToast(error instanceof Error ? error.message : 'Không thể cập nhật trạng thái đơn.');
+      flashToast(error instanceof Error ? error.message : t('lessorExtra.portal.toasts.updateOrderError'));
     }
   };
 
@@ -502,11 +629,11 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
   const walkInLocksByUnit: Record<string, string> = {};
   const weeklyFixedBlocks: WeeklyFixedBlock[] = [];
   const handleAddWeeklyFixedBlock = (_block: WeeklyFixedBlock) =>
-    flashToast('Lịch định kỳ chưa có dịch vụ lưu. Vui lòng tạo từng ca sân.');
+    flashToast(t('lessorExtra.portal.toasts.weeklyFixedAddUnsupported'));
   const handleRemoveWeeklyFixedBlock = (_blockId: string) =>
-    flashToast('Lịch định kỳ chưa có dịch vụ lưu.');
+    flashToast(t('lessorExtra.portal.toasts.weeklyFixedRemoveUnsupported'));
   const handleToggleWalkInLock = (_groupId: string, _unitNumber: string, _groupName: string) =>
-    flashToast('Giữ sân tại quầy chưa có dịch vụ lưu.');
+    flashToast(t('lessorExtra.portal.toasts.walkInLockUnsupported'));
 
   const selectedDetailOrder = useMemo<LessorBookingOrder | null>(
     () => detailOrderId
@@ -526,7 +653,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
   );
 
   const handleUpdateOrderAddOns = () =>
-    flashToast('Chỉnh dịch vụ trên đơn đã đặt cần nghiệp vụ điều chỉnh hóa đơn.');
+    flashToast(t('lessorExtra.portal.toasts.editOrderAddonsUnsupported'));
 
   const venueSupportsQr = myListings.some((l) => l.checkinMode === 'QR_STAFF');
   const venueSupportsPin = myListings.some(
@@ -579,6 +706,69 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
     buildDefaultCourtPostDraft()
   );
 
+  // Per-listing weekly operating hours editor (backed by GET/PATCH /inventory/groups/{id})
+  const [editingHoursGroupId, setEditingHoursGroupId] = useState<string | null>(null);
+  const [hoursDetailByGroup, setHoursDetailByGroup] = useState<Record<string, ResourceGroupDetail>>({});
+  const [hoursDraftByGroup, setHoursDraftByGroup] = useState<Record<string, OperatingHoursWindow[]>>({});
+  const [hoursLoadingGroupId, setHoursLoadingGroupId] = useState<string | null>(null);
+  const [hoursSavingGroupId, setHoursSavingGroupId] = useState<string | null>(null);
+  const [hoursErrorByGroup, setHoursErrorByGroup] = useState<Record<string, string | null>>({});
+
+  const loadGroupOperatingHours = async (groupId: string) => {
+    setHoursLoadingGroupId(groupId);
+    setHoursErrorByGroup((prev) => ({ ...prev, [groupId]: null }));
+    try {
+      const detail = await marketplaceApi.getResourceGroup(groupId);
+      const normalized = (detail.operatingHours ?? []).map((w) => ({
+        dayOfWeek: w.dayOfWeek,
+        opensAt: normalizeTimeToApi(w.opensAt),
+        closesAt: normalizeTimeToApi(w.closesAt),
+        closesNextDay: Boolean(w.closesNextDay),
+      }));
+      setHoursDetailByGroup((prev) => ({ ...prev, [groupId]: detail }));
+      setHoursDraftByGroup((prev) => ({ ...prev, [groupId]: normalized }));
+    } catch (error) {
+      setHoursErrorByGroup((prev) => ({
+        ...prev,
+        [groupId]: error instanceof Error ? error.message : t('lessorExtra.portal.toasts.loadHoursError'),
+      }));
+    } finally {
+      setHoursLoadingGroupId((prev) => (prev === groupId ? null : prev));
+    }
+  };
+
+  const handleSaveOperatingHours = async (court: PublishedListing) => {
+    if (isStaffOnly) return;
+    const groupId = court.groupId;
+    const detail = hoursDetailByGroup[groupId];
+    const slotMinutes = detail?.slotMinutes ?? court.slotMinutes ?? 60;
+    const draft = (hoursDraftByGroup[groupId] ?? []).map((w) => ({
+      dayOfWeek: w.dayOfWeek,
+      opensAt: normalizeTimeToApi(w.opensAt),
+      closesAt: normalizeTimeToApi(w.closesAt),
+      closesNextDay: Boolean(w.closesNextDay),
+    }));
+    const clientErr = validateOperatingHoursDraft(draft, slotMinutes, t);
+    if (clientErr) {
+      setHoursErrorByGroup((prev) => ({ ...prev, [groupId]: clientErr }));
+      return;
+    }
+    setHoursSavingGroupId(groupId);
+    setHoursErrorByGroup((prev) => ({ ...prev, [groupId]: null }));
+    try {
+      await marketplaceApi.updateGroupSettings(groupId, { operatingHours: draft });
+      await loadGroupOperatingHours(groupId);
+      flashToast(t('lessorExtra.portal.toasts.hoursSaved', { groupName: court.groupName }));
+    } catch (error) {
+      setHoursErrorByGroup((prev) => ({
+        ...prev,
+        [groupId]: formatOperatingHoursSaveError(error, slotMinutes, t),
+      }));
+    } finally {
+      setHoursSavingGroupId((prev) => (prev === groupId ? null : prev));
+    }
+  };
+
   const filteredMyListings = useMemo(() => {
     const q = courtSearchQuery.trim().toLowerCase();
     return myListings.filter((c) => {
@@ -600,14 +790,14 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
   const [sloganDraft, setSloganDraft] = useState<string>(activeProvider.shopSlogan ?? '');
   const [voucherDraft, setVoucherDraft] = useState<string>(activeProvider.voucherLabel ?? '');
   const [responseDraft, setResponseDraft] = useState<string>(
-    activeProvider.responseTimeLabel ?? 'Trong vài phút'
+    activeProvider.responseTimeLabel ?? t('lessorExtra.portal.defaultResponseTime')
   );
 
   useEffect(() => {
     setSloganDraft(activeProvider.shopSlogan ?? '');
     setVoucherDraft(activeProvider.voucherLabel ?? '');
-    setResponseDraft(activeProvider.responseTimeLabel ?? 'Trong vài phút');
-  }, [activeProvider]);
+    setResponseDraft(activeProvider.responseTimeLabel ?? t('lessorExtra.portal.defaultResponseTime'));
+  }, [activeProvider, t]);
 
   const [myStaffMembers, setStaffList] = useState<VenueStaffAccount[]>([]);
   const [staffName, setStaffName] = useState('');
@@ -640,9 +830,9 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
       setStaffUsername('');
       setStaffEmail('');
       setStaffPassword('');
-      flashToast(`Đã cấp tài khoản @${staff.username}.`);
+      flashToast(t('lessorExtra.portal.toasts.staffCreated', { username: staff.username }));
     } catch (error) {
-      flashToast(error instanceof Error ? error.message : 'Không thể cấp tài khoản.');
+      flashToast(error instanceof Error ? error.message : t('lessorExtra.portal.toasts.createStaffError'));
     }
   };
 
@@ -692,7 +882,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
     if (!tenantId) return;
     const amt = Number(payoutReqAmount);
     if (!Number.isFinite(amt) || amt < 1000) {
-      flashToast('Số tiền yêu cầu giải ngân tối thiểu là 1.000₫.');
+      flashToast(t('lessorExtra.portal.toasts.minPayoutError'));
       return;
     }
     setPayoutReqSubmitting(true);
@@ -702,13 +892,16 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
         note: payoutReqNote.trim(),
       });
       flashToast(
-        `✓ Đã gửi yêu cầu giải ngân ${formatVnd(receipt.requestedAmount)} (${receipt.requestCode}) sang Kế toán Sàn!`
+        t('lessorExtra.portal.toasts.payoutSuccess', {
+          amount: formatVnd(receipt.requestedAmount),
+          code: receipt.requestCode,
+        })
       );
       setPayoutReqNote('');
       const refreshed = await marketplaceApi.getTenantEscrowWallet(tenantId);
       setEscrowWallet(refreshed);
     } catch (error) {
-      flashToast(error instanceof Error ? error.message : 'Không thể gửi yêu cầu giải ngân.');
+      flashToast(error instanceof Error ? error.message : t('lessorExtra.portal.toasts.payoutError'));
     } finally {
       setPayoutReqSubmitting(false);
     }
@@ -770,74 +963,76 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
   }[] = [
     {
       id: 'OVERVIEW',
-      label: 'Tổng quan & Biểu đồ',
-      sub: 'Doanh thu, lấp đầy & kênh thanh toán',
+      label: t('lessorExtra.portal.nav.overviewLabel'),
+      sub: t('lessorExtra.portal.nav.overviewSub'),
       staffAllowed: true,
     },
     {
       id: 'QR_CHECKIN',
-      label: 'Quầy Soát QR & PIN',
-      sub: 'Quét vé chống giả, nhập PIN & hàng chờ nhận sân',
-      badge: `${metrics.pendingCheckins} chờ`,
+      label: t('lessorExtra.portal.nav.qrCheckinLabel'),
+      sub: t('lessorExtra.portal.nav.qrCheckinSub'),
+      badge: t('lessorExtra.portal.nav.qrCheckinBadge', { count: metrics.pendingCheckins }),
       staffAllowed: true,
     },
     {
       id: 'ORDERS_CHECKIN',
-      label: 'Danh sách Đơn Đặt Sân',
-      sub: 'Tra cứu toàn bộ đơn, lọc ca & xử lý',
-      badge: `${providerOrders.length} đơn`,
+      label: t('lessorExtra.portal.nav.ordersLabel'),
+      sub: t('lessorExtra.portal.nav.ordersSub'),
+      badge: t('lessorExtra.portal.nav.ordersBadge', { count: providerOrders.length }),
       staffAllowed: true,
     },
     {
       id: 'LIVE_COURTS',
-      label: isAdminInspector ? 'Sân & Ca Hôm Nay' : 'Ca Sân Hôm Nay',
-      sub: 'Điều phối khách nhận sân, lọc ca & trạng thái',
-      badge: `${currentCourtSnapshot?.bookings.length ?? actionableOrders.length} ca`,
+      label: isAdminInspector ? t('lessorExtra.portal.nav.liveCourtsLabelAdmin') : t('lessorExtra.portal.nav.liveCourtsLabel'),
+      sub: t('lessorExtra.portal.nav.liveCourtsSub'),
+      badge: t('lessorExtra.portal.nav.liveCourtsBadge', { count: currentCourtSnapshot?.bookings.length ?? actionableOrders.length }),
       staffAllowed: true,
     },
     {
       id: 'WEEKLY_SCHEDULE',
-      label: 'Lịch Thuê Theo Tuần',
-      sub: 'Thời khóa biểu T2 → CN theo ca giờ',
-      badge: `${weeklyFixedBlocks.length > 0 ? `${weeklyFixedBlocks.length} cố định` : 'T2–CN'}`,
+      label: t('lessorExtra.portal.nav.weeklyScheduleLabel'),
+      sub: t('lessorExtra.portal.nav.weeklyScheduleSub'),
+      badge: weeklyFixedBlocks.length > 0
+        ? t('lessorExtra.portal.nav.weeklyScheduleBadgeFixed', { count: weeklyFixedBlocks.length })
+        : t('lessorExtra.portal.nav.weeklyScheduleBadgeDefault'),
       staffAllowed: true,
     },
     {
       id: 'COURTS_INVENTORY',
-      label: 'Quản lý Cụm Sân & Đăng Sân',
-      sub: 'Sơ đồ mặt bằng và danh sách các cụm sân',
+      label: t('lessorExtra.portal.nav.courtsInventoryLabel'),
+      sub: t('lessorExtra.portal.nav.courtsInventorySub'),
       badge: `${metrics.publishedCount}/${metrics.totalGroups}`,
       staffAllowed: true,
     },
     {
       id: 'ADDON_PRODUCTS',
-      label: 'Nước uống & Dịch vụ Đi kèm',
-      sub: 'Menu riêng từng sân, giá & tồn kho',
-      badge: `${metrics.totalActiveAddons} món`,
+      label: t('lessorExtra.portal.nav.addonsLabel'),
+      sub: t('lessorExtra.portal.nav.addonsSub'),
+      badge: t('lessorExtra.portal.nav.addonsBadge', { count: metrics.totalActiveAddons }),
       staffAllowed: false,
     },
     {
       id: 'YIELD_PRICING',
-      label: 'Định giá Động & Giờ Vàng',
-      sub: 'Biên độ giá sàn/trần & chiến lược ca',
+      label: t('lessorExtra.portal.nav.yieldPricingLabel'),
+      sub: t('lessorExtra.portal.nav.yieldPricingSub'),
       staffAllowed: false,
     },
     {
       id: 'SHOP_AND_STAFF',
-      label: 'Hồ sơ Gian hàng & Nhân sự',
-      sub: 'Ưu đãi shop công khai & cấp TK Staff',
+      label: t('lessorExtra.portal.nav.shopAndStaffLabel'),
+      sub: t('lessorExtra.portal.nav.shopAndStaffSub'),
       staffAllowed: false,
     },
     {
       id: 'REVIEWS',
-      label: 'Đánh giá Khách hàng',
-      sub: 'Shopee 1-5★ & Phản hồi Chủ sân',
+      label: t('lessorExtra.portal.nav.reviewsLabel'),
+      sub: t('lessorExtra.portal.nav.reviewsSub'),
       staffAllowed: false,
     },
     {
       id: 'ESCROW_WALLET',
-      label: 'Ví Chủ Sân & Rút tiền Ký quỹ',
-      sub: `Hoa hồng ${activeProvider.commissionRatePct}% • Đối soát tự động`,
+      label: t('lessorExtra.portal.nav.escrowWalletLabel'),
+      sub: t('lessorExtra.portal.nav.escrowWalletSub', { rate: activeProvider.commissionRatePct }),
       staffAllowed: false,
     },
   ];
@@ -872,7 +1067,9 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
       if (orderFilter !== 'ALL' && o.status !== orderFilter) return false;
       if (orderCourtFilter !== 'ALL' && o.groupId !== orderCourtFilter) return false;
       if (orderDateScope === 'TODAY') {
-        const isToday = o.dateIso ? o.dateIso === todayIsoLocal : o.slotLabel.includes('Hôm nay');
+        const isToday = o.dateIso
+          ? o.dateIso === todayIsoLocal
+          : o.slotLabel.includes('H\u00f4m nay') || o.slotLabel.toLowerCase().includes('today');
         if (!isToday) return false;
       } else if (orderDateScope === 'WEEK') {
         if (o.dateIso && o.dateIso < sevenDaysAgoIsoLocal) return false;
@@ -934,16 +1131,16 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-full bg-[#E7F7D4] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#16422C]">
                   {isStaffOnly
-                    ? 'Quầy Trực Sân • STAFF'
+                    ? t('lessorExtra.portal.header.roleStaff')
                     : isAdminInspector
-                      ? 'Chế độ Giám sát Đối tác • ADMIN'
-                      : 'Hệ thống Quản trị Người Cho Thuê • LESSOR PORTAL'}
+                      ? t('lessorExtra.portal.header.roleAdmin')
+                      : t('lessorExtra.portal.header.roleLessor')}
                 </span>
                 <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-medium text-emerald-100">
-                  ✓ {activeProvider.legalEntityType || 'Đã xác thực KYC Pháp lý'}
+                  ✓ {activeProvider.legalEntityType || t('lessorExtra.portal.header.kycVerifiedFallback')}
                 </span>
                 <span className="rounded-full border border-white/15 bg-black/25 px-3 py-1 text-[11px] text-white/80">
-                  Tài khoản: @{session.username}
+                  {t('lessorExtra.portal.header.accountLabel', { username: session.username })}
                 </span>
               </div>
 
@@ -954,8 +1151,11 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                 {[activeProvider.district, activeProvider.city].filter(Boolean).join(', ')
                   ? `${[activeProvider.district, activeProvider.city].filter(Boolean).join(', ')} • `
                   : ''}
-                Quản lý <strong>{metrics.totalGroups} cụm sân</strong> ({metrics.totalPhysicalCourts} sân vật lý) •
-                Chiết khấu hoa hồng sàn: <strong>{activeProvider.commissionRatePct}%/đơn</strong>
+                {t('lessorExtra.portal.header.managedGroupsSummary', {
+                  groups: metrics.totalGroups,
+                  courts: metrics.totalPhysicalCourts,
+                  commission: activeProvider.commissionRatePct,
+                })}
               </p>
             </div>
 
@@ -963,8 +1163,8 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
               {isAdminInspector && (
                 <div className="rounded-full bg-white px-1 py-0.5 text-[#0F172A]">
                   <PillSelect
-                    prefix="Đối tác:"
-                    ariaLabel="Chọn đối tác cho thuê cần kiểm tra"
+                    prefix={t('lessorExtra.portal.header.partnerSelectPrefix')}
+                    ariaLabel={t('lessorExtra.portal.header.partnerSelectAria')}
                     value={activeProvider.providerId}
                     onChange={setSelectedProviderId}
                     options={allProviders.map((p) => ({
@@ -982,7 +1182,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                   arrow="up-right"
                   onClick={() => onOpenPublicShop(activeProvider.providerId)}
                 >
-                  Xem Hồ sơ Gian hàng Công khai
+                  {t('lessorExtra.portal.header.viewPublicShopBtn')}
                 </ActionButton>
               )}
 
@@ -995,7 +1195,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                   }}
                   className="rounded-full bg-[#E7F7D4] px-4 py-2 text-xs font-bold text-[#16422C] transition hover:bg-white"
                 >
-                  + Đăng Cụm Sân Mới
+                  {t('lessorExtra.portal.header.createGroupBtn')}
                 </button>
               )}
 
@@ -1005,7 +1205,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                   onClick={onLogout}
                   className="rounded-full border border-white/25 bg-white/8 px-3.5 py-2 text-xs font-semibold text-white/90 hover:bg-white/18"
                 >
-                  Đăng xuất
+                  {t('lessorExtra.portal.header.logoutBtn')}
                 </button>
               )}
             </div>
@@ -1030,7 +1230,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
         <div className={`grid grid-cols-1 items-start gap-6 ${staffWideWorkspace ? 'lg:gap-3' : 'lg:grid-cols-12'}`}>
           <aside className={staffWideWorkspace ? 'space-y-4 xl:hidden print:hidden' : 'space-y-4 lg:sticky lg:top-24 lg:col-span-3'}>
             <nav
-              aria-label="Phân hệ quản lý cho thuê"
+              aria-label={t('lessorExtra.portal.navAria')}
               className={`space-y-1 rounded-[26px] border border-neutral-200/90 bg-white p-3 shadow-xs
                 ${staffWideWorkspace ? 'lg:grid lg:grid-cols-4 lg:gap-1 lg:space-y-0 lg:rounded-2xl lg:p-1.5' : ''}`}
             >
@@ -1082,11 +1282,11 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
               } ${staffWideWorkspace ? 'lg:hidden' : ''}`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-[#0F172A]">Trạng thái Kênh Chat Khách</span>
+                <span className="font-bold text-[#0F172A]">{t('lessorExtra.portal.chatCard.title')}</span>
                 <div className="flex items-center gap-1.5">
                   {chatUnreadCount > 0 && (
                     <span className="rounded-full bg-[#16422C] px-2 py-0.5 text-[10px] font-bold text-white tabular-nums">
-                      {chatUnreadCount} mới
+                      {t('lessorExtra.portal.chatCard.unreadBadge', { count: chatUnreadCount })}
                     </span>
                   )}
                   <span
@@ -1096,12 +1296,13 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                         : 'bg-rose-50 text-rose-700'
                     }`}
                   >
-                    {staffChatEnabled ? 'ĐANG BẬT' : 'TẠM KHÓA'}
+                    {staffChatEnabled ? t('lessorExtra.portal.chatCard.statusOn') : t('lessorExtra.portal.chatCard.statusOff')}
                   </span>
                 </div>
               </div>
               <p className="text-[11px] leading-relaxed text-neutral-500">
-                Tỷ lệ phản hồi hiện tại: <strong>{activeProvider.responseRatePct}%</strong> ({activeProvider.responseTimeLabel}).
+                {t('lessorExtra.portal.chatCard.responseRateLabel')}{' '}
+                <strong>{activeProvider.responseRatePct}%</strong> ({activeProvider.responseTimeLabel}).
               </p>
               <div className={isStaffOnly ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-2 gap-2'}>
                 <button
@@ -1114,7 +1315,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                   }`}
                 >
                   <MessageSquare className="h-3.5 w-3.5" />
-                  {activeTab === 'MESSAGES' ? 'Đang mở Chat (Đóng)' : 'Mở Hộp Chat'}
+                  {activeTab === 'MESSAGES' ? t('lessorExtra.portal.chatCard.closeChatBtn') : t('lessorExtra.portal.chatCard.openChatBtn')}
                 </button>
                 {!isStaffOnly && (
                   <button
@@ -1122,7 +1323,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                     onClick={onToggleStaffChat}
                     className="rounded-xl border border-neutral-200 bg-[#F8FAFC] py-2 text-[11px] font-semibold text-neutral-700 hover:bg-neutral-100"
                   >
-                    {staffChatEnabled ? 'Tạm khóa Staff' : 'Mở lại Staff'}
+                    {staffChatEnabled ? t('lessorExtra.portal.chatCard.disableStaffBtn') : t('lessorExtra.portal.chatCard.enableStaffBtn')}
                   </button>
                 )}
               </div>
@@ -1167,13 +1368,13 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                           className="rounded-[24px] border border-neutral-200/90 bg-white p-5 shadow-xs"
                         >
                           <span className="text-[11px] font-semibold text-neutral-500">
-                            Doanh thu thực tế ({analyticsDays} ngày)
+                            {t('lessorExtra.portal.overview.kpiRevenueLabel', { days: analyticsDays })}
                           </span>
                           <div className="mt-1.5 text-xl sm:text-2xl font-bold text-[#0F172A]">
                             <AnimatedCounter value={metrics.grossRevenue} formatAsVnd />
                           </div>
                           <span className="mt-1 inline-block text-[11px] font-semibold text-[#16422C]">
-                            ↑ Tiền sân + Nước &amp; Dịch vụ
+                            {t('lessorExtra.portal.overview.kpiRevenueHint')}
                           </span>
                         </motion.div>
 
@@ -1182,13 +1383,13 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                           className="rounded-[24px] border border-neutral-200/90 bg-white p-5 shadow-xs"
                         >
                           <span className="text-[11px] font-semibold text-neutral-500">
-                            Tiền cọc giữ tại Ký quỹ
+                            {t('lessorExtra.portal.overview.kpiEscrowLabel')}
                           </span>
                           <div className="mt-1.5 text-xl sm:text-2xl font-bold text-[#0E4F7E]">
                             <AnimatedCounter value={metrics.escrowHeld} formatAsVnd />
                           </div>
                           <span className="mt-1 inline-block text-[11px] text-neutral-500">
-                            Giải ngân ngay khi quét QR
+                            {t('lessorExtra.portal.overview.kpiEscrowHint')}
                           </span>
                         </motion.div>
 
@@ -1197,13 +1398,13 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                           className="rounded-[24px] border border-neutral-200/90 bg-white p-5 shadow-xs"
                         >
                           <span className="text-[11px] font-semibold text-neutral-500">
-                            Đơn chờ khách nhận sân
+                            {t('lessorExtra.portal.overview.kpiPendingLabel')}
                           </span>
                           <div className="mt-1.5 text-xl sm:text-2xl font-bold text-[#16422C]">
-                            <AnimatedCounter value={metrics.pendingCheckins} suffix=" ca" />
+                            <AnimatedCounter value={metrics.pendingCheckins} suffix={t('lessorExtra.portal.slotCountSuffix')} />
                           </div>
                           <span className="mt-1 inline-block text-[11px] text-neutral-500">
-                            Ân hạn trễ tối đa 15 phút
+                            {t('lessorExtra.portal.overview.kpiPendingHint')}
                           </span>
                         </motion.div>
 
@@ -1212,13 +1413,13 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                           className="rounded-[24px] border border-neutral-200/90 bg-white p-5 shadow-xs"
                         >
                           <span className="text-[11px] font-semibold text-neutral-500">
-                            Quy mô mở thuê hiện tại
+                            {t('lessorExtra.portal.overview.kpiScaleLabel')}
                           </span>
                           <div className="mt-1.5 tabular-nums text-xl sm:text-2xl font-bold text-[#0F172A]">
-                            {metrics.publishedCount}/{metrics.totalGroups} cụm
+                            {t('lessorExtra.portal.overview.kpiScaleValue', { published: metrics.publishedCount, total: metrics.totalGroups })}
                           </div>
                           <span className="mt-1 inline-block text-[11px] text-neutral-500">
-                            {metrics.totalPhysicalCourts} sân con • {metrics.totalActiveAddons} dịch vụ
+                            {t('lessorExtra.portal.overview.kpiScaleHint', { courts: metrics.totalPhysicalCourts, addons: metrics.totalActiveAddons })}
                           </span>
                         </motion.div>
                       </motion.div>
@@ -1239,7 +1440,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                               flashToast(res.message);
                               await loadAnalyticsFromDbOrEs();
                             } catch (error) {
-                              flashToast(error instanceof Error ? error.message : 'Không thể lập lại chỉ mục.');
+                              flashToast(error instanceof Error ? error.message : t('lessorExtra.portal.toasts.reindexError'));
                             } finally {
                               setReindexingEs(false);
                             }
@@ -1253,11 +1454,13 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                   <div className="flex flex-col gap-3 rounded-[24px] border border-[#16422C]/20 bg-[#F4F8F4] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="space-y-0.5">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-[#16422C]">
-                        Điều phối Đơn &amp; Quầy Nhận Sân (Khu vực làm việc riêng)
+                        {t('lessorExtra.portal.overview.dispatchTitle')}
                       </span>
                       <p className="text-xs text-neutral-600">
-                        Hiện có <strong className="text-[#0F172A]">{metrics.pendingCheckins} đơn chờ nhận sân</strong> trong tổng số{' '}
-                        <strong className="text-[#0F172A]">{providerOrders.length} đơn</strong>. Mở khu làm việc riêng để lọc tìm và xác thực khách đến sân.
+                        {t('lessorExtra.portal.overview.dispatchSummary', {
+                          pending: metrics.pendingCheckins,
+                          total: providerOrders.length,
+                        })}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2 shrink-0">
@@ -1267,7 +1470,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                         size="sm"
                         onClick={() => setActiveTab('QR_CHECKIN')}
                       >
-                        Mở Quầy Soát QR ({metrics.pendingCheckins}) →
+                        {t('lessorExtra.portal.overview.openQrDeskBtn', { count: metrics.pendingCheckins })}
                       </ActionButton>
                       <ActionButton
                         type="button"
@@ -1275,7 +1478,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                         size="sm"
                         onClick={() => setActiveTab('ORDERS_CHECKIN')}
                       >
-                        Mở Danh sách Đơn ({providerOrders.length}) →
+                        {t('lessorExtra.portal.overview.openOrdersListBtn', { count: providerOrders.length })}
                       </ActionButton>
                     </div>
                   </div>
@@ -1306,9 +1509,9 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                       whileHover={{ y: -2 }}
                       className="rounded-[22px] border border-[#154C40] bg-gradient-to-br from-[#113A34] via-[#175046] to-[#237159] p-4 text-white shadow-xs transition-shadow hover:shadow-md"
                     >
-                      <span className="text-[11px] font-semibold text-emerald-100/85">Chờ quét QR / PIN nhận sân</span>
+                      <span className="text-[11px] font-semibold text-emerald-100/85">{t('lessorExtra.portal.qrDesk.kpiPending')}</span>
                       <div className="mt-1 text-2xl font-bold tabular-nums">
-                        <AnimatedCounter value={orderStatusCounts.CONFIRMED} suffix=" ca" />
+                        <AnimatedCounter value={orderStatusCounts.CONFIRMED} suffix={t('lessorExtra.portal.slotCountSuffix')} />
                       </div>
                     </motion.div>
                     <motion.div
@@ -1316,9 +1519,9 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                       whileHover={{ y: -2 }}
                       className="rounded-[22px] border border-[#DFECE9] bg-[#F5FAF9] p-4 text-[#153F37] transition-shadow hover:shadow-md"
                     >
-                      <span className="text-[11px] font-semibold text-[#3B594D]">Đã hoàn tất nhận sân</span>
+                      <span className="text-[11px] font-semibold text-[#3B594D]">{t('lessorExtra.portal.qrDesk.kpiCompleted')}</span>
                       <div className="mt-1 text-2xl font-bold tabular-nums">
-                        <AnimatedCounter value={orderStatusCounts.COMPLETED} suffix=" ca" />
+                        <AnimatedCounter value={orderStatusCounts.COMPLETED} suffix={t('lessorExtra.portal.slotCountSuffix')} />
                       </div>
                     </motion.div>
                     <motion.div
@@ -1326,9 +1529,9 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                       whileHover={{ y: -2 }}
                       className="rounded-[22px] border border-rose-200 bg-rose-50/70 p-4 text-rose-800 transition-shadow hover:shadow-md"
                     >
-                      <span className="text-[11px] font-semibold text-rose-700">Khách bỏ lịch (&gt;15 phút)</span>
+                      <span className="text-[11px] font-semibold text-rose-700">{t('lessorExtra.portal.qrDesk.kpiNoShow')}</span>
                       <div className="mt-1 text-2xl font-bold tabular-nums">
-                        <AnimatedCounter value={orderStatusCounts.NO_SHOW} suffix=" ca" />
+                        <AnimatedCounter value={orderStatusCounts.NO_SHOW} suffix={t('lessorExtra.portal.slotCountSuffix')} />
                       </div>
                     </motion.div>
                   </motion.div>
@@ -1353,31 +1556,31 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECF7F2] px-3 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-[#145D4A]">
                               {pinOnlyDesk ? (
                                 <>
-                                  <KeyRound className="h-3.5 w-3.5" /> Quầy Xác Thực Mã PIN (Cài đặt của Chủ sân)
+                                  <KeyRound className="h-3.5 w-3.5" /> {t('lessorExtra.portal.qrDesk.badgePinOnly')}
                                 </>
                               ) : qrOnlyDesk ? (
                                 <>
-                                  <QrCode className="h-3.5 w-3.5" /> Trung Tâm Soát Vé QR (Cài đặt của Chủ sân)
+                                  <QrCode className="h-3.5 w-3.5" /> {t('lessorExtra.portal.qrDesk.badgeQrOnly')}
                                 </>
                               ) : (
                                 <>
-                                  <QrCode className="h-3.5 w-3.5" /> Trung Tâm Soát QR &amp; PIN (Theo Cấu Hình Cụm)
+                                  <QrCode className="h-3.5 w-3.5" /> {t('lessorExtra.portal.qrDesk.badgeMixed')}
                                 </>
                               )}
                             </span>
                             <h3 className="text-lg sm:text-xl font-bold text-[#152938]">
                               {pinOnlyDesk
-                                ? 'Nhập Mã PIN 6 chữ số từ Email khách & 4 số cuối SĐT để mở sân'
+                                ? t('lessorExtra.portal.qrDesk.headingPinOnly')
                                 : qrOnlyDesk
-                                  ? 'Quét mã QR khách xuất trình trên Email để đối chiếu & mở sân'
-                                  : 'Chọn đúng phương thức của từng cụm sân (Quét QR hoặc Nhập Mã PIN 6 số)'}
+                                  ? t('lessorExtra.portal.qrDesk.headingQrOnly')
+                                  : t('lessorExtra.portal.qrDesk.headingMixed')}
                             </h3>
                             <p className="text-xs text-neutral-600">
                               {pinOnlyDesk
-                                ? 'Chủ sân cấu hình chỉ dùng Mã PIN 6 số dùng 1 lần tại quầy (không dùng máy quét QR) và đối chiếu 4 số cuối SĐT.'
+                                ? t('lessorExtra.portal.qrDesk.descPinOnly')
                                 : qrOnlyDesk
-                                  ? 'Chủ sân cấu hình Quét mã QR chống giả dùng 1 lần tại quầy, đúng cơ sở quản lý và đối chiếu 4 số cuối SĐT.'
-                                  : 'Cụm dùng máy quét chỉ xử lý bằng QR; cụm không máy quét chỉ xử lý bằng Mã PIN 6 số theo thiết lập từng cụm.'}
+                                  ? t('lessorExtra.portal.qrDesk.descQrOnly')
+                                  : t('lessorExtra.portal.qrDesk.descMixed')}
                             </p>
                           </div>
 
@@ -1386,14 +1589,14 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                               <div className="min-w-[190px]">
                                 <PillSelect
                                   variant="soft"
-                                  ariaLabel="Chọn cụm sân cần soát vé"
+                                  ariaLabel={t('lessorExtra.portal.qrDesk.scopeAria')}
                                   value={qrGroupScope}
                                   onChange={(val) => {
                                     setQrGroupScope(val);
                                     setCheckinHistoryFilter('ALL');
                                   }}
                                   options={[
-                                    { value: 'ALL', label: `Tất cả cụm sân (${myListings.length})` },
+                                    { value: 'ALL', label: t('lessorExtra.portal.qrDesk.scopeAll', { count: myListings.length }) },
                                     ...myListings.map((l) => ({
                                       value: l.groupId,
                                       label: `${l.groupName} (${l.checkinMode === 'PIN_COUNTER' || l.checkinMode === 'MANUAL' ? 'PIN' : 'QR'})`,
@@ -1417,7 +1620,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                 }}
                               >
                                 <span className="inline-flex items-center gap-1.5">
-                                  <QrCode className="h-3.5 w-3.5" /> Mở Máy Quét Camera QR
+                                  <QrCode className="h-3.5 w-3.5" /> {t('lessorExtra.portal.qrDesk.openCameraBtn')}
                                 </span>
                               </ActionButton>
                             )}
@@ -1436,7 +1639,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                 }}
                               >
                                 <span className="inline-flex items-center gap-1.5">
-                                  <KeyRound className="h-3.5 w-3.5" /> Nhập Mã PIN 6 số
+                                  <KeyRound className="h-3.5 w-3.5" /> {t('lessorExtra.portal.qrDesk.enterPinBtn')}
                                 </span>
                               </ActionButton>
                             )}
@@ -1452,27 +1655,27 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                               type="text"
                               value={qrScanInput}
                               onChange={(e) => setQrScanInput(e.target.value)}
-                              placeholder="Nhập nhanh mã vé QR (JTI / JWT) hoặc mã đơn (#AP-...) để đối chiếu ngay..."
+                              placeholder={t('lessorExtra.portal.qrDesk.manualInputPlaceholder')}
                               className="flex-1 rounded-xl border border-[#D8E5DF] bg-white px-4 py-2.5 text-xs text-[#0F172A] placeholder:text-slate-400 focus:border-[#16422C] focus:outline-none"
                             />
                             <ActionButton type="submit" variant="forest" size="sm">
-                              Kiểm tra &amp; Mở sân
+                              {t('lessorExtra.portal.qrDesk.verifySubmitBtn')}
                             </ActionButton>
                           </form>
                         )}
 
                         <div className="grid gap-2.5 text-xs sm:grid-cols-3">
                           <div className="rounded-xl border border-[#E6EFEC] bg-[#FAFDFC] px-3.5 py-2.5">
-                            <span className="font-bold text-[#145D4A]">Bước 1 · Quét / Nhập mã</span>
-                            <p className="mt-0.5 text-[11px] text-[#526674]">Mở camera quét mã QR trên Email hoặc nhập mã PIN 6 chữ số.</p>
+                            <span className="font-bold text-[#145D4A]">{t('lessorExtra.portal.qrDesk.step1Title')}</span>
+                            <p className="mt-0.5 text-[11px] text-[#526674]">{t('lessorExtra.portal.qrDesk.step1Desc')}</p>
                           </div>
                           <div className="rounded-xl border border-[#E6EFEC] bg-[#FAFDFC] px-3.5 py-2.5">
-                            <span className="font-bold text-[#145D4A]">Bước 2 · Soát 4 số SĐT</span>
-                            <p className="mt-0.5 text-[11px] text-[#526674]">Đối chiếu đúng tên khách, 4 số cuối SĐT và mã sân vật lý.</p>
+                            <span className="font-bold text-[#145D4A]">{t('lessorExtra.portal.qrDesk.step2Title')}</span>
+                            <p className="mt-0.5 text-[11px] text-[#526674]">{t('lessorExtra.portal.qrDesk.step2Desc')}</p>
                           </div>
                           <div className="rounded-xl border border-[#E6EFEC] bg-[#FAFDFC] px-3.5 py-2.5">
-                            <span className="font-bold text-[#145D4A]">Bước 3 · Thu dư &amp; Mở sân</span>
-                            <p className="mt-0.5 text-[11px] text-[#526674]">Xác nhận tiền còn lại tại quầy (nếu có) và kích hoạt ca chơi.</p>
+                            <span className="font-bold text-[#145D4A]">{t('lessorExtra.portal.qrDesk.step3Title')}</span>
+                            <p className="mt-0.5 text-[11px] text-[#526674]">{t('lessorExtra.portal.qrDesk.step3Desc')}</p>
                           </div>
                         </div>
                       </div>
@@ -1511,7 +1714,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
 
                     const formatCheckinClock = (iso?: string) => {
                       if (!iso) return '—';
-                      return new Intl.DateTimeFormat('vi-VN', {
+                      return new Intl.DateTimeFormat(locale, {
                         hour: '2-digit',
                         minute: '2-digit',
                         day: '2-digit',
@@ -1528,13 +1731,13 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                           <div>
                             <h3 className="text-base sm:text-lg font-bold text-[#152938]">
                               {pinOnlyDesk
-                                ? `Hàng chờ Nhập PIN Nhận sân (${pendingQueue.length})`
+                                ? t('lessorExtra.portal.qrDesk.queueHeadingPin', { count: pendingQueue.length })
                                 : qrOnlyDesk
-                                  ? `Hàng chờ Quét mã QR Nhận sân (${pendingQueue.length})`
-                                  : `Hàng chờ Soát vé & Nhận sân (${pendingQueue.length})`}
+                                  ? t('lessorExtra.portal.qrDesk.queueHeadingQr', { count: pendingQueue.length })
+                                  : t('lessorExtra.portal.qrDesk.queueHeadingMixed', { count: pendingQueue.length })}
                             </h3>
                             <p className="text-xs text-[#526674]">
-                              Chỉ hiển thị các đơn đã cọc đang chờ khách đến đối chiếu tại quầy.
+                              {t('lessorExtra.portal.qrDesk.queueSubtitle')}
                             </p>
                           </div>
                           <ActionButton
@@ -1543,17 +1746,17 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                             size="sm"
                             onClick={() => setActiveTab('ORDERS_CHECKIN')}
                           >
-                            Xem tất cả đơn ({providerOrders.length}) →
+                            {t('lessorExtra.portal.qrDesk.viewAllOrdersBtn', { count: providerOrders.length })}
                           </ActionButton>
                         </div>
 
                         {pendingQueue.length === 0 ? (
                           <div className="px-6 py-10 text-center space-y-2">
                             <p className="text-sm font-semibold text-[#15382A]">
-                              Hiện không còn khách nào trong hàng chờ soát vé.
+                              {t('lessorExtra.portal.qrDesk.queueEmptyTitle')}
                             </p>
                             <p className="text-xs text-[#526674]">
-                              Các đơn mới được thanh toán cọc sẽ tự động xuất hiện tại đây.
+                              {t('lessorExtra.portal.qrDesk.queueEmptyDesc')}
                             </p>
                           </div>
                         ) : (
@@ -1591,7 +1794,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
 
                                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                                     <div className="text-right mr-2">
-                                      <span className="block text-[10.5px] font-medium text-[#526674]">Thu thêm tại quầy</span>
+                                      <span className="block text-[10.5px] font-medium text-[#526674]">{t('lessorExtra.portal.qrDesk.collectAtVenueLabel')}</span>
                                       <span className="text-sm font-bold tabular-nums text-[#C66312]">
                                         {formatVnd(order.remainingAtVenue)}
                                       </span>
@@ -1601,7 +1804,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                       onClick={() => setDetailOrderId(order.orderId)}
                                       className="cursor-pointer rounded-xl border border-[#DCEAE7] bg-white px-3 py-2 text-xs font-semibold text-[#152938] hover:bg-[#F3F8F6]"
                                     >
-                                      Chi tiết
+                                      {t('lessorExtra.portal.qrDesk.detailBtn')}
                                     </button>
                                     <button
                                       type="button"
@@ -1621,7 +1824,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                       className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#16422C] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#23563C]"
                                     >
                                       {usesPin ? <KeyRound className="h-3.5 w-3.5" /> : <QrCode className="h-3.5 w-3.5" />}
-                                      {usesPin ? 'Nhập PIN mở sân' : 'Quét QR nhận sân'}
+                                      {usesPin ? t('lessorExtra.portal.qrDesk.actionPinCheckin') : t('lessorExtra.portal.qrDesk.actionQrCheckin')}
                                     </button>
                                   </div>
                                 </div>
@@ -1641,34 +1844,34 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECF7F2] px-2.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-[#145D4A]">
                                 <History className="h-3 w-3" />
                                 {pinOnlyDesk
-                                  ? 'Chế độ Mã PIN 6 số'
+                                  ? t('lessorExtra.portal.qrDesk.historyBadgePin')
                                   : qrOnlyDesk
-                                    ? 'Chế độ Quét QR 1 lần'
-                                    : 'Tự thích ứng theo cụm sân'}
+                                    ? t('lessorExtra.portal.qrDesk.historyBadgeQr')
+                                    : t('lessorExtra.portal.qrDesk.historyBadgeMixed')}
                               </span>
                             </div>
                             <h3 className="mt-1 text-base sm:text-lg font-bold text-[#152938]">
                               {pinOnlyDesk
-                                ? `Lịch sử Xác nhận Mã PIN tại quầy (${effectiveHistory.length})`
+                                ? t('lessorExtra.portal.qrDesk.historyHeadingPin', { count: effectiveHistory.length })
                                 : qrOnlyDesk
-                                  ? `Lịch sử Quét mã QR nhận sân (${effectiveHistory.length})`
-                                  : `Lịch sử Quét QR & Xác nhận Mã PIN (${effectiveHistory.length})`}
+                                  ? t('lessorExtra.portal.qrDesk.historyHeadingQr', { count: effectiveHistory.length })
+                                  : t('lessorExtra.portal.qrDesk.historyHeadingMixed', { count: effectiveHistory.length })}
                             </h3>
                             <p className="text-xs text-[#526674]">
                               {pinOnlyDesk
-                                ? 'Hiển thị nhật ký các lượt nhân viên đã xác nhận Mã PIN 6 số mở sân theo cấu hình của chủ sân.'
+                                ? t('lessorExtra.portal.qrDesk.historyDescPin')
                                 : qrOnlyDesk
-                                  ? 'Hiển thị nhật ký các vé QR chống giả đã quét thành công kèm mã phiên JTI và nhân viên soát.'
-                                  : 'Ghi nhận thời điểm xác thực, người soát tại quầy và phương thức tương ứng cài đặt của từng cụm sân.'}
+                                  ? t('lessorExtra.portal.qrDesk.historyDescQr')
+                                  : t('lessorExtra.portal.qrDesk.historyDescMixed')}
                             </p>
                           </div>
 
                           {!pinOnlyDesk && !qrOnlyDesk && (
-                            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lọc lịch sử theo phương thức">
+                            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('lessorExtra.portal.qrDesk.historyFilterAria')}>
                               {[
-                                { id: 'ALL' as const, label: `Tất cả (${scopedHistory.length})` },
-                                { id: 'QR_SCAN' as const, label: `Quét QR (${qrHistoryCount})` },
-                                { id: 'PIN_COUNTER' as const, label: `Mã PIN (${pinHistoryCount})` },
+                                { id: 'ALL' as const, label: t('lessorExtra.portal.qrDesk.historyFilterAll', { count: scopedHistory.length }) },
+                                { id: 'QR_SCAN' as const, label: t('lessorExtra.portal.qrDesk.historyFilterQr', { count: qrHistoryCount }) },
+                                { id: 'PIN_COUNTER' as const, label: t('lessorExtra.portal.qrDesk.historyFilterPin', { count: pinHistoryCount }) },
                               ].map((chip) => (
                                 <button
                                   key={chip.id}
@@ -1689,19 +1892,19 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
 
                         {checkinHistoryLoading && effectiveHistory.length === 0 ? (
                           <p className="px-6 py-8 text-center text-xs text-[#526674]">
-                            Đang tải lịch sử soát vé từ hệ thống…
+                            {t('lessorExtra.portal.qrDesk.historyLoading')}
                           </p>
                         ) : effectiveHistory.length === 0 ? (
                           <div className="px-6 py-10 text-center space-y-1.5">
                             <p className="text-sm font-semibold text-[#15382A]">
                               {pinOnlyDesk
-                                ? 'Chưa có lượt xác nhận Mã PIN nào được ghi nhận.'
+                                ? t('lessorExtra.portal.qrDesk.historyEmptyPin')
                                 : qrOnlyDesk
-                                  ? 'Chưa có lượt quét mã QR nào được ghi nhận.'
-                                  : 'Chưa có lịch sử quét mã QR hoặc xác nhận Mã PIN.'}
+                                  ? t('lessorExtra.portal.qrDesk.historyEmptyQr')
+                                  : t('lessorExtra.portal.qrDesk.historyEmptyMixed')}
                             </p>
                             <p className="text-xs text-[#526674]">
-                              Mỗi lượt quét QR hoặc nhập PIN thành công ở quầy sẽ được lưu vết tự động tại đây.
+                              {t('lessorExtra.portal.qrDesk.historyEmptyHint')}
                             </p>
                           </div>
                         ) : (
@@ -1728,12 +1931,14 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                         {isPinMethod ? (
                                           <>
                                             <KeyRound className="h-3 w-3" />
-                                            {item.method === 'MANUAL' ? 'Xác nhận thủ công' : 'Xác nhận Mã PIN 6 số'}
+                                            {item.method === 'MANUAL'
+                                              ? t('lessorExtra.portal.qrDesk.methodManual')
+                                              : t('lessorExtra.portal.qrDesk.methodPin')}
                                           </>
                                         ) : (
                                           <>
                                             <QrCode className="h-3 w-3" />
-                                            Quét QR hợp lệ
+                                            {t('lessorExtra.portal.qrDesk.methodQr')}
                                           </>
                                         )}
                                       </span>
@@ -1760,7 +1965,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                         {item.scannedByName}
                                       </p>
                                       <p className="text-[11px] tabular-nums text-[#526674]">
-                                        Lúc {formatCheckinClock(item.scannedAt)}
+                                        {t('lessorExtra.portal.qrDesk.scannedAtLabel', { time: formatCheckinClock(item.scannedAt) })}
                                       </p>
                                     </div>
                                     <button
@@ -1768,7 +1973,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                       onClick={() => setDetailOrderId(item.orderId)}
                                       className="cursor-pointer rounded-xl border border-[#DCEAE7] bg-white px-3 py-1.5 text-xs font-semibold text-[#152938] hover:bg-[#F3F8F6]"
                                     >
-                                      Xem đơn
+                                      {t('lessorExtra.portal.qrDesk.viewOrderBtn')}
                                     </button>
                                   </div>
                                 </div>
@@ -1805,25 +2010,25 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                   >
                     {[
                       {
-                        label: 'Tổng đơn cụm sân',
+                        label: t('lessorExtra.portal.orders.statAll'),
                         value: orderStatusCounts.ALL,
                         tone: 'bg-white border-neutral-200 text-[#0F172A]',
                         target: 'ALL' as const,
                       },
                       {
-                        label: 'Chờ quét QR nhận sân',
+                        label: t('lessorExtra.portal.orders.statConfirmed'),
                         value: orderStatusCounts.CONFIRMED,
                         tone: 'bg-[#F4F8F4] border-[#16422C]/30 text-[#16422C]',
                         target: 'CONFIRMED' as const,
                       },
                       {
-                        label: 'Đã nhận sân (Hoàn tất)',
+                        label: t('lessorExtra.portal.orders.statCompleted'),
                         value: orderStatusCounts.COMPLETED,
                         tone: 'bg-white border-emerald-200 text-emerald-800',
                         target: 'COMPLETED' as const,
                       },
                       {
-                        label: 'Khách bỏ lịch (>15p)',
+                        label: t('lessorExtra.portal.orders.statNoShow'),
                         value: orderStatusCounts.NO_SHOW,
                         tone: 'bg-white border-rose-200 text-rose-700',
                         target: 'NO_SHOW' as const,
@@ -1856,25 +2061,25 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div>
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECF7F2] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#145D4A]">
-                            Khu vực Danh sách Đơn riêng biệt
+                            {t('lessorExtra.portal.orders.badge')}
                           </span>
                           <h3 className="mt-1 text-lg sm:text-xl font-bold text-[#152938]">
-                            Danh sách Đơn Đặt Sân &amp; Điều phối Ca ({filteredOrders.length}/{providerOrders.length})
+                            {t('lessorExtra.portal.orders.heading', { filtered: filteredOrders.length, total: providerOrders.length })}
                           </h3>
                           <p className="text-xs text-neutral-500">
-                            Tìm nhanh theo tên khách, SĐT, email, mã đơn hoặc lọc theo cụm sân và ngày chơi.
+                            {t('lessorExtra.portal.orders.subtitle')}
                           </p>
                         </div>
                       </div>
 
                       <div className="flex flex-wrap gap-1.5">
                         {[
-                          { id: 'ALL', label: `Đơn gần đây (${orderStatusCounts.ALL})` },
-                          { id: 'HELD', label: `Chờ thanh toán (${orderStatusCounts.HELD})` },
-                          { id: 'CANCELLED', label: `Đã hủy (${orderStatusCounts.CANCELLED})` },
-                          { id: 'CONFIRMED', label: `Chờ nhận sân (${orderStatusCounts.CONFIRMED})` },
-                          { id: 'COMPLETED', label: `Đã nhận sân (${orderStatusCounts.COMPLETED})` },
-                          { id: 'NO_SHOW', label: `Bỏ lịch (${orderStatusCounts.NO_SHOW})` },
+                          { id: 'ALL', label: t('lessorExtra.portal.orders.filterAll', { count: orderStatusCounts.ALL }) },
+                          { id: 'HELD', label: t('lessorExtra.portal.orders.filterHeld', { count: orderStatusCounts.HELD }) },
+                          { id: 'CANCELLED', label: t('lessorExtra.portal.orders.filterCancelled', { count: orderStatusCounts.CANCELLED }) },
+                          { id: 'CONFIRMED', label: t('lessorExtra.portal.orders.filterConfirmed', { count: orderStatusCounts.CONFIRMED }) },
+                          { id: 'COMPLETED', label: t('lessorExtra.portal.orders.filterCompleted', { count: orderStatusCounts.COMPLETED }) },
+                          { id: 'NO_SHOW', label: t('lessorExtra.portal.orders.filterNoShow', { count: orderStatusCounts.NO_SHOW }) },
                         ].map((f) => (
                           <button
                             key={f.id}
@@ -1898,7 +2103,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                             type="search"
                             value={orderSearchQuery}
                             onChange={(e) => setOrderSearchQuery(e.target.value)}
-                            placeholder="Tìm tên khách, 4 số SĐT, mã đơn (#AP-...) hoặc mã vé..."
+                            placeholder={t('lessorExtra.portal.orders.searchPlaceholder')}
                             className="w-full rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3.5 py-2 text-xs text-[#0F172A] focus:border-[#16422C] focus:bg-white focus:outline-none"
                           />
                         </div>
@@ -1906,11 +2111,11 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                         <div className="md:col-span-4">
                           <PillSelect
                             variant="soft"
-                            ariaLabel="Lọc đơn theo cụm sân"
+                            ariaLabel={t('lessorExtra.portal.orders.courtFilterAria')}
                             value={orderCourtFilter}
                             onChange={setOrderCourtFilter}
                             options={[
-                              { value: 'ALL', label: `Tất cả cụm sân (${myListings.length})` },
+                              { value: 'ALL', label: t('lessorExtra.portal.orders.courtFilterAll', { count: myListings.length }) },
                               ...myListings.map((l) => ({ value: l.groupId, label: l.groupName })),
                             ]}
                           />
@@ -1918,9 +2123,9 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
 
                         <div className="md:col-span-3 flex items-center gap-1 rounded-xl border border-neutral-200 bg-[#F8FAFC] p-1">
                           {[
-                            { id: 'ALL', label: 'Tất cả' },
-                            { id: 'TODAY', label: 'Hôm nay' },
-                            { id: 'WEEK', label: '7 ngày' },
+                            { id: 'ALL', label: t('lessorExtra.portal.orders.dateAll') },
+                            { id: 'TODAY', label: t('lessorExtra.portal.orders.dateToday') },
+                            { id: 'WEEK', label: t('lessorExtra.portal.orders.dateWeek') },
                           ].map((dScope) => (
                             <button
                               key={dScope.id}
@@ -1957,7 +2162,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                         const maskedPhone =
                           order.customerPhone.replace(/\s+/g, '').length >= 4
                             ? `${order.customerPhone.replace(/\s+/g, '').slice(0, 4)} ••• •••`
-                            : 'Đã bảo mật';
+                            : t('lessorExtra.portal.orders.maskedPhoneFallback');
 
                         return (
                           <div
@@ -1999,15 +2204,15 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                     >
                                       {order.status === 'CONFIRMED'
                                         ? usesPinCounter
-                                          ? 'Chờ đối chiếu PIN'
-                                          : 'Chờ quét QR'
+                                          ? t('lessorExtra.portal.orders.statusConfirmedPin')
+                                          : t('lessorExtra.portal.orders.statusConfirmedQr')
                                         : order.status === 'COMPLETED'
-                                          ? 'Đã nhận sân'
+                                          ? t('lessorExtra.portal.orders.statusCompleted')
                                           : order.status === 'HELD'
-                                            ? 'Chờ thanh toán'
+                                            ? t('lessorExtra.portal.orders.statusHeld')
                                             : order.status === 'CANCELLED'
-                                              ? 'Đã hủy'
-                                              : 'Bỏ lịch'}
+                                              ? t('lessorExtra.portal.orders.statusCancelled')
+                                              : t('lessorExtra.portal.orders.statusNoShow')}
                                     </span>
                                     <span
                                       className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
@@ -2018,11 +2223,11 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                     >
                                       {usesPinCounter ? (
                                         <>
-                                          <KeyRound className="h-3 w-3" /> PIN 6 số
+                                          <KeyRound className="h-3 w-3" /> {t('lessorExtra.portal.orders.modePinTag')}
                                         </>
                                       ) : (
                                         <>
-                                          <QrCode className="h-3 w-3" /> Quét QR
+                                          <QrCode className="h-3 w-3" /> {t('lessorExtra.portal.orders.modeQrTag')}
                                         </>
                                       )}
                                     </span>
@@ -2067,8 +2272,8 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                     <Package className="h-3 w-3 shrink-0 text-neutral-400" />
                                     <span>
                                       {courtServiceCount > 0
-                                        ? `${courtServiceCount} dịch vụ sân sẵn có`
-                                        : 'Không kèm dịch vụ'}
+                                        ? t('lessorExtra.portal.orders.servicesAvailable', { count: courtServiceCount })
+                                        : t('lessorExtra.portal.orders.noServices')}
                                     </span>
                                   </div>
                                 )}
@@ -2081,7 +2286,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                               >
                                 <div className="text-left lg:text-right text-xs whitespace-nowrap">
                                   <div className="font-bold text-[#0F172A] tabular-nums">
-                                    Tiền sân còn lại{' '}
+                                    {t('lessorExtra.portal.orders.remainingLabel')}{' '}
                                     <span
                                       className={
                                         order.remainingAtVenue > 0
@@ -2093,7 +2298,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                     </span>
                                   </div>
                                   <div className="mt-0.5 text-[11px] text-neutral-500 tabular-nums">
-                                    Đã thu online{' '}
+                                    {t('lessorExtra.portal.orders.paidOnlineLabel')}{' '}
                                     <strong className="text-[#16422C]">
                                       {formatVnd(order.paidEscrow)}
                                     </strong>{' '}
@@ -2107,7 +2312,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                     onClick={() => setDetailOrderId(order.orderId)}
                                     className="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A] transition hover:border-[#16422C] hover:text-[#16422C] cursor-pointer"
                                   >
-                                    Chi tiết
+                                    {t('lessorExtra.portal.orders.detailBtn')}
                                     <ChevronRight className="h-3.5 w-3.5 text-neutral-400" />
                                   </button>
 
@@ -2131,11 +2336,11 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                     >
                                       {usesPinCounter ? (
                                         <>
-                                          <KeyRound className="h-3.5 w-3.5" /> Nhập PIN
+                                          <KeyRound className="h-3.5 w-3.5" /> {t('lessorExtra.portal.orders.enterPinAction')}
                                         </>
                                       ) : (
                                         <>
-                                          <QrCode className="h-3.5 w-3.5" /> Quét QR
+                                          <QrCode className="h-3.5 w-3.5" /> {t('lessorExtra.portal.orders.scanQrAction')}
                                         </>
                                       )}
                                     </button>
@@ -2149,7 +2354,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
 
                       {filteredOrders.length === 0 && (
                         <div className="p-8 text-center text-xs text-neutral-500">
-                          Không tìm thấy đơn đặt sân nào khớp với từ khóa hoặc bộ lọc hiện tại. Hãy xóa bộ lọc để xem lại toàn bộ danh sách.
+                          {t('lessorExtra.portal.orders.emptyFiltered')}
                         </div>
                       )}
                     </div>
@@ -2157,12 +2362,11 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                     {totalOrderPages > 1 && (
                       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 bg-[#F8FAFC] px-5 py-3.5 text-xs">
                         <span className="text-neutral-500 tabular-nums">
-                          Hiển thị{' '}
-                          <strong className="text-[#0F172A]">
-                            {(safeOrderPage - 1) * ORDERS_PAGE_SIZE + 1}–
-                            {Math.min(safeOrderPage * ORDERS_PAGE_SIZE, filteredOrders.length)}
-                          </strong>{' '}
-                          trong <strong className="text-[#0F172A]">{filteredOrders.length}</strong> đơn
+                          {t('lessorExtra.portal.orders.paginationSummary', {
+                            from: (safeOrderPage - 1) * ORDERS_PAGE_SIZE + 1,
+                            to: Math.min(safeOrderPage * ORDERS_PAGE_SIZE, filteredOrders.length),
+                            total: filteredOrders.length,
+                          })}
                         </span>
                         <div className="flex items-center gap-1.5">
                           <button
@@ -2171,10 +2375,10 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                             onClick={() => setOrderPage((p) => Math.max(1, p - 1))}
                             className="rounded-full border border-neutral-200 bg-white px-3 py-1 font-semibold text-[#0F172A] disabled:opacity-40 hover:bg-neutral-50 cursor-pointer"
                           >
-                            ← Trước
+                            {t('lessorExtra.portal.orders.prevPage')}
                           </button>
                           <span className="px-2 font-bold text-[#16422C] tabular-nums">
-                            Trang {safeOrderPage} / {totalOrderPages}
+                            {t('lessorExtra.portal.orders.pageIndicator', { page: safeOrderPage, totalPages: totalOrderPages })}
                           </span>
                           <button
                             type="button"
@@ -2182,7 +2386,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                             onClick={() => setOrderPage((p) => Math.min(totalOrderPages, p + 1))}
                             className="rounded-full border border-neutral-200 bg-white px-3 py-1 font-semibold text-[#0F172A] disabled:opacity-40 hover:bg-neutral-50 cursor-pointer"
                           >
-                            Sau →
+                            {t('lessorExtra.portal.orders.nextPage')}
                           </button>
                         </div>
                       </div>
@@ -2229,7 +2433,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                       setQrModalOpen(true);
                     }}
                     onCompleteActiveOrder={(orderId) => {
-                      flashToast(`✓ Đã mở chi tiết hoàn tất thanh toán tại sân cho đơn ${orderId}.`);
+                      flashToast(t('lessorExtra.portal.toasts.openedVenueCheckout', { orderId }));
                       setDetailOrderId(orderId);
                     }}
                   />}
@@ -2237,7 +2441,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
               )}
 
               {/* ===================================================================== */}
-              {/* TAB 1D: WEEKLY TIMETABLE VIEW (THỜI KHÓA BIỂU THEO TUẦN)               */}
+              {/* TAB 1D: WEEKLY TIMETABLE VIEW                                         */}
               {/* ===================================================================== */}
               {activeTab === 'WEEKLY_SCHEDULE' && (
                 <motion.div
@@ -2279,11 +2483,11 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                       venueName={activeProvider.providerName} listings={myListings} floorGroup={floorGroup} onSelectFloorGroup={selectFloorGroup}
                       archetype={floorArchetype} onChangeArchetype={setFloorArchetype}
                       selectedCourtId={selectedCourtId} onSelectCourt={setSelectedCourtId}
-                      onInspectCourt={(court) => setInspectedCourtId(court.id)}
+                      onInspectCourt={(court: { id: string }) => setInspectedCourtId(court.id)}
                       onRefresh={() => setCourtRefresh(revision => revision + 1)}
                       onOpenVenue={isStaffOnly && onOpenPublicShop ? () => onOpenPublicShop(activeProvider.providerId) : undefined}
                       onEditMasterFloor={canEditFloor ? () => setMasterEditorTenant(tenantId) : undefined}
-                      onEditFloor={canEditFloor ? (groupId, groupName) => setFloorEditor({ groupId, groupName }) : undefined}
+                      onEditFloor={canEditFloor ? (groupId: string, groupName: string) => setFloorEditor({ groupId, groupName }) : undefined}
                       onOpenOrder={setDetailOrderId} />
                   )}
                   {courtWorkspaceActive && (
@@ -2301,10 +2505,10 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                   <summary className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-[#DDE8E1] bg-white px-4 py-3 text-sm font-semibold text-[#16422C]">
                     <span className="inline-flex items-center gap-2">
                       <Settings2 className="h-4 w-4 text-[#16422C]" />
-                      Setting Cụm Sân, Sân Vật Lý &amp; Mô Hình ({myListings.length} cụm)
+                      {t('lessorExtra.portal.inventory.summaryTitle', { count: myListings.length })}
                     </span>
                     <span className="text-xs font-medium text-neutral-500">
-                      Tùy chỉnh số sân, mã sân và mặt bằng riêng từng cơ sở
+                      {t('lessorExtra.portal.inventory.summaryHint')}
                     </span>
                   </summary>
                   <div className="mt-3 rounded-[26px] border border-neutral-200/90 bg-white p-5 sm:p-6 shadow-xs space-y-4">
@@ -2312,17 +2516,20 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-xs font-bold uppercase tracking-wider text-[#16422C]">
-                            Setting Cụm Sân &amp; Sân Vật Lý
+                            {t('lessorExtra.portal.inventory.eyebrow')}
                           </span>
                           <span className="rounded-full bg-[#F4F8F4] px-2.5 py-0.5 text-[11px] font-semibold text-[#16422C] tabular-nums">
-                            {myListings.filter((l) => l.published !== false).length}/{myListings.length} đang mở
+                            {t('lessorExtra.portal.inventory.publishedBadge', {
+                              published: myListings.filter((l) => l.published !== false).length,
+                              total: myListings.length,
+                            })}
                           </span>
                         </div>
                         <h3 className="mt-0.5 text-xl font-bold text-[#0F172A]">
-                          Tùy chỉnh số sân vật lý, mô hình mặt bằng, giá &amp; ảnh
+                          {t('lessorExtra.portal.inventory.heading')}
                         </h3>
                         <p className="mt-0.5 text-xs text-neutral-500">
-                          Mỗi cơ sở có quy mô sân khác nhau (không cố định mẫu). Thêm/đổi tên sân vật lý hoặc vẽ lại sơ đồ mặt bằng cho từng cụm bên dưới.
+                          {t('lessorExtra.portal.inventory.subtitle')}
                         </p>
                       </div>
 
@@ -2333,7 +2540,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                           onClick={() => setShowCreateCourtForm(true)}
                         >
                           <Plus className="mr-1.5 h-3.5 w-3.5" />
-                          Thêm cụm sân mới
+                          {t('lessorExtra.portal.inventory.addGroupBtn')}
                         </ActionButton>
                       )}
                     </div>
@@ -2344,15 +2551,15 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                         {[
                           {
                             id: 'ALL' as const,
-                            label: `Tất cả (${myListings.length})`,
+                            label: t('lessorExtra.portal.inventory.filterAll', { count: myListings.length }),
                           },
                           {
                             id: 'PUBLISHED' as const,
-                            label: `Đang mở (${myListings.filter((l) => l.published !== false).length})`,
+                            label: t('lessorExtra.portal.inventory.filterPublished', { count: myListings.filter((l) => l.published !== false).length }),
                           },
                           {
                             id: 'PAUSED' as const,
-                            label: `Tạm ngưng (${myListings.filter((l) => l.published === false).length})`,
+                            label: t('lessorExtra.portal.inventory.filterPaused', { count: myListings.filter((l) => l.published === false).length }),
                           },
                         ].map((chip) => {
                           const active = courtStatusFilter === chip.id;
@@ -2379,7 +2586,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                           type="search"
                           value={courtSearchQuery}
                           onChange={(e) => setCourtSearchQuery(e.target.value)}
-                          placeholder="Tìm tên sân, bộ môn..."
+                          placeholder={t('lessorExtra.portal.inventory.searchPlaceholder')}
                           className="w-full rounded-full border border-neutral-200 bg-[#F8FAFC] py-1.5 pl-8 pr-3.5 text-xs text-[#0F172A] placeholder:text-neutral-400 focus:border-[#16422C] focus:bg-white focus:outline-none"
                         />
                       </div>
@@ -2391,7 +2598,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                     {filteredMyListings.length === 0 ? (
                       <div className="rounded-[26px] border border-dashed border-neutral-300 bg-white p-10 text-center space-y-3">
                         <p className="text-sm font-semibold text-[#0F172A]">
-                          Không tìm thấy cụm sân nào phù hợp bộ lọc hiện tại.
+                          {t('lessorExtra.portal.inventory.emptyFiltered')}
                         </p>
                         {!isStaffOnly && (
                           <ActionButton
@@ -2402,7 +2609,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                               setCourtSearchQuery('');
                             }}
                           >
-                            Hiển thị lại tất cả cụm sân
+                            {t('lessorExtra.portal.inventory.resetFiltersBtn')}
                           </ActionButton>
                         )}
                       </div>
@@ -2443,12 +2650,12 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                   }`}
                                 />
                                 <span className="absolute left-3 top-3 rounded-full bg-slate-950/75 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-xs">
-                                  {court.sportName} • {court.slotMinutes}p/ca
+                                  {t('lessorExtra.portal.inventory.sportSlotTag', { sportName: court.sportName, minutes: court.slotMinutes })}
                                 </span>
                                 {!isStaffOnly && onUploadCourtPhoto && (
                                   <label className="absolute bottom-3 right-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-[11px] font-bold text-[#0F172A] shadow-sm hover:bg-[#E7F7D4]">
                                     <Camera className="h-3 w-3" />
-                                    Đổi ảnh
+                                    {t('lessorExtra.portal.inventory.changePhotoBtn')}
                                     <input
                                       type="file"
                                       accept="image/*"
@@ -2459,10 +2666,10 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                         await onUploadCourtPhoto(
                                           court.groupId,
                                           file,
-                                          `Ảnh thực tế ${court.groupName}`,
+                                          t('lessorExtra.portal.inventory.photoCaption', { groupName: court.groupName }),
                                           true
                                         );
-                                        flashToast(`✓ Đã cập nhật ảnh mới cho "${court.groupName}"!`);
+                                        flashToast(t('lessorExtra.portal.toasts.photoUpdated', { groupName: court.groupName }));
                                       }}
                                     />
                                   </label>
@@ -2487,7 +2694,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                             isPublished ? 'bg-[#16422C]' : 'bg-amber-800'
                                           }`}
                                         />
-                                        {isPublished ? 'Đang mở đặt lịch' : 'Đang tạm ngưng'}
+                                        {isPublished ? t('lessorExtra.portal.inventory.statusOpen') : t('lessorExtra.portal.inventory.statusPaused')}
                                       </span>
                                       <span className="text-xs text-neutral-400">•</span>
                                       <span className="text-xs font-medium text-neutral-500">
@@ -2501,7 +2708,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                     {courtWorkspaceActive && (
                                       <a href="#so-do-cum-san" onClick={() => selectFloorGroup(court.groupId)}
                                         className="mt-1 inline-flex min-h-8 items-center gap-1.5 text-xs font-semibold text-[#16422C] hover:underline">
-                                        <LayoutGrid aria-hidden="true" size={14} /> Xem trên sơ đồ
+                                        <LayoutGrid aria-hidden="true" size={14} /> {t('lessorExtra.portal.inventory.viewOnFloorLink')}
                                       </a>
                                     )}
                                   </div>
@@ -2511,7 +2718,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                       {canEditFloor && (
                                         <button type="button" onClick={() => setFloorEditor({ groupId: court.groupId, groupName: court.groupName })}
                                           className="inline-flex items-center gap-1.5 rounded-full border border-[#BFD5C7] bg-[#EAF4EC] px-3 py-1.5 text-xs font-semibold text-[#16422C] hover:bg-[#DDEFE2]">
-                                          <PencilRuler aria-hidden="true" size={14} /> Bố trí sân
+                                          <PencilRuler aria-hidden="true" size={14} /> {t('lessorExtra.portal.inventory.layoutBtn')}
                                         </button>
                                       )}
                                       <button
@@ -2520,8 +2727,8 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                           onToggleListingPublished(court.groupId);
                                           flashToast(
                                             isPublished
-                                              ? `Đã tạm ngưng nhận khách cho "${court.groupName}".`
-                                              : `✓ Đã mở nhận lịch trở lại cho "${court.groupName}"!`
+                                              ? t('lessorExtra.portal.toasts.groupPaused', { groupName: court.groupName })
+                                              : t('lessorExtra.portal.toasts.groupResumed', { groupName: court.groupName })
                                           );
                                         }}
                                         className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
@@ -2533,12 +2740,12 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                         {isPublished ? (
                                           <>
                                             <PauseCircle className="h-3.5 w-3.5" />
-                                            Tạm ngưng
+                                            {t('lessorExtra.portal.inventory.pauseBtn')}
                                           </>
                                         ) : (
                                           <>
                                             <PlayCircle className="h-3.5 w-3.5" />
-                                            Mở lại
+                                            {t('lessorExtra.portal.inventory.resumeBtn')}
                                           </>
                                         )}
                                       </button>
@@ -2549,7 +2756,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                           onClick={() => onPreviewCourt(court)}
                                           className="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-[#F8FAFC] px-3 py-1.5 text-xs font-semibold text-[#0F172A] hover:bg-neutral-100"
                                         >
-                                          Xem trên sàn
+                                          {t('lessorExtra.portal.inventory.previewBtn')}
                                           <ExternalLink className="h-3 w-3 text-neutral-400" />
                                         </button>
                                       )}
@@ -2561,34 +2768,41 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 text-xs">
                                   <div className="rounded-2xl border border-neutral-200/75 bg-[#F8FAFC] px-3.5 py-2.5">
                                     <div className="text-[11px] font-medium text-neutral-500">
-                                      Giá thuê tiêu chuẩn
+                                      {t('lessorExtra.portal.inventory.metricPriceLabel')}
                                     </div>
                                     <div className="mt-0.5 font-bold text-[#16422C] tabular-nums text-sm">
-                                      {formatVnd(court.basePrice)}/ca
+                                      {t('lessorExtra.portal.inventory.pricePerSlot', { price: formatVnd(court.basePrice) })}
                                     </div>
                                     <div className="text-[10.5px] text-neutral-500 tabular-nums">
-                                      Biên độ: {formatVnd(court.minPrice)} – {formatVnd(court.maxPrice)}
+                                      {t('lessorExtra.portal.inventory.priceRange', { min: formatVnd(court.minPrice), max: formatVnd(court.maxPrice) })}
                                     </div>
                                   </div>
 
                                   <div className="rounded-2xl border border-neutral-200/75 bg-[#F8FAFC] px-3.5 py-2.5">
                                     <div className="text-[11px] font-medium text-neutral-500">
-                                      Quy mô &amp; Tiền cọc
+                                      {t('lessorExtra.portal.inventory.metricScaleLabel')}
                                     </div>
                                     <div className="mt-0.5 font-bold text-[#0F172A] tabular-nums text-sm">
-                                      {courtCapacity} sân con • Cọc {court.depositPercent}%
+                                      {t('lessorExtra.portal.inventory.scaleValue', { count: courtCapacity, depositPct: court.depositPercent })}
                                     </div>
                                     <div className="text-[10.5px] text-neutral-500">
-                                      {court.slotMinutes}p/ca · Thuê tối đa {court.maxDurationHours ?? 5}h ·{' '}
                                       {court.allowNextMonthBooking
-                                        ? `Đặt sang tháng sau (${court.maxAdvanceDays ?? 45} ngày)`
-                                        : `Đặt trước ${court.maxAdvanceDays ?? 3} ngày`}
+                                        ? t('lessorExtra.portal.inventory.horizonNextMonthMeta', {
+                                            minutes: court.slotMinutes,
+                                            maxHours: court.maxDurationHours ?? 5,
+                                            days: court.maxAdvanceDays ?? 45,
+                                          })
+                                        : t('lessorExtra.portal.inventory.horizonDaysMeta', {
+                                            minutes: court.slotMinutes,
+                                            maxHours: court.maxDurationHours ?? 5,
+                                            days: court.maxAdvanceDays ?? 3,
+                                          })}
                                     </div>
                                   </div>
 
                                   <div className="rounded-2xl border border-neutral-200/75 bg-[#F8FAFC] px-3.5 py-2.5 flex flex-col justify-between">
                                     <div className="text-[11px] font-medium text-neutral-500">
-                                      Cách kiểm tra vé tại quầy
+                                      {t('lessorExtra.portal.inventory.metricCheckinLabel')}
                                     </div>
                                     <button
                                       type="button"
@@ -2606,11 +2820,11 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                         });
                                         flashToast(
                                           nextMode === 'PIN_COUNTER'
-                                            ? `Đã đổi "${court.groupName}" sang kiểm tra bằng Mã PIN 6 số.`
-                                            : `Đã đổi "${court.groupName}" sang quét mã QR tại quầy.`
+                                            ? t('lessorExtra.portal.toasts.switchedToPin', { groupName: court.groupName })
+                                            : t('lessorExtra.portal.toasts.switchedToQr', { groupName: court.groupName })
                                         );
                                       }}
-                                      title={isStaffOnly ? undefined : 'Bấm để đổi hình thức kiểm tra vé'}
+                                      title={isStaffOnly ? undefined : t('lessorExtra.portal.inventory.toggleCheckinTitle')}
                                       className={`mt-1 inline-flex w-fit items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
                                         isPinMode
                                           ? 'border-[#0E4F7E]/30 bg-[#E6F1F8] text-[#0E4F7E]'
@@ -2620,27 +2834,27 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                       {isPinMode ? (
                                         <>
                                           <KeyRound className="h-3 w-3" />
-                                          Mã PIN 6 số
+                                          {t('lessorExtra.portal.inventory.checkinPinLabel')}
                                         </>
                                       ) : (
                                         <>
                                           <QrCode className="h-3 w-3" />
-                                          Quét mã QR
+                                          {t('lessorExtra.portal.inventory.checkinQrLabel')}
                                         </>
                                       )}
                                       {!isStaffOnly && (
-                                        <span className="text-[10px] opacity-65">(Đổi)</span>
+                                        <span className="text-[10px] opacity-65">{t('lessorExtra.portal.inventory.changeTag')}</span>
                                       )}
                                     </button>
                                   </div>
                                 </div>
 
                                 <div className="space-y-2 rounded-2xl border border-neutral-200 bg-white p-3.5 text-xs">
-                                  <strong>Ca sân sắp tới</strong>
+                                  <strong>{t('lessorExtra.portal.inventory.upcomingSlotsTitle')}</strong>
                                   {court.upcomingSlots.slice(0, 3).map((slot) => (
                                     <div key={slot.slotStart} className="flex justify-between gap-2">
                                       <span>{formatSlotWindow(slot.slotStart, slot.slotEnd)}</span>
-                                      <span>{slot.availableCourts}/{slot.totalCapacity} sân trống</span>
+                                      <span>{t('lessorExtra.portal.inventory.slotAvailableCount', { available: slot.availableCourts, total: slot.totalCapacity })}</span>
                                     </div>
                                   ))}
                                   {!isStaffOnly && (
@@ -2656,79 +2870,112 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                           await onCreateListingSlot(court.groupId, start.toISOString(), end.toISOString());
                                           form.reset();
                                         } catch (error) {
-                                          flashToast(error instanceof Error ? error.message : 'Không tạo được ca.');
+                                          flashToast(error instanceof Error ? error.message : t('lessorExtra.portal.toasts.createSlotError'));
                                         }
                                       }}>
                                       <label className="grid gap-1">
-                                        Giờ bắt đầu ca (Việt Nam)
+                                        {t('lessorExtra.portal.inventory.slotStartTimeLabel')}
                                         <input name="start" type="datetime-local" required
                                           className="rounded-lg border border-neutral-300 px-2 py-1" />
                                       </label>
-                                      <ActionButton type="submit" variant="outline" size="sm">Tạo ca</ActionButton>
+                                      <ActionButton type="submit" variant="outline" size="sm">{t('lessorExtra.portal.inventory.createSlotBtn')}</ActionButton>
                                     </form>
                                   )}
                                 </div>
 
                                 {/* Layer 4: Clean Footer Actions */}
-                                {!isStaffOnly && (
-                                  <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-neutral-100 pt-3 text-xs">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          if (isManagingUnits) {
-                                            setManagingUnitsGroupId(null);
-                                          } else {
-                                            setManagingUnitsGroupId(court.groupId);
-                                            void loadUnitsForGroup(court.groupId);
-                                          }
-                                        }}
-                                        className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-semibold transition ${
-                                          isManagingUnits
-                                            ? 'border-[#16422C] bg-[#16422C] text-white'
-                                            : 'border-[#BFD5C7] bg-[#F4F8F4] text-[#16422C] hover:bg-[#E7F7D4]'
-                                        }`}
-                                      >
-                                        <Settings2 className="h-3.5 w-3.5" />
-                                        {isManagingUnits
-                                          ? 'Đóng Setting Sân'
-                                          : `Setting Sân Vật Lý (${courtCapacity} sân)`}
-                                      </button>
+                                <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-neutral-100 pt-3 text-xs">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    {!isStaffOnly && (
+                                      <>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            if (isManagingUnits) {
+                                              setManagingUnitsGroupId(null);
+                                            } else {
+                                              setManagingUnitsGroupId(court.groupId);
+                                              void loadUnitsForGroup(court.groupId);
+                                            }
+                                          }}
+                                          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-semibold transition ${
+                                            isManagingUnits
+                                              ? 'border-[#16422C] bg-[#16422C] text-white'
+                                              : 'border-[#BFD5C7] bg-[#F4F8F4] text-[#16422C] hover:bg-[#E7F7D4]'
+                                          }`}
+                                        >
+                                          <Settings2 className="h-3.5 w-3.5" />
+                                          {isManagingUnits
+                                            ? t('lessorExtra.portal.inventory.closeUnitsBtn')
+                                            : t('lessorExtra.portal.inventory.manageUnitsBtn', { count: courtCapacity })}
+                                        </button>
 
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          if (isEditingPrice) {
-                                            setEditingPriceGroupId(null);
-                                          } else {
-                                            setEditingPriceGroupId(court.groupId);
-                                            setEditBase(court.basePrice);
-                                            setEditMin(court.minPrice);
-                                            setEditMax(court.maxPrice);
-                                            setEditDeposit(court.depositPercent);
-                                            setEditAdvanceDays(court.maxAdvanceDays ?? 3);
-                                            setEditAllowNextMonth(Boolean(court.allowNextMonthBooking));
-                                            setEditMaxDurationHours(court.maxDurationHours ?? 5);
-                                            setEditBalanceMode(court.balancePaymentMode ?? 'AT_VENUE');
-                                            setEditPostDraft(
-                                              buildDefaultCourtPostDraft(
-                                                court.sportName,
-                                                courtCapacity,
-                                                {
-                                                  description: court.description,
-                                                  specs: court.specs,
-                                                }
-                                              )
-                                            );
-                                          }
-                                        }}
-                                        className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3.5 py-1.5 font-semibold text-[#0F172A] hover:border-[#0E4F7E] hover:text-[#0E4F7E]"
-                                      >
-                                        <SlidersHorizontal className="h-3.5 w-3.5" />
-                                        {isEditingPrice ? 'Đóng chỉnh giá & bài viết' : 'Sửa giá, lịch & Bài viết sân'}
-                                      </button>
-                                    </div>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            if (isEditingPrice) {
+                                              setEditingPriceGroupId(null);
+                                            } else {
+                                              setEditingPriceGroupId(court.groupId);
+                                              setEditBase(court.basePrice);
+                                              setEditMin(court.minPrice);
+                                              setEditMax(court.maxPrice);
+                                              setEditDeposit(court.depositPercent);
+                                              setEditAdvanceDays(court.maxAdvanceDays ?? 3);
+                                              setEditAllowNextMonth(Boolean(court.allowNextMonthBooking));
+                                              setEditMaxDurationHours(court.maxDurationHours ?? 5);
+                                              setEditBalanceMode(court.balancePaymentMode ?? 'AT_VENUE');
+                                              setEditPostDraft(
+                                                buildDefaultCourtPostDraft(
+                                                  court.sportName,
+                                                  courtCapacity,
+                                                  {
+                                                    description: court.description,
+                                                    specs: court.specs,
+                                                  }
+                                                )
+                                              );
+                                            }
+                                          }}
+                                          className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3.5 py-1.5 font-semibold text-[#0F172A] hover:border-[#0E4F7E] hover:text-[#0E4F7E]"
+                                        >
+                                          <SlidersHorizontal className="h-3.5 w-3.5" />
+                                          {isEditingPrice
+                                            ? t('lessorExtra.portal.inventory.closeEditPriceBtn')
+                                            : t('lessorExtra.portal.inventory.openEditPriceBtn')}
+                                        </button>
+                                      </>
+                                    )}
 
+                                    <button
+                                      type="button"
+                                      aria-expanded={editingHoursGroupId === court.groupId}
+                                      onClick={() => {
+                                        if (editingHoursGroupId === court.groupId) {
+                                          setEditingHoursGroupId(null);
+                                        } else {
+                                          setEditingHoursGroupId(court.groupId);
+                                          if (!hoursDetailByGroup[court.groupId]) {
+                                            void loadGroupOperatingHours(court.groupId);
+                                          }
+                                        }
+                                      }}
+                                      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-semibold transition ${
+                                        editingHoursGroupId === court.groupId
+                                          ? 'border-[#0E4F7E] bg-[#0E4F7E] text-white'
+                                          : 'border-neutral-200 bg-white text-[#0F172A] hover:border-[#0E4F7E] hover:text-[#0E4F7E]'
+                                      }`}
+                                    >
+                                      <Clock className="h-3.5 w-3.5" />
+                                      {editingHoursGroupId === court.groupId
+                                        ? t('lessorExtra.portal.inventory.closeHoursBtn')
+                                        : isStaffOnly
+                                          ? t('lessorExtra.portal.inventory.viewHoursBtn')
+                                          : t('lessorExtra.portal.inventory.editHoursBtn')}
+                                    </button>
+                                  </div>
+
+                                  {!isStaffOnly && (
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -2738,10 +2985,303 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                       className="inline-flex items-center gap-1.5 rounded-full border border-[#16422C]/25 bg-[#F4F8F4] px-3.5 py-1.5 font-semibold text-[#16422C] hover:bg-[#E7F7D4]"
                                     >
                                       <Sparkles className="h-3.5 w-3.5" />
-                                      Nước &amp; Dịch vụ ({activeAddonCount} món) →
+                                      {t('lessorExtra.portal.inventory.addonsBtn', { count: activeAddonCount })}
                                     </button>
-                                  </div>
-                                )}
+                                  )}
+                                </div>
+
+                                {/* Weekly Operating Hours Editor */}
+                                {editingHoursGroupId === court.groupId && (() => {
+                                  const detail = hoursDetailByGroup[court.groupId];
+                                  const storedHours = detail?.operatingHours ?? [];
+                                  const draftHours = hoursDraftByGroup[court.groupId] ?? [];
+                                  const isLoadingHours = hoursLoadingGroupId === court.groupId;
+                                  const isSavingHours = hoursSavingGroupId === court.groupId;
+                                  const hoursErr = hoursErrorByGroup[court.groupId];
+                                  const slotMinutes = detail?.slotMinutes ?? court.slotMinutes ?? 60;
+                                  const timezone = detail?.timezone ?? 'Asia/Ho_Chi_Minh';
+                                  const hasUnsavedHours = Boolean(detail) && canonicalOperatingHours(draftHours) !== canonicalOperatingHours(storedHours);
+                                  const setDraft = (next: OperatingHoursWindow[]) => {
+                                    setHoursDraftByGroup((prev) => ({ ...prev, [court.groupId]: next }));
+                                    setHoursErrorByGroup((prev) => ({ ...prev, [court.groupId]: null }));
+                                  };
+
+                                  return (
+                                    <section
+                                      aria-label={t('lessorExtra.portal.hours.sectionAria', { groupName: court.groupName })}
+                                      className="space-y-4 rounded-2xl border border-[#BFD5C7] bg-[#F8FBF9] p-4 text-xs"
+                                    >
+                                      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#E0ECE4] pb-3">
+                                        <div className="space-y-1">
+                                          <div className="flex flex-wrap items-center gap-2">
+                                            <h5 className="text-sm font-bold text-[#16422C]">
+                                              {t('lessorExtra.portal.hours.heading')}
+                                            </h5>
+                                            <span className="rounded-full border border-neutral-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-neutral-700">
+                                              {t('lessorExtra.portal.hours.timezoneBadge', { timezone })}
+                                            </span>
+                                            <span className="rounded-full border border-neutral-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-neutral-700">
+                                              {t('lessorExtra.portal.hours.slotStepBadge', { slotMinutes })}
+                                            </span>
+                                            {hasUnsavedHours && !isStaffOnly && (
+                                              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+                                                {t('lessorExtra.portal.hours.unsavedBadge')}
+                                              </span>
+                                            )}
+                                            {isStaffOnly && (
+                                              <span className="rounded-full bg-neutral-200 px-2.5 py-0.5 text-[11px] font-bold text-neutral-700">
+                                                {t('lessorExtra.portal.hours.readOnlyStaffBadge')}
+                                              </span>
+                                            )}
+                                          </div>
+                                          <p className="text-[11px] text-[#4C6458]">
+                                            {t('lessorExtra.portal.hours.subtitle', { count: draftHours.length })}
+                                          </p>
+                                        </div>
+
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          <button
+                                            type="button"
+                                            disabled={isLoadingHours || isSavingHours}
+                                            onClick={() => void loadGroupOperatingHours(court.groupId)}
+                                            className="rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50"
+                                          >
+                                            {isLoadingHours ? t('lessorExtra.portal.hours.loadingBtn') : t('lessorExtra.portal.hours.reloadBtn')}
+                                          </button>
+                                          {!isStaffOnly && (
+                                            <>
+                                              <button
+                                                type="button"
+                                                disabled={isLoadingHours || isSavingHours}
+                                                onClick={() => setDraft(buildDefaultOperatingHours())}
+                                                className="rounded-lg border border-[#16422C]/25 bg-white px-2.5 py-1.5 font-semibold text-[#16422C] hover:bg-[#E7F7D4] disabled:opacity-50"
+                                              >
+                                                {t('lessorExtra.portal.hours.defaultHoursBtn')}
+                                              </button>
+                                              <button
+                                                type="button"
+                                                disabled={isLoadingHours || isSavingHours || draftHours.length === 0}
+                                                onClick={() => setDraft([])}
+                                                className="rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                                              >
+                                                {t('lessorExtra.portal.hours.closeWeekBtn')}
+                                              </button>
+                                            </>
+                                          )}
+                                        </div>
+                                      </div>
+
+                                      {isStaffOnly && (
+                                        <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11.5px] text-amber-900">
+                                          {t('lessorExtra.portal.hours.staffNotice')}
+                                        </div>
+                                      )}
+
+                                      {hoursErr && (
+                                        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11.5px] font-medium text-rose-800">
+                                          {hoursErr}
+                                        </div>
+                                      )}
+
+                                      {isLoadingHours && !detail ? (
+                                        <div className="py-6 text-center text-neutral-500">
+                                          {t('lessorExtra.portal.hours.loadingSaved')}
+                                        </div>
+                                      ) : !detail && hoursErr ? (
+                                        <div className="py-4 text-center">
+                                          <button
+                                            type="button"
+                                            onClick={() => void loadGroupOperatingHours(court.groupId)}
+                                            className="rounded-lg bg-[#16422C] px-3.5 py-1.5 font-semibold text-white"
+                                          >
+                                            {t('lessorExtra.portal.hours.retryBtn')}
+                                          </button>
+                                        </div>
+                                      ) : (
+                                        <>
+                                          <div className="space-y-2.5">
+                                            {OPERATING_DAYS.map((day) => {
+                                              const dayLabel = t(day.labelKey);
+                                              const dayEntries = draftHours
+                                                .map((w, index) => ({ w, index }))
+                                                .filter(({ w }) => w.dayOfWeek === day.dayOfWeek);
+                                              const isClosedDay = dayEntries.length === 0;
+                                              return (
+                                                <div
+                                                  key={day.dayOfWeek}
+                                                  className="rounded-xl border border-neutral-200/80 bg-white p-3 space-y-2"
+                                                >
+                                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <div className="flex items-center gap-2">
+                                                      <span className="font-bold text-[#0F172A] min-w-[68px]">
+                                                        {dayLabel}
+                                                      </span>
+                                                      {isClosedDay ? (
+                                                        <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-[10.5px] font-semibold text-neutral-600">
+                                                          {t('lessorExtra.portal.hours.closedDayBadge')}
+                                                        </span>
+                                                      ) : (
+                                                        <span className="rounded-full bg-[#E7F7D4] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#16422C]">
+                                                          {t('lessorExtra.portal.hours.openShiftsBadge', { count: dayEntries.length })}
+                                                        </span>
+                                                      )}
+                                                    </div>
+
+                                                    {!isStaffOnly && (
+                                                      <div className="flex flex-wrap items-center gap-1.5">
+                                                        <button
+                                                          type="button"
+                                                          disabled={draftHours.length >= 14 || isSavingHours}
+                                                          onClick={() =>
+                                                            setDraft([
+                                                              ...draftHours,
+                                                              {
+                                                                dayOfWeek: day.dayOfWeek,
+                                                                opensAt: dayEntries.length === 0 ? '06:00:00' : '14:00:00',
+                                                                closesAt: dayEntries.length === 0 ? '23:00:00' : '22:00:00',
+                                                                closesNextDay: false,
+                                                              },
+                                                            ])
+                                                          }
+                                                          className="inline-flex items-center gap-1 rounded-lg border border-[#16422C]/25 bg-[#F4F8F4] px-2.5 py-1 font-semibold text-[#16422C] hover:bg-[#E7F7D4] disabled:opacity-40"
+                                                        >
+                                                          <Plus className="h-3 w-3" />
+                                                          {t('lessorExtra.portal.hours.addShiftBtn')}
+                                                        </button>
+                                                        {!isClosedDay && (
+                                                          <button
+                                                            type="button"
+                                                            disabled={isSavingHours}
+                                                            onClick={() =>
+                                                              setDraft(draftHours.filter((w) => w.dayOfWeek !== day.dayOfWeek))
+                                                            }
+                                                            className="rounded-lg border border-neutral-200 bg-white px-2.5 py-1 font-semibold text-neutral-600 hover:bg-neutral-50"
+                                                          >
+                                                            {t('lessorExtra.portal.hours.closeDayBtn')}
+                                                          </button>
+                                                        )}
+                                                      </div>
+                                                    )}
+                                                  </div>
+
+                                                  {!isClosedDay && (
+                                                    <div className="space-y-2">
+                                                      {dayEntries.map(({ w, index }, shiftIdx) => (
+                                                        <div
+                                                          key={`${day.dayOfWeek}-${index}`}
+                                                          className="grid grid-cols-1 gap-2 sm:grid-cols-12 sm:items-center rounded-lg bg-[#F8FAFC] p-2 border border-neutral-200/70"
+                                                        >
+                                                          <label className="sm:col-span-3 flex items-center justify-between gap-2 text-[11px] font-medium text-neutral-700">
+                                                            <span>{t('lessorExtra.portal.hours.opensAtLabel')}</span>
+                                                            <input
+                                                              type="time"
+                                                              step={slotMinutes % 60 === 0 ? 3600 : 1800}
+                                                              aria-label={t('lessorExtra.portal.hours.opensAtAria', { day: dayLabel, shift: shiftIdx + 1 })}
+                                                              disabled={isStaffOnly || isSavingHours}
+                                                              value={toShortTime(w.opensAt)}
+                                                              onChange={(e) => {
+                                                                const next = [...draftHours];
+                                                                next[index] = {
+                                                                  ...w,
+                                                                  opensAt: normalizeTimeToApi(e.target.value),
+                                                                };
+                                                                setDraft(next);
+                                                              }}
+                                                              className="rounded-lg border border-neutral-300 bg-white px-2 py-1 text-xs font-semibold tabular-nums text-[#0F172A] disabled:bg-neutral-100"
+                                                            />
+                                                          </label>
+
+                                                          <label className="sm:col-span-3 flex items-center justify-between gap-2 text-[11px] font-medium text-neutral-700">
+                                                            <span>{t('lessorExtra.portal.hours.closesAtLabel')}</span>
+                                                            <input
+                                                              type="time"
+                                                              step={slotMinutes % 60 === 0 ? 3600 : 1800}
+                                                              aria-label={t('lessorExtra.portal.hours.closesAtAria', { day: dayLabel, shift: shiftIdx + 1 })}
+                                                              disabled={isStaffOnly || isSavingHours}
+                                                              value={toShortTime(w.closesAt)}
+                                                              onChange={(e) => {
+                                                                const next = [...draftHours];
+                                                                next[index] = {
+                                                                  ...w,
+                                                                  closesAt: normalizeTimeToApi(e.target.value),
+                                                                };
+                                                                setDraft(next);
+                                                              }}
+                                                              className="rounded-lg border border-neutral-300 bg-white px-2 py-1 text-xs font-semibold tabular-nums text-[#0F172A] disabled:bg-neutral-100"
+                                                            />
+                                                          </label>
+
+                                                          <label className="sm:col-span-4 inline-flex items-center gap-2 text-[11px] font-medium text-neutral-700 cursor-pointer">
+                                                            <input
+                                                              type="checkbox"
+                                                              aria-label={t('lessorExtra.portal.hours.nextDayAria', { day: dayLabel, shift: shiftIdx + 1 })}
+                                                              disabled={isStaffOnly || isSavingHours}
+                                                              checked={Boolean(w.closesNextDay)}
+                                                              onChange={(e) => {
+                                                                const next = [...draftHours];
+                                                                next[index] = {
+                                                                  ...w,
+                                                                  closesNextDay: e.target.checked,
+                                                                };
+                                                                setDraft(next);
+                                                              }}
+                                                              className="h-4 w-4 rounded accent-[#16422C]"
+                                                            />
+                                                            <span>{t('lessorExtra.portal.hours.nextDayLabel')}</span>
+                                                          </label>
+
+                                                          {!isStaffOnly && (
+                                                            <div className="sm:col-span-2 flex justify-end">
+                                                              <button
+                                                                type="button"
+                                                                aria-label={t('lessorExtra.portal.hours.deleteShiftAria', { day: dayLabel, shift: shiftIdx + 1 })}
+                                                                disabled={isSavingHours}
+                                                                onClick={() =>
+                                                                  setDraft(draftHours.filter((_, i) => i !== index))
+                                                                }
+                                                                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50"
+                                                              >
+                                                                <Trash2 className="h-3.5 w-3.5" />
+                                                                {t('lessorExtra.portal.hours.deleteShiftBtn')}
+                                                              </button>
+                                                            </div>
+                                                          )}
+                                                        </div>
+                                                      ))}
+                                                    </div>
+                                                  )}
+                                                </div>
+                                              );
+                                            })}
+                                          </div>
+
+                                          {!isStaffOnly && (
+                                            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#E0ECE4] pt-3">
+                                              {hasUnsavedHours && (
+                                                <button
+                                                  type="button"
+                                                  disabled={isSavingHours}
+                                                  onClick={() => setDraft(storedHours.map((w) => ({ ...w })))}
+                                                  className="rounded-xl border border-neutral-300 bg-white px-4 py-2 font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50"
+                                                >
+                                                  {t('lessorExtra.portal.hours.undoBtn')}
+                                                </button>
+                                              )}
+                                              <button
+                                                type="button"
+                                                disabled={isSavingHours || isLoadingHours}
+                                                onClick={() => void handleSaveOperatingHours(court)}
+                                                className="cursor-pointer rounded-xl bg-[#16422C] px-4 py-2 font-bold text-white hover:bg-[#0F172A] disabled:opacity-50"
+                                              >
+                                                {isSavingHours ? t('lessorExtra.portal.hours.savingBtn') : t('lessorExtra.portal.hours.saveBtn')}
+                                              </button>
+                                            </div>
+                                          )}
+                                        </>
+                                      )}
+                                    </section>
+                                  );
+                                })()}
 
                                 {/* Dedicated Lessor Unit & Model Setting Workspace */}
                                 {isManagingUnits && !isStaffOnly && (
@@ -2749,10 +3289,10 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E0ECE4] pb-3">
                                       <div>
                                         <h5 className="text-sm font-bold text-[#16422C]">
-                                          Setting Sân Vật Lý &amp; Mô Hình ({loadedUnits?.length ?? courtCapacity} sân)
+                                          {t('lessorExtra.portal.units.heading', { count: loadedUnits?.length ?? courtCapacity })}
                                         </h5>
                                         <p className="text-[11px] text-[#4C6458]">
-                                          Thêm/bớt sân con, đổi mã sân (SAN_01, VIP_01…), bật bảo trì từng sân và tùy chỉnh sơ đồ mặt bằng cho đúng thực tế cơ sở.
+                                          {t('lessorExtra.portal.units.subtitle')}
                                         </p>
                                       </div>
                                       {canEditFloor && (
@@ -2767,13 +3307,13 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                           className="inline-flex items-center gap-1.5 rounded-xl bg-[#16422C] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#0F172A]"
                                         >
                                           <PencilRuler className="h-3.5 w-3.5" />
-                                          Chỉnh Mô Hình &amp; Kích thước
+                                          {t('lessorExtra.portal.units.editFloorBtn')}
                                         </button>
                                       )}
                                     </div>
 
                                     {loadingUnitsGroupId === court.groupId && !loadedUnits ? (
-                                      <p className="py-3 text-[#537064]">Đang tải danh sách sân vật lý…</p>
+                                      <p className="py-3 text-[#537064]">{t('lessorExtra.portal.units.loading')}</p>
                                     ) : (
                                       <>
                                         {/* Existing Units Grid */}
@@ -2812,13 +3352,13 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                                       <button
                                                         type="button"
                                                         disabled={busy}
-                                                        title="Lưu mã sân mới"
+                                                        title={t('lessorExtra.portal.units.saveCodeTitle')}
                                                         onClick={() =>
                                                           handleUpdateUnit(
                                                             court.groupId,
                                                             unit,
                                                             { unitNumber: draftName.trim() },
-                                                            `✓ Đã đổi mã sân thành ${draftName.trim().toUpperCase()}.`
+                                                            t('lessorExtra.portal.toasts.unitRenamed', { code: draftName.trim().toUpperCase() })
                                                           )
                                                         }
                                                         className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#16422C] px-2 py-1.5 text-[11px] font-bold text-white hover:bg-[#0F172A] disabled:opacity-50"
@@ -2834,7 +3374,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                                         : 'bg-[#E7F7D4] text-[#16422C]'
                                                     }`}
                                                   >
-                                                    {isMaintenance ? 'Bảo trì' : 'Hoạt động'}
+                                                    {isMaintenance ? t('lessorExtra.portal.units.statusMaintenance') : t('lessorExtra.portal.units.statusActive')}
                                                   </span>
                                                 </div>
 
@@ -2848,8 +3388,8 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                                         unit,
                                                         { status: isMaintenance ? 'ACTIVE' : 'MAINTENANCE' },
                                                         isMaintenance
-                                                          ? `✓ Sân ${unit.unitNumber} đã mở hoạt động trở lại.`
-                                                          : `Đã chuyển sân ${unit.unitNumber} sang trạng thái Bảo trì.`
+                                                          ? t('lessorExtra.portal.toasts.unitResumed', { unitNumber: unit.unitNumber })
+                                                          : t('lessorExtra.portal.toasts.unitMaintenance', { unitNumber: unit.unitNumber })
                                                       )
                                                     }
                                                     className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-50 ${
@@ -2859,7 +3399,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                                     }`}
                                                   >
                                                     <Wrench className="h-3 w-3" />
-                                                    {isMaintenance ? 'Mở lại sân' : 'Tạm bảo trì'}
+                                                    {isMaintenance ? t('lessorExtra.portal.units.resumeBtn') : t('lessorExtra.portal.units.maintenanceBtn')}
                                                   </button>
 
                                                   <button
@@ -2867,21 +3407,21 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                                     disabled={busy || (loadedUnits?.length ?? 0) <= 1}
                                                     title={
                                                       (loadedUnits?.length ?? 0) <= 1
-                                                        ? 'Mỗi cụm cần giữ ít nhất 1 sân vật lý'
-                                                        : 'Ngưng sử dụng sân này'
+                                                        ? t('lessorExtra.portal.units.minOneUnitHint')
+                                                        : t('lessorExtra.portal.units.retireUnitTitle')
                                                     }
                                                     onClick={() =>
                                                       handleUpdateUnit(
                                                         court.groupId,
                                                         unit,
                                                         { status: 'RETIRED' },
-                                                        `Đã gỡ sân ${unit.unitNumber} khỏi danh sách hoạt động.`
+                                                        t('lessorExtra.portal.toasts.unitRetired', { unitNumber: unit.unitNumber })
                                                       )
                                                     }
                                                     className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
                                                   >
                                                     <Trash2 className="h-3 w-3" />
-                                                    Gỡ sân
+                                                    {t('lessorExtra.portal.units.retireBtn')}
                                                   </button>
                                                 </div>
                                               </div>
@@ -2893,7 +3433,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                         <div className="grid grid-cols-1 gap-3 rounded-xl border border-dashed border-[#BFD5C7] bg-white p-3.5 md:grid-cols-2">
                                           <div className="space-y-2">
                                             <div className="font-bold text-[#0F172A]">
-                                              + Thêm nhanh nhiều sân (tự đánh số tiếp theo)
+                                              {t('lessorExtra.portal.units.batchAddTitle')}
                                             </div>
                                             <div className="flex flex-wrap items-center gap-2">
                                               <input
@@ -2905,14 +3445,14 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                                   setUnitAddCount(Math.max(1, Math.min(40, Number(e.target.value) || 1)))
                                                 }
                                                 className="w-20 rounded-lg border border-neutral-300 bg-[#F8FAFC] px-2.5 py-1.5 font-bold tabular-nums"
-                                                aria-label="Số sân thêm mới"
+                                                aria-label={t('lessorExtra.portal.units.addCountAria')}
                                               />
                                               <input
                                                 type="text"
                                                 maxLength={12}
                                                 value={unitAddPrefix}
                                                 onChange={(e) => setUnitAddPrefix(e.target.value)}
-                                                placeholder="Tiền tố (SAN_)"
+                                                placeholder={t('lessorExtra.portal.units.prefixPlaceholder')}
                                                 className="w-28 rounded-lg border border-neutral-300 bg-[#F8FAFC] px-2.5 py-1.5 font-semibold uppercase"
                                               />
                                               <button
@@ -2922,21 +3462,21 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                                 className="inline-flex items-center gap-1 rounded-lg bg-[#16422C] px-3 py-1.5 font-bold text-white hover:bg-[#0F172A] disabled:opacity-50"
                                               >
                                                 <Plus className="h-3.5 w-3.5" />
-                                                Thêm sân
+                                                {t('lessorExtra.portal.units.addCountBtn')}
                                               </button>
                                             </div>
                                           </div>
 
                                           <div className="space-y-2">
                                             <div className="font-bold text-[#0F172A]">
-                                              Hoặc nhập mã sân tùy chỉnh (cách nhau dấu phẩy)
+                                              {t('lessorExtra.portal.units.customAddTitle')}
                                             </div>
                                             <div className="flex flex-wrap items-center gap-2">
                                               <input
                                                 type="text"
                                                 value={unitCustomCodes}
                                                 onChange={(e) => setUnitCustomCodes(e.target.value)}
-                                                placeholder="VD: VIP_01, VIP_02, SAN_THAM_09"
+                                                placeholder={t('lessorExtra.portal.units.customPlaceholder')}
                                                 className="min-w-0 flex-1 rounded-lg border border-neutral-300 bg-[#F8FAFC] px-2.5 py-1.5 font-semibold"
                                               />
                                               <button
@@ -2946,7 +3486,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                                 className="inline-flex items-center gap-1 rounded-lg border border-[#16422C] bg-[#F4F8F4] px-3 py-1.5 font-bold text-[#16422C] hover:bg-[#E7F7D4] disabled:opacity-50"
                                               >
                                                 <Plus className="h-3.5 w-3.5" />
-                                                Thêm theo mã
+                                                {t('lessorExtra.portal.units.customAddBtn')}
                                               </button>
                                             </div>
                                           </div>
@@ -2962,7 +3502,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 items-end">
                                       <div>
                                         <label className="mb-1 block font-semibold text-neutral-700">
-                                          Giá thấp nhất (₫)
+                                          {t('lessorExtra.portal.inlinePrice.minPriceLabel')}
                                         </label>
                                         <input
                                           type="number"
@@ -2974,7 +3514,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                       </div>
                                       <div>
                                         <label className="mb-1 block font-semibold text-neutral-700">
-                                          Giá tiêu chuẩn (₫)
+                                          {t('lessorExtra.portal.inlinePrice.basePriceLabel')}
                                         </label>
                                         <input
                                           type="number"
@@ -2986,7 +3526,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                       </div>
                                       <div>
                                         <label className="mb-1 block font-semibold text-neutral-700">
-                                          Giá giờ vàng (₫)
+                                          {t('lessorExtra.portal.inlinePrice.maxPriceLabel')}
                                         </label>
                                         <input
                                           type="number"
@@ -2998,7 +3538,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                       </div>
                                       <div>
                                         <label className="mb-1 block font-semibold text-neutral-700">
-                                          Cọc (%)
+                                          {t('lessorExtra.portal.inlinePrice.depositLabel')}
                                         </label>
                                         <input
                                           type="number"
@@ -3014,7 +3554,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                     <div className="grid grid-cols-1 gap-3 border-t border-[#16422C]/15 pt-3 sm:grid-cols-3 items-end">
                                       <div>
                                         <label className="mb-1 block font-semibold text-[#16422C]">
-                                          Phạm vi mở đặt lịch trước
+                                          {t('lessorExtra.portal.inlinePrice.horizonLabel')}
                                         </label>
                                         <select
                                           value={editAllowNextMonth ? 'NEXT_MONTH' : String(editAdvanceDays)}
@@ -3030,29 +3570,29 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                           }}
                                           className="w-full rounded-xl border border-neutral-300 bg-white px-2.5 py-2 font-semibold text-[#0F172A]"
                                         >
-                                          <option value="3">3 ngày tới (Nay / Mai / Kia)</option>
-                                          <option value="7">7 ngày tới</option>
-                                          <option value="14">14 ngày tới</option>
-                                          <option value="NEXT_MONTH">Mở đặt sang tháng sau (45 ngày)</option>
+                                          <option value="3">{t('lessorExtra.portal.inlinePrice.horizon3D')}</option>
+                                          <option value="7">{t('lessorExtra.portal.inlinePrice.horizon7D')}</option>
+                                          <option value="14">{t('lessorExtra.portal.inlinePrice.horizon14D')}</option>
+                                          <option value="NEXT_MONTH">{t('lessorExtra.portal.inlinePrice.horizonNextMonth')}</option>
                                         </select>
                                       </div>
                                       <div>
                                         <label className="mb-1 block font-semibold text-[#16422C]">
-                                          Thời lượng thuê liên tiếp tối đa
+                                          {t('lessorExtra.portal.inlinePrice.maxDurationLabel')}
                                         </label>
                                         <select
                                           value={String(editMaxDurationHours)}
                                           onChange={(e) => setEditMaxDurationHours(Number(e.target.value) || 5)}
                                           className="w-full rounded-xl border border-neutral-300 bg-white px-2.5 py-2 font-semibold text-[#0F172A]"
                                         >
-                                          <option value="3">Tối đa 3 giờ / lượt</option>
-                                          <option value="4">Tối đa 4 giờ / lượt</option>
-                                          <option value="5">Tối đa 5 giờ / lượt</option>
+                                          <option value="3">{t('lessorExtra.portal.inlinePrice.maxDurationOption', { hours: 3 })}</option>
+                                          <option value="4">{t('lessorExtra.portal.inlinePrice.maxDurationOption', { hours: 4 })}</option>
+                                          <option value="5">{t('lessorExtra.portal.inlinePrice.maxDurationOption', { hours: 5 })}</option>
                                         </select>
                                       </div>
                                       <div>
                                         <label className="mb-1 block font-semibold text-[#16422C]">
-                                          Thu phần còn lại sau cọc
+                                          {t('lessorExtra.portal.inlinePrice.balanceModeLabel')}
                                         </label>
                                         <select
                                           value={editBalanceMode}
@@ -3063,10 +3603,10 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                           }
                                           className="w-full rounded-xl border border-neutral-300 bg-white px-2.5 py-2 font-semibold text-[#0F172A]"
                                         >
-                                          <option value="AT_VENUE">Trả tại sân hoặc Online</option>
-                                          <option value="ONLINE_REQUIRED">Bắt buộc trả Online trước check-in</option>
-                                          <option value="DIRECT_OPTIONAL">Cho phép khách xác nhận trả tại sân, không cọc</option>
-                                          <option value="FULL_PREPAY">Bắt buộc trả đủ 100% khi đặt</option>
+                                          <option value="AT_VENUE">{t('lessorExtra.portal.inlinePrice.balanceAtVenue')}</option>
+                                          <option value="ONLINE_REQUIRED">{t('lessorExtra.portal.inlinePrice.balanceOnline')}</option>
+                                          <option value="DIRECT_OPTIONAL">{t('lessorExtra.portal.inlinePrice.balanceDirect')}</option>
+                                          <option value="FULL_PREPAY">{t('lessorExtra.portal.inlinePrice.balanceFullPrepay')}</option>
                                         </select>
                                       </div>
                                     </div>
@@ -3074,12 +3614,13 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                     <div className="border-t border-[#16422C]/15 pt-3 space-y-2.5">
                                       <div className="flex flex-wrap items-center justify-between gap-2">
                                         <span className="font-bold text-[#16422C]">
-                                          Bài viết mô tả, Thông số kỹ thuật &amp; Tiện ích đi kèm
+                                          {t('lessorExtra.portal.inlinePrice.specsTitle')}
                                         </span>
                                         <span className="text-[10.5px] text-neutral-500">
-                                          Hiển thị trực tiếp trên trang chi tiết sân cho khách xem
+                                          {t('lessorExtra.portal.inlinePrice.specsHint')}
                                         </span>
                                       </div>
+                                      {!isStaffOnly && <CourtPlayProfileEditor groupId={court.groupId} sportCode={court.sportCode} />}
                                       <CourtPostSpecsEditor
                                         compact
                                         draft={editPostDraft}
@@ -3110,11 +3651,11 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                             ),
                                           });
                                           setEditingPriceGroupId(null);
-                                          flashToast(`✓ Đã lưu giá, bài viết & thông số kỹ thuật cho "${court.groupName}"!`);
+                                          flashToast(t('lessorExtra.portal.toasts.inlinePriceSaved', { groupName: court.groupName }));
                                         }}
                                         className="cursor-pointer rounded-xl bg-[#16422C] px-5 py-2.5 font-bold text-white hover:bg-[#0F172A]"
                                       >
-                                        Lưu cấu hình &amp; bài viết sân
+                                        {t('lessorExtra.portal.inlinePrice.saveBtn')}
                                       </button>
                                     </div>
                                   </div>
@@ -3190,13 +3731,13 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                   <div className="flex flex-col gap-4 rounded-[26px] border border-neutral-200/90 bg-white p-6 shadow-xs sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <span className="text-xs font-bold uppercase tracking-wider text-[#16422C]">
-                        Chiến lược Doanh thu &amp; Lấp đầy Ca trống
+                        {t('lessorExtra.portal.yieldPricing.eyebrow')}
                       </span>
                       <h3 className="mt-0.5 text-xl font-bold text-[#0F172A]">
-                        Cấu hình Định giá Động Tự động theo Khung Giờ &amp; Mật độ Đặt Sân
+                        {t('lessorExtra.portal.yieldPricing.heading')}
                       </h3>
                       <p className="mt-1 text-xs text-neutral-500">
-                        Áp dụng nhanh chiến lược giá cho từng cụm sân hoặc mở trình mô phỏng Monte Carlo 1.000 kịch bản.
+                        {t('lessorExtra.portal.yieldPricing.subtitle')}
                       </p>
                     </div>
 
@@ -3207,7 +3748,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                         arrow="right"
                         onClick={() => onNavigate('pricing')}
                       >
-                        Mở Mô phỏng Doanh thu Chi tiết
+                        {t('lessorExtra.portal.yieldPricing.openSimulatorBtn')}
                       </ActionButton>
                     )}
                   </div>
@@ -3221,7 +3762,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
                             <span className="text-xs font-semibold text-[#16422C]">
-                              {court.sportName} • Cọc giữ chỗ {court.depositPercent}%
+                              {t('lessorExtra.portal.yieldPricing.courtMeta', { sportName: court.sportName, depositPct: court.depositPercent })}
                             </span>
                             <h4 className="text-base font-bold text-[#0F172A]">{court.groupName}</h4>
                           </div>
@@ -3237,12 +3778,12 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                   maxPrice: court.maxPrice,
                                   depositPercent: court.depositPercent,
                                 });
-                                flashToast(`✓ Đã kích hoạt gói Kích cầu Ca Sáng (Sàn ${formatVnd(minP)})!`);
+                                flashToast(t('lessorExtra.portal.toasts.morningBoostApplied', { price: formatVnd(minP) }));
                               }}
                               className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-[#F8FAFC] px-3 py-1.5 font-semibold text-neutral-700 hover:border-[#16422C]"
                             >
                               <Sun className="h-3.5 w-3.5 text-amber-500" />
-                              Kích cầu Ca Sáng (-35% sàn)
+                              {t('lessorExtra.portal.yieldPricing.morningBoostBtn')}
                             </button>
                             <button
                               type="button"
@@ -3255,45 +3796,45 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                   depositPercent: Math.max(40, court.depositPercent),
                                 });
                                 flashToast(
-                                  `✓ Đã áp dụng tối ưu Giờ Vàng 18h–21h (Trần ${formatVnd(maxP)}, cọc ≥40%)!`
+                                  t('lessorExtra.portal.toasts.peakSurgeApplied', { price: formatVnd(maxP) })
                                 );
                               }}
                               className="inline-flex items-center gap-1.5 rounded-full bg-[#F4F8F4] border border-[#16422C]/25 px-3 py-1.5 font-semibold text-[#16422C] hover:bg-[#E7F7D4]"
                             >
                               <Zap className="h-3.5 w-3.5" />
-                              Tối ưu Biên Giờ Vàng (+45% trần)
+                              {t('lessorExtra.portal.yieldPricing.peakSurgeBtn')}
                             </button>
                           </div>
                         </div>
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
                           <div className="rounded-2xl bg-[#F8FAFC] p-4 border border-neutral-200/70">
-                            <span className="text-neutral-500">Ca Thấp Điểm (06:00 – 11:00)</span>
+                            <span className="text-neutral-500">{t('lessorExtra.portal.yieldPricing.lowTierTitle')}</span>
                             <div className="mt-1 tabular-nums text-lg font-bold text-[#0E4F7E]">
                               {formatVnd(court.minPrice)}
                             </div>
                             <span className="text-[11px] text-neutral-500">
-                              Thu hút CLB sinh viên &amp; người tập buổi sáng
+                              {t('lessorExtra.portal.yieldPricing.lowTierDesc')}
                             </span>
                           </div>
                           <div className="rounded-2xl bg-[#F8FAFC] p-4 border border-neutral-200/70">
-                            <span className="text-neutral-500">Ca Tiêu Chuẩn (14:00 – 17:00)</span>
+                            <span className="text-neutral-500">{t('lessorExtra.portal.yieldPricing.standardTierTitle')}</span>
                             <div className="mt-1 tabular-nums text-lg font-bold text-[#0F172A]">
                               {formatVnd(court.basePrice)}
                             </div>
                             <span className="text-[11px] text-neutral-500">
-                              Hệ số cơ sở 1.00x khi lấp đầy &lt; 60%
+                              {t('lessorExtra.portal.yieldPricing.standardTierDesc')}
                             </span>
                           </div>
                           <div className="rounded-2xl bg-[#F4F8F4] p-4 border border-[#16422C]/25">
                             <span className="text-[#16422C] font-semibold">
-                              Ca Giờ Vàng Cao Điểm (18:00 – 21:30)
+                              {t('lessorExtra.portal.yieldPricing.peakTierTitle')}
                             </span>
                             <div className="mt-1 tabular-nums text-lg font-bold text-[#16422C]">
                               {formatVnd(court.maxPrice)}
                             </div>
                             <span className="text-[11px] text-neutral-600">
-                              Tự động khóa trần bảo vệ khách đặt sớm
+                              {t('lessorExtra.portal.yieldPricing.peakTierDesc')}
                             </span>
                           </div>
                         </div>
@@ -3324,26 +3865,26 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                         voucherLabel: voucherDraft.trim(),
                         responseTimeLabel: responseDraft.trim(),
                       });
-                      flashToast('✓ Đã cập nhật Hồ sơ Gian hàng Công khai của Chủ sân!');
+                      flashToast(t('lessorExtra.portal.toasts.shopProfileSaved'));
                     }}
                     className="xl:col-span-6 rounded-[26px] border border-neutral-200/90 bg-white p-6 shadow-xs space-y-4 h-fit"
                   >
                     <div>
                       <span className="text-xs font-bold uppercase tracking-wider text-[#16422C]">
-                        Thương hiệu Đối tác Cho thuê
+                        {t('lessorExtra.portal.shopAndStaff.shopEyebrow')}
                       </span>
                       <h3 className="mt-0.5 text-lg font-bold text-[#0F172A]">
-                        Cấu hình Hồ sơ Gian hàng Công khai
+                        {t('lessorExtra.portal.shopAndStaff.shopHeading')}
                       </h3>
                       <p className="text-xs text-neutral-500">
-                        Hiển thị trực tiếp trên trang hồ sơ công khai khi khách bấm xem thông tin cơ sở.
+                        {t('lessorExtra.portal.shopAndStaff.shopSubtitle')}
                       </p>
                     </div>
 
                     <div className="space-y-3.5 text-xs">
                       <div>
                         <label className="mb-1 block font-semibold text-neutral-700">
-                          Khẩu hiệu giới thiệu cơ sở (Slogan)
+                          {t('lessorExtra.portal.shopAndStaff.sloganLabel')}
                         </label>
                         <textarea
                           rows={3}
@@ -3355,20 +3896,20 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
 
                       <div>
                         <label className="mb-1 block font-semibold text-neutral-700">
-                          Nhãn Ưu đãi / Voucher hiển thị trên Gian hàng
+                          {t('lessorExtra.portal.shopAndStaff.voucherLabel')}
                         </label>
                         <input
                           type="text"
                           value={voucherDraft}
                           onChange={(e) => setVoucherDraft(e.target.value)}
-                          placeholder="VD: Giảm 15% ca sáng < 11h + Tặng trà đá..."
+                          placeholder={t('lessorExtra.portal.shopAndStaff.voucherPlaceholder')}
                           className="w-full rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3.5 py-2.5 text-[#0F172A]"
                         />
                       </div>
 
                       <div>
                         <label className="mb-1 block font-semibold text-neutral-700">
-                          Cam kết tốc độ phản hồi Chat
+                          {t('lessorExtra.portal.shopAndStaff.responseLabel')}
                         </label>
                         <input
                           type="text"
@@ -3388,11 +3929,11 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                           arrow="up-right"
                           onClick={() => onOpenPublicShop(activeProvider.providerId)}
                         >
-                          Xem trang Gian hàng
+                          {t('lessorExtra.portal.shopAndStaff.viewShopBtn')}
                         </ActionButton>
                       )}
                       <ActionButton type="submit" variant="forest" size="sm">
-                        Lưu Hồ sơ Gian hàng
+                        {t('lessorExtra.portal.shopAndStaff.saveShopBtn')}
                       </ActionButton>
                     </div>
                   </form>
@@ -3401,33 +3942,33 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                   <div className="xl:col-span-6 rounded-[26px] border border-neutral-200/90 bg-white p-6 shadow-xs space-y-4">
                     <div>
                       <span className="text-xs font-bold uppercase tracking-wider text-[#0E4F7E]">
-                        Phân quyền Nhân sự Trực Sân (STAFF)
+                        {t('lessorExtra.portal.shopAndStaff.staffEyebrow')}
                       </span>
                       <h3 className="mt-0.5 text-lg font-bold text-[#0F172A]">
-                        Cấp Tài khoản Nhân viên Quét QR &amp; Trực Quầy
+                        {t('lessorExtra.portal.shopAndStaff.staffHeading')}
                       </h3>
                       <p className="text-xs text-neutral-500">
-                        Nhân viên chỉ được quét vé QR 1 lần và chat hỗ trợ khách — không được phép sửa giá hay rút tiền.
+                        {t('lessorExtra.portal.shopAndStaff.staffSubtitle')}
                       </p>
                     </div>
 
                     <form onSubmit={handleCreateStaffAccount} className="grid grid-cols-2 gap-3 text-xs">
                       <div>
                         <label className="mb-1 block font-semibold text-neutral-700">
-                          Họ và tên nhân viên *
+                          {t('lessorExtra.portal.shopAndStaff.staffNameLabel')}
                         </label>
                         <input
                           type="text"
                           required
                           value={staffName}
                           onChange={(e) => setStaffName(e.target.value)}
-                          placeholder="VD: Phạm Văn Hùng"
+                          placeholder={t('lessorExtra.portal.shopAndStaff.staffNamePlaceholder')}
                           className="w-full rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3 py-2 text-[#0F172A]"
                         />
                       </div>
                       <div>
                         <label className="mb-1 block font-semibold text-neutral-700">
-                          Email nhân viên
+                          {t('lessorExtra.portal.shopAndStaff.staffEmailLabel')}
                         </label>
                         <input
                           value={staffEmail}
@@ -3439,20 +3980,20 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                       </div>
                       <div>
                         <label className="mb-1 block font-semibold text-neutral-700">
-                          Tên đăng nhập cấp mới *
+                          {t('lessorExtra.portal.shopAndStaff.staffUsernameLabel')}
                         </label>
                         <input
                           type="text"
                           required
                           value={staffUsername}
                           onChange={(e) => setStaffUsername(e.target.value)}
-                          placeholder="VD: nhanvien.ca2"
+                          placeholder={t('lessorExtra.portal.shopAndStaff.staffUsernamePlaceholder')}
                           className="w-full rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3 py-2 text-[#0F172A]"
                         />
                       </div>
                       <div>
                         <label className="mb-1 block font-semibold text-neutral-700">
-                          Mật khẩu đăng nhập *
+                          {t('lessorExtra.portal.shopAndStaff.staffPasswordLabel')}
                         </label>
                         <input
                           type="password"
@@ -3465,7 +4006,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                       </div>
                       <div className="col-span-2">
                         <ActionButton type="submit" variant="ink" size="sm" fullWidth>
-                          + Cấp tài khoản Nhân viên trực sân
+                          {t('lessorExtra.portal.shopAndStaff.createStaffBtn')}
                         </ActionButton>
                       </div>
                     </form>
@@ -3484,7 +4025,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                               {st.email}
                             </div>
                           </div>
-                          <span>{st.status === 'ACTIVE' ? 'Đang hoạt động' : 'Đã khóa'}</span>
+                          <span>{st.status === 'ACTIVE' ? t('lessorExtra.portal.shopAndStaff.staffActive') : t('lessorExtra.portal.shopAndStaff.staffLocked')}</span>
                         </div>
                       ))}
                     </div>
@@ -3526,28 +4067,33 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                     <div className="rounded-[26px] border border-[#16422C]/25 bg-[#F4F8F4] p-6">
                       <span className="text-xs font-bold text-[#16422C]">
-                        Số dư Ký quỹ Khả dụng Chờ Giải ngân
+                        {t('lessorExtra.portal.wallet.availableTitle')}
                       </span>
                       <div className="mt-2 tabular-nums text-2xl sm:text-3xl font-bold text-[#16422C]">
-                        {escrowWallet ? formatVnd(escrowWallet.withdrawableBalance) : 'Chưa xác minh số dư'}
+                        {escrowWallet ? formatVnd(escrowWallet.withdrawableBalance) : t('lessorExtra.portal.wallet.unverifiedBalance')}
                         {escrowWallet && <small className="block text-xs font-normal">
-                          Chờ đối soát {formatVnd(escrowWallet.heldBalance)} · Đã dành cho lệnh chi {formatVnd(escrowWallet.reservedBalance)}
-                          {' · '}Nợ phí sân {formatVnd(escrowWallet.commissionDebt)}
+                          {t('lessorExtra.portal.wallet.balanceBreakdown', {
+                            held: formatVnd(escrowWallet.heldBalance),
+                            reserved: formatVnd(escrowWallet.reservedBalance),
+                            debt: formatVnd(escrowWallet.commissionDebt),
+                          })}
                         </small>}
                       </div>
                       <p className="mt-1 text-xs text-neutral-600">
                         {escrowWallet && escrowWallet.commissionDebt > 0 && <button type="button" onClick={async () => {
                           if (!tenantId) return;
                           try { setDebtQr(await marketplaceApi.requestCommissionDebtQr(tenantId)); setDebtError(''); }
-                          catch (err) { setDebtError(err instanceof Error ? err.message : 'Không tạo được QR.'); }
-                        }}>Tạo VietQR tất toán phí</button>}
-                        {debtQr && <span className="block">Thanh toán phí {formatVnd(debtQr.amount)} · {debtQr.reference}
+                          catch (err) { setDebtError(err instanceof Error ? err.message : t('lessorExtra.portal.wallet.debtQrError')); }
+                        }}>{t('lessorExtra.portal.wallet.generateDebtQrBtn')}</button>}
+                        {debtQr && <span className="block">{t('lessorExtra.portal.wallet.debtQrTitle', { amount: formatVnd(debtQr.amount), reference: debtQr.reference })}
                           <QRCodeSVG value={debtQr.payload} size={160} />
-                          {debtQr.sandbox && 'Môi trường thử nghiệm · Không chuyển tiền thật'}
+                          {debtQr.sandbox && t('lessorExtra.portal.wallet.debtQrSandbox')}
                         </span>}
                         {debtError && <span role="alert">{debtError}</span>}
-                        Đã giải ngân: <strong>{formatVnd(escrowWallet?.alreadyDisbursed ?? 0)}</strong> • Khấu trừ HH Sàn:{' '}
-                        <strong>-{formatVnd(escrowWallet?.realizedCommissionDeducted ?? metrics.commissionAmt)}</strong>
+                        {t('lessorExtra.portal.wallet.disbursedSummary', {
+                          disbursed: formatVnd(escrowWallet?.alreadyDisbursed ?? 0),
+                          commission: formatVnd(escrowWallet?.realizedCommissionDeducted ?? metrics.commissionAmt),
+                        })}
                       </p>
                       <form onSubmit={handleSubmitPayoutRequest} className="mt-4 space-y-2">
                         <div className="flex gap-2">
@@ -3557,7 +4103,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                             max={escrowWallet?.withdrawableBalance ?? 0}
                             value={payoutReqAmount}
                             onChange={(e) => setPayoutReqAmount(e.target.value)}
-                            placeholder="Số tiền rút (VND)"
+                            placeholder={t('lessorExtra.portal.wallet.payoutAmountPlaceholder')}
                             className="w-full rounded-xl border border-[#16422C]/25 bg-white px-3 py-2 text-xs font-bold text-[#0F172A]"
                           />
                         </div>
@@ -3565,7 +4111,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                           type="text"
                           value={payoutReqNote}
                           onChange={(e) => setPayoutReqNote(e.target.value)}
-                          placeholder="Ghi chú gửi Kế toán Sàn (tùy chọn)..."
+                          placeholder={t('lessorExtra.portal.wallet.payoutNotePlaceholder')}
                           className="w-full rounded-xl border border-[#16422C]/20 bg-white px-3 py-1.5 text-xs text-[#0F172A]"
                         />
                         <button
@@ -3577,54 +4123,52 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                           className="w-full rounded-full bg-[#16422C] py-2.5 text-xs font-bold text-white hover:bg-[#0F172A] transition disabled:opacity-50 cursor-pointer"
                         >
                           {payoutReqSubmitting
-                            ? 'Đang gửi sang Kế toán Sàn...'
-                            : 'Gửi Yêu cầu Giải ngân sang Kế toán Sàn'}
+                            ? t('lessorExtra.portal.wallet.payoutSubmittingBtn')
+                            : t('lessorExtra.portal.wallet.payoutSubmitBtn')}
                         </button>
                       </form>
                     </div>
 
                     <div className="rounded-[26px] border border-neutral-200/90 bg-white p-6 shadow-xs">
                       <span className="text-xs font-semibold text-neutral-500">
-                        Tổng GMV &amp; Dòng tiền Thu hộ Qua Sàn
+                        {t('lessorExtra.portal.wallet.gmvTitle')}
                       </span>
                       <div className="mt-2 tabular-nums text-2xl font-bold text-[#0F172A]">
                         {formatVnd(escrowWallet?.grossGmv ?? metrics.weeklyGross)}
                       </div>
                       <p className="mt-2 text-xs text-neutral-500 leading-relaxed">
-                        Sàn thu hộ Online:{' '}
-                        <strong className="text-[#0F172A]">
-                          {formatVnd(escrowWallet?.onlineEscrowCollected ?? 0)}
-                        </strong>{' '}
-                        • Tổng công nợ phải trả cơ sở:{' '}
-                        <strong className="text-[#16422C]">
-                          {formatVnd(escrowWallet?.grossPartnerPayable ?? 0)}
-                        </strong>
+                        {t('lessorExtra.portal.wallet.gmvBreakdown', {
+                          collected: formatVnd(escrowWallet?.onlineEscrowCollected ?? 0),
+                          payable: formatVnd(escrowWallet?.grossPartnerPayable ?? 0),
+                        })}
                       </p>
                       {(escrowWallet?.pendingRequests?.length ?? 0) > 0 && (
                         <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-900">
-                          Đang có {escrowWallet?.pendingRequests.length} yêu cầu giải ngân chờ Kế toán Sàn lập UNC.
+                          {t('lessorExtra.portal.wallet.pendingPayoutRequests', { count: escrowWallet?.pendingRequests.length ?? 0 })}
                         </div>
                       )}
                     </div>
 
                     <div className="rounded-[26px] border border-neutral-200/90 bg-white p-6 shadow-xs">
                       <span className="text-xs font-semibold text-neutral-500">
-                        Tài khoản Ngân hàng Thụ hưởng KYC (DB)
+                        {t('lessorExtra.portal.wallet.bankTitle')}
                       </span>
                       <div className="mt-2 text-base font-bold text-[#0F172A]">
                         {escrowWallet
                           ? `${escrowWallet.bankCode} • ${escrowWallet.maskedBankAccountNumber}`
-                          : 'Đang đồng bộ...'}
+                          : t('lessorExtra.portal.wallet.bankSyncing')}
                       </div>
                       <p className="mt-1 text-xs text-neutral-600">
-                        Chủ TK: {escrowWallet?.bankAccountHolder ?? activeProvider.providerName.toUpperCase()}
+                        {t('lessorExtra.portal.wallet.bankHolderLabel', { holder: escrowWallet?.bankAccountHolder ?? activeProvider.providerName.toUpperCase() })}
                       </p>
                       <p className="mt-0.5 text-[11px] text-neutral-500">
-                        MST Pháp nhân: <strong>{escrowWallet?.taxCode ?? '—'}</strong> • HH:{' '}
-                        <strong>{escrowWallet?.commissionRatePct ?? activeProvider.commissionRatePct}%</strong>
+                        {t('lessorExtra.portal.wallet.bankTaxAndCommission', {
+                          taxCode: escrowWallet?.taxCode ?? '—',
+                          rate: escrowWallet?.commissionRatePct ?? activeProvider.commissionRatePct,
+                        })}
                       </p>
                       <span className="mt-3 inline-block rounded-full bg-[#E6F1F8] px-3 py-1 text-[11px] font-semibold text-[#0E4F7E]">
-                        Đối soát Sổ cái Kép Trực tiếp với Kế toán Sàn
+                        {t('lessorExtra.portal.wallet.ledgerBadge')}
                       </span>
                     </div>
                   </div>
@@ -3645,12 +4189,12 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                   {/* Payout History Table synced with Accountant partner_settlements */}
                   <div className="rounded-[26px] border border-neutral-200/90 bg-white p-6 shadow-xs space-y-4">
                     <h3 className="text-base font-bold text-[#0F172A]">
-                      Lịch sử Chứng từ Giải ngân Ký quỹ từ Kế toán Hệ thống ({escrowWallet?.settlementHistory?.length ?? 0})
+                      {t('lessorExtra.portal.wallet.settlementsHeading', { count: escrowWallet?.settlementHistory?.length ?? 0 })}
                     </h3>
 
                     {(escrowWallet?.settlementHistory?.length ?? 0) === 0 ? (
                       <div className="rounded-2xl bg-[#F8FAFC] p-5 text-xs text-neutral-500 border border-neutral-200/60">
-                        Chưa có đợt giải ngân nào được hạch toán cho cơ sở này. Bạn có thể gửi yêu cầu giải ngân ở ô phía trên.
+                        {t('lessorExtra.portal.wallet.settlementsEmpty')}
                       </div>
                     ) : (
                       <div className="space-y-2.5 text-xs">
@@ -3663,7 +4207,12 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                               <span className="font-mono font-bold text-[#16422C]">{p.settlementCode}</span> •{' '}
                               <span className="font-mono font-semibold text-[#0F172A]">UNC: {p.bankTransferRef}</span>
                               <div className="mt-0.5 text-[11px] text-neutral-500">
-                                {p.periodLabel} • Thụ hưởng: {p.bankCode} {p.bankAccountNumber} ({p.bankAccountHolder})
+                                {t('lessorExtra.portal.wallet.settlementItemMeta', {
+                                  period: p.periodLabel,
+                                  bankCode: p.bankCode,
+                                  accountNumber: p.bankAccountNumber,
+                                  holder: p.bankAccountHolder,
+                                })}
                               </div>
                             </div>
                             <div className="text-right tabular-nums">
@@ -3671,7 +4220,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                 +{formatVnd(p.disbursedAmount)}
                               </div>
                               <div className="text-[11px] text-neutral-400">
-                                Số dư còn lại sau chi: {formatVnd(p.remainingAfterSnapshot)}
+                                {t('lessorExtra.portal.wallet.settlementRemaining', { amount: formatVnd(p.remainingAfterSnapshot) })}
                               </div>
                             </div>
                           </div>
@@ -3697,7 +4246,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
           onSaved={() => {
             setFloorEditor(null);
             setCourtRefresh(revision => revision + 1);
-            flashToast('Đã lưu sơ đồ sân.');
+            flashToast(t('lessorExtra.portal.toasts.floorSaved'));
           }} />
       )}
       <BookingOrderDetailModal
@@ -3732,10 +4281,10 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
         activeProvider={activeProvider}
         defaultVenueName={myListings[0]?.venueName ?? activeProvider.providerName}
         defaultAddress={myListings[0]?.venueAddress ?? `${activeProvider.district}, ${activeProvider.city}`}
-        presetCovers={PRESET_COURT_COVERS}
+        presetCovers={presetCovers}
         onCreateListing={onCreateNewListing}
         onCreatedSuccess={(groupName) =>
-          flashToast(`✓ Đã tạo & mở bán cụm sân "${groupName}" thành công!`)
+          flashToast(t('lessorExtra.portal.toasts.groupCreated', { groupName }))
         }
       />
       <QrCheckInScannerModal
@@ -3753,8 +4302,8 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
           setQrScanInput('');
           flashToast(
             method === 'PIN_COUNTER'
-              ? `✓ Xác thực PIN 6 số thành công! Đã mở sân & giải ngân ký quỹ cho đơn ${orderId}.`
-              : `✓ Check-in QR hợp lệ! Đã mở sân & giải ngân ký quỹ cho đơn ${orderId}.`
+              ? t('lessorExtra.portal.toasts.checkinPinSuccess', { orderId })
+              : t('lessorExtra.portal.toasts.checkinQrSuccess', { orderId })
           );
         }}
       />

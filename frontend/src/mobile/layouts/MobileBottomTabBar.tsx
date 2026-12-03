@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import type { AppPageId, AuthSession, RoleCode } from '@shared/types/marketplace';
 import type { AdminHeaderTabId } from '@web/layouts/FairwayHeader';
 import type { LessorPortalTabId } from '@web/roles/lessor/components/LessorPartnerPortal';
@@ -30,6 +31,7 @@ export const MobileBottomTabBar: React.FC<MobileBottomTabBarProps> = ({
   onSelectAdminTab,
   onNavigate,
 }) => {
+  const { t } = useTranslation();
   if (currentPage === 'login') return null;
 
   const isInternal = Boolean(session && activeRole !== 'USER');
@@ -47,9 +49,9 @@ export const MobileBottomTabBar: React.FC<MobileBottomTabBarProps> = ({
 
   return (
     <nav
-      aria-label="Thanh điều hướng nhanh trên di động"
+      aria-label={t('common.mobileNavAria')}
       style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
-      className="fixed inset-x-0 bottom-0 z-40 grid border-t border-neutral-200/90 bg-white/95 px-1 py-1.5 backdrop-blur-lg md:hidden"
+      className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 grid border-t border-neutral-200/90 bg-white/96 px-1.5 pt-1.5 shadow-[0_-6px_24px_rgba(15,23,42,0.06)] backdrop-blur-lg md:hidden"
     >
       {tabs.map((tab) => (
         <button
@@ -57,18 +59,18 @@ export const MobileBottomTabBar: React.FC<MobileBottomTabBarProps> = ({
           type="button"
           onClick={tab.onClick}
           aria-current={tab.active ? 'page' : undefined}
-          className="flex flex-col items-center justify-center gap-0.5 py-1 text-center"
+          className="flex min-h-[3.5rem] min-w-0 flex-col items-center justify-start gap-1 rounded-xl px-0.5 pt-1 text-center transition-colors active:scale-95 active:bg-neutral-100"
         >
           <span
-            className={`flex h-6 w-10 items-center justify-center rounded-full text-xs transition-colors ${
-              tab.active ? 'bg-[#16422C] text-[#E7F7D4]' : 'text-neutral-500'
+            className={`flex h-7 w-11 shrink-0 items-center justify-center rounded-full text-xs transition-colors [&>svg]:h-[17px] [&>svg]:w-[17px] ${
+              tab.active ? 'bg-[#16422C] text-[#E7F7D4] shadow-xs' : 'text-neutral-500'
             }`}
           >
             {tab.icon}
           </span>
           <span
-            className={`text-[10px] font-semibold leading-none ${
-              tab.active ? 'text-[#16422C]' : 'text-neutral-500'
+            className={`w-full truncate px-0.5 text-[10.5px] leading-[1.2] ${
+              tab.active ? 'font-bold text-[#16422C]' : 'font-medium text-neutral-500'
             }`}
           >
             {tab.label}

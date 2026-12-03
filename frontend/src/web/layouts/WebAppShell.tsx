@@ -29,6 +29,8 @@ interface WebAppShellProps {
   onOpenPublicShop?: (providerId: string) => void;
   onOpenChatDrawer?: () => void;
   onOpenAccountCenter?: (tab?: AccountTabId) => void;
+  onOpenUserProfile?: (userId: string) => void;
+  isViewingProfile?: boolean;
   unreadPublicCount?: number;
   publicAnnouncements?: VenueAnnouncement[];
   children: React.ReactNode;
@@ -51,6 +53,8 @@ export const WebAppShell: React.FC<WebAppShellProps> = ({
   onOpenPublicShop,
   onOpenChatDrawer,
   onOpenAccountCenter,
+  onOpenUserProfile,
+  isViewingProfile,
   unreadPublicCount,
   publicAnnouncements,
   children,
@@ -74,12 +78,14 @@ export const WebAppShell: React.FC<WebAppShellProps> = ({
           onOpenPublicShop={onOpenPublicShop}
           onOpenChatDrawer={onOpenChatDrawer}
           onOpenAccountCenter={onOpenAccountCenter}
+          onOpenUserProfile={onOpenUserProfile}
+          isViewingProfile={isViewingProfile}
           unreadPublicCount={unreadPublicCount}
           publicAnnouncements={publicAnnouncements}
         />
       )}
 
-      <main className="flex-1">
+      <main id="main-content" className="web-app-content min-w-0 flex-1">
         <Suspense
           fallback={
             <div className="mx-auto max-w-[1400px] px-8 py-32 text-center text-sm text-neutral-400">

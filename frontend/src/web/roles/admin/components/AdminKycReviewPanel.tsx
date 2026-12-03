@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import {
   Building2,
   CheckCircle2,
@@ -28,33 +29,33 @@ interface AdminKycReviewPanelProps {
   ) => void;
 }
 
-const PROPERTY_TYPE_LABEL: Record<string, string> = {
-  OWNERSHIP_CERT: 'Sổ đỏ / GCN Quyền sử dụng đất Chính chủ',
-  LEASE_WITH_SUBLEASE: 'Hợp đồng Thuê mặt bằng (Có điều khoản cho thuê lại)',
-  AUTHORIZATION_DOC: 'Giấy Ủy quyền Khai thác / Kinh doanh Hợp pháp',
+const PROPERTY_TYPE_LABEL_KEYS: Record<string, string> = {
+  OWNERSHIP_CERT: 'opsExtra.admin.kycPanel.propertyTypes.ownershipCert',
+  LEASE_WITH_SUBLEASE: 'opsExtra.admin.kycPanel.propertyTypes.leaseWithSublease',
+  AUTHORIZATION_DOC: 'opsExtra.admin.kycPanel.propertyTypes.authorizationDoc',
 };
 
-const BUSINESS_TYPE_LABEL: Record<string, string> = {
-  ENTERPRISE: 'Doanh nghiệp (Công ty TNHH / Cổ phần)',
-  HOUSEHOLD_BUSINESS: 'Hộ Kinh doanh Cá thể',
+const BUSINESS_TYPE_LABEL_KEYS: Record<string, string> = {
+  ENTERPRISE: 'opsExtra.admin.kycPanel.businessTypes.enterprise',
+  HOUSEHOLD_BUSINESS: 'opsExtra.admin.kycPanel.businessTypes.householdBusiness',
 };
 
-function formatDateLabel(raw?: string | null): string {
+function formatDateLabel(raw?: string | null, locale = 'vi-VN'): string {
   if (!raw) return '—';
   const parsed = new Date(raw);
   if (Number.isNaN(parsed.getTime())) return raw;
-  return parsed.toLocaleDateString('vi-VN', {
+  return parsed.toLocaleDateString(locale, {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
   });
 }
 
-function formatDateTimeLabel(raw?: string | null): string {
+function formatDateTimeLabel(raw?: string | null, locale = 'vi-VN'): string {
   if (!raw) return '—';
   const parsed = new Date(raw);
   if (Number.isNaN(parsed.getTime())) return raw;
-  return parsed.toLocaleString('vi-VN', {
+  return parsed.toLocaleString(locale, {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -69,12 +70,19 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
   reviewingId,
   onReviewApplication,
 }) => {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage?.startsWith('en') ? 'en-US' : 'vi-VN';
   const [statusFilter, setStatusFilter] = useState<
     'ALL' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED'
   >('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedApp, setSelectedApp] = useState<LessorApplicationRecord | null>(null);
   const [noteById, setNoteById] = useState<Record<string, string>>({});
+
+  const resolvePropertyTypeLabel = (type: string) =>
+    PROPERTY_TYPE_LABEL_KEYS[type] ? t(PROPERTY_TYPE_LABEL_KEYS[type]) : type;
+  const resolveBusinessTypeLabel = (type: string) =>
+    BUSINESS_TYPE_LABEL_KEYS[type] ? t(BUSINESS_TYPE_LABEL_KEYS[type]) : type;
 
   const filteredQueue = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -104,43 +112,56 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
 
   const renderChecklist = (item: LessorApplicationRecord) => [
     {
-      label: 'Xác thực OTP SĐT chính chủ',
+      label: t('opsExtra.admin.kycPanel.checklist.otp.label'),
       ok: item.otpVerified,
-      detail: item.contactPhone ? `SĐT: ${item.contactPhone}` : 'Đã đối chiếu phiên OTP',
+      detail: item.contactPhone
+        ? t('opsExtra.admin.kycPanel.checklist.otp.phoneDetail', { phone: item.contactPhone })
+        : t('opsExtra.admin.kycPanel.checklist.otp.verifiedDetail'),
     },
     {
-      label: 'Mã số thuế & Giấy phép ĐKKD',
+      label: t('opsExtra.admin.kycPanel.checklist.taxLicense.label'),
       ok: Boolean(item.taxCode && item.businessLicenseNumber),
-      detail: `MST ${item.taxCode} • ĐKKD ${item.businessLicenseNumber}`,
+      detail: t('opsExtra.admin.kycPanel.checklist.taxLicense.detail', {
+        taxCode: item.taxCode,
+        licenseNumber: item.businessLicenseNumber,
+      }),
     },
     {
-      label: 'Người đại diện Pháp luật (CCCD)',
+      label: t('opsExtra.admin.kycPanel.checklist.representative.label'),
       ok: Boolean(item.representativeFullName && item.maskedCccdNumber),
       detail: `${item.representativeFullName} (${item.maskedCccdNumber})`,
     },
     {
-      label: 'Pháp lý Mặt bằng & Quyền khai thác',
+      label: t('opsExtra.admin.kycPanel.checklist.property.label'),
       ok: Boolean(item.propertyDocumentNumber),
-      detail: `${PROPERTY_TYPE_LABEL[item.propertyRightType] ?? item.propertyRightType} • Số ${item.propertyDocumentNumber}`,
+      detail: t('opsExtra.admin.kycPanel.checklist.property.detail', {
+        type: resolvePropertyTypeLabel(item.propertyRightType),
+        docNumber: item.propertyDocumentNumber,
+      }),
     },
     {
-      label: 'An toàn PCCC & Chuẩn Thể thao TDTT',
+      label: t('opsExtra.admin.kycPanel.checklist.safety.label'),
       ok: Boolean(
         item.pcccCertificateNumber &&
           (item.fireSafetyConfirmed ?? true) &&
           (item.sportSafetyConfirmed ?? true)
       ),
-      detail: `Chứng nhận PCCC ${item.pcccCertificateNumber}`,
+      detail: t('opsExtra.admin.kycPanel.checklist.safety.detail', {
+        cert: item.pcccCertificateNumber,
+      }),
     },
     {
-      label: 'Tài khoản Ngân hàng Tất toán T+0',
+      label: t('opsExtra.admin.kycPanel.checklist.bank.label'),
       ok: Boolean(item.bankCode && item.maskedBankAccountNumber && item.bankAccountHolder),
       detail: `${item.bankCode} • ${item.maskedBankAccountNumber} (${item.bankAccountHolder})`,
     },
     {
-      label: 'Chấm điểm Rủi ro Tự động & Chứng từ',
+      label: t('opsExtra.admin.kycPanel.checklist.risk.label'),
       ok: item.riskScore < 40,
-      detail: `RiskScore ${item.riskScore}/100 • Cờ: ${item.internalRiskFlags || 'CLEAN'}`,
+      detail: t('opsExtra.admin.kycPanel.checklist.risk.detail', {
+        score: item.riskScore,
+        flags: item.internalRiskFlags || 'CLEAN',
+      }),
     },
   ];
 
@@ -152,22 +173,22 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
           <div>
             <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0E4F7E]">
               <ShieldCheck className="h-3.5 w-3.5" />
-              Hàng Đợi Thẩm Định Pháp Lý 7 Tiêu Chuẩn
+              {t('opsExtra.admin.kycPanel.header.eyebrow')}
             </span>
             <h3 className="mt-0.5 text-xl font-bold text-[#0F172A]">
-              Hồ sơ Đăng ký Đối tác Chủ Cụm Sân ({filteredQueue.length})
+              {t('opsExtra.admin.kycPanel.header.title', { count: filteredQueue.length })}
             </h3>
             <p className="mt-0.5 text-xs text-neutral-500">
-              Hiển thị đầy đủ thông tin pháp nhân, người đại diện, liên hệ, mặt bằng, PCCC, tài khoản tất toán &amp; điểm rủi ro trước khi phê duyệt cấp Tenant.
+              {t('opsExtra.admin.kycPanel.header.subtitle')}
             </p>
           </div>
 
           <div className="flex flex-wrap gap-1.5">
             {[
-              { id: 'ALL', label: `Tất cả (${counts.all})` },
-              { id: 'PENDING_REVIEW', label: `Chờ duyệt (${counts.pending})` },
-              { id: 'APPROVED', label: `Đã cấp Tenant (${counts.approved})` },
-              { id: 'REJECTED', label: `Từ chối (${counts.rejected})` },
+              { id: 'ALL', label: t('opsExtra.admin.kycPanel.filters.all', { count: counts.all }) },
+              { id: 'PENDING_REVIEW', label: t('opsExtra.admin.kycPanel.filters.pending', { count: counts.pending }) },
+              { id: 'APPROVED', label: t('opsExtra.admin.kycPanel.filters.approved', { count: counts.approved }) },
+              { id: 'REJECTED', label: t('opsExtra.admin.kycPanel.filters.rejected', { count: counts.rejected }) },
             ].map((f) => (
               <button
                 key={f.id}
@@ -191,7 +212,7 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm mã KYC, tên cụm sân, pháp nhân, MST hoặc người đại diện…"
+            placeholder={t('opsExtra.admin.kycPanel.searchPlaceholder')}
             className="w-full rounded-xl border border-neutral-200 bg-[#F8FAFC] py-2 pl-10 pr-4 text-xs text-[#0F172A] focus:border-[#0E4F7E] focus:outline-none"
           />
         </div>
@@ -200,7 +221,7 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
       {/* FULL-DETAIL KYC APPLICATION CARDS */}
       {filteredQueue.length === 0 ? (
         <div className="rounded-[24px] border border-dashed border-neutral-200 bg-white p-8 text-center text-xs text-neutral-500">
-          Hiện chưa có hồ sơ đăng ký Chủ sân nào khớp bộ lọc.
+          {t('opsExtra.admin.kycPanel.empty')}
         </div>
       ) : (
         <div className="space-y-4">
@@ -233,10 +254,10 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
                       }`}
                     >
                       {item.status === 'PENDING_REVIEW'
-                        ? 'Chờ phê duyệt'
+                        ? t('opsExtra.admin.kycPanel.status.pending')
                         : item.status === 'APPROVED'
-                          ? 'Đã cấp Tenant'
-                          : 'Đã từ chối'}
+                          ? t('opsExtra.admin.kycPanel.status.approved')
+                          : t('opsExtra.admin.kycPanel.status.rejected')}
                     </span>
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold tabular-nums ${
@@ -251,21 +272,23 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
                     </span>
                     {item.otpVerified && (
                       <span className="rounded-full bg-[#E6F1F8] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#0E4F7E]">
-                        ✓ OTP Xác thực
+                        {t('opsExtra.admin.kycPanel.otpVerifiedBadge')}
                       </span>
                     )}
                   </div>
 
                   <div className="flex items-center gap-2 text-xs">
                     <span className="text-[11px] text-neutral-500">
-                      Nộp lúc: {formatDateTimeLabel(item.createdAt)}
+                      {t('opsExtra.admin.kycPanel.submittedAt', {
+                        date: formatDateTimeLabel(item.createdAt, locale),
+                      })}
                     </span>
                     <button
                       type="button"
                       onClick={() => setSelectedApp(item)}
                       className="rounded-xl border border-[#0E4F7E]/30 bg-white px-3 py-1.5 font-bold text-[#0E4F7E] hover:bg-[#E6F1F8] transition cursor-pointer"
                     >
-                      Soi Toàn bộ Hồ sơ ↗
+                      {t('opsExtra.admin.kycPanel.inspectFullBtn')}
                     </button>
                   </div>
                 </div>
@@ -276,34 +299,36 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
                   <div className="rounded-2xl border border-neutral-200/80 bg-[#F8FAFC] p-4 space-y-2">
                     <div className="flex items-center gap-1.5 font-bold text-[#0E4F7E]">
                       <UserCheck className="h-4 w-4" />
-                      <span>1. Pháp nhân &amp; Người Đại diện</span>
+                      <span>{t('opsExtra.admin.kycPanel.blocks.entityTitle')}</span>
                     </div>
                     <div className="space-y-1 text-neutral-700">
                       <div>
-                        <span className="text-neutral-500">Loại hình:</span>{' '}
-                        <strong>{BUSINESS_TYPE_LABEL[item.businessType] ?? item.businessType}</strong>
+                        <span className="text-neutral-500">{t('opsExtra.admin.kycPanel.fields.businessType')}</span>{' '}
+                        <strong>{resolveBusinessTypeLabel(item.businessType)}</strong>
                       </div>
                       <div>
-                        <span className="text-neutral-500">Pháp nhân:</span>{' '}
+                        <span className="text-neutral-500">{t('opsExtra.admin.kycPanel.fields.legalEntity')}</span>{' '}
                         <strong className="text-[#0F172A]">{item.legalEntityName}</strong>
                       </div>
                       <div>
-                        <span className="text-neutral-500">Đại diện pháp luật:</span>{' '}
+                        <span className="text-neutral-500">{t('opsExtra.admin.kycPanel.fields.legalRep')}</span>{' '}
                         <strong>{item.representativeFullName}</strong>
-                        {item.representativeDob ? ` (${formatDateLabel(item.representativeDob)})` : ''}
+                        {item.representativeDob ? ` (${formatDateLabel(item.representativeDob, locale)})` : ''}
                       </div>
                       <div>
-                        <span className="text-neutral-500">CCCD:</span>{' '}
+                        <span className="text-neutral-500">{t('opsExtra.admin.kycPanel.fields.idCard')}</span>{' '}
                         <code className="font-semibold text-[#0F172A]">{item.maskedCccdNumber}</code>
-                        {item.cccdIssueDate ? ` • Cấp: ${formatDateLabel(item.cccdIssueDate)}` : ''}
+                        {item.cccdIssueDate
+                          ? ` • ${t('opsExtra.admin.kycPanel.fields.issuedLabel')} ${formatDateLabel(item.cccdIssueDate, locale)}`
+                          : ''}
                       </div>
                       <div>
-                        <span className="text-neutral-500">MST / ĐKKD:</span>{' '}
+                        <span className="text-neutral-500">{t('opsExtra.admin.kycPanel.fields.taxLicense')}</span>{' '}
                         <strong>{item.taxCode}</strong> / {item.businessLicenseNumber}
                       </div>
                       {(item.contactPhone || item.contactEmail) && (
                         <div className="pt-1 border-t border-neutral-200/70 text-[11px]">
-                          Liên hệ: <strong>{item.contactPhone || '—'}</strong> •{' '}
+                          {t('opsExtra.admin.kycPanel.fields.contact')} <strong>{item.contactPhone || '—'}</strong> •{' '}
                           <span className="text-[#0E4F7E]">{item.contactEmail || '—'}</span>
                         </div>
                       )}
@@ -314,18 +339,20 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
                   <div className="rounded-2xl border border-neutral-200/80 bg-[#F8FAFC] p-4 space-y-2">
                     <div className="flex items-center gap-1.5 font-bold text-[#0F766E]">
                       <MapPin className="h-4 w-4" />
-                      <span>2. Địa điểm, Mặt bằng &amp; PCCC</span>
+                      <span>{t('opsExtra.admin.kycPanel.blocks.venueTitle')}</span>
                     </div>
                     <div className="space-y-1 text-neutral-700">
                       <div>
-                        <span className="text-neutral-500">Địa chỉ sân:</span>{' '}
+                        <span className="text-neutral-500">{t('opsExtra.admin.kycPanel.fields.venueAddress')}</span>{' '}
                         <strong className="text-[#0F172A]">
                           {item.venueAddress}, {item.district}, {item.city}
                         </strong>
                       </div>
                       <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                        <span className="text-neutral-500 mr-1">Quy mô:</span>
-                        <strong className="text-[#0F172A]">{item.totalCourts} sân vật lý</strong>
+                        <span className="text-neutral-500 mr-1">{t('opsExtra.admin.kycPanel.fields.scale')}</span>
+                        <strong className="text-[#0F172A]">
+                          {t('opsExtra.admin.kycPanel.fields.physicalCourtsCount', { count: item.totalCourts })}
+                        </strong>
                         {sportsList.map((sp) => (
                           <span
                             key={sp}
@@ -336,20 +363,22 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
                         ))}
                       </div>
                       <div>
-                        <span className="text-neutral-500">Quyền sử dụng:</span>{' '}
+                        <span className="text-neutral-500">{t('opsExtra.admin.kycPanel.fields.usageRight')}</span>{' '}
                         <strong>
-                          {PROPERTY_TYPE_LABEL[item.propertyRightType] ?? item.propertyRightType}
+                          {resolvePropertyTypeLabel(item.propertyRightType)}
                         </strong>
                       </div>
                       <div>
-                        <span className="text-neutral-500">Số GCN/HĐ thuê:</span>{' '}
+                        <span className="text-neutral-500">{t('opsExtra.admin.kycPanel.fields.propertyDocNumber')}</span>{' '}
                         <strong>{item.propertyDocumentNumber}</strong>
                         {item.propertyExpiryDate
-                          ? ` (Hạn: ${formatDateLabel(item.propertyExpiryDate)})`
-                          : ' (Chính chủ dài hạn)'}
+                          ? ` (${t('opsExtra.admin.kycPanel.fields.expiryShort', {
+                              date: formatDateLabel(item.propertyExpiryDate, locale),
+                            })})`
+                          : ` (${t('opsExtra.admin.kycPanel.fields.longTermOwner')})`}
                       </div>
                       <div>
-                        <span className="text-neutral-500">Chứng nhận PCCC:</span>{' '}
+                        <span className="text-neutral-500">{t('opsExtra.admin.kycPanel.fields.fireSafetyCert')}</span>{' '}
                         <strong className="text-[#0F766E]">{item.pcccCertificateNumber}</strong>
                       </div>
                     </div>
@@ -359,38 +388,41 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
                   <div className="rounded-2xl border border-neutral-200/80 bg-[#F8FAFC] p-4 space-y-2">
                     <div className="flex items-center gap-1.5 font-bold text-[#0F172A]">
                       <Landmark className="h-4 w-4 text-[#0E4F7E]" />
-                      <span>3. Ngân hàng, Phí Sàn &amp; Chứng từ</span>
+                      <span>{t('opsExtra.admin.kycPanel.blocks.bankTitle')}</span>
                     </div>
                     <div className="space-y-1 text-neutral-700">
                       <div>
-                        <span className="text-neutral-500">Ngân hàng tất toán:</span>{' '}
+                        <span className="text-neutral-500">{t('opsExtra.admin.kycPanel.fields.settlementBank')}</span>{' '}
                         <strong>{item.bankCode}</strong> •{' '}
                         <code>{item.maskedBankAccountNumber}</code>
                       </div>
                       <div>
-                        <span className="text-neutral-500">Chủ tài khoản:</span>{' '}
+                        <span className="text-neutral-500">{t('opsExtra.admin.kycPanel.fields.accountHolder')}</span>{' '}
                         <strong className="text-[#0F172A]">{item.bankAccountHolder}</strong>
                       </div>
                       <div>
-                        <span className="text-neutral-500">Thương mại:</span> Cọc đề xuất{' '}
-                        <strong>{item.proposedDepositPercent}%</strong> • Hoa hồng sàn{' '}
+                        <span className="text-neutral-500">{t('opsExtra.admin.kycPanel.fields.commercialTerms')}</span>{' '}
+                        {t('opsExtra.admin.kycPanel.fields.proposedDeposit')}{' '}
+                        <strong>{item.proposedDepositPercent}%</strong> •{' '}
+                        {t('opsExtra.admin.kycPanel.fields.platformCommission')}{' '}
                         <strong className="text-[#0F766E]">{item.acceptedCommissionRate}%</strong>
                       </div>
                       <div>
-                        <span className="text-neutral-500">Chứng từ nộp:</span>{' '}
+                        <span className="text-neutral-500">{t('opsExtra.admin.kycPanel.fields.submittedDocs')}</span>{' '}
                         <span className="font-semibold text-[#0E4F7E]">
                           {[
-                            item.cccdFrontStorageKey && 'CCCD Trước',
-                            item.cccdBackStorageKey && 'CCCD Sau',
-                            item.businessDocStorageKey && 'ĐKKD',
-                            item.courtPhotoStorageKey && 'Ảnh Sân',
+                            item.cccdFrontStorageKey && t('opsExtra.admin.kycPanel.docs.cccdFrontShort'),
+                            item.cccdBackStorageKey && t('opsExtra.admin.kycPanel.docs.cccdBackShort'),
+                            item.businessDocStorageKey && t('opsExtra.admin.kycPanel.docs.businessLicenseShort'),
+                            item.courtPhotoStorageKey && t('opsExtra.admin.kycPanel.docs.courtPhotoShort'),
                           ]
                             .filter(Boolean)
-                            .join(' • ') || 'Đã đính kèm hồ sơ số'}
+                            .join(' • ') || t('opsExtra.admin.kycPanel.docs.digitalAttached')}
                         </span>
                       </div>
                       <div className="pt-1 border-t border-neutral-200/70 text-[11px] text-neutral-500">
-                        Cờ rủi ro: <strong>{item.internalRiskFlags || 'CLEAN'}</strong> •{' '}
+                        {t('opsExtra.admin.kycPanel.fields.riskFlags')}{' '}
+                        <strong>{item.internalRiskFlags || 'CLEAN'}</strong> •{' '}
                         {item.validationSummary}
                       </div>
                     </div>
@@ -407,7 +439,7 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
                         onChange={(e) =>
                           setNoteById((prev) => ({ ...prev, [item.id]: e.target.value }))
                         }
-                        placeholder="Nhập ghi chú thẩm định (tùy chọn khi phê duyệt / bắt buộc rõ lý do nếu từ chối)…"
+                        placeholder={t('opsExtra.admin.kycPanel.actions.notePlaceholder')}
                         className="flex-1 rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3.5 py-2 text-xs text-[#0F172A] focus:border-[#0E4F7E] focus:outline-none"
                       />
                       <div className="flex items-center gap-2 shrink-0">
@@ -419,7 +451,9 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
                             onReviewApplication(item.id, 'APPROVED', noteVal.trim() || undefined)
                           }
                         >
-                          {reviewingId === item.id ? 'Đang xử lý…' : 'Phê duyệt (Mở Tenant)'}
+                          {reviewingId === item.id
+                            ? t('opsExtra.admin.kycPanel.actions.processing')
+                            : t('opsExtra.admin.kycPanel.actions.approveOpenTenant')}
                         </ActionButton>
                         <ActionButton
                           variant="outline"
@@ -429,15 +463,15 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
                             onReviewApplication(item.id, 'REJECTED', noteVal.trim() || undefined)
                           }
                         >
-                          Từ chối Hồ sơ
+                          {t('opsExtra.admin.kycPanel.actions.reject')}
                         </ActionButton>
                       </div>
                     </div>
                   ) : (
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-600">
                       <span>
-                        <strong>Kết luận thẩm định:</strong>{' '}
-                        {item.reviewNote || 'Đã xử lý hồ sơ.'}
+                        <strong>{t('opsExtra.admin.kycPanel.auditFooter.conclusion')}</strong>{' '}
+                        {item.reviewNote || t('opsExtra.admin.kycPanel.auditFooter.defaultProcessed')}
                       </span>
                       <div className="flex flex-wrap items-center gap-3 text-[11px]">
                         {item.provisionedTenantId && (
@@ -446,7 +480,11 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
                           </span>
                         )}
                         {item.reviewedAt && (
-                          <span>Duyệt lúc: {formatDateTimeLabel(item.reviewedAt)}</span>
+                          <span>
+                            {t('opsExtra.admin.kycPanel.auditFooter.reviewedAt', {
+                              date: formatDateTimeLabel(item.reviewedAt, locale),
+                            })}
+                          </span>
                         )}
                       </div>
                     </div>
@@ -474,7 +512,7 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
               <div className="sticky top-0 z-10 flex items-center justify-between border-b border-neutral-100 bg-white/95 px-6 py-4 backdrop-blur-sm">
                 <div>
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[#0E4F7E]">
-                    Hồ sơ Thẩm định Chi tiết • {selectedApp.referenceCode}
+                    {t('opsExtra.admin.kycPanel.modal.eyebrow', { code: selectedApp.referenceCode })}
                   </span>
                   <h4 className="text-lg font-bold text-[#0F172A]">{selectedApp.venueName}</h4>
                 </div>
@@ -482,7 +520,7 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
                   type="button"
                   onClick={() => setSelectedApp(null)}
                   className="rounded-full p-2 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 cursor-pointer"
-                  aria-label="Đóng chi tiết hồ sơ"
+                  aria-label={t('opsExtra.admin.kycPanel.modal.closeAria')}
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -494,7 +532,7 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
                   <div className="flex items-center justify-between">
                     <span className="inline-flex items-center gap-1.5 font-bold text-[#0E4F7E]">
                       <FileCheck2 className="h-4 w-4" />
-                      Kiểm tra Tự động 7 Tiêu chuẩn Pháp lý &amp; Tuân thủ Sàn
+                      {t('opsExtra.admin.kycPanel.modal.checklistTitle')}
                     </span>
                     <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#0F172A]">
                       Risk Score: {selectedApp.riskScore}/100
@@ -528,47 +566,82 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
                   <div className="rounded-2xl border border-neutral-200/80 p-4 space-y-1.5">
                     <div className="font-bold text-[#0F172A] flex items-center gap-1.5 pb-1 border-b border-neutral-100">
                       <Building2 className="h-4 w-4 text-[#0E4F7E]" />
-                      Thông tin Định danh &amp; Liên hệ
+                      {t('opsExtra.admin.kycPanel.modal.identitySectionTitle')}
                     </div>
-                    <p>Pháp nhân: <strong>{selectedApp.legalEntityName}</strong></p>
-                    <p>Loại hình: {BUSINESS_TYPE_LABEL[selectedApp.businessType] ?? selectedApp.businessType}</p>
-                    <p>Đại diện: <strong>{selectedApp.representativeFullName}</strong></p>
-                    <p>Ngày sinh: {formatDateLabel(selectedApp.representativeDob)} • Giới tính: {selectedApp.representativeGender === 'FEMALE' ? 'Nữ' : selectedApp.representativeGender === 'MALE' ? 'Nam' : '—'}</p>
-                    <p>Số CCCD: <code>{selectedApp.maskedCccdNumber}</code> • Cấp: {formatDateLabel(selectedApp.cccdIssueDate)}</p>
-                    <p>Nơi cấp CCCD: {selectedApp.cccdIssuePlace || 'Cục Cảnh sát QLHC về TTXH'}</p>
-                    <p>SĐT liên hệ: <strong>{selectedApp.contactPhone || 'Đã xác thực OTP'}</strong></p>
-                    <p>Email đối tác: <strong>{selectedApp.contactEmail || '—'}</strong></p>
-                    <p>Mã số thuế: <strong>{selectedApp.taxCode}</strong></p>
-                    <p>Giấy ĐKKD: <strong>{selectedApp.businessLicenseNumber}</strong> • Cấp: {formatDateLabel(selectedApp.businessLicenseIssuedDate)}</p>
+                    <p>{t('opsExtra.admin.kycPanel.fields.legalEntity')} <strong>{selectedApp.legalEntityName}</strong></p>
+                    <p>{t('opsExtra.admin.kycPanel.fields.businessType')} {resolveBusinessTypeLabel(selectedApp.businessType)}</p>
+                    <p>{t('opsExtra.admin.kycPanel.modal.representative')} <strong>{selectedApp.representativeFullName}</strong></p>
+                    <p>
+                      {t('opsExtra.admin.kycPanel.modal.dobGender', {
+                        dob: formatDateLabel(selectedApp.representativeDob, locale),
+                        gender:
+                          selectedApp.representativeGender === 'FEMALE'
+                            ? t('opsExtra.admin.kycPanel.modal.genderFemale')
+                            : selectedApp.representativeGender === 'MALE'
+                              ? t('opsExtra.admin.kycPanel.modal.genderMale')
+                              : '—',
+                      })}
+                    </p>
+                    <p>
+                      {t('opsExtra.admin.kycPanel.modal.idNumber')} <code>{selectedApp.maskedCccdNumber}</code> •{' '}
+                      {t('opsExtra.admin.kycPanel.fields.issuedLabel')} {formatDateLabel(selectedApp.cccdIssueDate, locale)}
+                    </p>
+                    <p>
+                      {t('opsExtra.admin.kycPanel.modal.idIssuePlace')}{' '}
+                      {selectedApp.cccdIssuePlace || t('opsExtra.admin.kycPanel.modal.defaultIdIssuePlace')}
+                    </p>
+                    <p>
+                      {t('opsExtra.admin.kycPanel.modal.contactPhone')}{' '}
+                      <strong>{selectedApp.contactPhone || t('opsExtra.admin.kycPanel.modal.otpVerifiedPhone')}</strong>
+                    </p>
+                    <p>{t('opsExtra.admin.kycPanel.modal.partnerEmail')} <strong>{selectedApp.contactEmail || '—'}</strong></p>
+                    <p>{t('opsExtra.admin.kycPanel.modal.taxCode')} <strong>{selectedApp.taxCode}</strong></p>
+                    <p>
+                      {t('opsExtra.admin.kycPanel.modal.businessLicense')} <strong>{selectedApp.businessLicenseNumber}</strong> •{' '}
+                      {t('opsExtra.admin.kycPanel.fields.issuedLabel')} {formatDateLabel(selectedApp.businessLicenseIssuedDate, locale)}
+                    </p>
                   </div>
 
                   <div className="rounded-2xl border border-neutral-200/80 p-4 space-y-1.5">
                     <div className="font-bold text-[#0F172A] flex items-center gap-1.5 pb-1 border-b border-neutral-100">
                       <Landmark className="h-4 w-4 text-[#0F766E]" />
-                      Mặt bằng, Tài chính &amp; Hồ sơ Đính kèm
+                      {t('opsExtra.admin.kycPanel.modal.venueBankSectionTitle')}
                     </div>
-                    <p>Cụm sân: <strong>{selectedApp.venueName}</strong> ({selectedApp.totalCourts} sân)</p>
-                    <p>Địa chỉ: {selectedApp.venueAddress}, {selectedApp.district}, {selectedApp.city}</p>
-                    <p>Bộ môn: <strong>{selectedApp.sportCodes}</strong></p>
-                    <p>Quyền mặt bằng: {PROPERTY_TYPE_LABEL[selectedApp.propertyRightType] ?? selectedApp.propertyRightType}</p>
-                    <p>Số văn bản mặt bằng: <strong>{selectedApp.propertyDocumentNumber}</strong></p>
-                    <p>Hạn thuê / hiệu lực: {selectedApp.propertyExpiryDate ? formatDateLabel(selectedApp.propertyExpiryDate) : 'Vô thời hạn (Chính chủ)'}</p>
-                    <p>Số chứng nhận PCCC: <strong>{selectedApp.pcccCertificateNumber}</strong></p>
-                    <p>Ngân hàng tất toán: <strong>{selectedApp.bankCode}</strong> • <code>{selectedApp.maskedBankAccountNumber}</code></p>
-                    <p>Chủ TK: <strong>{selectedApp.bankAccountHolder}</strong></p>
-                    <p>Tỷ lệ cọc / Hoa hồng: {selectedApp.proposedDepositPercent}% cọc • {selectedApp.acceptedCommissionRate}% hoa hồng sàn</p>
+                    <p>
+                      {t('opsExtra.admin.kycPanel.modal.venueCluster')} <strong>{selectedApp.venueName}</strong> (
+                      {t('opsExtra.admin.kycPanel.modal.courtsParen', { count: selectedApp.totalCourts })})
+                    </p>
+                    <p>{t('opsExtra.admin.kycPanel.modal.address')} {selectedApp.venueAddress}, {selectedApp.district}, {selectedApp.city}</p>
+                    <p>{t('opsExtra.admin.kycPanel.modal.sports')} <strong>{selectedApp.sportCodes}</strong></p>
+                    <p>{t('opsExtra.admin.kycPanel.modal.propertyRight')} {resolvePropertyTypeLabel(selectedApp.propertyRightType)}</p>
+                    <p>{t('opsExtra.admin.kycPanel.modal.propertyDoc')} <strong>{selectedApp.propertyDocumentNumber}</strong></p>
+                    <p>
+                      {t('opsExtra.admin.kycPanel.modal.leaseExpiry')}{' '}
+                      {selectedApp.propertyExpiryDate
+                        ? formatDateLabel(selectedApp.propertyExpiryDate, locale)
+                        : t('opsExtra.admin.kycPanel.modal.indefiniteOwner')}
+                    </p>
+                    <p>{t('opsExtra.admin.kycPanel.modal.pcccNumber')} <strong>{selectedApp.pcccCertificateNumber}</strong></p>
+                    <p>{t('opsExtra.admin.kycPanel.fields.settlementBank')} <strong>{selectedApp.bankCode}</strong> • <code>{selectedApp.maskedBankAccountNumber}</code></p>
+                    <p>{t('opsExtra.admin.kycPanel.modal.bankHolder')} <strong>{selectedApp.bankAccountHolder}</strong></p>
+                    <p>
+                      {t('opsExtra.admin.kycPanel.modal.depositCommissionRates', {
+                        deposit: selectedApp.proposedDepositPercent,
+                        commission: selectedApp.acceptedCommissionRate,
+                      })}
+                    </p>
                   </div>
                 </div>
 
                 {/* Uploaded File Keys Verification Strip */}
                 <div className="rounded-2xl border border-neutral-200/80 bg-[#F8FAFC] p-4 space-y-2">
-                  <div className="font-bold text-[#0F172A]">Chứng từ Đính kèm đã Niêm phong</div>
+                  <div className="font-bold text-[#0F172A]">{t('opsExtra.admin.kycPanel.modal.sealedDocsTitle')}</div>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-[11px]">
                     {[
-                      { label: 'CCCD Mặt trước', key: selectedApp.cccdFrontStorageKey },
-                      { label: 'CCCD Mặt sau', key: selectedApp.cccdBackStorageKey },
-                      { label: 'Giấy phép ĐKKD', key: selectedApp.businessDocStorageKey },
-                      { label: 'Ảnh Thực tế Sân', key: selectedApp.courtPhotoStorageKey },
+                      { label: t('opsExtra.admin.kycPanel.docs.cccdFrontFull'), key: selectedApp.cccdFrontStorageKey },
+                      { label: t('opsExtra.admin.kycPanel.docs.cccdBackFull'), key: selectedApp.cccdBackStorageKey },
+                      { label: t('opsExtra.admin.kycPanel.docs.businessLicenseFull'), key: selectedApp.businessDocStorageKey },
+                      { label: t('opsExtra.admin.kycPanel.docs.courtPhotoFull'), key: selectedApp.courtPhotoStorageKey },
                     ].map((doc) => (
                       <div
                         key={doc.label}
@@ -576,7 +649,7 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
                       >
                         <div className="font-bold text-[#0E4F7E]">{doc.label}</div>
                         <div className="mt-0.5 truncate text-neutral-500">
-                          {doc.key || '✓ Đã nộp & kiểm SHA-256'}
+                          {doc.key || t('opsExtra.admin.kycPanel.docs.submittedSha256')}
                         </div>
                       </div>
                     ))}
@@ -594,7 +667,7 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
                           [selectedApp.id]: e.target.value,
                         }))
                       }
-                      placeholder="Ghi chú thẩm định của Super Admin…"
+                      placeholder={t('opsExtra.admin.kycPanel.modal.superAdminNotePlaceholder')}
                       className="flex-1 rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-[#0F172A]"
                     />
                     <div className="flex items-center gap-2 shrink-0">
@@ -612,7 +685,7 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
                         }}
                       >
                         <CheckCircle2 className="h-3.5 w-3.5 mr-1 inline" />
-                        Phê duyệt &amp; Mở Tenant
+                        {t('opsExtra.admin.kycPanel.modal.approveOpenTenant')}
                       </ActionButton>
                       <button
                         type="button"
@@ -628,7 +701,7 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
                         className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
                       >
                         <XCircle className="h-3.5 w-3.5" />
-                        Từ chối Hồ sơ
+                        {t('opsExtra.admin.kycPanel.actions.reject')}
                       </button>
                     </div>
                   </div>

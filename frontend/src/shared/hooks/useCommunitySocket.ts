@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
+import i18n from '@shared/i18n';
 import type {
   CommunityCommentItem,
   CommunityPostItem,
@@ -165,7 +166,7 @@ export function useCommunitySocket({
         }
         setTypingByPost((prev) => ({
           ...prev,
-          [postId]: payload.fullName || 'Ai đó đang nhập bình luận...',
+          [postId]: payload.fullName || i18n.t('common.typingCommentIndicator'),
         }));
         typingTimersRef.current[postId] = window.setTimeout(() => {
           setTypingByPost((prev) => ({ ...prev, [postId]: null }));

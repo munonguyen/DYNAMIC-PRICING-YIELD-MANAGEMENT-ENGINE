@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Compass,
   Expand,
@@ -59,6 +60,8 @@ export function CourtUnitInventory({
   onCreateGroup,
   onOpenOrder,
 }: CourtUnitInventoryProps) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage?.startsWith('en') ? 'en-US' : 'vi-VN';
   const prefersReduced = useReducedMotion();
   const [group, setGroup] = useState('ALL');
   const [filter, setFilter] = useState('ALL');
@@ -108,7 +111,7 @@ export function CourtUnitInventory({
     return { groupNames, listingsByGroup, draftsByGroup, positions, bookingsByReservation, indexInGroupByUnitId };
   }, [snapshot, listings, archetype]);
 
-  const query = search.trim().toLocaleLowerCase('vi');
+  const query = search.trim().toLocaleLowerCase(locale);
   const courts = useMemo(() => {
     if (!snapshot) return [];
     return snapshot.courts.filter((court) => {
@@ -117,11 +120,11 @@ export function CourtUnitInventory({
       const matchesStatus = filter === 'ALL' || court.status === filter;
       const matchesQuery =
         `${court.unitNumber} ${court.groupName} ${pos?.label ?? courtDisplayName(court.unitNumber)}`
-          .toLocaleLowerCase('vi')
+          .toLocaleLowerCase(locale)
           .includes(query);
       return matchesGroup && matchesStatus && matchesQuery;
     });
-  }, [snapshot, group, filter, query, positions]);
+  }, [snapshot, group, filter, query, positions, locale]);
 
   const summary = useMemo(() => {
     const all = snapshot?.courts ?? [];
@@ -165,7 +168,7 @@ export function CourtUnitInventory({
     };
   }, [inspectedCourt, listingsByGroup, positions, draftsByGroup, bookingsByReservation, archetype, indexInGroupByUnitId]);
 
-  const activeArchetypeLabel = VENUE_FLOOR_ARCHETYPES.find((a) => a.id === archetype)?.label ?? 'Dãy mặt tiền';
+  const activeArchetypeLabel = t(`opsExtra.staff.archetype.${archetype}.label`);
 
   return (
     <>
@@ -173,20 +176,20 @@ export function CourtUnitInventory({
         <section
           id="danh-sach-cum-san"
           tabIndex={-1}
-          aria-label="Danh sách mã số sân và ảnh thực tế"
+          aria-label={t('opsExtra.staff.inventory.sectionAria')}
           className="scroll-mt-24 rounded-[26px] border border-[#DCEAE7] bg-white p-5 shadow-[0_12px_40px_rgba(21,49,43,0.06)] sm:p-6"
         >
           <header className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECF7F2] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#145D4A]">
                 <MapPin className="h-3 w-3" />
-                Danh sách Mã số sân &amp; Ảnh Thực tế
+                {t('opsExtra.staff.inventory.badge')}
               </span>
               <h2 className="mt-1.5 text-xl font-bold tracking-tight text-[#152938]">
-                Tra cứu từng Mã sân ngoài Thực tế
+                {t('opsExtra.staff.inventory.heading')}
               </h2>
               <p className="mt-0.5 text-xs text-neutral-600">
-                Chọn bất kỳ thẻ nào để làm nổi bật đúng vị trí trên sơ đồ phía trên.
+                {t('opsExtra.staff.inventory.subtitle')}
               </p>
             </div>
             {onCreateGroup && (
@@ -195,7 +198,7 @@ export function CourtUnitInventory({
                 onClick={onCreateGroup}
                 className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-[#16422C] px-3.5 text-xs font-semibold text-white transition hover:bg-[#23563C]"
               >
-                <Plus size={15} aria-hidden="true" /> Thêm cụm sân
+                <Plus size={15} aria-hidden="true" /> {t('opsExtra.staff.inventory.addGroupBtn')}
               </button>
             )}
           </header>
@@ -203,25 +206,25 @@ export function CourtUnitInventory({
           {snapshot && (
             <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               <div className="rounded-2xl border border-[#154C40] bg-gradient-to-br from-[#113A34] via-[#175046] to-[#237159] px-3.5 py-3 text-white">
-                <span className="text-[11px] font-medium text-emerald-100/85">Tổng sân vật lý</span>
+                <span className="text-[11px] font-medium text-emerald-100/85">{t('opsExtra.staff.inventory.kpiTotal')}</span>
                 <p className="mt-0.5 text-xl font-bold tabular-nums">
                   <AnimatedCounter value={summary.total} />
                 </p>
               </div>
               <div className="rounded-2xl border border-[#DFECE9] bg-[#F5FAF9] px-3.5 py-3 text-[#153F37]">
-                <span className="text-[11px] font-semibold">Trống lúc này</span>
+                <span className="text-[11px] font-semibold">{t('opsExtra.staff.inventory.kpiAvailable')}</span>
                 <p className="mt-0.5 text-xl font-bold tabular-nums">
                   <AnimatedCounter value={summary.available} />
                 </p>
               </div>
               <div className="rounded-2xl border border-[#B2D1C5] bg-[#E8F4EF] px-3.5 py-3 text-[#145D4A]">
-                <span className="text-[11px] font-semibold">Đang sử dụng</span>
+                <span className="text-[11px] font-semibold">{t('opsExtra.staff.inventory.kpiRented')}</span>
                 <p className="mt-0.5 text-xl font-bold tabular-nums">
                   <AnimatedCounter value={summary.rented} />
                 </p>
               </div>
               <div className="rounded-2xl border border-[#F3DFC1] bg-[#FFF9F0] px-3.5 py-3 text-[#703606]">
-                <span className="text-[11px] font-semibold">Đã đặt · Chờ khách</span>
+                <span className="text-[11px] font-semibold">{t('opsExtra.staff.inventory.kpiAwaiting')}</span>
                 <p className="mt-0.5 text-xl font-bold tabular-nums">
                   <AnimatedCounter value={summary.awaiting} />
                 </p>
@@ -237,26 +240,26 @@ export function CourtUnitInventory({
                   type="search"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  aria-label="Tìm sân theo tên hoặc mã số"
-                  placeholder="Tìm mã SAN_01, tên sân..."
+                  aria-label={t('opsExtra.staff.inventory.searchAria')}
+                  placeholder={t('opsExtra.staff.inventory.searchPlaceholder')}
                   className="min-h-10 w-full rounded-xl border border-[#D8E5DF] bg-[#F8FBF9] pl-10 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#16422C] focus:bg-white focus:outline-none"
                 />
               </label>
               <PillSelect
                 variant="soft"
-                ariaLabel="Lọc sân theo cụm"
+                ariaLabel={t('opsExtra.staff.inventory.filterGroupAria')}
                 value={group}
                 onChange={setGroup}
-                options={[{ value: 'ALL', label: 'Tất cả cụm sân' }, ...[...groupNames].map(([value, label]) => ({ value, label }))]}
+                options={[{ value: 'ALL', label: t('opsExtra.staff.inventory.allGroups') }, ...[...groupNames].map(([value, label]) => ({ value, label }))]}
               />
               <PillSelect
                 variant="soft"
-                ariaLabel="Lọc theo trạng thái sân"
+                ariaLabel={t('opsExtra.staff.inventory.filterStatusAria')}
                 value={filter}
                 onChange={setFilter}
                 options={[
-                  { value: 'ALL', label: 'Tất cả trạng thái' },
-                  ...Object.entries(floorStatuses).map(([value, item]) => ({ value, label: item.label })),
+                  { value: 'ALL', label: t('opsExtra.staff.inventory.allStatuses') },
+                  ...Object.keys(floorStatuses).map((value) => ({ value, label: t(`opsExtra.staff.courtFloorStatus.${value}`) })),
                 ]}
               />
             </div>
@@ -264,7 +267,7 @@ export function CourtUnitInventory({
 
           {snapshot && courts.length === 0 && (
             <p className="mt-6 rounded-2xl border border-dashed border-slate-200 py-8 text-center text-sm text-[#476458]">
-              Không có mã sân nào phù hợp với bộ lọc hiện tại.
+              {t('opsExtra.staff.inventory.emptyFiltered')}
             </p>
           )}
 
@@ -312,7 +315,7 @@ export function CourtUnitInventory({
                         setInspectId(court.id);
                       }}
                       className="relative h-40 w-full cursor-pointer overflow-hidden bg-[#132A26] text-left"
-                      aria-label={`Xem ảnh và vị trí thực tế của ${court.unitNumber}`}
+                      aria-label={t('opsExtra.staff.inventory.viewPhotoAndLocationAria', { unit: court.unitNumber })}
                     >
                       <img
                         src={thumbUrl}
@@ -324,14 +327,14 @@ export function CourtUnitInventory({
                         {court.unitNumber}
                       </span>
                       <span className={`absolute right-3 top-3 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold shadow-sm ${status.tile}`}>
-                        {status.short}
+                        {t(`opsExtra.staff.courtFloorStatusShort.${court.status}`)}
                       </span>
                       <span className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between gap-2 text-xs text-white">
                         <span className="truncate font-bold">
                           {pos?.placement.label ?? courtDisplayName(court.unitNumber)}
                         </span>
                         <span className="shrink-0 rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-semibold backdrop-blur-xs">
-                          {listing?.sportName ?? 'Mặt sân chuẩn'}
+                          {listing?.sportName ?? t('opsExtra.staff.inventory.standardSurface')}
                         </span>
                       </span>
                     </button>
@@ -349,7 +352,7 @@ export function CourtUnitInventory({
                         </div>
                         <div className="flex items-center gap-1.5 text-[10.5px] font-semibold text-[#3B594D]">
                           <span className="rounded-full border border-[#DCEAE7] bg-[#F4F9F7] px-2 py-0.5">
-                            Kiểu sân tổng: {pos?.hasSavedLayout ? 'Sơ đồ đã lưu' : activeArchetypeLabel}
+                            {t('opsExtra.staff.inventory.layoutTypeLabel')}: {pos?.hasSavedLayout ? t('opsExtra.staff.inventory.savedLayoutLabel') : activeArchetypeLabel}
                           </span>
                         </div>
 
@@ -366,7 +369,7 @@ export function CourtUnitInventory({
 
                         {activeOrder && (
                           <div className="rounded-xl border border-[#DFECE7] bg-[#F1F8F5] px-3 py-1.5 text-[11px] text-[#15382A]">
-                            Đang giữ ca: <strong>{activeOrder.customerName}</strong> ({activeOrder.slotLabel})
+                            {t('opsExtra.staff.inventory.holdingShift')}: <strong>{activeOrder.customerName}</strong> ({activeOrder.slotLabel})
                           </div>
                         )}
                       </div>
@@ -378,7 +381,7 @@ export function CourtUnitInventory({
                           className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#DCEAE7] bg-[#F7FAFA] px-2.5 py-2 text-[11.5px] font-bold text-[#16422C] transition hover:bg-[#EAF4EF]"
                         >
                           <LayoutGrid size={13} aria-hidden="true" />
-                          Xem trên mô hình 3D
+                          {t('opsExtra.staff.inventory.view3DBtn')}
                         </a>
                         <button
                           type="button"
@@ -389,7 +392,7 @@ export function CourtUnitInventory({
                           className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#16422C] px-3 py-2 text-[11.5px] font-bold text-white transition hover:bg-[#23563C]"
                         >
                           <Expand size={13} aria-hidden="true" />
-                          Chi tiết
+                          {t('opsExtra.staff.inventory.detailsBtn')}
                         </button>
                       </div>
                     </div>
@@ -401,7 +404,7 @@ export function CourtUnitInventory({
         </section>
       </ScrollReveal>
 
-      {/* MODAL CHI TIẾT VỊ TRÍ THỰC TẾ & ẢNH SÂN */}
+      {/* Court Location & Photo Detail Modal */}
       <AnimatePresence>
         {inspectedMeta && (
           <motion.div
@@ -435,13 +438,13 @@ export function CourtUnitInventory({
                     </span>
                   </div>
                   <h3 id="court-location-modal-title" className="mt-1 text-lg font-bold tracking-tight sm:text-xl">
-                    {inspectedMeta.placement?.label ?? courtDisplayName(inspectedMeta.court.unitNumber)} · Ảnh &amp; Vị trí thực tế
+                    {inspectedMeta.placement?.label ?? courtDisplayName(inspectedMeta.court.unitNumber)} · {t('opsExtra.staff.inventory.modalPhotoTitleSuffix')}
                   </h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setInspectId(null)}
-                  aria-label="Đóng hộp thoại chi tiết sân"
+                  aria-label={t('opsExtra.staff.inventory.closeModalAria')}
                   className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
                 >
                   <X size={18} />
@@ -456,24 +459,24 @@ export function CourtUnitInventory({
                     className="h-full w-full object-cover"
                   />
                   <span className={`absolute left-3 top-3 rounded-full border px-3 py-1 text-xs font-semibold shadow-sm ${inspectedMeta.status.tile}`}>
-                    {inspectedMeta.status.label}
+                    {t(`opsExtra.staff.courtFloorStatus.${inspectedMeta.court.status}`)}
                   </span>
                   <span className="absolute bottom-3 left-3 rounded-full bg-black/75 px-3 py-1 text-xs font-bold text-[#E7F7D4] backdrop-blur-xs">
-                    Mã số sân: {inspectedMeta.court.unitNumber}
+                    {t('opsExtra.staff.inventory.courtCodeLabel')}: {inspectedMeta.court.unitNumber}
                   </span>
                 </div>
 
                 <div className="grid gap-3 rounded-2xl border border-[#DCEAE7] bg-[#F7FBFA] p-4 sm:grid-cols-3">
                   <div className="space-y-1">
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#145D4A]">
-                      <Compass size={13} /> Phân khu thực tế
+                      <Compass size={13} /> {t('opsExtra.staff.inventory.physicalZoneLabel')}
                     </span>
                     <p className="text-xs font-bold text-[#152938]">{inspectedMeta.location.zoneLabel}</p>
                     <p className="text-xs text-[#526674]">{inspectedMeta.location.wingLabel}</p>
                   </div>
                   <div className="space-y-1">
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#145D4A]">
-                      <Ruler size={13} /> Tọa độ &amp; Kích thước
+                      <Ruler size={13} /> {t('opsExtra.staff.inventory.coordsDimensionsLabel')}
                     </span>
                     <p className="text-xs font-bold tabular-nums text-[#152938]">
                       {inspectedMeta.location.dimensionsLabel}
@@ -482,7 +485,7 @@ export function CourtUnitInventory({
                   </div>
                   <div className="space-y-1">
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#145D4A]">
-                      <Navigation size={13} /> Hướng dẫn chỉ khách
+                      <Navigation size={13} /> {t('opsExtra.staff.inventory.guestDirectionsLabel')}
                     </span>
                     <p className="text-xs leading-relaxed text-[#355246]">{inspectedMeta.location.directionsText}</p>
                   </div>
@@ -491,7 +494,7 @@ export function CourtUnitInventory({
                 {inspectedMeta.order && (
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DFECE7] bg-[#ECF7F2] px-4 py-3 text-xs">
                     <div>
-                      <span className="font-semibold text-[#145D4A]">Đơn đang gắn với {inspectedMeta.court.unitNumber}: </span>
+                      <span className="font-semibold text-[#145D4A]">{t('opsExtra.staff.inventory.attachedOrderPrefix', { unit: inspectedMeta.court.unitNumber })}: </span>
                       <strong className="text-[#152938]">{inspectedMeta.order.customerName}</strong>
                       <span className="text-[#476458]"> · {inspectedMeta.order.slotLabel}</span>
                     </div>
@@ -505,7 +508,7 @@ export function CourtUnitInventory({
                         }}
                         className="cursor-pointer rounded-xl bg-[#16422C] px-3 py-1.5 font-bold text-white transition hover:bg-[#23563C]"
                       >
-                        Mở đơn &amp; Soát QR
+                        {t('opsExtra.staff.inventory.openOrderAndQrBtn')}
                       </button>
                     )}
                   </div>
@@ -520,14 +523,14 @@ export function CourtUnitInventory({
                     }}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCEAE7] px-4 py-2 text-xs font-bold text-[#16422C] hover:bg-[#F3F8F6]"
                   >
-                    <LayoutGrid size={14} /> Định vị trên mô hình 3D
+                    <LayoutGrid size={14} /> {t('opsExtra.staff.inventory.locateOn3DBtn')}
                   </a>
                   <button
                     type="button"
                     onClick={() => setInspectId(null)}
                     className="cursor-pointer rounded-xl bg-[#16422C] px-4 py-2 text-xs font-bold text-white hover:bg-[#23563C]"
                   >
-                    Đóng
+                    {t('opsExtra.staff.inventory.closeBtn')}
                   </button>
                 </div>
               </div>

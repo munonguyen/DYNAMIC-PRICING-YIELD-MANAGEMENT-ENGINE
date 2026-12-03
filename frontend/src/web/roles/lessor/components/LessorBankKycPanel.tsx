@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -37,10 +38,8 @@ const VIETNAMESE_BANKS = [
   { code: 'STB', name: 'Sacombank' },
 ];
 
-const PAYMENT_PROVIDER_OPTIONS: { code: CheckoutProvider; label: string; desc: string }[] = [
-  { code: 'VIETQR_NAPAS', label: 'Chuyển khoản VietQR', desc: 'Quét mã QR ngân hàng 24/7 vào ký quỹ sàn' },
-  { code: 'VNPAY_ESCROW', label: 'Cổng VNPAY', desc: 'ATM nội địa, VNPAY-QR & thẻ Visa/Master' },
-  { code: 'MOMO_WALLET', label: 'Ví MoMo', desc: 'Quét mã QR bằng ứng dụng Ví MoMo' },
+const PAYMENT_PROVIDER_OPTIONS: { code: CheckoutProvider; labelKey: string; descKey: string }[] = [
+  { code: 'PAYOS', labelKey: 'lessorExtra.bankKyc.providers.payosLabel', descKey: 'lessorExtra.bankKyc.providers.payosDesc' },
 ];
 
 export const LessorBankKycPanel: React.FC<LessorBankKycPanelProps> = ({
@@ -50,6 +49,7 @@ export const LessorBankKycPanel: React.FC<LessorBankKycPanelProps> = ({
   onRefreshWallet,
   onFlashToast,
 }) => {
+  const { t } = useTranslation();
   const [formOpen, setFormOpen] = useState(false);
   const [bankCode, setBankCode] = useState(wallet?.bankCode || 'VCB');
   const [bankAccountNumber, setBankAccountNumber] = useState(wallet?.bankAccountNumberRaw || '');
@@ -64,7 +64,7 @@ export const LessorBankKycPanel: React.FC<LessorBankKycPanelProps> = ({
   const [selectedProviders, setSelectedProviders] = useState<CheckoutProvider[]>(
     wallet?.acceptedPaymentProviders?.length
       ? wallet.acceptedPaymentProviders
-      : ['VIETQR_NAPAS', 'MOMO_WALLET', 'VNPAY_ESCROW']
+      : ['PAYOS']
   );
   const [error, setError] = useState<string | null>(null);
 
@@ -82,7 +82,7 @@ export const LessorBankKycPanel: React.FC<LessorBankKycPanelProps> = ({
     setSelectedProviders((prev) => {
       if (prev.includes(code)) {
         if (prev.length <= 1) {
-          onFlashToast('Cần giữ tối thiểu 1 phương thức thanh toán online cho cơ sở.');
+          onFlashToast(t('lessorExtra.bankKyc.minOneProvider'));
           return prev;
         }
         return prev.filter((item) => item !== code);
@@ -95,10 +95,10 @@ export const LessorBankKycPanel: React.FC<LessorBankKycPanelProps> = ({
     setSavingProviders(true);
     try {
       await marketplaceApi.updateVenue(tenantId, { acceptedPaymentProviders: selectedProviders });
-      onFlashToast('✓ Đã lưu danh sách cổng thanh toán online chấp nhận tại cơ sở.');
+      onFlashToast(t('lessorExtra.bankKyc.saveProvidersSuccess'));
       await onRefreshWallet();
     } catch (err) {
-      onFlashToast(describeSystemError(err, 'Không thể lưu cổng thanh toán của cơ sở.').message);
+      onFlashToast(describeSystemError(err, t('lessorExtra.bankKyc.saveProvidersError')).message);
     } finally {
       setSavingProviders(false);
     }
@@ -123,10 +123,10 @@ export const LessorBankKycPanel: React.FC<LessorBankKycPanelProps> = ({
       });
       setFormOpen(false);
       setProofNote('');
-      onFlashToast('Đã gửi yêu cầu xác thực Tài khoản Ngân hàng sang Role MODERATOR (Quản lý Cộng đồng & Xác thực Cá nhân/KYC)!');
+      onFlashToast(t('lessorExtra.bankKyc.submitKycSuccess'));
       await onRefreshWallet();
     } catch (err) {
-      setError(describeSystemError(err, 'Không thể gửi yêu cầu xác thực ngân hàng.').message);
+      setError(describeSystemError(err, t('lessorExtra.bankKyc.submitKycError')).message);
     } finally {
       setSubmitting(false);
     }
@@ -139,33 +139,32 @@ export const LessorBankKycPanel: React.FC<LessorBankKycPanelProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E7F7D4] px-3 py-1 text-[11px] font-bold text-[#16422C]">
               <Landmark className="h-3.5 w-3.5" />
-              Cài đặt Ngân hàng Nhận Chuyển Khoản &amp; Giải Ngân
+              {t('lessorExtra.bankKyc.badge')}
             </span>
             {bankVerified ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-bold text-emerald-800">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                Đã xác thực KYC bởi Kiểm duyệt viên
+                {t('lessorExtra.bankKyc.verifiedBadge')}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold text-amber-900">
                 <AlertTriangle className="h-3.5 w-3.5" />
-                Chưa xác thực KYC Ngân hàng
+                {t('lessorExtra.bankKyc.unverifiedBadge')}
               </span>
             )}
           </div>
           <h3 className="text-base sm:text-lg font-bold text-[#0F172A]">
-            Tài khoản Thụ hưởng từ Người Thuê &amp; Sổ Đối soát ({wallet?.tenantName || fallbackProviderName})
+            {t('lessorExtra.bankKyc.heading', { name: wallet?.tenantName || fallbackProviderName })}
           </h3>
           <p className="max-w-2xl text-xs text-neutral-500 leading-relaxed">
-            Để bảo vệ hai chiều theo chuẩn Ký quỹ (Escrow), toàn bộ tiền cọc &amp; thanh toán online đi qua tài khoản Ký quỹ ArenaPulse. Tài khoản ngân hàng sau khi được{' '}
-            <strong>MODERATOR</strong> xác thực KYC sẽ dùng làm tài khoản nhận giải ngân (Payout) sau khi khách check-in hoặc hoàn tất đối soát No-Show.
+            {t('lessorExtra.bankKyc.description')}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#16422C]/25 bg-[#F4F8F4] px-3.5 py-2 text-xs font-bold text-[#16422C]">
             <ShieldCheck className="h-3.5 w-3.5" />
-            Ký quỹ Escrow 100% · STK nhận Giải ngân (Payout)
+            {t('lessorExtra.bankKyc.escrowPill')}
           </span>
 
           <ActionButton
@@ -179,7 +178,11 @@ export const LessorBankKycPanel: React.FC<LessorBankKycPanelProps> = ({
               setFormOpen((v) => !v);
             }}
           >
-            {hasPending ? 'Đang chờ Moderator duyệt...' : formOpen ? 'Đóng form cài đặt' : 'Cập nhật / Setting Bank KYC'}
+            {hasPending
+              ? t('lessorExtra.bankKyc.pendingBtn')
+              : formOpen
+                ? t('lessorExtra.bankKyc.closeFormBtn')
+                : t('lessorExtra.bankKyc.openFormBtn')}
           </ActionButton>
         </div>
       </div>
@@ -187,19 +190,19 @@ export const LessorBankKycPanel: React.FC<LessorBankKycPanelProps> = ({
       {/* Active Verified Bank Card */}
       <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[#16422C]/15 bg-[#F7FAF7] p-4 sm:grid-cols-3 text-xs">
         <div>
-          <span className="text-neutral-500">Ngân hàng thụ hưởng</span>
+          <span className="text-neutral-500">{t('lessorExtra.bankKyc.bankNameLabel')}</span>
           <div className="mt-0.5 text-sm font-bold text-[#0F172A]">
             {wallet?.bankName || wallet?.bankCode || '—'} ({wallet?.bankCode || 'NAPAS'})
           </div>
         </div>
         <div>
-          <span className="text-neutral-500">Số tài khoản đang kích hoạt</span>
+          <span className="text-neutral-500">{t('lessorExtra.bankKyc.activeAccountLabel')}</span>
           <div className="mt-0.5 font-mono text-sm font-bold text-[#16422C]">
-            {wallet?.bankAccountNumberRaw || wallet?.maskedBankAccountNumber || 'Chưa cấu hình'}
+            {wallet?.bankAccountNumberRaw || wallet?.maskedBankAccountNumber || t('lessorExtra.bankKyc.notConfigured')}
           </div>
         </div>
         <div>
-          <span className="text-neutral-500">Tên chủ tài khoản (khớp Pháp nhân / CCCD)</span>
+          <span className="text-neutral-500">{t('lessorExtra.bankKyc.accountHolderCardLabel')}</span>
           <div className="mt-0.5 text-sm font-bold text-[#0F172A]">
             {wallet?.bankAccountHolder || '—'}
           </div>
@@ -211,10 +214,10 @@ export const LessorBankKycPanel: React.FC<LessorBankKycPanelProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="font-bold text-[#0F172A]">
-              Cổng thanh toán online Chủ sân cho phép khách dùng khi đặt sân (qua Ký quỹ Escrow)
+              {t('lessorExtra.bankKyc.gatewaysTitle')}
             </div>
             <p className="mt-0.5 text-[11px] text-neutral-500">
-              Khách hàng đặt sân thuộc cơ sở này sẽ thấy các cổng bạn bật ở đây (trong phạm vi cổng hệ thống đang kết nối).
+              {t('lessorExtra.bankKyc.gatewaysSubtitle')}
             </p>
           </div>
           <ActionButton
@@ -224,7 +227,7 @@ export const LessorBankKycPanel: React.FC<LessorBankKycPanelProps> = ({
             disabled={savingProviders}
             onClick={() => void handleSaveProviders()}
           >
-            {savingProviders ? 'Đang lưu...' : 'Lưu cổng thanh toán'}
+            {savingProviders ? t('lessorExtra.bankKyc.savingProviders') : t('lessorExtra.bankKyc.saveProviders')}
           </ActionButton>
         </div>
 
@@ -246,12 +249,12 @@ export const LessorBankKycPanel: React.FC<LessorBankKycPanelProps> = ({
                 <PaymentMethodLogo code={opt.code} size={30} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1 font-bold text-[#0F172A]">
-                    <span>{opt.label}</span>
+                    <span>{t(opt.labelKey)}</span>
                     <span className={`text-[10px] font-bold ${active ? 'text-[#16422C]' : 'text-neutral-400'}`}>
-                      {active ? 'Đang bật' : 'Đã tắt'}
+                      {active ? t('lessorExtra.bankKyc.providerEnabled') : t('lessorExtra.bankKyc.providerDisabled')}
                     </span>
                   </div>
-                  <div className="mt-0.5 text-[11px] text-neutral-500">{opt.desc}</div>
+                  <div className="mt-0.5 text-[11px] text-neutral-500">{t(opt.descKey)}</div>
                 </div>
               </button>
             );
@@ -272,7 +275,7 @@ export const LessorBankKycPanel: React.FC<LessorBankKycPanelProps> = ({
           >
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#16422C]">
               <Building2 className="h-4 w-4" />
-              Hồ sơ Setting Tài khoản Ngân hàng (Xác thực CCCD &amp; Pháp nhân)
+              {t('lessorExtra.bankKyc.formHeading')}
             </div>
 
             {error && (
@@ -283,7 +286,7 @@ export const LessorBankKycPanel: React.FC<LessorBankKycPanelProps> = ({
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
               <label className="block">
-                <span className="font-semibold text-neutral-700">Ngân hàng nhận tiền *</span>
+                <span className="font-semibold text-neutral-700">{t('lessorExtra.bankKyc.bankSelectLabel')}</span>
                 <select
                   value={bankCode}
                   onChange={(e) => setBankCode(e.target.value)}
@@ -298,25 +301,25 @@ export const LessorBankKycPanel: React.FC<LessorBankKycPanelProps> = ({
               </label>
 
               <label className="block">
-                <span className="font-semibold text-neutral-700">Số tài khoản (6–22 số) *</span>
+                <span className="font-semibold text-neutral-700">{t('lessorExtra.bankKyc.accountNumberLabel')}</span>
                 <input
                   type="text"
                   required
                   value={bankAccountNumber}
                   onChange={(e) => setBankAccountNumber(e.target.value.replace(/\D/g, ''))}
-                  placeholder="VD: 0011004289686"
+                  placeholder={t('lessorExtra.bankKyc.accountNumberPlaceholder')}
                   className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 font-mono font-bold"
                 />
               </label>
 
               <label className="block">
-                <span className="font-semibold text-neutral-700">Tên chủ tài khoản (Không dấu) *</span>
+                <span className="font-semibold text-neutral-700">{t('lessorExtra.bankKyc.accountHolderLabel')}</span>
                 <input
                   type="text"
                   required
                   value={bankAccountHolder}
                   onChange={(e) => setBankAccountHolder(e.target.value)}
-                  placeholder="VD: TRAN MINH DUC hoặc CTCP ..."
+                  placeholder={t('lessorExtra.bankKyc.accountHolderPlaceholder')}
                   className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 font-semibold uppercase"
                 />
               </label>
@@ -324,7 +327,7 @@ export const LessorBankKycPanel: React.FC<LessorBankKycPanelProps> = ({
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-4 text-xs">
               <label className="block">
-                <span className="font-semibold text-neutral-700">CCCD 12 số Người đại diện *</span>
+                <span className="font-semibold text-neutral-700">{t('lessorExtra.bankKyc.cccdLabel')}</span>
                 <input
                   type="text"
                   required
@@ -337,19 +340,19 @@ export const LessorBankKycPanel: React.FC<LessorBankKycPanelProps> = ({
               </label>
 
               <label className="block">
-                <span className="font-semibold text-neutral-700">Họ tên trên CCCD *</span>
+                <span className="font-semibold text-neutral-700">{t('lessorExtra.bankKyc.representativeNameLabel')}</span>
                 <input
                   type="text"
                   required
                   value={representativeName}
                   onChange={(e) => setRepresentativeName(e.target.value)}
-                  placeholder="TRẦN MINH ĐỨC"
+                  placeholder={t('lessorExtra.bankKyc.representativeNamePlaceholder')}
                   className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2"
                 />
               </label>
 
               <label className="block">
-                <span className="font-semibold text-neutral-700">Mã số thuế (Modulo-11)</span>
+                <span className="font-semibold text-neutral-700">{t('lessorExtra.bankKyc.taxCodeLabel')}</span>
                 <input
                   type="text"
                   value={taxCode}
@@ -360,34 +363,34 @@ export const LessorBankKycPanel: React.FC<LessorBankKycPanelProps> = ({
               </label>
 
               <label className="block">
-                <span className="font-semibold text-neutral-700">Chi nhánh</span>
+                <span className="font-semibold text-neutral-700">{t('lessorExtra.bankKyc.branchLabel')}</span>
                 <input
                   type="text"
                   value={branchName}
                   onChange={(e) => setBranchName(e.target.value)}
-                  placeholder="CN Hai Bà Trưng"
+                  placeholder={t('lessorExtra.bankKyc.branchPlaceholder')}
                   className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2"
                 />
               </label>
             </div>
 
             <label className="block text-xs">
-              <span className="font-semibold text-neutral-700">Ghi chú / Link sao kê đối chiếu gửi Kiểm duyệt viên</span>
+              <span className="font-semibold text-neutral-700">{t('lessorExtra.bankKyc.proofNoteLabel')}</span>
               <input
                 type="text"
                 value={proofNote}
                 onChange={(e) => setProofNote(e.target.value)}
-                placeholder="VD: Đồng bộ TK nhận tiền cọc đặt sân trực tiếp từ user..."
+                placeholder={t('lessorExtra.bankKyc.proofNotePlaceholder')}
                 className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2"
               />
             </label>
 
             <div className="flex justify-end gap-2">
               <ActionButton type="button" variant="outline" size="sm" onClick={() => setFormOpen(false)}>
-                Hủy
+                {t('lessorExtra.bankKyc.cancel')}
               </ActionButton>
               <ActionButton type="submit" variant="forest" size="sm" disabled={submitting}>
-                {submitting ? 'Đang gửi kiểm duyệt...' : 'Gửi sang MODERATOR xác thực KYC'}
+                {submitting ? t('lessorExtra.bankKyc.submitting') : t('lessorExtra.bankKyc.submit')}
               </ActionButton>
             </div>
           </motion.form>
@@ -398,7 +401,7 @@ export const LessorBankKycPanel: React.FC<LessorBankKycPanelProps> = ({
       {bankRequests.length > 0 && (
         <div className="space-y-2">
           <div className="text-xs font-bold uppercase tracking-wider text-neutral-500">
-            Lịch sử Setting &amp; Xác thực KYC Ngân hàng ({bankRequests.length})
+            {t('lessorExtra.bankKyc.historyHeading', { count: bankRequests.length })}
           </div>
           <div className="space-y-2 text-xs">
             {bankRequests.slice(0, 5).map((req) => (
@@ -413,12 +416,12 @@ export const LessorBankKycPanel: React.FC<LessorBankKycPanelProps> = ({
                       {req.bankCode} · {req.bankAccountNumber} ({req.bankAccountHolder})
                     </span>
                     <span className="rounded-full bg-white border border-neutral-200 px-2 py-0.5 text-[10px] font-bold text-neutral-700">
-                      Match Score: {req.holderMatchScore}/100
+                      {t('lessorExtra.bankKyc.matchScore', { score: req.holderMatchScore })}
                     </span>
                   </div>
                   <div className="text-[11px] text-neutral-500">
-                    CCCD đại diện: {req.maskedRepresentativeCccd} ({req.representativeName})
-                    {req.reviewNote ? ` · Phản hồi Mod: "${req.reviewNote}"` : ''}
+                    {t('lessorExtra.bankKyc.repCccdMeta', { cccd: req.maskedRepresentativeCccd, name: req.representativeName })}
+                    {req.reviewNote ? ` · ${t('lessorExtra.bankKyc.modReviewNote', { note: req.reviewNote })}` : ''}
                   </div>
                 </div>
                 <span
@@ -438,10 +441,10 @@ export const LessorBankKycPanel: React.FC<LessorBankKycPanelProps> = ({
                     <Clock3 className="h-3.5 w-3.5" />
                   )}
                   {req.status === 'APPROVED'
-                    ? 'Đã duyệt KYC'
+                    ? t('lessorExtra.bankKyc.statusApproved')
                     : req.status === 'REJECTED'
-                      ? 'Từ chối'
-                      : 'Chờ Moderator duyệt'}
+                      ? t('lessorExtra.bankKyc.statusRejected')
+                      : t('lessorExtra.bankKyc.statusPending')}
                 </span>
               </div>
             ))}

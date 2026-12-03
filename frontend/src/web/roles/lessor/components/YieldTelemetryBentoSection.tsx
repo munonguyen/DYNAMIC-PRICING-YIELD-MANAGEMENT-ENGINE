@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import type {
   AppPageId,
@@ -54,6 +55,7 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
   onUpdateListingPricing,
   onNavigate,
 }) => {
+  const { t } = useTranslation();
   const canManagePricing = Boolean(
     session && (activeRole === 'MANAGER' || activeRole === 'ADMIN')
   );
@@ -117,44 +119,44 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
                   <rect x="4" y="11" width="16" height="9" rx="2" />
                   <path d="M8 11V7a4 4 0 1 1 8 0v4" strokeLinecap="round" />
                 </svg>
-                Phân hệ Nội bộ • Yêu cầu Quyền Chủ sân hoặc Admin
+                {t('lessorExtra.yieldTelemetry.gateBadge')}
               </span>
               <span className="rounded-full bg-[#F1F5F9] px-3 py-1 text-[11px] font-medium text-neutral-600">
-                {session ? `Phiên hiện tại: ${session.fullName} (${activeRole})` : 'Chưa đăng nhập'}
+                {session
+                  ? t('lessorExtra.yieldTelemetry.gateSession', { name: session.fullName, role: activeRole })
+                  : t('lessorExtra.yieldTelemetry.gateNotSignedIn')}
               </span>
             </div>
 
             <div>
               <h1 className="text-2xl sm:text-[36px] font-semibold tracking-[-0.025em] leading-[1.15] text-[#0F172A]">
-                Công cụ Định giá Động &amp; Tối ưu Doanh thu chỉ dành cho Người cho thuê &amp; Admin
+                {t('lessorExtra.yieldTelemetry.gateTitle')}
               </h1>
               <p className="mt-3 text-sm leading-relaxed text-neutral-600">
-                Khu vực này chứa cấu hình giá sàn/giá trần cụm sân, ma trận hệ số lấp đầy 2 chiều và
-                mô phỏng doanh thu Monte Carlo. Tài khoản khách chơi (<strong>USER</strong>) hoặc chưa
-                đăng nhập chỉ xem giá niêm yết cuối cùng tại trang <strong>Thuê sân</strong>.
+                {t('lessorExtra.yieldTelemetry.gateDesc')}
               </p>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 text-xs">
               <div className="rounded-2xl border border-[#16422C]/20 bg-[#F4F8F4] p-5 space-y-2">
                 <div className="font-semibold text-[#16422C]">
-                  Người cho thuê sân (MANAGER)
+                  {t('lessorExtra.yieldTelemetry.gateLessorTitle')}
                 </div>
                 <ul className="space-y-1 text-neutral-600">
-                  <li>• Thiết lập Giá cơ sở, Giá sàn, Giá trần &amp; % Tiền cọc cho cụm sân của mình</li>
-                  <li>• Thử nghiệm ma trận hệ số giờ vắng / giờ cao điểm</li>
-                  <li>• Mô phỏng tăng trưởng RevPAR theo nhu cầu khách hàng</li>
+                  <li>{t('lessorExtra.yieldTelemetry.gateLessorBullet1')}</li>
+                  <li>{t('lessorExtra.yieldTelemetry.gateLessorBullet2')}</li>
+                  <li>{t('lessorExtra.yieldTelemetry.gateLessorBullet3')}</li>
                 </ul>
               </div>
 
               <div className="rounded-2xl border border-[#0E4F7E]/20 bg-[#F4F8FB] p-5 space-y-2">
                 <div className="font-semibold text-[#0E4F7E]">
-                  Quản trị viên Hệ thống (ADMIN)
+                  {t('lessorExtra.yieldTelemetry.gateAdminTitle')}
                 </div>
                 <ul className="space-y-1 text-neutral-600">
-                  <li>• Giám sát biên độ giá động và ma trận hệ số toàn sàn ArenaPulse.vn</li>
-                  <li>• Kiểm tra quy tắc chống trùng lịch giữa các cụm sân đối tác</li>
-                  <li>• Phân quyền MANAGER / ACCOUNTANT / STAFF và duyệt hồ sơ KYC</li>
+                  <li>{t('lessorExtra.yieldTelemetry.gateAdminBullet1')}</li>
+                  <li>{t('lessorExtra.yieldTelemetry.gateAdminBullet2')}</li>
+                  <li>{t('lessorExtra.yieldTelemetry.gateAdminBullet3')}</li>
                 </ul>
               </div>
             </div>
@@ -165,7 +167,7 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
                 size="md"
                 onClick={() => onNavigate?.('courts')}
               >
-                ← Quay lại Xem lịch &amp; Thuê sân
+                {t('lessorExtra.yieldTelemetry.gateBackBtn')}
               </ActionButton>
 
               <div className="flex flex-wrap items-center gap-2.5">
@@ -176,7 +178,7 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
                     arrow="right"
                     onClick={() => onNavigate?.('governance')}
                   >
-                    Đăng ký Đối tác Chủ sân
+                    {t('lessorExtra.yieldTelemetry.gateApplyLessorBtn')}
                   </ActionButton>
                 ) : (
                   <ActionButton
@@ -185,7 +187,7 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
                     arrow="right"
                     onClick={() => onNavigate?.('login')}
                   >
-                    Đăng nhập Chủ sân / Admin
+                    {t('lessorExtra.yieldTelemetry.gateLoginBtn')}
                   </ActionButton>
                 )}
               </div>
@@ -210,15 +212,15 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
 
     if (!activeListing) return;
     if (editMinPrice < 50_000) {
-      setPricingSaveError('Giá sàn tối thiểu phải từ 50.000₫ trở lên.');
+      setPricingSaveError(t('lessorExtra.yieldTelemetry.errMinFloor'));
       return;
     }
     if (editBasePrice < editMinPrice || editBasePrice > editMaxPrice) {
-      setPricingSaveError('Bắt buộc thỏa mãn: Giá sàn <= Giá cơ sở <= Giá trần.');
+      setPricingSaveError(t('lessorExtra.yieldTelemetry.errPriceOrder'));
       return;
     }
     if (editDepositPct < 0 || editDepositPct > 100) {
-      setPricingSaveError('Tỷ lệ đặt cọc phải nằm trong khoảng 0% – 100%.');
+      setPricingSaveError(t('lessorExtra.yieldTelemetry.errDepositRange'));
       return;
     }
 
@@ -229,7 +231,12 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
       depositPercent: editDepositPct,
     });
     setPricingSavedToast(
-      `Đã cập nhật chính sách giá cho ${activeListing.groupName} (${formatVnd(editMinPrice)} – ${formatVnd(editMaxPrice)} • Cọc ${editDepositPct}%).`
+      t('lessorExtra.yieldTelemetry.savedToast', {
+        groupName: activeListing.groupName,
+        min: formatVnd(editMinPrice),
+        max: formatVnd(editMaxPrice),
+        deposit: editDepositPct,
+      })
     );
     window.setTimeout(() => setPricingSavedToast(null), 4000);
   };
@@ -261,20 +268,22 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
                       : 'bg-[#16422C] text-[#E7F7D4]'
                   }`}
                 >
-                  {isAdmin ? 'ADMIN • Giám sát Định giá Toàn sàn' : 'CHỦ SÂN (MANAGER) • Quản trị Định giá'}
+                  {isAdmin
+                    ? t('lessorExtra.yieldTelemetry.roleBadgeAdmin')
+                    : t('lessorExtra.yieldTelemetry.roleBadgeManager')}
                 </span>
                 <span className="rounded-full bg-[#F1F5F9] px-3 py-1 text-[11px] font-medium text-neutral-600">
-                  Phiên: {session?.fullName}
+                  {t('lessorExtra.yieldTelemetry.sessionLabel', { name: session?.fullName ?? '' })}
                 </span>
               </div>
 
               <h1 className="mt-3 text-3xl sm:text-[40px] font-semibold tracking-[-0.03em] leading-[1.12] text-[#0F172A]">
-                Hệ thống Định giá Động &amp; Tối ưu Công suất Sân
+                {t('lessorExtra.yieldTelemetry.heroTitle')}
               </h1>
               <p className="mt-2 text-sm text-neutral-500 leading-relaxed">
                 {isAdmin
-                  ? 'Kiểm soát biên độ giá sàn/giá trần trên toàn mạng lưới cụm sân đối tác, điều chỉnh hệ số ma trận và mô phỏng tác động doanh thu.'
-                  : 'Cấu hình trực tiếp đơn giá cơ sở, biên độ kẹp sàn/trần, tỷ lệ đặt cọc cho từng cụm sân của bạn và kiểm chứng doanh thu kỳ vọng.'}
+                  ? t('lessorExtra.yieldTelemetry.heroDescAdmin')
+                  : t('lessorExtra.yieldTelemetry.heroDescManager')}
               </p>
             </div>
 
@@ -283,7 +292,7 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
                 <div className="min-w-[260px]">
                   <PillSelect
                     id="pricing-group-select"
-                    ariaLabel="Chọn cụm sân cấu hình giá"
+                    ariaLabel={t('lessorExtra.yieldTelemetry.selectGroupAria')}
                     value={activeListing?.groupId ?? listings[0].groupId}
                     onChange={(groupId) => {
                       const found = listings.find((l) => l.groupId === groupId);
@@ -303,7 +312,7 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
                   size="sm"
                   onClick={() => onNavigate('governance')}
                 >
-                  Mở Cổng Quản trị &amp; Sổ cái →
+                  {t('lessorExtra.yieldTelemetry.openPortalBtn')}
                 </ActionButton>
               )}
             </div>
@@ -323,7 +332,7 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
                   />
                   <div>
                     <div className="text-xs font-semibold text-[#16422C]">
-                      Cấu hình chính sách giá cho Cụm sân ({activeListing.sportCode})
+                      {t('lessorExtra.yieldTelemetry.policyEyebrow', { sportCode: activeListing.sportCode })}
                     </div>
                     <h2 className="text-base sm:text-lg font-semibold text-[#0F172A]">
                       {activeListing.venueName} — {activeListing.groupName}
@@ -333,7 +342,7 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
 
                 {isAdmin && (
                   <span className="rounded-full bg-[#E6F1F8] border border-[#0E4F7E]/20 px-3 py-1 text-[11px] font-semibold text-[#0E4F7E]">
-                    Biên độ Surge toàn sàn: 0.78× – 1.38×
+                    {t('lessorExtra.yieldTelemetry.adminSurgeRange')}
                   </span>
                 )}
               </div>
@@ -341,7 +350,7 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 text-xs">
                 <div>
                   <label htmlFor="edit-min-price" className="mb-1.5 block font-semibold text-neutral-700">
-                    Giá sàn tối thiểu (VNĐ/ca)
+                    {t('lessorExtra.yieldTelemetry.minPriceLabel')}
                   </label>
                   <input
                     id="edit-min-price"
@@ -356,7 +365,7 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
 
                 <div>
                   <label htmlFor="edit-base-price" className="mb-1.5 block font-semibold text-neutral-700">
-                    Giá chuẩn cơ sở (VNĐ/ca)
+                    {t('lessorExtra.yieldTelemetry.basePriceLabel')}
                   </label>
                   <input
                     id="edit-base-price"
@@ -371,7 +380,7 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
 
                 <div>
                   <label htmlFor="edit-max-price" className="mb-1.5 block font-semibold text-neutral-700">
-                    Giá trần tối đa (VNĐ/ca)
+                    {t('lessorExtra.yieldTelemetry.maxPriceLabel')}
                   </label>
                   <input
                     id="edit-max-price"
@@ -386,7 +395,7 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
 
                 <div>
                   <label htmlFor="edit-deposit-pct" className="mb-1.5 block font-semibold text-neutral-700">
-                    Tỷ lệ đặt cọc giữ sân (%)
+                    {t('lessorExtra.yieldTelemetry.depositPctLabel')}
                   </label>
                   <input
                     id="edit-deposit-pct"
@@ -415,10 +424,10 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                 <span className="text-xs text-neutral-500">
-                  Sau khi lưu, bảng giá trên trang Thuê sân của khách hàng sẽ cập nhật ngay theo khung giá mới.
+                  {t('lessorExtra.yieldTelemetry.policyHint')}
                 </span>
                 <ActionButton type="submit" variant="forest" size="md">
-                  Lưu cấu hình giá cụm sân
+                  {t('lessorExtra.yieldTelemetry.savePolicyBtn')}
                 </ActionButton>
               </div>
             </form>
@@ -430,22 +439,22 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
           <ScrollReveal className="rounded-[26px] bg-white p-6 sm:p-7 border border-neutral-200/80 lg:col-span-7 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold text-[#0E4F7E]">
-                Mô phỏng Công thức = Kẹp biên (Giá chuẩn × Hệ số giờ × Lấp đầy × Bối cảnh)
+                {t('lessorExtra.yieldTelemetry.formulaHeading')}
               </span>
               <span className="rounded-full bg-[#E7F7D4] px-3 py-0.5 tabular-nums text-[11px] font-semibold text-[#204E18]">
-                Làm tròn 1.000₫
+                {t('lessorExtra.yieldTelemetry.roundingBadge')}
               </span>
             </div>
 
             <div className="mt-5 flex flex-col justify-between gap-4 rounded-2xl bg-gradient-to-r from-[#0E4F7E] to-[#16422C] p-5 text-white sm:flex-row sm:items-center">
               <div>
-                <div className="text-xs text-white/75">Giá tính thô trước kẹp biên</div>
+                <div className="text-xs text-white/75">{t('lessorExtra.yieldTelemetry.rawPriceLabel')}</div>
                 <div className="mt-0.5 tabular-nums text-lg font-semibold text-white/95">
                   {formatVnd(rawPrice)}
                 </div>
               </div>
               <div className="sm:text-right">
-                <div className="text-xs text-[#E7F7D4]">Giá thuê áp dụng thực tế</div>
+                <div className="text-xs text-[#E7F7D4]">{t('lessorExtra.yieldTelemetry.finalPriceLabel')}</div>
                 <AnimatedVnd
                   value={clampedFinal}
                   className="text-3xl font-bold text-white"
@@ -457,7 +466,7 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
               <div className="rounded-2xl bg-[#F8FAFC] p-3.5 border border-neutral-200/70">
                 <div className="mb-1.5 flex justify-between text-xs">
                   <label htmlFor="occ-range" className="font-medium text-neutral-700">
-                    Độ lấp đầy cụm sân
+                    {t('lessorExtra.yieldTelemetry.occupancyLabel')}
                   </label>
                   <span className="tabular-nums font-semibold text-[#16422C]">{occSlider}%</span>
                 </div>
@@ -477,7 +486,7 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
               <div className="rounded-2xl bg-[#F8FAFC] p-3.5 border border-neutral-200/70">
                 <div className="mb-1.5 flex justify-between text-xs">
                   <label htmlFor="lead-range" className="font-medium text-neutral-700">
-                    Thời gian đặt trước
+                    {t('lessorExtra.yieldTelemetry.leadTimeLabel')}
                   </label>
                   <span className="tabular-nums font-semibold text-[#0E4F7E]">{leadSlider}h</span>
                 </div>
@@ -497,7 +506,7 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
               <div className="rounded-2xl bg-[#F8FAFC] p-3.5 border border-neutral-200/70">
                 <div className="mb-1.5 flex justify-between text-xs">
                   <label htmlFor="time-range" className="font-medium text-neutral-700">
-                    Hệ số khung giờ
+                    {t('lessorExtra.yieldTelemetry.timeMultiplierLabel')}
                   </label>
                   <span className="tabular-nums font-semibold text-[#0F172A]">
                     {timeMultSlider.toFixed(2)}x
@@ -519,7 +528,7 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
               <div className="rounded-2xl bg-[#F8FAFC] p-3.5 border border-neutral-200/70">
                 <div className="mb-1.5 flex justify-between text-xs">
                   <label htmlFor="ctx-range" className="font-medium text-neutral-700">
-                    Hệ số cuối tuần / giải đấu
+                    {t('lessorExtra.yieldTelemetry.contextMultiplierLabel')}
                   </label>
                   <span className="tabular-nums font-semibold text-[#0F172A]">
                     {contextSlider.toFixed(2)}x
@@ -540,9 +549,9 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
             </div>
 
             <div className="mt-5 flex justify-between tabular-nums text-[11px] text-neutral-500">
-              <span>Giá sàn: {formatVnd(editMinPrice)}</span>
-              <span>Giá cơ sở: {formatVnd(editBasePrice)}</span>
-              <span>Giá trần: {formatVnd(editMaxPrice)}</span>
+              <span>{t('lessorExtra.yieldTelemetry.floorSummary', { value: formatVnd(editMinPrice) })}</span>
+              <span>{t('lessorExtra.yieldTelemetry.baseSummary', { value: formatVnd(editBasePrice) })}</span>
+              <span>{t('lessorExtra.yieldTelemetry.ceilingSummary', { value: formatVnd(editMaxPrice) })}</span>
             </div>
           </ScrollReveal>
 
@@ -552,13 +561,13 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
           >
             <div>
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-semibold text-[#0F172A]">Ma trận hệ số 2 chiều</h3>
+                <h3 className="text-base font-semibold text-[#0F172A]">{t('lessorExtra.yieldTelemetry.matrixHeading')}</h3>
                 <span className="rounded-full bg-[#F8FAFC] border border-neutral-200 px-3 py-1 tabular-nums text-xs font-semibold text-[#0E4F7E]">
-                  Đang khớp: {matrixMultiplier.toFixed(2)}x
+                  {t('lessorExtra.yieldTelemetry.matrixMatch', { value: matrixMultiplier.toFixed(2) })}
                 </span>
               </div>
               <p className="mt-1 text-xs text-neutral-500">
-                Bấm trực tiếp vào từng ô để thử nghiệm kịch bản ưu đãi thấp điểm hoặc cao điểm.
+                {t('lessorExtra.yieldTelemetry.matrixDesc')}
               </p>
 
               <div className="mt-4 overflow-x-auto rounded-2xl bg-[#F8FAFC] p-3 border border-neutral-200/70">
@@ -566,7 +575,7 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
                   <thead>
                     <tr>
                       <th className="p-1 text-left text-[10px] font-medium uppercase text-neutral-400">
-                        Lấp đầy \ Giờ
+                        {t('lessorExtra.yieldTelemetry.matrixCorner')}
                       </th>
                       {LEAD_COLUMNS.map((col, cIdx) => (
                         <th
@@ -623,7 +632,7 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
             </div>
 
             <div className="mt-4 text-[11.5px] leading-relaxed text-neutral-500">
-              Hệ thống tự động ngăn trùng lặp khung giờ giữa các ô ma trận.
+              {t('lessorExtra.yieldTelemetry.matrixFootnote')}
             </div>
           </ScrollReveal>
         </div>
@@ -637,7 +646,7 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
             <div className="flex flex-col gap-4 border-b border-neutral-200/70 pb-5 lg:flex-row lg:items-center lg:justify-between">
               <div>
                 <h3 className="text-lg font-semibold text-[#0F172A]">
-                  Mô phỏng Monte Carlo 7 ngày: Bảng giá cố định vs. Định giá động
+                  {t('lessorExtra.yieldTelemetry.simHeading')}
                 </h3>
                 <p className="mt-0.5 text-xs text-neutral-500">{simResult.summaryMessage}</p>
               </div>
@@ -645,14 +654,14 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
               <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                 <PillSelect
                   id="sim-users"
-                  prefix="Quy mô cầu:"
-                  ariaLabel="Chọn quy mô lượt khách mô phỏng"
+                  prefix={t('lessorExtra.yieldTelemetry.simDemandPrefix')}
+                  ariaLabel={t('lessorExtra.yieldTelemetry.simDemandAria')}
                   value={String(simUsers)}
                   onChange={(val) => setSimUsers(Number(val))}
                   options={[
-                    { value: '800', label: '800 lượt khách' },
-                    { value: '1500', label: '1.500 lượt khách' },
-                    { value: '2500', label: '2.500 lượt khách' },
+                    { value: '800', label: t('lessorExtra.yieldTelemetry.simDemand800') },
+                    { value: '1500', label: t('lessorExtra.yieldTelemetry.simDemand1500') },
+                    { value: '2500', label: t('lessorExtra.yieldTelemetry.simDemand2500') },
                   ]}
                 />
 
@@ -662,7 +671,9 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
                   disabled={simRunning}
                   onClick={handleRunSim}
                 >
-                  {simRunning ? 'Đang chạy mô phỏng…' : 'Chạy kiểm chứng lại'}
+                  {simRunning
+                    ? t('lessorExtra.yieldTelemetry.simRunningBtn')
+                    : t('lessorExtra.yieldTelemetry.simRerunBtn')}
                 </ActionButton>
               </div>
             </div>
@@ -672,7 +683,7 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
                 <div>
                   <div className="mb-1.5 flex justify-between text-xs">
                     <span className="text-neutral-600">
-                      Giá cố định truyền thống ({simResult.fixedPricing.occupancyRate}% lấp đầy)
+                      {t('lessorExtra.yieldTelemetry.simFixedLabel', { rate: simResult.fixedPricing.occupancyRate })}
                     </span>
                     <span className="tabular-nums font-semibold text-neutral-800">
                       {formatVnd(simResult.fixedPricing.totalRevenue)}
@@ -693,7 +704,7 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
                 <div>
                   <div className="mb-1.5 flex justify-between text-xs">
                     <span className="font-semibold text-[#16422C]">
-                      Định giá động đa nhân tố ({simResult.dynamicPricing.occupancyRate}% lấp đầy)
+                      {t('lessorExtra.yieldTelemetry.simDynamicLabel', { rate: simResult.dynamicPricing.occupancyRate })}
                     </span>
                     <span className="tabular-nums font-bold text-[#16422C]">
                       {formatVnd(simResult.dynamicPricing.totalRevenue)}
@@ -714,13 +725,13 @@ export const YieldTelemetryBentoSection: React.FC<YieldTelemetryBentoSectionProp
 
               <div className="rounded-2xl bg-[#F4F8F4] p-5 border border-[#16422C]/20 lg:col-span-4 flex items-center justify-between">
                 <div>
-                  <div className="text-xs text-neutral-500">Tăng trưởng RevPAR / giờ sân</div>
+                  <div className="text-xs text-neutral-500">{t('lessorExtra.yieldTelemetry.simUpliftLabel')}</div>
                   <div className="mt-1 tabular-nums text-3xl font-bold text-[#16422C]">
                     +{simResult.revParUpliftPct}%
                   </div>
                 </div>
                 <div className="text-right text-xs">
-                  <div className="text-neutral-400">RevPAR động</div>
+                  <div className="text-neutral-400">{t('lessorExtra.yieldTelemetry.simDynamicRevparLabel')}</div>
                   <div className="tabular-nums font-semibold text-[#0F172A]">
                     {formatVnd(simResult.dynamicPricing.revPar)}/h
                   </div>

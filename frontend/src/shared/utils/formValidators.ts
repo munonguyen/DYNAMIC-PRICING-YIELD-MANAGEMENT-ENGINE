@@ -18,6 +18,7 @@ export function validateAuthForm(input: {
   password: string;
   fullName?: string;
   email?: string;
+  acceptedTerms?: boolean;
 }): ValidationOutcome {
   const cleanUsername = input.username.trim();
   const cleanFullName = (input.fullName ?? '').trim();
@@ -46,16 +47,22 @@ export function validateAuthForm(input: {
     }
   }
 
+  if (input.acceptedTerms === false) {
+    fieldErrors.terms = i18n.t('auth.validation.termsRequired');
+  }
+
   const hasErrors = Object.keys(fieldErrors).length > 0;
   return {
     valid: !hasErrors,
     fieldErrors,
     summaryError: hasErrors
-      ? i18n.t(
-          input.mode === 'REGISTER'
-            ? 'auth.validation.registerSummary'
-            : 'auth.validation.loginSummary'
-        )
+      ? Object.keys(fieldErrors).length === 1 && fieldErrors.terms
+        ? fieldErrors.terms
+        : i18n.t(
+            input.mode === 'REGISTER'
+              ? 'auth.validation.registerSummary'
+              : 'auth.validation.loginSummary'
+          )
       : null,
   };
 }

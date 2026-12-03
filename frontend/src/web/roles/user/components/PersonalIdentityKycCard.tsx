@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { CheckCircle2, Clock3, ShieldCheck, UserCheck, XCircle } from 'lucide-react';
 import { marketplaceApi } from '@shared/api/marketplaceApi';
 import type { PersonalIdentityKycItem } from '@shared/types/marketplace';
@@ -8,6 +9,7 @@ import { describeSystemError } from '@shared/utils/systemMessages';
 export const PersonalIdentityKycCard: React.FC<{ defaultFullName?: string }> = ({
   defaultFullName = '',
 }) => {
+  const { t } = useTranslation();
   const [submissions, setSubmissions] = useState<PersonalIdentityKycItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
@@ -60,10 +62,10 @@ export const PersonalIdentityKycCard: React.FC<{ defaultFullName?: string }> = (
       setFormOpen(false);
       setCccdNumber('');
       setVerificationNote('');
-      setNotice('✓ Đã gửi hồ sơ xác thực CCCD tới Role MODERATOR (Quản lý Cộng đồng & Xác thực Cá nhân).');
+      setNotice(t('userExtra.kyc.submitSuccess'));
       await load();
     } catch (err) {
-      setError(describeSystemError(err, 'Không thể gửi hồ sơ xác thực cá nhân.').message);
+      setError(describeSystemError(err, t('userExtra.kyc.submitError')).message);
     } finally {
       setSubmitting(false);
     }
@@ -76,24 +78,24 @@ export const PersonalIdentityKycCard: React.FC<{ defaultFullName?: string }> = (
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1 text-[11px] font-bold text-violet-900">
               <UserCheck className="h-3.5 w-3.5" />
-              Xác thực Danh tính Cá nhân CCCD (Duyệt bởi MODERATOR)
+              {t('userExtra.kyc.badgeTitle')}
             </span>
             {isVerified ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-[11px] font-bold text-emerald-700">
-                <ShieldCheck className="h-3.5 w-3.5" /> Đã xác thực CCCD
+                <ShieldCheck className="h-3.5 w-3.5" /> {t('userExtra.kyc.statusVerified')}
               </span>
             ) : hasPending ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-[11px] font-bold text-amber-800">
-                <Clock3 className="h-3.5 w-3.5" /> Đang chờ Moderator xác thực
+                <Clock3 className="h-3.5 w-3.5" /> {t('userExtra.kyc.statusPending')}
               </span>
             ) : (
               <span className="rounded-full bg-neutral-100 px-3 py-1 text-[11px] font-semibold text-neutral-600">
-                Chưa xác thực CCCD
+                {t('userExtra.kyc.statusUnverified')}
               </span>
             )}
           </div>
           <p className="mt-1.5 text-xs text-neutral-600">
-            Xác thực CCCD 12 số giúp tăng độ tin cậy khi đăng bài tìm đối trên Cộng đồng và làm cơ sở đối chiếu Chủ tài khoản Ngân hàng khi đăng ký Chủ sân.
+            {t('userExtra.kyc.description')}
           </p>
         </div>
 
@@ -106,7 +108,7 @@ export const PersonalIdentityKycCard: React.FC<{ defaultFullName?: string }> = (
               setFormOpen((v) => !v);
             }}
           >
-            {formOpen ? 'Đóng' : 'Gửi xác thực CCCD ngay'}
+            {formOpen ? t('common.close') : t('userExtra.kyc.openFormBtn')}
           </ActionButton>
         )}
       </div>
@@ -126,7 +128,7 @@ export const PersonalIdentityKycCard: React.FC<{ defaultFullName?: string }> = (
         <form onSubmit={handleSubmit} className="rounded-2xl border border-neutral-200 bg-[#F8FAF9] p-4 space-y-3 text-xs">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
             <label className="block">
-              <span className="font-semibold text-neutral-700">Họ tên trên CCCD *</span>
+              <span className="font-semibold text-neutral-700">{t('userExtra.kyc.fullNameLabel')}</span>
               <input
                 type="text"
                 required
@@ -136,7 +138,7 @@ export const PersonalIdentityKycCard: React.FC<{ defaultFullName?: string }> = (
               />
             </label>
             <label className="block">
-              <span className="font-semibold text-neutral-700">Số CCCD (12 số) *</span>
+              <span className="font-semibold text-neutral-700">{t('userExtra.kyc.cccdLabel')}</span>
               <input
                 type="text"
                 required
@@ -148,7 +150,7 @@ export const PersonalIdentityKycCard: React.FC<{ defaultFullName?: string }> = (
               />
             </label>
             <label className="block">
-              <span className="font-semibold text-neutral-700">Ngày sinh</span>
+              <span className="font-semibold text-neutral-700">{t('userExtra.kyc.dobLabel')}</span>
               <input
                 type="date"
                 value={dateOfBirth}
@@ -157,14 +159,14 @@ export const PersonalIdentityKycCard: React.FC<{ defaultFullName?: string }> = (
               />
             </label>
             <label className="block">
-              <span className="font-semibold text-neutral-700">Giới tính</span>
+              <span className="font-semibold text-neutral-700">{t('userExtra.kyc.genderLabel')}</span>
               <select
                 value={gender}
                 onChange={(e) => setGender(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2"
               >
-                <option value="MALE">Nam</option>
-                <option value="FEMALE">Nữ</option>
+                <option value="MALE">{t('userExtra.kyc.genderMale')}</option>
+                <option value="FEMALE">{t('userExtra.kyc.genderFemale')}</option>
               </select>
             </label>
           </div>
@@ -173,23 +175,23 @@ export const PersonalIdentityKycCard: React.FC<{ defaultFullName?: string }> = (
               type="text"
               value={permanentAddress}
               onChange={(e) => setPermanentAddress(e.target.value)}
-              placeholder="Địa chỉ thường trú trên CCCD"
+              placeholder={t('userExtra.kyc.addressPlaceholder')}
               className="rounded-xl border border-neutral-300 bg-white px-3 py-2"
             />
             <input
               type="text"
               value={verificationNote}
               onChange={(e) => setVerificationNote(e.target.value)}
-              placeholder="Ghi chú gửi Kiểm duyệt viên (không bắt buộc)"
+              placeholder={t('userExtra.kyc.notePlaceholder')}
               className="rounded-xl border border-neutral-300 bg-white px-3 py-2"
             />
           </div>
           <div className="flex justify-end gap-2">
             <ActionButton type="button" variant="outline" size="sm" onClick={() => setFormOpen(false)}>
-              Hủy
+              {t('userExtra.kyc.cancelBtn')}
             </ActionButton>
             <ActionButton type="submit" variant="forest" size="sm" disabled={submitting}>
-              {submitting ? 'Đang gửi...' : 'Gửi hồ sơ CCCD'}
+              {submitting ? t('userExtra.kyc.submittingBtn') : t('userExtra.kyc.submitBtn')}
             </ActionButton>
           </div>
         </form>
@@ -200,7 +202,7 @@ export const PersonalIdentityKycCard: React.FC<{ defaultFullName?: string }> = (
           <div>
             <span className="font-mono font-bold text-[#0F172A]">{latest.submissionCode}</span> ·{' '}
             <strong>{latest.fullName}</strong> ({latest.maskedCccdNumber})
-            {latest.reviewNote && <div className="mt-0.5 text-[11px] text-neutral-500">Ghi chú Mod: {latest.reviewNote}</div>}
+            {latest.reviewNote && <div className="mt-0.5 text-[11px] text-neutral-500">{t('userExtra.kyc.modNotePrefix')} {latest.reviewNote}</div>}
           </div>
           <span
             className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold ${

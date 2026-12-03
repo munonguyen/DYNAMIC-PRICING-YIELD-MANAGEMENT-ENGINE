@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { Box, Grid2X2, Layers, Maximize, Minus, Move, Plus } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import i18n, { getCurrentLanguage } from '@shared/i18n';
 import type { CourtFloorDraft, CourtFloorPlacement, CourtFloorUnit, FloorLandmark, VenueCourt } from '@shared/types/marketplace';
 import { CourtMarkings } from './CourtMarkings';
 import { findCourtSubtypeSpec } from './sportCourtSpecs';
@@ -7,20 +9,47 @@ import { rotatedRectRadius } from '../venue-floor/venueGeometry';
 import './CourtFloorCanvas.css';
 
 export const floorStatuses = {
-  AVAILABLE: { label: 'Trống lúc này', short: 'Trống', tile: 'border-[#67A582] bg-[#E5F4E8] text-[#163F2D]', dot: 'bg-[#29734D]' },
-  AWAITING_CHECK_IN: { label: 'Đã đặt · Chờ nhận sân', short: 'Đã đặt', tile: 'border-[#DCA953] bg-[#FFF1D4] text-[#55360D]', dot: 'bg-[#9B5B0B]' },
-  RENTED: { label: 'Đang sử dụng', short: 'Đang dùng', tile: 'border-[#396A62] bg-[#1C554D] text-white', dot: 'bg-[#9DD7BB]' },
-  PAYMENT_HOLD: { label: 'Giữ chỗ · Chờ thanh toán', short: 'Giữ chỗ', tile: 'border-[#78A3C1] bg-[#E5F1FA] text-[#143E5D]', dot: 'bg-[#35739E]' },
-  UNAVAILABLE: { label: 'Tạm ngừng', short: 'Tạm ngừng', tile: 'border-[#ABB5B7] bg-[#E8ECEC] text-[#38464A]', dot: 'bg-[#68797E]' },
+  AVAILABLE: {
+    get label() { return i18n.t('sharedExtra.courtFloor.statuses.AVAILABLE.label'); },
+    get short() { return i18n.t('sharedExtra.courtFloor.statuses.AVAILABLE.short'); },
+    tile: 'border-[#67A582] bg-[#E5F4E8] text-[#163F2D]',
+    dot: 'bg-[#29734D]',
+  },
+  AWAITING_CHECK_IN: {
+    get label() { return i18n.t('sharedExtra.courtFloor.statuses.AWAITING_CHECK_IN.label'); },
+    get short() { return i18n.t('sharedExtra.courtFloor.statuses.AWAITING_CHECK_IN.short'); },
+    tile: 'border-[#DCA953] bg-[#FFF1D4] text-[#55360D]',
+    dot: 'bg-[#9B5B0B]',
+  },
+  RENTED: {
+    get label() { return i18n.t('sharedExtra.courtFloor.statuses.RENTED.label'); },
+    get short() { return i18n.t('sharedExtra.courtFloor.statuses.RENTED.short'); },
+    tile: 'border-[#396A62] bg-[#1C554D] text-white',
+    dot: 'bg-[#9DD7BB]',
+  },
+  PAYMENT_HOLD: {
+    get label() { return i18n.t('sharedExtra.courtFloor.statuses.PAYMENT_HOLD.label'); },
+    get short() { return i18n.t('sharedExtra.courtFloor.statuses.PAYMENT_HOLD.short'); },
+    tile: 'border-[#78A3C1] bg-[#E5F1FA] text-[#143E5D]',
+    dot: 'bg-[#35739E]',
+  },
+  UNAVAILABLE: {
+    get label() { return i18n.t('sharedExtra.courtFloor.statuses.UNAVAILABLE.label'); },
+    get short() { return i18n.t('sharedExtra.courtFloor.statuses.UNAVAILABLE.short'); },
+    tile: 'border-[#ABB5B7] bg-[#E8ECEC] text-[#38464A]',
+    dot: 'bg-[#68797E]',
+  },
 } satisfies Record<VenueCourt['status'], { label: string; short: string; tile: string; dot: string }>;
 
-const metres = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
 export function asMetres(cm: number) {
-  return metres.format(cm / 100);
+  const locale = getCurrentLanguage() === 'en' ? 'en-US' : 'vi-VN';
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(cm / 100);
 }
 
 export function courtDisplayName(unitNumber: string) {
-  return unitNumber.replace(/^SAN[_ -]?(\d+)$/i, 'Sân $1');
+  return unitNumber.replace(/^SAN[_ -]?(\d+)$/i, (_, num: string) =>
+    i18n.t('sharedExtra.courtFloor.unitLabel', { num })
+  );
 }
 
 export type VenueFloorArchetype =
@@ -40,32 +69,44 @@ export interface VenueFloorArchetypeMeta {
 export const VENUE_FLOOR_ARCHETYPES: VenueFloorArchetypeMeta[] = [
   {
     id: 'PARALLEL_FACING',
-    label: 'Dãy mặt tiền song song',
-    shortDesc: 'Xếp thẳng hàng trước sảnh lễ tân, dễ quan sát trực diện',
-    corridorHint: { leftPct: 4, topPct: 3, widthPct: 92, heightPct: 11, label: 'Hành lang đón khách mặt tiền' },
+    get label() { return i18n.t('sharedExtra.courtFloor.archetypes.PARALLEL_FACING.label'); },
+    get shortDesc() { return i18n.t('sharedExtra.courtFloor.archetypes.PARALLEL_FACING.shortDesc'); },
+    corridorHint: {
+      leftPct: 4, topPct: 3, widthPct: 92, heightPct: 11,
+      get label() { return i18n.t('sharedExtra.courtFloor.archetypes.PARALLEL_FACING.corridor'); },
+    },
   },
   {
     id: 'TWIN_AISLE',
-    label: '2 dãy hành lang giữa',
-    shortDesc: 'Chia cánh Trái / Phải qua trục lối đi trung tâm',
-    corridorHint: { leftPct: 43, topPct: 3, widthPct: 14, heightPct: 94, label: 'Trục hành lang giữa' },
+    get label() { return i18n.t('sharedExtra.courtFloor.archetypes.TWIN_AISLE.label'); },
+    get shortDesc() { return i18n.t('sharedExtra.courtFloor.archetypes.TWIN_AISLE.shortDesc'); },
+    corridorHint: {
+      leftPct: 43, topPct: 3, widthPct: 14, heightPct: 94,
+      get label() { return i18n.t('sharedExtra.courtFloor.archetypes.TWIN_AISLE.corridor'); },
+    },
   },
   {
     id: 'SHOWCASE_CENTER',
-    label: 'Sân Trung Tâm VIP + phụ',
-    shortDesc: 'Sân 01 nổi bật tại sảnh chính, các sân phụ bố trí phía sau',
-    corridorHint: { leftPct: 8, topPct: 46, widthPct: 84, heightPct: 7, label: 'Lối ngăn khu VIP & sân phụ' },
+    get label() { return i18n.t('sharedExtra.courtFloor.archetypes.SHOWCASE_CENTER.label'); },
+    get shortDesc() { return i18n.t('sharedExtra.courtFloor.archetypes.SHOWCASE_CENTER.shortDesc'); },
+    corridorHint: {
+      leftPct: 8, topPct: 46, widthPct: 84, heightPct: 7,
+      get label() { return i18n.t('sharedExtra.courtFloor.archetypes.SHOWCASE_CENTER.corridor'); },
+    },
   },
   {
     id: 'L_SHAPED_COURTYARD',
-    label: 'Cụm chữ L · Sảnh góc',
-    shortDesc: 'Kết hợp sân dọc & sân ngang ôm khoảng sảnh nghỉ / căng-tin',
-    corridorHint: { leftPct: 58, topPct: 54, widthPct: 38, heightPct: 40, label: 'Khu sảnh nghỉ & Căng-tin góc' },
+    get label() { return i18n.t('sharedExtra.courtFloor.archetypes.L_SHAPED_COURTYARD.label'); },
+    get shortDesc() { return i18n.t('sharedExtra.courtFloor.archetypes.L_SHAPED_COURTYARD.shortDesc'); },
+    corridorHint: {
+      leftPct: 58, topPct: 54, widthPct: 38, heightPct: 40,
+      get label() { return i18n.t('sharedExtra.courtFloor.archetypes.L_SHAPED_COURTYARD.corridor'); },
+    },
   },
   {
     id: 'AUTO_GRID',
-    label: 'Lưới tiêu chuẩn đa khu',
-    shortDesc: 'Chia ô cân đối toàn mặt bằng cho cụm nhiều sân',
+    get label() { return i18n.t('sharedExtra.courtFloor.archetypes.AUTO_GRID.label'); },
+    get shortDesc() { return i18n.t('sharedExtra.courtFloor.archetypes.AUTO_GRID.shortDesc'); },
   },
 ];
 
@@ -77,7 +118,7 @@ export interface CourtSpatialDescription {
   directionsText: string;
 }
 
-/** Computes a plain-Vietnamese physical location guide for a court from its floor coordinates and layout archetype. */
+/** Computes a localized physical location guide for a court from its floor coordinates and layout archetype. */
 export function describeCourtLocation(
   placement: Pick<CourtFloorPlacement, 'xCm' | 'yCm' | 'widthCm' | 'lengthCm'> | undefined,
   draftWidthCm: number,
@@ -87,11 +128,11 @@ export function describeCourtLocation(
 ): CourtSpatialDescription {
   if (!placement || draftWidthCm <= 0 || draftLengthCm <= 0) {
     return {
-      zoneLabel: 'Khu vực chính',
-      wingLabel: 'Đang chờ gắn tọa độ',
-      landmarkLabel: 'Liên hệ quầy lễ tân để xác nhận vị trí thực tế',
-      dimensionsLabel: 'Kích thước tiêu chuẩn',
-      directionsText: `Sân mã ${unitNumber} thuộc khu vực chính của cụm sân. Có thể bật chỉnh sửa sơ đồ để ghim tọa độ chính xác trên mặt bằng.`,
+      zoneLabel: i18n.t('sharedExtra.courtFloor.location.defaultZone'),
+      wingLabel: i18n.t('sharedExtra.courtFloor.location.pendingWing'),
+      landmarkLabel: i18n.t('sharedExtra.courtFloor.location.pendingLandmark'),
+      dimensionsLabel: i18n.t('sharedExtra.courtFloor.location.standardDimensions'),
+      directionsText: i18n.t('sharedExtra.courtFloor.location.pendingDirections', { unit: unitNumber }),
     };
   }
   const centerXRatio = (placement.xCm + placement.widthCm / 2) / draftWidthCm;
@@ -100,33 +141,40 @@ export function describeCourtLocation(
 
   const zoneLabel =
     archetype === 'SHOWCASE_CENTER' && isFrontRow
-      ? 'Khu VIP · Sân Trung Tâm Mặt Tiền'
+      ? i18n.t('sharedExtra.courtFloor.location.zoneVipCenter')
       : archetype === 'TWIN_AISLE' && isFrontRow
-        ? 'Khu A · Đầu hành lang trục giữa'
+        ? i18n.t('sharedExtra.courtFloor.location.zoneTwinFront')
         : archetype === 'L_SHAPED_COURTYARD' && !isFrontRow
-          ? 'Nhánh chữ L · Cạnh sảnh Căng-tin'
+          ? i18n.t('sharedExtra.courtFloor.location.zoneLCourtyard')
           : isFrontRow || centerYRatio < 0.34
-            ? 'Khu A · Mặt tiền gần cửa vào & lễ tân'
+            ? i18n.t('sharedExtra.courtFloor.location.zoneAFront')
             : centerYRatio < 0.68
-              ? 'Khu B · Khu vực trung tâm nhà sân'
-              : 'Khu C · Khu phía sau yên tĩnh';
+              ? i18n.t('sharedExtra.courtFloor.location.zoneBCenter')
+              : i18n.t('sharedExtra.courtFloor.location.zoneCBack');
 
   const wingLabel =
     archetype === 'TWIN_AISLE'
       ? centerXRatio < 0.5
-        ? 'Cánh trái hành lang trung tâm'
-        : 'Cánh phải hành lang trung tâm'
+        ? i18n.t('sharedExtra.courtFloor.location.wingLeftAisle')
+        : i18n.t('sharedExtra.courtFloor.location.wingRightAisle')
       : centerXRatio < 0.34
-        ? 'Cánh trái (từ lối vào nhìn vào)'
+        ? i18n.t('sharedExtra.courtFloor.location.wingLeft')
         : centerXRatio < 0.68
-          ? 'Trục giữa sảnh chính'
-          : 'Cánh phải (từ lối vào nhìn vào)';
+          ? i18n.t('sharedExtra.courtFloor.location.wingCenter')
+          : i18n.t('sharedExtra.courtFloor.location.wingRight');
 
   const fromEntranceM = asMetres(placement.yCm);
   const fromLeftWallM = asMetres(placement.xCm);
-  const landmarkLabel = `Cách lối vào ~${fromEntranceM}m · Cách mép trái ~${fromLeftWallM}m`;
+  const landmarkLabel = i18n.t('sharedExtra.courtFloor.location.landmarkDistance', {
+    fromEntrance: fromEntranceM,
+    fromLeft: fromLeftWallM,
+  });
   const dimensionsLabel = `${asMetres(placement.widthCm)} × ${asMetres(placement.lengthCm)} m`;
-  const directionsText = `Từ quầy lễ tân/cổng chính đi thẳng vào khoảng ${fromEntranceM}m, hướng về ${wingLabel.toLowerCase()} sẽ thấy biển mã ${unitNumber}.`;
+  const directionsText = i18n.t('sharedExtra.courtFloor.location.directions', {
+    fromEntrance: fromEntranceM,
+    wing: wingLabel.toLocaleLowerCase(getCurrentLanguage()),
+    unit: unitNumber,
+  });
 
   return { zoneLabel, wingLabel, landmarkLabel, dimensionsLabel, directionsText };
 }
@@ -251,7 +299,9 @@ export function buildVenueArchetypeDraft(units: CourtFloorUnit[], archetype: Ven
     const vipW = Math.min(1220, Math.floor(widthCm * 0.56));
     const vipPlacement: CourtFloorPlacement = {
       unitId: units[0].id,
-      label: `${courtDisplayName(units[0].unitNumber)} · Trung tâm`,
+      label: i18n.t('sharedExtra.courtFloor.showcaseCenterLabel', {
+        name: courtDisplayName(units[0].unitNumber),
+      }),
       xCm: Math.floor((widthCm - vipW) / 2),
       yCm: 120,
       widthCm: vipW,
@@ -388,6 +438,7 @@ export function CourtFloorCanvas({
   onSelectLandmark,
   onMoveLandmark,
 }: CourtFloorCanvasProps) {
+  const { t } = useTranslation();
   const effectiveArchetype = (archetype ?? (draft.archetype as VenueFloorArchetype | undefined));
   const activeArchetypeMeta = effectiveArchetype
     ? VENUE_FLOOR_ARCHETYPES.find((a) => a.id === effectiveArchetype)
@@ -481,16 +532,22 @@ export function CourtFloorCanvas({
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-white/15 px-3.5 py-2 sm:px-4">
         <div className="flex min-w-0 items-center gap-2 text-xs font-bold">
           <Box size={14} aria-hidden="true" className="shrink-0 text-[#E7F7D4]" />
-          <span>{effectiveView === '2d' ? 'Mặt bằng 2D' : compact ? 'Sơ đồ Sân 3D' : 'Mô hình Sân 3D Tổng thể'}</span>
+          <span>
+            {effectiveView === '2d'
+              ? t('sharedExtra.courtFloor.view2dTitle')
+              : compact
+                ? t('sharedExtra.courtFloor.view3dCompactTitle')
+                : t('sharedExtra.courtFloor.view3dFullTitle')}
+          </span>
           {sportName && <span className="truncate border-l border-white/20 pl-2 font-medium text-[#A9CABB]">{sportName}</span>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {showViewToggle && !onMove && (
-            <div role="group" aria-label="Chọn góc nhìn mô hình" className="flex items-center gap-0.5 rounded-lg border border-white/14 bg-[#0C211D] p-0.5 text-[11px] font-semibold">
+            <div role="group" aria-label={t('sharedExtra.courtFloor.viewToggleAria')} className="flex items-center gap-0.5 rounded-lg border border-white/14 bg-[#0C211D] p-0.5 text-[11px] font-semibold">
               {([
-                { id: '3d', label: '3D Phối cảnh', Icon: Box },
-                { id: 'iso', label: '3D Nghiêng', Icon: Layers },
-                { id: '2d', label: '2D Phẳng', Icon: Grid2X2 },
+                { id: '3d', label: t('sharedExtra.courtFloor.view3dPerspective'), Icon: Box },
+                { id: 'iso', label: t('sharedExtra.courtFloor.view3dIso'), Icon: Layers },
+                { id: '2d', label: t('sharedExtra.courtFloor.view2dFlat'), Icon: Grid2X2 },
               ] as const).map(({ id, label, Icon }) => {
                 const active = effectiveView === id;
                 return (
@@ -510,19 +567,19 @@ export function CourtFloorCanvas({
               })}
             </div>
           )}
-          <div role="group" aria-label="Điều chỉnh độ phóng sơ đồ" className="flex items-center gap-0.5 rounded-lg border border-white/14 bg-[#0C211D] p-0.5">
-            <button type="button" aria-label="Thu nhỏ sơ đồ" title="Thu nhỏ" disabled={zoomIndex === 0}
+          <div role="group" aria-label={t('sharedExtra.courtFloor.zoomGroupAria')} className="flex items-center gap-0.5 rounded-lg border border-white/14 bg-[#0C211D] p-0.5">
+            <button type="button" aria-label={t('sharedExtra.courtFloor.zoomOutAria')} title={t('sharedExtra.courtFloor.zoomOutTitle')} disabled={zoomIndex === 0}
               className={toolbarButton} onClick={() => changeZoom(zoomIndex - 1)}><Minus aria-hidden="true" size={15} /></button>
-            <output aria-label="Độ phóng sơ đồ" className="min-w-9 text-center text-xs font-semibold tabular-nums">{Math.round(zoom * 100)}%</output>
-            <button type="button" aria-label="Phóng to sơ đồ" title="Phóng to" disabled={zoomIndex === zoomLevels.length - 1}
+            <output aria-label={t('sharedExtra.courtFloor.zoomOutputAria')} className="min-w-9 text-center text-xs font-semibold tabular-nums">{Math.round(zoom * 100)}%</output>
+            <button type="button" aria-label={t('sharedExtra.courtFloor.zoomInAria')} title={t('sharedExtra.courtFloor.zoomInTitle')} disabled={zoomIndex === zoomLevels.length - 1}
               className={toolbarButton} onClick={() => changeZoom(zoomIndex + 1)}><Plus aria-hidden="true" size={15} /></button>
             <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-white/16" />
-            <button type="button" aria-label="Vừa khung sơ đồ" title="Vừa khung" disabled={zoomIndex === 0}
+            <button type="button" aria-label={t('sharedExtra.courtFloor.zoomFitAria')} title={t('sharedExtra.courtFloor.zoomFitTitle')} disabled={zoomIndex === 0}
               className={toolbarButton} onClick={() => changeZoom(0)}><Maximize aria-hidden="true" size={14} /></button>
           </div>
         </div>
       </div>
-      <div ref={viewport} role="region" aria-label="Khung cuộn sơ đồ" data-zoomed={zoomIndex > 0} tabIndex={zoomIndex > 0 ? 0 : undefined}
+      <div ref={viewport} role="region" aria-label={t('sharedExtra.courtFloor.viewportAria')} data-zoomed={zoomIndex > 0} tabIndex={zoomIndex > 0 ? 0 : undefined}
         className={`court-drawing-viewport overflow-auto focus-visible:outline-[#81CDB2] ${
           compact
             ? 'max-h-[min(46vh,420px)] px-3 py-3 sm:px-6 sm:py-4'
@@ -532,7 +589,7 @@ export function CourtFloorCanvas({
         <div className={`${compact ? 'mb-2' : 'mb-3'} flex items-center justify-center gap-2 text-[10px] font-bold uppercase tracking-widest text-[#9DCEBA]`}>
           <span className="h-px flex-1 bg-white/15" />
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#6BB294]/50 bg-[#0D241F]/90 px-3.5 py-1 text-[#E7F7D4] shadow-sm">
-            ↓ Lối vào chính · Quầy Lễ Tân &amp; Soát QR (Khu A ở gần đây)
+            {t('sharedExtra.courtFloor.entranceBanner')}
           </span>
           <span className="h-px flex-1 bg-white/15" />
         </div>
@@ -545,19 +602,19 @@ export function CourtFloorCanvas({
             <DrawingRuler range={draft.widthCm} step={xStep} axis="x" />
             <DrawingRuler range={draft.lengthCm} step={yStep} axis="y" />
           </>}
-          <div ref={board} role="group" aria-label="Mặt bằng các sân" data-sport={sportCode} style={{
+          <div ref={board} role="group" aria-label={t('sharedExtra.courtFloor.boardAria')} data-sport={sportCode} style={{
             aspectRatio: aspect,
             backgroundSize: `${xStep / draft.widthCm * 100}% 100%, 100% ${yStep / draft.lengthCm * 100}%, ${xStep / draft.widthCm * 20}% 100%, 100% ${yStep / draft.lengthCm * 20}%`,
           }} className={`court-drawing-board ${schematic || effectiveView !== '2d' ? 'col-span-2' : ''}`}>
             {/* Architectural 3D Floor Zones */}
             <div aria-hidden="true" className="court-zone-band top-0 h-[34%]">
-              <span className="court-zone-tag">Khu A · Gần lễ tân</span>
+              <span className="court-zone-tag">{t('sharedExtra.courtFloor.zoneATag')}</span>
             </div>
             <div aria-hidden="true" className="court-zone-band top-[34%] h-[34%]">
-              <span className="court-zone-tag">Khu B · Trung tâm</span>
+              <span className="court-zone-tag">{t('sharedExtra.courtFloor.zoneBTag')}</span>
             </div>
             <div aria-hidden="true" className="court-zone-band top-[68%] h-[32%] border-b-0">
-              <span className="court-zone-tag">Khu C · Cuối sảnh</span>
+              <span className="court-zone-tag">{t('sharedExtra.courtFloor.zoneCTag')}</span>
             </div>
             {landmarks.length === 0 && activeArchetypeMeta?.corridorHint && (
               <div
@@ -634,7 +691,11 @@ export function CourtFloorCanvas({
                   data-tier={court.tier ?? undefined}
                   data-invalid={isInvalid ? 'true' : undefined}
                   data-maintenance={isMaintenance ? 'true' : undefined}
-                  title={labels ? `${court.label} (${dimText}) · ${labels.label}` : `${court.label} (${dimText})${isMaintenance ? ' · Đang tạm khóa' : ''}`}
+                  title={
+                    labels
+                      ? `${court.label} (${dimText}) · ${labels.label}`
+                      : `${court.label} (${dimText})${isMaintenance ? t('sharedExtra.courtFloor.maintenanceSuffix') : ''}`
+                  }
                   onClick={() => onSelect(court.unitId)}
                   onPointerDown={event => {
                     if (!onMove || event.button !== 0) return;
@@ -663,7 +724,7 @@ export function CourtFloorCanvas({
                   {unitCodes?.get(court.unitId) && (
                     <span className="court-drawing-code">
                       {unitCodes.get(court.unitId)}
-                      {isMaintenance ? ' · Tạm khóa' : court.tier === 'VIP' ? ' · VIP' : ''}
+                      {isMaintenance ? t('sharedExtra.courtFloor.maintenanceChip') : court.tier === 'VIP' ? ' · VIP' : ''}
                     </span>
                   )}
                   <span className="court-drawing-caption pointer-events-none">
@@ -685,7 +746,9 @@ export function CourtFloorCanvas({
             <div className="col-start-2 mt-4 flex items-center gap-2 text-[10px] font-semibold tabular-nums text-[#BCD7CB]">
               <span aria-hidden="true" className="h-1.5 shrink-0 border-x border-b border-[#CBE3D8]" style={{ width: `${scaleCm / draft.widthCm * 100}%` }} />
               <span className="shrink-0">{asMetres(scaleCm)} m</span>
-              <span className="ml-auto text-right">Tổng diện tích: {asMetres(draft.widthCm)} × {asMetres(draft.lengthCm)} m</span>
+              <span className="ml-auto text-right">
+                {t('sharedExtra.courtFloor.totalArea', { w: asMetres(draft.widthCm), l: asMetres(draft.lengthCm) })}
+              </span>
             </div>
           )}
         </div>

@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Check, Plus, Sparkles, X } from 'lucide-react';
+import i18n from '@shared/i18n';
 import type { CourtSpecsInfo } from '@shared/types/marketplace';
 
 export interface CourtPostSpecsDraft {
@@ -13,16 +15,16 @@ export interface CourtPostSpecsDraft {
   venueRules: string;
 }
 
-export const PRESET_VENUE_AMENITIES = [
-  'Bãi đỗ ô tô & xe máy rộng',
-  'Phòng thay đồ & Tủ locker',
-  'Nhà vệ sinh có vòi tắm nóng lạnh',
-  'Mái che chống nắng mưa',
-  'Khu nghỉ điều hòa / quạt mát',
-  'Quầy cho thuê vợt & bóng',
-  'Nước uống lạnh & Trà đá',
-  'Wi-Fi miễn phí tốc độ cao',
-  'Khu khán đài cổ vũ',
+const PRESET_VENUE_AMENITY_KEYS = [
+  'lessorExtra.courtPostSpecs.presets.parking',
+  'lessorExtra.courtPostSpecs.presets.locker',
+  'lessorExtra.courtPostSpecs.presets.shower',
+  'lessorExtra.courtPostSpecs.presets.roof',
+  'lessorExtra.courtPostSpecs.presets.lounge',
+  'lessorExtra.courtPostSpecs.presets.rental',
+  'lessorExtra.courtPostSpecs.presets.drinks',
+  'lessorExtra.courtPostSpecs.presets.wifi',
+  'lessorExtra.courtPostSpecs.presets.bleachers',
 ] as const;
 
 export function buildDefaultCourtPostDraft(
@@ -33,14 +35,18 @@ export function buildDefaultCourtPostDraft(
   const s = existing?.specs;
   return {
     description: existing?.description ?? '',
-    surface: s?.surface || 'Mặt sân tiêu chuẩn thi đấu chống trượt, độ nảy chuẩn xác',
-    lighting: s?.lighting || 'Hệ thống đèn LED chống chói 550–700 Lux',
-    dimensions: s?.dimensions || `Kích thước tiêu chuẩn ${sportName} (${capacity} sân vật lý)`,
-    roofType: s?.roofType || 'Không gian thoáng rộng chuẩn thể thao',
+    surface: s?.surface || i18n.t('lessorExtra.courtPostSpecs.defaultSurface'),
+    lighting: s?.lighting || i18n.t('lessorExtra.courtPostSpecs.defaultLighting'),
+    dimensions: s?.dimensions || i18n.t('lessorExtra.courtPostSpecs.defaultDimensions', { sportName, capacity }),
+    roofType: s?.roofType || i18n.t('lessorExtra.courtPostSpecs.defaultRoofType'),
     amenities:
       s?.amenities && s.amenities.length > 0
         ? [...s.amenities]
-        : ['Bãi đỗ ô tô & xe máy rộng', 'Phòng thay đồ & Tủ locker', 'Nước uống lạnh & Trà đá'],
+        : [
+            i18n.t('lessorExtra.courtPostSpecs.presets.parking'),
+            i18n.t('lessorExtra.courtPostSpecs.presets.locker'),
+            i18n.t('lessorExtra.courtPostSpecs.presets.drinks'),
+          ],
     highlightsText: (s?.highlights ?? []).join('\n'),
     venueRules: s?.venueRules ?? '',
   };
@@ -52,7 +58,9 @@ export function draftToCourtSpecs(draft: CourtPostSpecsDraft, checkinMode: strin
     .map((line) => line.trim())
     .filter(Boolean);
   const checkinAmenity =
-    checkinMode === 'PIN_COUNTER' ? 'Nhận sân bằng PIN 6 số' : 'Check-in mã QR nhanh';
+    checkinMode === 'PIN_COUNTER'
+      ? i18n.t('lessorExtra.courtPostSpecs.checkinPinAmenity')
+      : i18n.t('lessorExtra.courtPostSpecs.checkinQrAmenity');
   const amenities = Array.from(
     new Set(
       [...draft.amenities.map((a) => a.trim()).filter(Boolean), checkinAmenity]
@@ -83,7 +91,13 @@ export const CourtPostSpecsEditor: React.FC<CourtPostSpecsEditorProps> = ({
   onChange,
   compact = false,
 }) => {
+  const { t } = useTranslation();
   const [customAmenity, setCustomAmenity] = useState('');
+
+  const presetAmenities = useMemo(
+    () => PRESET_VENUE_AMENITY_KEYS.map((key) => t(key)),
+    [t]
+  );
 
   const toggleAmenity = (item: string) => {
     const exists = draft.amenities.includes(item);
@@ -105,7 +119,7 @@ export const CourtPostSpecsEditor: React.FC<CourtPostSpecsEditorProps> = ({
   };
 
   const extraCustomAmenities = draft.amenities.filter(
-    (a) => !(PRESET_VENUE_AMENITIES as readonly string[]).includes(a)
+    (a) => !presetAmenities.includes(a)
   );
 
   return (
@@ -113,14 +127,14 @@ export const CourtPostSpecsEditor: React.FC<CourtPostSpecsEditorProps> = ({
       {/* 1. Post Description written by Lessor */}
       <div>
         <label className="mb-1 flex items-center justify-between font-semibold text-[#16422C]">
-          <span>Bài viết giới thiệu mặt sân &amp; trải nghiệm tại cơ sở</span>
-          <span className="text-[10px] font-normal text-neutral-400">Hiển thị công khai trên trang chi tiết sân</span>
+          <span>{t('lessorExtra.courtPostSpecs.descriptionLabel')}</span>
+          <span className="text-[10px] font-normal text-neutral-400">{t('lessorExtra.courtPostSpecs.descriptionHint')}</span>
         </label>
         <textarea
           rows={compact ? 3 : 3}
           value={draft.description}
           onChange={(e) => onChange({ ...draft, description: e.target.value })}
-          placeholder="Ví dụ: Cụm sân mới phủ Acrylic 7 lớp USAPA êm chân, trần mái che cao 9.5m thoáng mát, hỗ trợ cho thuê vợt Carbon & ghép kèo mỗi tối..."
+          placeholder={t('lessorExtra.courtPostSpecs.descriptionPlaceholder')}
           className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs leading-relaxed text-[#0F172A] focus:border-[#16422C] focus:outline-none"
         />
       </div>
@@ -129,49 +143,49 @@ export const CourtPostSpecsEditor: React.FC<CourtPostSpecsEditorProps> = ({
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         <div>
           <label className="mb-1 block font-semibold text-neutral-700">
-            Chất liệu mặt sân
+            {t('lessorExtra.courtPostSpecs.surfaceLabel')}
           </label>
           <input
             type="text"
             value={draft.surface}
             onChange={(e) => onChange({ ...draft, surface: e.target.value })}
-            placeholder="VD: Sơn Acrylic 7 lớp USAPA / Thảm Yonex BWF"
+            placeholder={t('lessorExtra.courtPostSpecs.surfacePlaceholder')}
             className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs text-[#0F172A]"
           />
         </div>
         <div>
           <label className="mb-1 block font-semibold text-neutral-700">
-            Hệ thống chiếu sáng
+            {t('lessorExtra.courtPostSpecs.lightingLabel')}
           </label>
           <input
             type="text"
             value={draft.lighting}
             onChange={(e) => onChange({ ...draft, lighting: e.target.value })}
-            placeholder="VD: Đèn LED chống chói 550 Lux"
+            placeholder={t('lessorExtra.courtPostSpecs.lightingPlaceholder')}
             className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs text-[#0F172A]"
           />
         </div>
         <div>
           <label className="mb-1 block font-semibold text-neutral-700">
-            Kích thước &amp; Không gian biên
+            {t('lessorExtra.courtPostSpecs.dimensionsLabel')}
           </label>
           <input
             type="text"
             value={draft.dimensions}
             onChange={(e) => onChange({ ...draft, dimensions: e.target.value })}
-            placeholder="VD: 13.41m × 6.10m, khoảng lùi cuối sân 3m"
+            placeholder={t('lessorExtra.courtPostSpecs.dimensionsPlaceholder')}
             className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs text-[#0F172A]"
           />
         </div>
         <div>
           <label className="mb-1 block font-semibold text-neutral-700">
-            Mái che &amp; Thông gió
+            {t('lessorExtra.courtPostSpecs.roofTypeLabel')}
           </label>
           <input
             type="text"
             value={draft.roofType}
             onChange={(e) => onChange({ ...draft, roofType: e.target.value })}
-            placeholder="VD: Nhà thi đấu có mái che toàn phần cao 9.5m"
+            placeholder={t('lessorExtra.courtPostSpecs.roofTypePlaceholder')}
             className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs text-[#0F172A]"
           />
         </div>
@@ -182,12 +196,12 @@ export const CourtPostSpecsEditor: React.FC<CourtPostSpecsEditorProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1 font-semibold text-[#0F172A]">
             <Sparkles className="h-3.5 w-3.5 text-[#16422C]" />
-            Tiện ích đi kèm tại cơ sở ({draft.amenities.length} đã chọn)
+            {t('lessorExtra.courtPostSpecs.amenitiesHeading', { count: draft.amenities.length })}
           </span>
         </div>
 
         <div className="flex flex-wrap gap-1.5">
-          {PRESET_VENUE_AMENITIES.map((item) => {
+          {presetAmenities.map((item) => {
             const active = draft.amenities.includes(item);
             return (
               <button
@@ -230,7 +244,7 @@ export const CourtPostSpecsEditor: React.FC<CourtPostSpecsEditorProps> = ({
                 handleAddCustomAmenity();
               }
             }}
-            placeholder="Thêm tiện ích khác (VD: Sạc xe điện, Căng vợt tại quầy)..."
+            placeholder={t('lessorExtra.courtPostSpecs.customAmenityPlaceholder')}
             className="flex-1 rounded-xl border border-neutral-200 bg-white px-3 py-1.5 text-[11.5px] text-[#0F172A]"
           />
           <button
@@ -239,7 +253,7 @@ export const CourtPostSpecsEditor: React.FC<CourtPostSpecsEditorProps> = ({
             className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[#16422C] bg-white px-3 py-1.5 text-[11px] font-bold text-[#16422C] hover:bg-[#16422C] hover:text-white"
           >
             <Plus className="h-3.5 w-3.5" />
-            Thêm
+            {t('lessorExtra.courtPostSpecs.addButton')}
           </button>
         </div>
       </div>
@@ -248,25 +262,25 @@ export const CourtPostSpecsEditor: React.FC<CourtPostSpecsEditorProps> = ({
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         <div>
           <label className="mb-1 block font-semibold text-neutral-700">
-            Điểm nổi bật (mỗi dòng 1 ý)
+            {t('lessorExtra.courtPostSpecs.highlightsLabel')}
           </label>
           <textarea
             rows={2}
             value={draft.highlightsText}
             onChange={(e) => onChange({ ...draft, highlightsText: e.target.value })}
-            placeholder={'Mặt sân mới bảo dưỡng định kỳ\nHỗ trợ ghép kèo tối hàng ngày'}
+            placeholder={t('lessorExtra.courtPostSpecs.highlightsPlaceholder')}
             className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-[11.5px] text-[#0F172A]"
           />
         </div>
         <div>
           <label className="mb-1 block font-semibold text-neutral-700">
-            Nội quy &amp; Lưu ý cho người chơi
+            {t('lessorExtra.courtPostSpecs.rulesLabel')}
           </label>
           <textarea
             rows={2}
             value={draft.venueRules}
             onChange={(e) => onChange({ ...draft, venueRules: e.target.value })}
-            placeholder="VD: Bắt buộc đi giày thể thao đế non-marking; đến trước 10 phút nhận sân..."
+            placeholder={t('lessorExtra.courtPostSpecs.rulesPlaceholder')}
             className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-[11.5px] text-[#0F172A]"
           />
         </div>

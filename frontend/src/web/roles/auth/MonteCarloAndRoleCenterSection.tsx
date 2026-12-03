@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import type {
   AppPageId,
   AuthSession,
@@ -52,7 +53,7 @@ interface MonteCarloAndRoleCenterSectionProps {
   ) => void;
   onToggleListingPublished?: (groupId: string) => void;
   onCreateListingSlot?: (groupId: string, start: string, end: string) => Promise<void>;
-  onCreateNewListing?: (newListing: PublishedListing) => Promise<void>;
+  onCreateNewListing?: (newListing: PublishedListing) => Promise<string | void>;
   onUpdateProviderProfile?: (
     providerId: string,
     patch: Partial<Pick<VenueProviderInfo, 'shopSlogan' | 'voucherLabel' | 'responseTimeLabel'>>
@@ -98,6 +99,7 @@ export const MonteCarloAndRoleCenterSection: React.FC<MonteCarloAndRoleCenterSec
   onUploadCourtPhoto,
   onPreviewCourt,
 }) => {
+  const { t } = useTranslation();
   const [internalAdminTab, setInternalAdminTab] = useState<AdminHeaderTabId>('OPERATIONS');
   const internalTab = controlledAdminTab ?? internalAdminTab;
   const setInternalTab = (tab: AdminHeaderTabId) => {
@@ -162,8 +164,8 @@ export const MonteCarloAndRoleCenterSection: React.FC<MonteCarloAndRoleCenterSec
       const note =
         customNote?.trim() ||
         (decision === 'APPROVED'
-          ? 'Hồ sơ CCCD, MST Modulo-11, Mặt bằng & PCCC hợp lệ — Đã phê duyệt cấp Tenant.'
-          : 'Tài liệu đính kèm hoặc thông tin pháp lý cần bổ sung lại bản rõ nét.');
+          ? t('userExtra.roleCenter.kycApproveNote')
+          : t('userExtra.roleCenter.kycRejectNote'));
       const updated = await marketplaceApi.reviewLessorApplicationInternal(
         applicationId,
         decision,
@@ -191,35 +193,37 @@ export const MonteCarloAndRoleCenterSection: React.FC<MonteCarloAndRoleCenterSec
               <ScrollReveal className="rounded-[30px] border border-neutral-200/90 bg-white p-7 sm:p-11 shadow-[0_24px_60px_rgba(15,23,42,0.06)] space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#16422C]">
-                    Cổng Đối tác Cho thuê Sân &amp; Quản trị • ArenaPulse
+                    {t('userExtra.roleCenter.portalEyebrow')}
                   </span>
                   <span className="rounded-full bg-[#F4F8F4] border border-[#16422C]/20 px-3 py-1 text-[11px] font-semibold text-[#16422C]">
-                    Bảo mật Phiên &amp; Phân quyền Theo Cơ sở
+                    {t('userExtra.roleCenter.sessionBadge')}
                   </span>
                 </div>
 
                 <div>
                   <h2 className="text-2xl sm:text-[34px] font-semibold tracking-[-0.025em] leading-[1.15] text-[#0F172A]">
-                    Hệ thống Quản trị Người Cho Thuê Sân Thể Thao Chuyên Nghiệp
+                    {t('userExtra.roleCenter.heroTitle')}
                   </h2>
                   <p className="mt-3 text-sm leading-relaxed text-neutral-600">
-                    Đăng nhập bằng tài khoản <strong>Chủ cụm sân (MANAGER)</strong> được cấp để mở trung tâm điều hành riêng của cơ sở: đăng sân mới, đóng/mở ca trống, thiết lập Nước uống &amp; Dịch vụ riêng từng sân, quét vé QR 1 lần và rút tiền ký quỹ. Người chơi thông thường sau khi đăng nhập có thể nộp hồ sơ KYC trở thành Đối tác Cho thuê mới.
+                    {t('userExtra.roleCenter.heroDescBefore')}
+                    <strong>{t('userExtra.roleCenter.heroDescRole')}</strong>
+                    {t('userExtra.roleCenter.heroDescAfter')}
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
                   {[
                     {
-                      title: '1. Điều phối Lịch & Soát QR',
-                      desc: 'Theo dõi đơn đặt sân trực tuyến theo thời gian thực, xác thực vé QR 1 lần tại quầy.',
+                      title: t('userExtra.roleCenter.step1Title'),
+                      desc: t('userExtra.roleCenter.step1Desc'),
                     },
                     {
-                      title: '2. Đăng Sân & Dịch vụ Đi kèm',
-                      desc: 'Chủ động mở/ẩn cụm sân, chỉnh số sân trống và tạo menu nước uống/dụng cụ riêng.',
+                      title: t('userExtra.roleCenter.step2Title'),
+                      desc: t('userExtra.roleCenter.step2Desc'),
                     },
                     {
-                      title: '3. Định giá Giờ Vàng & Ví Ký quỹ',
-                      desc: 'Tối ưu giá sàn/trần tự động và rút tiền đối soát minh bạch về ngân hàng đã KYC.',
+                      title: t('userExtra.roleCenter.step3Title'),
+                      desc: t('userExtra.roleCenter.step3Desc'),
                     },
                   ].map((stepCard) => (
                     <div
@@ -236,7 +240,7 @@ export const MonteCarloAndRoleCenterSection: React.FC<MonteCarloAndRoleCenterSec
 
                 <div className="flex flex-wrap items-center justify-between gap-4 border-t border-neutral-100 pt-5">
                   <span className="text-xs text-neutral-500">
-                    Tài khoản Chủ sân &amp; nhân sự nội bộ được cấp riêng và bảo mật theo từng cơ sở sau khi thẩm định KYC.
+                    {t('userExtra.roleCenter.footerNote')}
                   </span>
                   <ActionButton
                     variant="forest"
@@ -244,7 +248,7 @@ export const MonteCarloAndRoleCenterSection: React.FC<MonteCarloAndRoleCenterSec
                     arrow="right"
                     onClick={() => onOpenInternalLogin?.()}
                   >
-                    Đăng nhập Hệ thống Cho thuê
+                    {t('userExtra.roleCenter.loginCta')}
                   </ActionButton>
                 </div>
               </ScrollReveal>
@@ -273,11 +277,11 @@ export const MonteCarloAndRoleCenterSection: React.FC<MonteCarloAndRoleCenterSec
             onUpdateListingServices={(gid, srv) => onUpdateListingServices?.(gid, srv)}
             onToggleListingPublished={(gid) => onToggleListingPublished?.(gid)}
             onCreateListingSlot={async (id, start, end) => {
-              if (!onCreateListingSlot) throw new Error('Tạo ca sân hiện chưa khả dụng.');
+              if (!onCreateListingSlot) throw new Error(t('userExtra.roleCenter.createSlotUnavailable'));
               await onCreateListingSlot(id, start, end);
             }}
             onCreateNewListing={async (item) => {
-              if (!onCreateNewListing) throw new Error('Tạo cụm sân hiện chưa khả dụng.');
+              if (!onCreateNewListing) throw new Error(t('userExtra.roleCenter.createListingUnavailable'));
               await onCreateNewListing(item);
             }}
             onUpdateProviderProfile={(pid, patch) => onUpdateProviderProfile?.(pid, patch)}
@@ -355,22 +359,22 @@ export const MonteCarloAndRoleCenterSection: React.FC<MonteCarloAndRoleCenterSec
                 <div className="space-y-1.5">
                   <ArenaPulseLogo variant="dark" size="sm" />
                   <h3 id="auth-modal-heading" className="text-lg font-semibold">
-                    Đăng nhập Hệ thống Nội bộ
+                    {t('userExtra.roleCenter.modalTitle')}
                   </h3>
                 </div>
                 <button
                   type="button"
-                  aria-label="Đóng hộp thoại"
+                  aria-label={t('userExtra.roleCenter.closeModalAria')}
                   onClick={onCloseAuthModal}
                   className="self-start rounded-full px-2.5 py-1 text-xs font-medium text-neutral-500 hover:bg-neutral-100"
                 >
-                  Đóng
+                  {t('common.close')}
                 </button>
               </div>
               <form onSubmit={handleLoginSubmit} className="mt-5 space-y-4">
                 <div>
                   <label htmlFor="fairway-user" className="mb-1 block text-xs font-medium text-neutral-700">
-                    Tên đăng nhập
+                    {t('userExtra.roleCenter.usernameLabel')}
                   </label>
                   <input
                     id="fairway-user"
@@ -384,7 +388,7 @@ export const MonteCarloAndRoleCenterSection: React.FC<MonteCarloAndRoleCenterSec
                 </div>
                 <div>
                   <label htmlFor="fairway-pass" className="mb-1 block text-xs font-medium text-neutral-700">
-                    Mật khẩu
+                    {t('userExtra.roleCenter.passwordLabel')}
                   </label>
                   <input
                     id="fairway-pass"
@@ -397,7 +401,7 @@ export const MonteCarloAndRoleCenterSection: React.FC<MonteCarloAndRoleCenterSec
                   />
                 </div>
                 <ActionButton type="submit" variant="forest" size="md" className="w-full">
-                  Đăng nhập
+                  {t('userExtra.roleCenter.submitLogin')}
                 </ActionButton>
               </form>
             </motion.div>

@@ -61,7 +61,7 @@ export const ANNOUNCEMENTS_EN: Record<string, Partial<VenueAnnouncement>> = {
     city: 'Nationwide',
     title: 'QR Payments & Digital Ticket Delivery at ArenaPulse',
     summary:
-      'Checkout generates a dynamic VietQR or MoMo code per booking whenever the gateway is configured. Funds and passes are only confirmed after gateway verification.',
+      'Checkout generates a payOS payment QR code per booking whenever the gateway is configured. Funds and passes are only confirmed after gateway verification.',
     authorName: 'ArenaPulse Payments & Reconciliation Center',
     imageCaption: 'Verified payments are recorded in the double-entry ledger for settlement.',
     pullQuote:
@@ -75,7 +75,7 @@ export const ANNOUNCEMENTS_EN: Record<string, Partial<VenueAnnouncement>> = {
       {
         heading: '1. Payment & Gateway Confirmation',
         paragraphs: [
-          'Generate your QR code at checkout and complete payment via your banking app or MoMo.',
+          'Generate your QR code at checkout and complete payment via your banking app or the payOS checkout.',
           'The checkout screen updates automatically as soon as gateway confirmation is received.',
         ],
       },

@@ -8,6 +8,7 @@ import type {
 } from '@shared/types/marketplace';
 import { FairwayHero } from '@web/roles/user/components/FairwayHero';
 import { HomeShowcaseSections } from '@web/roles/user/components/HomeShowcaseSections';
+import { PublicPolicyAndContactSection } from '@web/roles/user/components/PublicPolicyAndContactSection';
 
 interface HomePageProps {
   sports: SportTypeItem[];
@@ -59,6 +60,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         onSelectCourt={onSelectCourt}
         onOpenLessorShop={onOpenLessorShop}
       />
+      <PublicPolicyAndContactSection onNavigate={onNavigate} />
     </>
   );
 };

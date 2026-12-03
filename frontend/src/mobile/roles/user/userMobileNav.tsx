@@ -1,5 +1,6 @@
 import React from 'react';
-import { Award, CalendarDays, Compass, Home, Settings, Users } from 'lucide-react';
+import { Award, CalendarDays, Compass, Home, Users } from 'lucide-react';
+import i18n from '@shared/i18n';
 import type { AppPageId } from '@shared/types/marketplace';
 
 export interface MobileNavTabItem {
@@ -15,19 +16,18 @@ export function buildUserMobileTabs(
   onNavigate: (page: AppPageId) => void
 ): MobileNavTabItem[] {
   const items: { id: AppPageId; label: string; icon: React.ReactNode }[] = [
-    { id: 'home', label: 'Trang chủ', icon: <Home className="h-3.5 w-3.5" /> },
-    { id: 'courts', label: 'Thuê sân', icon: <Compass className="h-3.5 w-3.5" /> },
-    { id: 'community', label: 'Cộng đồng', icon: <Users className="h-3.5 w-3.5" /> },
-    { id: 'schedule', label: 'Lịch của tôi', icon: <CalendarDays className="h-3.5 w-3.5" /> },
-    { id: 'rankings', label: 'Xếp hạng', icon: <Award className="h-3.5 w-3.5" /> },
-    { id: 'governance', label: 'Chủ sân', icon: <Settings className="h-3.5 w-3.5" /> },
+    { id: 'home', label: i18n.t('mobileNav.user.home'), icon: <Home className="h-3.5 w-3.5" /> },
+    { id: 'courts', label: i18n.t('mobileNav.user.courts'), icon: <Compass className="h-3.5 w-3.5" /> },
+    { id: 'community', label: i18n.t('mobileNav.user.community'), icon: <Users className="h-3.5 w-3.5" /> },
+    { id: 'schedule', label: i18n.t('mobileNav.user.schedule'), icon: <CalendarDays className="h-3.5 w-3.5" /> },
+    { id: 'rankings', label: i18n.t('mobileNav.user.rankings'), icon: <Award className="h-3.5 w-3.5" /> },
   ];
 
   return items.map((tab) => ({
     key: `user-${tab.id}`,
     label: tab.label,
     icon: tab.icon,
-    active: currentPage === tab.id,
+    active: currentPage === tab.id || (currentPage === 'lessors' && tab.id === 'courts'),
     onClick: () => onNavigate(tab.id),
   }));
 }

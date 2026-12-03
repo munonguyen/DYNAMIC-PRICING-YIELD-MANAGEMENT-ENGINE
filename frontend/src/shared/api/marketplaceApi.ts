@@ -1,3 +1,8 @@
+import { registrationPayload, registerPendingAccount, type RegistrationInput } from './authentication';
+import type { TurnstileConfig } from '@shared/types/authSecurity';
+import { getTurnstileCopy } from '@shared/i18n/turnstile';
+import type { CourtPlayProfile, CourtFormatOption, CourtDiscoveryFilters } from '@shared/types/marketplace';
+import type { PublicUserProfile, PersonalUserProfile, UpdateSocialProfile, ProfileMediaKind, ProfilePostsPage } from '@shared/types/socialProfile';
 import type {
   AccountNotificationFeed,
   AccountNotificationItem,
@@ -18,6 +23,7 @@ import type {
   CancelBookingResult,
   ChangePasswordResult,
   CheckInResult,
+  CommissionAuditResponse,
   CourtMediaItem,
   CourtFloorDraft,
   CourtFloorEditorData,
@@ -53,7 +59,6 @@ import type {
   LessorApplicationRecord,
   LessorBookingOrder,
   MyTicketRecord,
-  VnPayReturnResult,
   OtpChallengeResult,
   PriceQuote,
   ProvisionedAccountHint,
@@ -61,6 +66,7 @@ import type {
   QrCodeTicket,
   ReconciliationSummary,
   ReindexResultData,
+  ResourceGroupDetail,
   RoleCode,
   SimulationResult,
   SlotListingQuote,
@@ -71,14 +77,11 @@ import type {
   VenueMasterFloor,
   VenueOperationsSnapshot,
   VenueProviderInfo,
-  VnPayQueryDrResult,
-  VnPayRefundResult,
 } from '@shared/types/marketplace';
 import i18n, { getCurrentLanguage } from '@shared/i18n';
 import {
   ApiRequestError,
   parseApiError,
-  splitVietnameseFullName,
 } from '@shared/utils/systemMessages';
 
 const venueBookingDate = new Intl.DateTimeFormat('en-CA', {
@@ -98,7 +101,7 @@ export function applyGalleryMediaToListing(
   const sorted = [...mediaItems].sort((a, b) => Number(b.isCover) - Number(a.isCover));
   const urls = sorted.map((m) => m.url);
   const captions = sorted.map(
-    (m) => m.caption || 'Ảnh thực tế tại sân • Chủ cơ sở đăng tải'
+    (m) => m.caption || i18n.t('sharedExtra.api.defaultMediaCaption')
   );
   return {
     ...listing,
@@ -125,7 +128,7 @@ function buildBaselineMediaItems(listing: PublishedListing): CourtMediaItem[] {
     url,
     caption:
       listing.galleryCaptions?.[idx] ||
-      'Ảnh chủ sân chụp trực tiếp • Góc nhìn thực tế tại cơ sở',
+      i18n.t('sharedExtra.api.baselineMediaCaption'),
     sourceType: 'STATIC_ASSET',
     isCover: idx === 0,
     displayOrder: idx,
@@ -193,17 +196,19 @@ function enrichListingVisuals(listing: PublishedListing, index: number): Publish
           : [mainImg],
     galleryCaptions:
       backendMedia
-        ? backendMedia.map((m) => m.caption || 'Ảnh chủ sân đăng tải')
+        ? backendMedia.map((m) => m.caption || i18n.t('sharedExtra.api.uploadedMediaCaption'))
         : listing.galleryCaptions,
     galleryMedia: backendMedia ?? undefined,
     provider: listing.provider ?? {
       providerId: listing.tenantId, providerName: listing.venueName, badge: '', city: listing.city || '',
       district: listing.district || '', verified: false, yearsPartner: 0, responseRatePct: 0,
-      responseTimeLabel: 'Chưa có dữ liệu', totalManagedCourts: 0, commissionRatePct: 0, platformGuarantee: '',
+      responseTimeLabel: i18n.t('sharedExtra.api.noDataYet'), totalManagedCourts: 0, commissionRatePct: 0, platformGuarantee: '',
     },
     architecturalBadge:
       listing.architecturalBadge ||
-      (listing.checkinMode === 'QR_STAFF' ? 'Soát Vé QR Ký Số 1 Lần' : 'Check-in Tự Vận Hành'),
+      (listing.checkinMode === 'QR_STAFF'
+        ? i18n.t('sharedExtra.api.qrCheckinBadge')
+        : i18n.t('sharedExtra.api.selfCheckinBadge')),
     rating: listing.avgRating ?? listing.rating ?? 0,
     reviewCount: listing.reviewCount ?? 0,
     upcomingSlots: slots,
@@ -290,11 +295,35 @@ class MarketplaceApiClient {
         this.checkoutRequest<SportTypeItem[]>('/sport-types'), this.checkoutRequest<PublishedListing[]>('/listings'),
       ]);
       this.backendConnected = true;
-      return { live: true, sports, listings: listings.map(enrichListingVisuals) };
+      const enriched = listings.map(enrichListingVisuals);
+      const profiles = await this.getCourtPlayProfiles(enriched.map(l => l.groupId)).catch(() => []);
+      const byGroup = new Map(profiles.map(profile => [profile.groupId, profile]));
+      return { live: true, sports, listings: enriched.map(listing => ({ ...listing, playProfile: byGroup.get(listing.groupId) })) };
     } catch {
       this.backendConnected = false;
       return { live: false, sports: [], listings: [] };
     }
+  }
+
+  async getCourtPlayProfiles(groupIds: string[]): Promise<CourtPlayProfile[]> {
+    const ids = Array.from(new Set(groupIds)).filter(id => /^[0-9a-f-]{36}$/i.test(id));
+    const batches: string[][] = [];
+    for (let i = 0; i < ids.length; i += 100) batches.push(ids.slice(i, i + 100));
+    return (await Promise.all(batches.map(batch => this.checkoutRequest<CourtPlayProfile[]>(
+      `/catalogue/court-play-profiles?groupIds=${batch.map(encodeURIComponent).join(',')}`
+    )))).flat();
+  }
+
+  getCourtFormatCatalogue(): Promise<{ version: number; formats: CourtFormatOption[] }> {
+    return this.checkoutRequest('/catalogue/court-formats');
+  }
+
+  getCourtPlayProfile(groupId: string): Promise<CourtPlayProfile> {
+    return this.checkoutRequest(`/inventory/groups/${encodeURIComponent(groupId)}/play-profile`);
+  }
+
+  saveCourtPlayProfile(groupId: string, formatCodes: string[], expectedVersion: number): Promise<CourtPlayProfile> {
+    return this.checkoutRequest(`/inventory/groups/${encodeURIComponent(groupId)}/play-profile`, { formatCodes, expectedVersion }, undefined, 'PUT');
   }
 
   async uploadCourtPhoto(groupId: string, file: File, caption: string, isCover: boolean):
@@ -478,7 +507,7 @@ class MarketplaceApiClient {
     const providers = await this.checkoutRequest<import('@shared/types/marketplace').CheckoutProvider[]>(
       `/payments/providers${suffix}`, undefined, signal,
     );
-    if (!Array.isArray(providers)) throw new Error('Danh sách cổng thanh toán không hợp lệ.');
+    if (!Array.isArray(providers)) throw new Error(i18n.t('sharedExtra.api.invalidPaymentProviders'));
     return providers;
   }
 
@@ -510,16 +539,8 @@ class MarketplaceApiClient {
     return this.checkoutRequest(`/bookings/${reservationId}/payment-status`, undefined, signal);
   }
 
-  createVietQrBalance(reservationId: string, signal?: AbortSignal): Promise<import('@shared/types/marketplace').BookingPaymentStatus> {
-    return this.checkoutRequest(`/payments/vietqr/balance/${encodeURIComponent(reservationId)}`, {}, signal);
-  }
-
-  createMoMoBalance(reservationId: string, signal?: AbortSignal): Promise<import('@shared/types/marketplace').BookingPaymentStatus> {
-    return this.checkoutRequest(`/payments/balance/${encodeURIComponent(reservationId)}/momo`, {}, signal);
-  }
-
-  createVnPayBalance(reservationId: string, signal?: AbortSignal): Promise<{ paymentUrl?: string; txnRef?: string }> {
-    return this.checkoutRequest(`/payments/balance/${encodeURIComponent(reservationId)}/vnpay`, {}, signal);
+  createPayOsBalance(reservationId: string, signal?: AbortSignal): Promise<import('@shared/types/marketplace').BookingPaymentStatus> {
+    return this.checkoutRequest(`/payments/balance/${encodeURIComponent(reservationId)}/payos`, {}, signal);
   }
 
   resendQrTicketEmail(reservationId: string, recipientEmail: string):
@@ -528,7 +549,7 @@ class MarketplaceApiClient {
   }
 
   async createInlineQrPayment(
-    provider: 'MOMO_WALLET' | 'VIETQR_NAPAS' | 'VNPAY_ESCROW',
+    provider: 'PAYOS',
     hold: HoldSlotResult,
     options: {
       amount: number;
@@ -541,22 +562,17 @@ class MarketplaceApiClient {
       bookingNote?: string;
     }
   ): Promise<void> {
-    const path = provider === 'VIETQR_NAPAS' ? '/payments/vietqr/create'
-      : provider === 'VNPAY_ESCROW' ? '/payments/vnpay/create-payment' : '/payments/momo/create';
+    if (provider !== 'PAYOS') throw new Error('Unsupported payment provider.');
+    const path = '/payments/payos/create';
     await this.checkoutRequest<{ paymentUrl?: string }>(path, { reservationId: hold.reservationId, ...options });
   }
 
-  getVietQrReviewQueue(signal?: AbortSignal): Promise<import('@shared/types/marketplace').VietQrReviewItem[]> {
-    return this.checkoutRequest('/payments/vietqr/review', undefined, signal);
+  getPayOsReviewQueue(signal?: AbortSignal): Promise<import('@shared/types/marketplace').PayOsReviewItem[]> {
+    return this.checkoutRequest('/payments/payos/review', undefined, signal);
   }
 
-  async closeVietQrReview(id: string, note: string): Promise<void> {
-    await this.checkoutRequest(`/payments/vietqr/review/${encodeURIComponent(id)}`, { note }, undefined, 'PATCH');
-  }
-
-  async verifyVnPayReturnParams(rawQueryString: string): Promise<VnPayReturnResult> {
-    const cleanQuery = rawQueryString.startsWith('?') ? rawQueryString.slice(1) : rawQueryString;
-    return this.checkoutRequest<VnPayReturnResult>(`/payments/vnpay/return?${cleanQuery}`);
+  async closePayOsReview(id: string, note: string): Promise<void> {
+    await this.checkoutRequest(`/payments/payos/review/${encodeURIComponent(id)}`, { note }, undefined, 'PATCH');
   }
 
   getMySchedule(weekStart: string, signal?: AbortSignal): Promise<CustomerSchedule> {
@@ -582,6 +598,28 @@ class MarketplaceApiClient {
 
   cancelBookingReservation(reservationId: string, reason?: string): Promise<CancelBookingResult> {
     return this.checkoutRequest(`/bookings/${reservationId}/cancel`, { reason: reason || 'USER_CANCELLED' });
+  }
+
+  getPublicUserProfile(userId: string, signal?: AbortSignal): Promise<PublicUserProfile> {
+    return this.checkoutRequest(`/community/profiles/${encodeURIComponent(userId)}`, undefined, signal);
+  }
+  getPersonalUserProfile(signal?: AbortSignal): Promise<PersonalUserProfile> {
+    return this.checkoutRequest('/account/social-profile', undefined, signal);
+  }
+  updateSocialProfile(value: UpdateSocialProfile): Promise<PersonalUserProfile> {
+    return this.checkoutRequest('/account/social-profile', value, undefined, 'PATCH');
+  }
+  getUserProfilePosts(userId: string, cursor?: string | null, signal?: AbortSignal): Promise<ProfilePostsPage> {
+    const query = new URLSearchParams({ limit: '15' });
+    if (cursor) query.set('cursor', cursor);
+    return this.checkoutRequest(`/community/profiles/${encodeURIComponent(userId)}/posts?${query}`, undefined, signal);
+  }
+  uploadUserProfilePhoto(kind: ProfileMediaKind, file: File): Promise<PersonalUserProfile> {
+    const form = new FormData(); form.append('file', file);
+    return this.uploadForm(`/account/social-profile/media/${kind}`, form);
+  }
+  removeUserProfilePhoto(kind: ProfileMediaKind): Promise<PersonalUserProfile> {
+    return this.checkoutRequest(`/account/social-profile/media/${kind}`, undefined, undefined, 'DELETE');
   }
 
   getAccountProfile(signal?: AbortSignal): Promise<AccountProfile> {
@@ -723,7 +761,7 @@ class MarketplaceApiClient {
         tenantId: a.tenantId ?? null,
         locationId: a.locationId || 'ALL',
         venueName: a.venueName,
-        city: a.city || 'Toàn quốc',
+        city: a.city || i18n.t('sharedExtra.api.nationwide'),
         audience: 'ALL_USERS',
         targetRoles: a.targetRoles ?? ['ALL'],
         category: a.category as import('@shared/types/marketplace').AnnouncementCategory,
@@ -795,9 +833,9 @@ class MarketplaceApiClient {
   ): Promise<{ ok: boolean; message: string }> {
     try {
       await this.checkoutRequest<CheckInResult>('/checkins/scan', { counterAmount, qrToken: qrToken.trim(), phoneLast4: phoneLast4.trim() || undefined });
-      return { ok: true, message: 'Đã xác nhận nhận sân.' };
+      return { ok: true, message: i18n.t('sharedExtra.api.checkinConfirmed') };
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : 'Chưa xác nhận được vé.' };
+      return { ok: false, message: error instanceof Error ? error.message : i18n.t('sharedExtra.api.ticketVerifyFailed') };
     }
   }
 
@@ -807,16 +845,18 @@ class MarketplaceApiClient {
       await this.checkoutRequest<CheckInResult>('/checkins/verify-pin', {
         reservationId: order.reservationId, counterAmount, pinCode, phoneLast4: phoneLast4?.trim() || undefined,
       });
-      return { ok: true, message: 'Đã xác nhận nhận sân.' };
+      return { ok: true, message: i18n.t('sharedExtra.api.checkinConfirmed') };
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : 'Chưa xác nhận được PIN.' };
+      return { ok: false, message: error instanceof Error ? error.message : i18n.t('sharedExtra.api.pinVerifyFailed') };
     }
   }
 
   cancelReservation(hold: HoldSlotResult, venueInitiated: boolean): Promise<CancelBookingResult> {
     return this.checkoutRequest(`/bookings/${hold.reservationId}/cancel`, {
       slotStart: hold.slotStart,
-      reason: venueInitiated ? 'Mưa lớn / Bảo trì mặt sân' : 'Người chơi thay đổi lịch trình',
+      reason: venueInitiated
+        ? i18n.t('sharedExtra.api.cancelReasonVenue')
+        : i18n.t('sharedExtra.api.cancelReasonPlayer'),
     });
   }
 
@@ -875,38 +915,103 @@ class MarketplaceApiClient {
         },
         revenueUpliftPct: uplift,
         revParUpliftPct: uplift,
-        summaryMessage: `Mô phỏng ${totalCustomers.toLocaleString('vi-VN')} lượt cầu trong ${simulationDays} ngày giúp dịch chuyển nhu cầu giờ thấp điểm và tối ưu biên độ giờ vàng (+${uplift}% RevPAR).`,
+        summaryMessage: i18n.t('sharedExtra.api.simulationSummary', {
+          totalCustomers: totalCustomers.toLocaleString(getCurrentLanguage() === 'en' ? 'en-US' : 'vi-VN'),
+          days: simulationDays,
+          uplift,
+        }),
       },
     };
+  }
+
+  async turnstileConfig(signal?: AbortSignal): Promise<TurnstileConfig> {
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal?.addEventListener('abort', abort, { once: true });
+    if (signal?.aborted) controller.abort();
+    const timer = window.setTimeout(abort, 12000);
+    try {
+      const response = await fetch('/api/v1/auth/turnstile/config', {
+        headers: this.headers(), cache: 'no-store', signal: controller.signal,
+      });
+      if (!response.ok) throw await parseApiError(response);
+      const policy: unknown = await response.json();
+      if (!policy || typeof policy !== 'object') throw new Error('Invalid security policy');
+      const config = policy as Partial<TurnstileConfig>;
+      if (typeof config.enabled !== 'boolean' || config.action !== 'login'
+          || ((config.enabled || config.registrationEnabled) && (typeof config.siteKey !== 'string' || !config.siteKey.trim()))) {
+        throw new Error('Invalid security policy');
+      }
+      if (config.registrationEnabled !== undefined && typeof config.registrationEnabled !== 'boolean') {
+        throw new Error('Invalid registration protection policy');
+      }
+      return { enabled: config.enabled, action: 'login', siteKey: config.enabled || config.registrationEnabled ? config.siteKey! : null,
+        registrationEnabled: config.registrationEnabled ?? false };
+    } catch (cause) {
+      if (signal?.aborted) throw cause;
+      if (cause instanceof ApiRequestError) throw cause;
+      throw new ApiRequestError(getTurnstileCopy(getCurrentLanguage()).configError, controller.signal.aborted ? 408 : 0);
+    } finally {
+      window.clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
+    }
+  }
+
+  registerAccount(input: RegistrationInput) {
+    return registerPendingAccount(input, body => this.checkoutRequest('/auth/register', body));
   }
 
   async authenticate(
     username: string,
     password: string,
     mode: 'LOGIN' | 'REGISTER' = 'LOGIN',
-    profile?: { fullName?: string; email?: string; phone?: string }
+    profile?: { fullName?: string; email?: string; phone?: string },
+    turnstileToken?: string
   ): Promise<AuthSession> {
     const cleanUser = username.trim();
     if (mode === 'REGISTER') {
-      const { lastName, firstName } = splitVietnameseFullName(profile?.fullName || cleanUser);
-      const cleanEmail = profile?.email?.trim() || `${cleanUser}@arenapulse.vn`;
-      const cleanPhone = profile?.phone?.trim();
-      await this.checkoutRequest('/auth/register', {
-        username: cleanUser,
-        password,
-        email: cleanEmail,
-        firstName: firstName || cleanUser,
-        lastName: lastName || 'Khách',
-        ...(cleanPhone ? { phone: cleanPhone } : {}),
-      });
+      await this.checkoutRequest('/auth/register', registrationPayload({ username: cleanUser, password, ...profile }));
     }
-    const session = await this.checkoutRequest<AuthSession>('/auth/login', { username: cleanUser, password });
+    const session = await this.checkoutRequest<AuthSession>('/auth/login', {
+      username: cleanUser, password,
+      ...(turnstileToken ? { turnstileToken } : {}),
+    });
     this.setAccessToken(session.accessToken);
     return session;
   }
 
   logout(): Promise<void> {
     return this.checkoutRequest('/auth/logout', {}, undefined, 'POST');
+  }
+
+  requestRegistrationEmailOtp(username: string, password: string): Promise<AccountVerificationChallenge> {
+    return this.checkoutRequest('/auth/email/challenge', { username: username.trim(), password });
+  }
+
+  requestPasswordReset(email: string): Promise<{ challengeId: string; expiresInSeconds: number }> {
+    return this.checkoutRequest('/auth/password-reset/request', { email: email.trim() });
+  }
+
+  completePasswordReset(challengeId: string, otpCode: string, newPassword: string): Promise<void> {
+    return this.checkoutRequest('/auth/password-reset/complete', { challengeId, otpCode, newPassword });
+  }
+
+  async completeRegistrationEmailOtp(challengeId: string, otpCode: string): Promise<AuthSession> {
+    return this.checkoutRequest<AuthSession>('/auth/email/verify', { challengeId, otpCode });
+  }
+
+  googleSignInStatus(): Promise<{ enabled: boolean }> {
+    return this.checkoutRequest('/auth/google/status');
+  }
+
+  startGoogleSignIn(): Promise<{ authorizationUrl: string; proof: string }> {
+    return this.checkoutRequest('/auth/google/start', { platform: 'WEB', link: false });
+  }
+
+  async completeGoogleSignIn(ticket: string, proof: string): Promise<AuthSession> {
+    const session = await this.checkoutRequest<AuthSession>('/auth/google/exchange', { ticket, proof });
+    this.setAccessToken(session.accessToken);
+    return session;
   }
 
   requestLessorOtp(contactPhone: string, contactEmail: string): Promise<OtpChallengeResult> {
@@ -953,13 +1058,20 @@ class MarketplaceApiClient {
 
   async searchCourtsFast(
     query: string,
-    sportCode: string
+    sportCode: string,
+    filters: CourtDiscoveryFilters = {},
+    signal?: AbortSignal
   ): Promise<CourtSearchResponseData | null> {
     try {
       const params = new URLSearchParams();
       if (query.trim()) params.set('q', query.trim());
       if (sportCode && sportCode !== 'ALL') params.set('sport', sportCode);
+      if (filters.formatCode) params.set('formatCode', filters.formatCode);
+      if (filters.players) params.set('players', String(filters.players));
+      if (filters.rentalMode) params.set('rentalMode', filters.rentalMode);
+      params.set('limit', '100');
       const res = await fetch(`/api/v1/search/courts?${params.toString()}`, {
+        signal,
         headers: this.headers(),
       });
       if (res.ok) {
@@ -991,8 +1103,7 @@ class MarketplaceApiClient {
       indexedBookings: 0,
       indexedCourts: 0,
       durationMs: Math.max(1, Math.round(performance.now() - t0)),
-      message:
-        'Dữ liệu đang đồng bộ ở chế độ ngoại tuyến. Kết nối máy chủ hệ thống để cập nhật báo cáo thời gian thực.',
+      message: i18n.t('sharedExtra.api.offlineReindexMessage'),
     };
   }
 
@@ -1036,29 +1147,6 @@ class MarketplaceApiClient {
     if (toIso) params.set('to', toIso);
     const qs = params.toString() ? `?${params.toString()}` : '';
     return this.fetchStrictJson<ReconciliationSummary>(`/api/v1/finance/reconciliation${qs}`);
-  }
-
-  async queryVnPayTransactionStrict(payload: {
-    txnRef: string;
-    orderInfo?: string;
-  }): Promise<VnPayQueryDrResult> {
-    return this.fetchStrictJson<VnPayQueryDrResult>('/api/v1/payments/vnpay/querydr', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  }
-
-  async refundVnPayTransactionStrict(payload: {
-    txnRef: string;
-    amountVnd: number;
-    transactionType: '02' | '03';
-    createdBy: string;
-    orderInfo?: string;
-  }): Promise<VnPayRefundResult> {
-    return this.fetchStrictJson<VnPayRefundResult>('/api/v1/payments/vnpay/refund', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
   }
 
   async listLessorApplicationsStrict(): Promise<LessorApplicationRecord[]> {
@@ -1176,6 +1264,25 @@ class MarketplaceApiClient {
     );
   }
 
+  async fetchCommissionAuditStrict(params?: {
+    tenantId?: string;
+    from?: string;
+    to?: string;
+    page?: number;
+    size?: number;
+  }): Promise<CommissionAuditResponse> {
+    const qs = new URLSearchParams();
+    if (params?.tenantId) qs.set('tenantId', params.tenantId);
+    if (params?.from) qs.set('from', params.from);
+    if (params?.to) qs.set('to', params.to);
+    if (typeof params?.page === 'number') qs.set('page', String(params.page));
+    if (typeof params?.size === 'number') qs.set('size', String(params.size));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return this.fetchStrictJson<CommissionAuditResponse>(
+      `/api/v1/finance/commission-audit${suffix}`
+    );
+  }
+
   async recordPartnerPayoutStrict(payload: {
     tenantId: string;
     amount: number;
@@ -1268,6 +1375,10 @@ class MarketplaceApiClient {
   async getManagedListings(tenantId: string): Promise<PublishedListing[]> {
     const listings = await this.checkoutRequest<PublishedListing[]>(`/inventory/groups?tenantId=${tenantId}`);
     return listings.map(enrichListingVisuals);
+  }
+
+  getResourceGroup(groupId: string): Promise<ResourceGroupDetail> {
+    return this.checkoutRequest<ResourceGroupDetail>(`/inventory/groups/${encodeURIComponent(groupId)}`);
   }
 
   updateGroupSettings(groupId: string, patch: object): Promise<void> {
@@ -1393,7 +1504,7 @@ class MarketplaceApiClient {
       const previousSize = allRows.size;
       for (const order of rows) allRows.set(order.reservationId, order);
       if (rows.length < pageSize) break;
-      if (allRows.size === previousSize) throw new Error('Danh sách đơn chưa tải đầy đủ. Vui lòng thử lại.');
+      if (allRows.size === previousSize) throw new Error(i18n.t('sharedExtra.api.ordersIncomplete'));
     }
     return [...allRows.values()].map((order) => this.normalizeVenueOrder(order, tenantId));
   }

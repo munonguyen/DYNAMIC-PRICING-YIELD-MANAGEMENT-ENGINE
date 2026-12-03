@@ -1,4 +1,6 @@
+import { CourtPlayBadges } from '@shared/components/court-discovery/CourtPlayBadges';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import {
   Calendar,
@@ -12,7 +14,6 @@ import {
   Layers,
   Lock,
   MessageSquare,
-  QrCode,
   Settings,
   ShieldCheck,
   Sun,
@@ -25,11 +26,8 @@ import type {
   RoleCode,
   SlotListingQuote,
 } from '@shared/types/marketplace';
-import { formatSlotWindow, formatVnd, marketplaceApi } from '@shared/api/marketplaceApi';
-import {
-  COURT_SERVICE_CATEGORY_LABELS,
-  getActiveLessorServices,
-} from '@shared/data/courtServicesData';
+import { formatVnd, marketplaceApi } from '@shared/api/marketplaceApi';
+import { getActiveLessorServices } from '@shared/data/courtServicesData';
 import { EXPO_EASE, ScrollReveal } from '@shared/components/ui/motionPrimitives';
 import { ActionButton } from '@shared/components/ui/FairwayControls';
 import { BookingCourtPicker, type BookingCourtPickerControls } from './BookingCourtPicker';
@@ -64,7 +62,7 @@ interface CourtDetailViewProps {
   onDeleteCourtPhoto?: (groupId: string, mediaId: string) => Promise<void>;
 }
 
-function getVnTodayIso(): string {
+function getVenueTodayIso(): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Ho_Chi_Minh',
     year: 'numeric',
@@ -79,7 +77,7 @@ function addDaysIso(isoDate: string, days: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
-function formatShortVnDate(isoDate: string): string {
+function formatShortDate(isoDate: string): string {
   const [, m, d] = isoDate.split('-');
   return `${d}/${m}`;
 }
@@ -95,41 +93,14 @@ function diffDaysIso(fromIso: string, toIso: string): number {
   return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86_400_000);
 }
 
-const VN_WEEKDAYS_LONG = [
-  'Chủ nhật',
-  'Thứ 2',
-  'Thứ 3',
-  'Thứ 4',
-  'Thứ 5',
-  'Thứ 6',
-  'Thứ 7',
-] as const;
-
-function formatFullVnDateDisplay(isoDate: string, todayIso: string): {
-  weekdayDate: string;
-  relativeBadge: string | null;
-} {
-  const [y, m, d] = isoDate.split('-').map(Number);
-  const dayOfWeek = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-  const dd = String(d).padStart(2, '0');
-  const mm = String(m).padStart(2, '0');
-  const delta = diffDaysIso(todayIso, isoDate);
-  const relativeBadge =
-    delta === 0 ? 'Hôm nay' : delta === 1 ? 'Ngày mai' : delta === 2 ? 'Ngày kia' : `+${delta} ngày`;
-  return {
-    weekdayDate: `${VN_WEEKDAYS_LONG[dayOfWeek]}, ${dd}/${mm}/${y}`,
-    relativeBadge,
-  };
-}
-
 function buildCalendarMonthCells(year: number, month: number): Array<{
   iso: string;
   day: number;
   inMonth: boolean;
   isWeekend: boolean;
 }> {
-  const firstDayDow = new Date(Date.UTC(year, month - 1, 1)).getUTCDay(); // 0=Sun..6=Sat
-  const mondayOffset = (firstDayDow + 6) % 7; // Monday-first: Mon=0..Sun=6
+  const firstDayDow = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
+  const mondayOffset = (firstDayDow + 6) % 7;
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const totalCells = Math.ceil((mondayOffset + daysInMonth) / 7) * 7;
 
@@ -146,8 +117,8 @@ function buildCalendarMonthCells(year: number, month: number): Array<{
   });
 }
 
-function formatCompactTimeWindow(startIso: string, endIso: string): string {
-  const fmt = new Intl.DateTimeFormat('vi-VN', {
+function formatCompactTimeWindow(startIso: string, endIso: string, locale: string): string {
+  const fmt = new Intl.DateTimeFormat(locale, {
     timeZone: 'Asia/Ho_Chi_Minh',
     hour: '2-digit',
     minute: '2-digit',
@@ -155,12 +126,6 @@ function formatCompactTimeWindow(startIso: string, endIso: string): string {
   });
   return `${fmt.format(new Date(startIso))} – ${fmt.format(new Date(endIso))}`;
 }
-
-const PERIOD_LABELS: Record<'MORNING' | 'AFTERNOON' | 'EVENING', string> = {
-  MORNING: 'Ca sáng',
-  AFTERNOON: 'Ca chiều',
-  EVENING: 'Ca tối cao điểm',
-};
 
 export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
   listing,
@@ -185,6 +150,20 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
   onSetCoverCourtPhoto,
   onDeleteCourtPhoto,
 }) => {
+  const { t, i18n } = useTranslation();
+  const currentLang = i18n.resolvedLanguage || i18n.language || 'vi';
+  const dateLocale = currentLang.toLowerCase().startsWith('en') ? 'en-US' : 'vi-VN';
+
+  const weekdaysLong = useMemo(() => {
+    const raw = t('courtDetail.weekdays', { returnObjects: true });
+    return Array.isArray(raw) ? (raw as string[]) : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  }, [t]);
+
+  const weekdaysShort = useMemo(() => {
+    const raw = t('courtDetail.weekdaysShort', { returnObjects: true });
+    return Array.isArray(raw) ? (raw as string[]) : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  }, [t]);
+
   const mediaList: CourtMediaItem[] =
     listing.galleryMedia && listing.galleryMedia.length > 0
       ? listing.galleryMedia
@@ -195,9 +174,7 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
           mediaId: `static-${listing.groupId}-${idx}`,
           groupId: listing.groupId,
           url,
-          caption:
-            listing.galleryCaptions?.[idx] ||
-            'Ảnh chủ sân chụp trực tiếp • Góc nhìn thực tế tại cơ sở',
+          caption: listing.galleryCaptions?.[idx] || t('courtDetail.defaultCaption'),
           sourceType: 'STATIC_ASSET',
           isCover: idx === 0,
         }));
@@ -214,11 +191,9 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
   const [localServiceQty, setLocalServiceQty] = useState<Record<string, number>>({});
   const servicesTrackRef = useRef<HTMLDivElement | null>(null);
 
-  // Unified Left Stage: Interactive 3D/2D Model beside Slot Selector vs Photo Gallery
   const [leftStageMode, setLeftStageMode] = useState<'MODEL' | 'PHOTOS'>('MODEL');
 
-  // Calendar Date Picker & Multi-Hour Duration State
-  const todayIso = useMemo(() => getVnTodayIso(), []);
+  const todayIso = useMemo(() => getVenueTodayIso(), []);
   const tomorrowIso = useMemo(() => addDaysIso(todayIso, 1), [todayIso]);
   const maxAdvanceDays = Math.max(1, listing.maxAdvanceDays ?? (listing.allowNextMonthBooking ? 45 : 3));
   const allowNextMonth = Boolean(listing.allowNextMonthBooking);
@@ -249,10 +224,25 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
     [calendarMonth.year, calendarMonth.month]
   );
 
-  const selectedDateDisplay = useMemo(
-    () => formatFullVnDateDisplay(selectedDateIso, todayIso),
-    [selectedDateIso, todayIso]
-  );
+  const selectedDateDisplay = useMemo(() => {
+    const [y, m, d] = selectedDateIso.split('-').map(Number);
+    const dayOfWeek = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+    const dd = String(d).padStart(2, '0');
+    const mm = String(m).padStart(2, '0');
+    const delta = diffDaysIso(todayIso, selectedDateIso);
+    const relativeBadge =
+      delta === 0
+        ? t('courtDetail.relToday')
+        : delta === 1
+          ? t('courtDetail.relTomorrow')
+          : delta === 2
+            ? t('courtDetail.relDayAfter')
+            : t('courtDetail.relPlusDays', { days: delta });
+    return {
+      weekdayDate: `${weekdaysLong[dayOfWeek] ?? ''}, ${dd}/${mm}/${y}`,
+      relativeBadge,
+    };
+  }, [selectedDateIso, todayIso, weekdaysLong, t]);
 
   const selectDateSafely = (nextIso: string, closePopover = false) => {
     if (nextIso < todayIso || nextIso > maxDateIso) return;
@@ -306,27 +296,28 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
           if (firstAvail) {
             onSelectSlotRef.current(listing, firstAvail.slotStart, durationSlots);
           }
-        } else if (currentQuoteDuration !== durationSlots || activeQuoteRef.current?.groupId !== listing.groupId) {
+        } else if (
+          currentQuoteDuration !== durationSlots ||
+          activeQuoteRef.current?.groupId !== listing.groupId
+        ) {
           onSelectSlotRef.current(listing, matchCurrent.slotStart, durationSlots);
         }
       })
       .catch((err) => {
         if (controller.signal.aborted) return;
-        setSlotsError(err instanceof Error ? err.message : 'Không tải được lịch trống của ngày đã chọn.');
+        setSlotsError(err instanceof Error ? err.message : t('courtDetail.slotsLoadError'));
       })
       .finally(() => {
         if (!controller.signal.aborted) setSlotsLoading(false);
       });
     return () => controller.abort();
-  }, [listing, selectedDateIso, durationSlots]);
+  }, [listing, selectedDateIso, durationSlots, currentLang, t]);
 
   const scrollServicesBy = (deltaX: number) => {
     servicesTrackRef.current?.scrollBy({ left: deltaX, behavior: 'smooth' });
   };
 
-  const effectiveServiceQty = onChangeServiceQuantity
-    ? selectedServiceQuantities
-    : localServiceQty;
+  const effectiveServiceQty = onChangeServiceQuantity ? selectedServiceQuantities : localServiceQty;
 
   const updateServiceQty = (serviceId: string, nextQty: number) => {
     const safeQty = Math.max(0, nextQty);
@@ -369,8 +360,8 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
       });
     };
     snapTop();
-    const t = window.setTimeout(snapTop, 80);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(snapTop, 80);
+    return () => window.clearTimeout(timer);
   }, [listing.groupId]);
 
   useEffect(() => {
@@ -395,19 +386,17 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
       const result = await onUploadCourtPhoto(
         listing.groupId,
         selectedFile,
-        photoCaption || 'Ảnh chủ sân vừa chụp cập nhật • Thực tế mặt sân hôm nay',
+        photoCaption || t('courtDetail.uploadDefaultCaption'),
         markAsCover
       );
       setSelectedFile(null);
       setPhotoCaption('');
       setActiveImageIdx(0);
       setUploadNotice(
-        result.persistedToBackend
-          ? 'Đã tải lên và lưu trữ ảnh cụm sân thành công.'
-          : 'Đã lưu ảnh thực tế vào bộ nhớ phiên để xem trước.'
+        result.persistedToBackend ? t('courtDetail.uploadSuccessBe') : t('courtDetail.uploadSuccessLocal')
       );
     } catch {
-      setUploadNotice('Không thể đọc hoặc lưu tệp ảnh. Vui lòng chọn ảnh JPEG, PNG hoặc WebP dưới 10MB.');
+      setUploadNotice(t('courtDetail.uploadError'));
     } finally {
       setUploadingPhoto(false);
     }
@@ -438,8 +427,8 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
   const totalSelectedMinutes = listing.slotMinutes * durationSlots;
   const durationBadgeLabel =
     totalSelectedMinutes % 60 === 0
-      ? `${totalSelectedMinutes / 60} giờ`
-      : `${totalSelectedMinutes} phút`;
+      ? t('courtDetail.hourUnit', { hours: totalSelectedMinutes / 60 })
+      : t('courtDetail.minuteUnit', { minutes: totalSelectedMinutes });
 
   const availableServices = getActiveLessorServices(listing);
   const filteredServices =
@@ -464,21 +453,18 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.32, ease: EXPO_EASE }}
-      className="space-y-6"
+      className="min-w-0 space-y-4 sm:space-y-6"
     >
-      {/* Top Breadcrumb & Escrow Accountability Strip — cleanly separated below floating FairwayHeader */}
       <nav
-        aria-label="Điều hướng chi tiết sân"
+        aria-label={t('courtDetail.navAria')}
         className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200/80 pb-4"
       >
         <div className="flex min-w-0 items-center gap-2.5 text-xs text-neutral-500">
           <ActionButton variant="outline" size="sm" arrow="back" onClick={onBack}>
-            Quay lại danh sách sân
+            {t('courtDetail.backToList')}
           </ActionButton>
           <span className="hidden text-neutral-300 sm:inline">/</span>
-          <span className="hidden font-medium text-neutral-500 sm:inline">
-            {listing.sportName}
-          </span>
+          <span className="hidden font-medium text-neutral-500 sm:inline">{listing.sportName}</span>
           <span className="hidden text-neutral-300 md:inline">/</span>
           <span className="hidden max-w-[280px] truncate font-semibold text-[#0F172A] md:inline lg:max-w-[420px]">
             {listing.groupName}
@@ -487,7 +473,7 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#16422C]/15 bg-[#E7F7D4]/85 px-3 py-1 font-semibold text-[#16422C]">
-            ✓ Sàn trung gian bảo vệ cọc 100%
+            {t('courtDetail.escrowBadge')}
           </span>
           {([listing.district, listing.city].filter(Boolean).join(', ') || listing.sportName) && (
             <span className="font-medium text-neutral-500">
@@ -497,46 +483,41 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
         </div>
       </nav>
 
-      {/* ===================================================================== */}
-      {/* UNIFIED 12-COL BOOKING STUDIO: LEFT COURT MODEL <-> RIGHT SLOT/FILTER */}
-      {/* ===================================================================== */}
-      <div className="grid grid-cols-1 gap-7 rounded-[30px] border border-neutral-200/90 bg-white p-5 sm:p-8 shadow-[0_20px_54px_rgba(15,23,42,0.06)] lg:grid-cols-12 lg:items-start">
-        {/* LEFT 7 COLS ON DESKTOP (SECOND ON MOBILE SO DATE/SLOTS APPEAR FIRST): COURT MODEL + GALLERY */}
-        <div className="order-2 lg:order-1 lg:col-span-7 flex flex-col gap-4">
-          {/* Mode Switcher Bar: Court Model (left of time slots) vs Photos */}
+      <div className="grid grid-cols-1 gap-5 sm:gap-7 rounded-[24px] sm:rounded-[30px] border border-neutral-200/90 bg-white p-4 sm:p-8 shadow-[0_20px_54px_rgba(15,23,42,0.06)] lg:grid-cols-12 lg:items-start">
+        <div className="order-2 min-w-0 lg:order-1 lg:col-span-7 flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#DCE7E0] bg-[#F8FBF9] px-3.5 py-2.5">
             <div className="inline-flex items-center gap-1.5 rounded-xl bg-white p-1 border border-[#DCE7E0]">
               <button
                 type="button"
                 onClick={() => setLeftStageMode('MODEL')}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                   leftStageMode === 'MODEL'
                     ? 'bg-[#16422C] text-white shadow-xs'
                     : 'text-[#16422C] hover:bg-[#F4F8F4]'
                 }`}
               >
                 <Compass className="h-3.5 w-3.5" />
-                Sơ đồ chọn vị trí sân (3D/2D)
+                {t('courtDetail.modeModel')}
               </button>
               <button
                 type="button"
                 onClick={() => setLeftStageMode('PHOTOS')}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                   leftStageMode === 'PHOTOS'
                     ? 'bg-[#16422C] text-white shadow-xs'
                     : 'text-[#0F172A] hover:bg-[#F4F8F4]'
                 }`}
               >
                 <Camera className="h-3.5 w-3.5" />
-                Ảnh thực tế ({gallery.length})
+                {t('courtDetail.modePhotos', { count: gallery.length })}
               </button>
             </div>
 
             <div className="flex items-center gap-2 text-[11px] font-medium text-[#476458]">
               <span>
                 {leftStageMode === 'MODEL'
-                  ? `Đang lọc sân trống suốt ${durationBadgeLabel}`
-                  : 'Ảnh chủ sân chụp trực tiếp'}
+                  ? t('courtDetail.modeModelHint', { duration: durationBadgeLabel })
+                  : t('courtDetail.modePhotosHint')}
               </span>
             </div>
           </div>
@@ -554,14 +535,13 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                 />
               ) : (
                 <div className="rounded-2xl border border-dashed border-[#DCEAE7] bg-[#FAFDFC] p-8 text-center text-xs text-[#526674]">
-                  Chọn một khung giờ trống bên phải để xem sơ đồ vị trí sân trống suốt {durationBadgeLabel}.
+                  {t('courtDetail.selectSlotForModel', { duration: durationBadgeLabel })}
                 </div>
               )}
 
-              {/* Quick Photo Thumbnail Strip right under the Model so photos remain 1-click accessible */}
               <div className="flex items-center justify-between gap-3 rounded-2xl border border-neutral-200/80 bg-white px-3.5 py-2.5">
                 <div className="flex items-center gap-2 min-w-0">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto py-1">
                     {mediaList.slice(0, 4).map((m, idx) => (
                       <button
                         key={m.mediaId}
@@ -570,7 +550,7 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                           setActiveImageIdx(idx);
                           setLeftStageMode('PHOTOS');
                         }}
-                        title={m.caption || 'Xem ảnh thực tế sân'}
+                        title={m.caption || t('courtDetail.thumbTitle')}
                         className="h-11 w-14 shrink-0 cursor-pointer overflow-hidden rounded-xl border border-neutral-200 transition hover:border-[#16422C] hover:scale-105"
                       >
                         <img src={m.url} alt="" className="h-full w-full object-cover" />
@@ -579,28 +559,28 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                   </div>
                   <div className="hidden sm:block min-w-0 pl-1">
                     <div className="text-[11px] font-bold text-[#0F172A] truncate">
-                      Xem ảnh thực tế cụm sân ({gallery.length} ảnh)
+                      {t('courtDetail.viewPhotosTitle', { count: gallery.length })}
                     </div>
                     <div className="text-[10.5px] text-neutral-500 truncate">
-                      Bấm vào ảnh để phóng to góc nhìn thực tế tại cơ sở
+                      {t('courtDetail.viewPhotosSub')}
                     </div>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setLeftStageMode('PHOTOS')}
-                  className="shrink-0 cursor-pointer rounded-full border border-[#16422C]/25 bg-[#F4F8F4] px-3 py-1.5 text-[11px] font-bold text-[#16422C] hover:bg-[#E7F7D4]"
+                  className="min-h-11 shrink-0 cursor-pointer rounded-full border border-[#16422C]/25 bg-[#F4F8F4] px-3 py-1.5 text-[11px] font-bold text-[#16422C] hover:bg-[#E7F7D4]"
                 >
-                  {canManagePhotos ? 'Xem / Tải ảnh →' : 'Mở thư viện ảnh →'}
+                  {canManagePhotos ? t('courtDetail.managePhotosBtn') : t('courtDetail.openGalleryBtn')}
                 </button>
               </div>
             </div>
           ) : (
             <div className="space-y-3.5">
-              <div className="relative h-72 sm:h-[376px] w-full overflow-hidden rounded-[24px] bg-neutral-100">
+              <div className="relative h-56 sm:h-[376px] w-full overflow-hidden rounded-[24px] bg-neutral-100">
                 <img
                   src={gallery[activeImageIdx] ?? gallery[0]}
-                  alt={`${listing.groupName} - Ảnh ${activeImageIdx + 1}`}
+                  alt={t('courtDetail.photoAlt', { name: listing.groupName, num: activeImageIdx + 1 })}
                   className="h-full w-full object-cover transition-all duration-500"
                 />
 
@@ -616,47 +596,40 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                 </div>
 
                 <span className="absolute bottom-3.5 right-3.5 rounded-full bg-black/65 px-3 py-1 tabular-nums text-xs font-medium text-white backdrop-blur-xs">
-                  Ảnh {activeImageIdx + 1}/{gallery.length}
+                  {t('courtDetail.photoCounter', { current: activeImageIdx + 1, total: gallery.length })}
                 </span>
               </div>
 
-              {/* Authentic Owner-Photo Caption Strip */}
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#16422C]/15 bg-[#F4F8F4] px-3.5 py-2.5 text-xs">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="shrink-0 rounded-full bg-[#16422C] px-2.5 py-0.5 text-[10px] font-semibold text-[#E7F7D4]">
                     {activeMedia?.sourceType === 'LOCAL_DISK'
-                      ? 'Ảnh chủ sân (BE)'
+                      ? t('courtDetail.sourceLocal')
                       : activeMedia?.sourceType === 'CLIENT_PREVIEW'
-                        ? 'Ảnh vừa tải lên'
-                        : 'Ảnh thực tế tại sân'}
+                        ? t('courtDetail.sourcePreview')
+                        : t('courtDetail.sourceStatic')}
                   </span>
                   <span className="truncate font-medium text-[#0F172A]">
-                    {activeMedia?.caption || 'Ảnh chủ sân chụp trực tiếp tại cơ sở'}
+                    {activeMedia?.caption || t('courtDetail.defaultCaptionShort')}
                   </span>
                 </div>
-                {canManagePhotos &&
-                  activeMedia &&
-                  !activeMedia.isCover &&
-                  onSetCoverCourtPhoto && (
-                    <button
-                      type="button"
-                      onClick={() => onSetCoverCourtPhoto(listing.groupId, activeMedia.mediaId)}
-                      className="shrink-0 rounded-full bg-white border border-neutral-200 px-2.5 py-1 text-[11px] font-semibold text-[#16422C] hover:border-[#16422C]"
-                    >
-                      Đặt làm ảnh bìa
-                    </button>
-                  )}
+                {canManagePhotos && activeMedia && !activeMedia.isCover && onSetCoverCourtPhoto && (
+                  <button
+                    type="button"
+                    onClick={() => onSetCoverCourtPhoto(listing.groupId, activeMedia.mediaId)}
+                    className="shrink-0 rounded-full bg-white border border-neutral-200 px-2.5 py-1 text-[11px] font-semibold text-[#16422C] hover:border-[#16422C]"
+                  >
+                    {t('courtDetail.setAsCover')}
+                  </button>
+                )}
               </div>
 
-              {/* Multi-photo Thumbnail Strip */}
               {mediaList.length > 1 && (
                 <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
                   {mediaList.map((media, idx) => {
                     const active = idx === activeImageIdx;
                     const isRemovable =
-                      canManagePhotos &&
-                      onDeleteCourtPhoto &&
-                      !media.mediaId.startsWith('static-');
+                      canManagePhotos && onDeleteCourtPhoto && !media.mediaId.startsWith('static-');
                     return (
                       <div key={media.mediaId} className="relative group">
                         <button
@@ -670,19 +643,19 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                         >
                           <img
                             src={media.url}
-                            alt={`${listing.groupName} góc nhìn ${idx + 1}`}
+                            alt={t('courtDetail.viewAngleAlt', { name: listing.groupName, num: idx + 1 })}
                             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                           />
                         </button>
                         {media.isCover && (
                           <span className="pointer-events-none absolute left-1.5 top-1.5 rounded-full bg-[#16422C]/90 px-2 py-0.5 text-[9px] font-semibold text-[#E7F7D4]">
-                            Bìa
+                            {t('courtDetail.coverBadge')}
                           </span>
                         )}
                         {isRemovable && (
                           <button
                             type="button"
-                            title="Xóa ảnh đã tải lên"
+                            title={t('courtDetail.deletePhotoTitle')}
                             onClick={() => onDeleteCourtPhoto(listing.groupId, media.mediaId)}
                             className="absolute right-1.5 top-1.5 rounded-full bg-black/75 px-1.5 py-0.5 text-[10px] font-bold text-white opacity-0 transition-opacity group-hover:opacity-100 hover:bg-rose-600"
                           >
@@ -695,7 +668,6 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                 </div>
               )}
 
-              {/* Lessor / Admin Photo Upload Panel */}
               {canManagePhotos && (
                 <form
                   onSubmit={handlePhotoUploadSubmit}
@@ -703,10 +675,10 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-[#16422C]">
-                      Tải thêm ảnh thực tế do Chủ sân chụp
+                      {t('courtDetail.uploadHeading')}
                     </span>
                     <span className="rounded-full bg-[#F4F8F4] px-2.5 py-0.5 text-[10px] font-semibold text-[#204E18]">
-                      Ảnh thực tế đã kiểm duyệt
+                      {t('courtDetail.uploadVerifiedBadge')}
                     </span>
                   </div>
 
@@ -719,7 +691,7 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                         className="sr-only"
                       />
                       <span className="truncate">
-                        {selectedFile ? selectedFile.name : 'Chọn ảnh sân (JPG/PNG/WebP)…'}
+                        {selectedFile ? selectedFile.name : t('courtDetail.chooseFilePlaceholder')}
                       </span>
                     </label>
 
@@ -727,7 +699,7 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                       type="text"
                       value={photoCaption}
                       onChange={(e) => setPhotoCaption(e.target.value)}
-                      placeholder="Chú thích góc chụp (VD: Mặt sân buổi chiều)…"
+                      placeholder={t('courtDetail.captionPlaceholder')}
                       className="rounded-xl border border-neutral-200 bg-[#F8F9FA] px-3 py-2 text-xs text-[#0F172A]"
                     />
                   </div>
@@ -740,7 +712,7 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                         onChange={(e) => setMarkAsCover(e.target.checked)}
                         className="rounded border-neutral-300 accent-[#16422C]"
                       />
-                      Đặt làm ảnh đại diện đầu trang
+                      {t('courtDetail.setCoverCheckbox')}
                     </label>
 
                     <ActionButton
@@ -749,7 +721,7 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                       size="sm"
                       disabled={!selectedFile || uploadingPhoto}
                     >
-                      {uploadingPhoto ? 'Đang lưu ảnh…' : 'Lưu ảnh lên hệ thống'}
+                      {uploadingPhoto ? t('courtDetail.uploadingBtn') : t('courtDetail.savePhotoBtn')}
                     </ActionButton>
                   </div>
 
@@ -763,24 +735,31 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
             </div>
           )}
 
-          {/* Bottom-Anchored Architectural & Facility Highlights Card (balances Left Col height) */}
           <div className="mt-auto rounded-2xl border border-[#DCE7E0] bg-[#F8FBF9] p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#16422C]">
-                Thông số cụm sân &amp; Tiêu chuẩn mặt bằng
+                {t('courtDetail.specsCardTitle')}
               </span>
               <span className="rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-semibold text-[#16422C] border border-[#DCE7E0] tabular-nums">
-                {physicalUnitsCount} sân vật lý • {listing.slotMinutes}p/ca
+                {t('courtDetail.unitsAndMinutes', {
+                  units: physicalUnitsCount,
+                  minutes: listing.slotMinutes,
+                })}
               </span>
             </div>
+
+            <CourtPlayBadges listing={listing} detailed />
 
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 text-xs">
               <div className="flex items-start gap-2.5 rounded-xl border border-white bg-white px-3 py-2.5 shadow-2xs">
                 <Layers className="mt-0.5 h-4 w-4 shrink-0 text-[#16422C]" />
                 <div className="min-w-0">
-                  <div className="text-[10.5px] font-medium text-neutral-500">Bề mặt thi đấu</div>
+                  <div className="text-[10.5px] font-medium text-neutral-500">
+                    {t('courtDetail.surfaceLabel')}
+                  </div>
                   <div className="mt-0.5 truncate font-semibold text-[#0F172A]">
-                    {listing.specs?.surface || `Mặt sân tiêu chuẩn ${listing.sportName}`}
+                    {listing.specs?.surface ||
+                      t('courtDetail.defaultSurface', { sport: listing.sportName })}
                   </div>
                 </div>
               </div>
@@ -788,9 +767,11 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
               <div className="flex items-start gap-2.5 rounded-xl border border-white bg-white px-3 py-2.5 shadow-2xs">
                 <Sun className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                 <div className="min-w-0">
-                  <div className="text-[10.5px] font-medium text-neutral-500">Hệ thống chiếu sáng</div>
+                  <div className="text-[10.5px] font-medium text-neutral-500">
+                    {t('courtDetail.lightingLabel')}
+                  </div>
                   <div className="mt-0.5 truncate font-semibold text-[#0F172A]">
-                    {listing.specs?.lighting || 'Đèn LED chống chói tiêu chuẩn thi đấu'}
+                    {listing.specs?.lighting || t('courtDetail.defaultLighting')}
                   </div>
                 </div>
               </div>
@@ -812,10 +793,8 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
           </div>
         </div>
 
-        {/* RIGHT 5 COLS ON DESKTOP (FIRST ON MOBILE): TITLE, DYNAMIC PRICE, DATE/DURATION FILTER, SLOTS & CTA */}
-        <div className="order-1 lg:order-2 lg:col-span-5 flex flex-col justify-between gap-4">
+        <div className="order-1 min-w-0 lg:order-2 lg:col-span-5 flex flex-col justify-between gap-4">
           <div>
-            {/* Rating, Availability & Horizon Badges */}
             <div className="flex flex-wrap items-center gap-2 text-xs">
               {provider && (
                 <span className="rounded-full bg-[#16422C] px-3 py-0.5 font-semibold text-[#E7F7D4]">
@@ -829,7 +808,8 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                     : 'bg-neutral-100 text-neutral-600 border border-neutral-200'
                 }`}
               >
-                ★ {(listing.avgRating ?? listing.rating ?? 0).toFixed(1)} ({listing.reviewCount ?? 0} đánh giá)
+                ★ {(listing.avgRating ?? listing.rating ?? 0).toFixed(1)}{' '}
+                {t('courtDetail.reviewsCount', { count: listing.reviewCount ?? 0 })}
               </span>
               <span
                 className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
@@ -838,10 +818,10 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                     : 'bg-rose-50 text-rose-700 border border-rose-200'
                 }`}
               >
-                {hasAnyAvailable ? 'Còn sân trống' : 'Kín ca này'}
+                {hasAnyAvailable ? t('courtDetail.hasOpenCourts') : t('courtDetail.fullNow')}
               </span>
               <span className="rounded-full border border-neutral-200 bg-[#F8FAFC] px-2.5 py-0.5 text-[10.5px] font-semibold text-neutral-600">
-                Thuê tối đa {maxDurationHours}h
+                {t('courtDetail.maxHoursBadge', { hours: maxDurationHours })}
               </span>
             </div>
 
@@ -852,20 +832,27 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
             <p className="mt-1 text-xs text-neutral-500">
               <strong className="text-[#0F172A]">{listing.venueAddress}</strong> •{' '}
               {listing.checkinMode === 'QR_STAFF'
-                ? 'Vé QR quầy'
-                : 'Mã PIN 6 số'}
+                ? t('courtDetail.checkinQr')
+                : t('courtDetail.checkinPin')}
             </p>
 
-            {/* Shopee-style Price Box (Block Duration + Selected Unit + Add-ons) */}
             <div className="mt-4 rounded-2xl border border-[#16422C]/20 bg-[#F4F8F4] p-4">
               <div className="flex flex-wrap items-end justify-between gap-2.5">
                 <div>
                   <div className="text-[11.5px] font-medium text-neutral-600">
                     {addOnsTotal > 0
-                      ? `Tổng (${durationBadgeLabel} sân + ${totalSelectedServiceCount} dịch vụ)`
-                      : `Giá thuê ${durationBadgeLabel} (${selectedSlotObj ? formatCompactTimeWindow(selectedSlotObj.slotStart, selectedSlotObj.slotEnd) : `${listing.slotMinutes}p/ca`})`}
+                      ? t('courtDetail.totalWithAddons', {
+                          duration: durationBadgeLabel,
+                          count: totalSelectedServiceCount,
+                        })
+                      : t('courtDetail.priceForDuration', {
+                          duration: durationBadgeLabel,
+                          window: selectedSlotObj
+                            ? formatCompactTimeWindow(selectedSlotObj.slotStart, selectedSlotObj.slotEnd, dateLocale)
+                            : t('courtDetail.perSlotShort', { minutes: listing.slotMinutes }),
+                        })}
                   </div>
-                  <div className="mt-0.5 flex items-baseline gap-2">
+                  <div className="mt-0.5 flex flex-wrap items-baseline gap-2">
                     <span className="tabular-nums text-2xl sm:text-3xl font-bold text-[#16422C]">
                       {formatVnd(grandTotal)}
                     </span>
@@ -879,10 +866,12 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
 
                 <div className="text-right">
                   <span className="inline-block rounded-full bg-white px-2.5 py-0.5 tabular-nums text-[10.5px] font-semibold text-[#204E18] border border-[#16422C]/20">
-                    {quoteLoading ? 'Đang tính giá…' : `Khóa giá ${countdownLabel}`}
+                    {quoteLoading
+                      ? t('courtDetail.calculatingPrice')
+                      : t('courtDetail.lockPriceLabel', { time: countdownLabel })}
                   </span>
                   <div className="mt-1 tabular-nums text-[11.5px] text-neutral-600">
-                    Cọc {listing.depositPercent}%:{' '}
+                    {t('courtDetail.depositPct', { pct: listing.depositPercent })}{' '}
                     <strong className="text-[#0F172A]">{formatVnd(depositAmount)}</strong>
                   </div>
                 </div>
@@ -890,44 +879,44 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
 
               <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#16422C]/15 pt-2 text-[11px]">
                 <span className="font-medium text-[#16422C]">
-                  Vị trí sân:{' '}
+                  {t('courtDetail.courtPositionLabel')}{' '}
                   <strong>
                     {courtPicker.selection
                       ? courtPicker.selection.label
-                      : 'Tự động chọn sân trống tốt nhất'}
+                      : t('courtDetail.autoAssignCourt')}
                   </strong>
                 </span>
                 {addOnsTotal > 0 && (
                   <span className="tabular-nums text-neutral-600">
-                    Dịch vụ +{formatVnd(addOnsTotal)}
+                    {t('courtDetail.servicesAddLabel', { amount: formatVnd(addOnsTotal) })}
                   </span>
                 )}
               </div>
             </div>
 
-            {/* PROFESSIONAL COMPACT FILTER BAR (Date Horizon + Multi-Hour Duration) */}
             <div className="mt-4 rounded-2xl border border-neutral-200/90 bg-[#F8FAFC] p-3 space-y-2.5">
-              {/* Row 1: Calendar Date Picker Header & Main Trigger */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-neutral-600">
                   <Calendar className="h-3 w-3 text-[#16422C]" />
-                  Ngày chơi
+                  {t('courtDetail.playDateLabel')}
                 </span>
                 <span className="text-[10.5px] font-medium text-neutral-500">
                   {allowNextMonth
-                    ? `Mở đặt trên lịch tới ${formatShortVnDate(maxDateIso)}`
-                    : `Mở đặt trước ${maxAdvanceDays} ngày (tới ${formatShortVnDate(maxDateIso)})`}
+                    ? t('courtDetail.horizonNextMonth', { date: formatShortDate(maxDateIso) })
+                    : t('courtDetail.horizonDays', {
+                        days: maxAdvanceDays,
+                        date: formatShortDate(maxDateIso),
+                      })}
                 </span>
               </div>
 
-              {/* Interactive Date Stepper + Full Calendar Toggle */}
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  aria-label="Ngày trước"
+                  aria-label={t('courtDetail.prevDayAria')}
                   disabled={selectedDateIso <= todayIso}
                   onClick={() => selectDateSafely(addDaysIso(selectedDateIso, -1))}
-                  className="inline-flex h-10 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-neutral-200 bg-white text-[#0F172A] transition hover:border-[#16422C]/50 hover:text-[#16422C] disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-neutral-200 bg-white text-[#0F172A] transition hover:border-[#16422C]/50 hover:text-[#16422C] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -939,7 +928,7 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                     setCalendarOpen((prev) => !prev);
                   }}
                   aria-expanded={calendarOpen}
-                  className={`flex h-10 flex-1 cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 text-left transition ${
+                  className={`flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 text-left transition ${
                     calendarOpen
                       ? 'border-[#16422C] bg-white ring-2 ring-[#16422C]/15'
                       : 'border-neutral-200 bg-white hover:border-[#16422C]/60'
@@ -949,12 +938,13 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                     <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#E7F7D4] text-[#16422C]">
                       <Calendar className="h-3.5 w-3.5" />
                     </span>
-                    <span className="truncate text-xs font-bold tabular-nums text-[#0F172A]">
-                      {selectedDateDisplay.weekdayDate}
+                    <span className="court-selected-date min-w-0 whitespace-nowrap text-xs font-bold tabular-nums text-[#0F172A]" title={selectedDateDisplay.weekdayDate}>
+                      <span className="sm:hidden">{selectedDateIso.slice(8, 10)}/{selectedDateIso.slice(5, 7)}</span>
+                      <span className="hidden sm:inline">{selectedDateDisplay.weekdayDate}</span>
                     </span>
                     {selectedDateDisplay.relativeBadge && (
                       <span
-                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold sm:inline-flex ${
                           selectedDateIso === todayIso
                             ? 'bg-[#16422C] text-white'
                             : 'bg-[#F1F5F9] text-[#16422C]'
@@ -965,7 +955,9 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                     )}
                   </div>
                   <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-[#16422C]">
-                    <span className="hidden sm:inline">{calendarOpen ? 'Thu gọn' : 'Chọn lịch'}</span>
+                    <span className="hidden sm:inline">
+                      {calendarOpen ? t('courtDetail.collapseCalendar') : t('courtDetail.pickCalendar')}
+                    </span>
                     <ChevronDown
                       className={`h-3.5 w-3.5 transition-transform duration-200 ${
                         calendarOpen ? 'rotate-180' : ''
@@ -976,38 +968,40 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
 
                 <button
                   type="button"
-                  aria-label="Ngày tiếp theo"
+                  aria-label={t('courtDetail.nextDayAria')}
                   disabled={selectedDateIso >= maxDateIso}
                   onClick={() => selectDateSafely(addDaysIso(selectedDateIso, 1))}
-                  className="inline-flex h-10 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-neutral-200 bg-white text-[#0F172A] transition hover:border-[#16422C]/50 hover:text-[#16422C] disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-neutral-200 bg-white text-[#0F172A] transition hover:border-[#16422C]/50 hover:text-[#16422C] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
               </div>
 
-              {/* Expandable Full Monthly Vietnamese Calendar Grid */}
               {calendarOpen && (
                 <div className="rounded-xl border border-[#16422C]/20 bg-white p-3 shadow-sm space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-1.5">
                       <button
                         type="button"
-                        aria-label="Tháng trước"
+                        aria-label={t('courtDetail.prevMonthAria')}
                         disabled={!canPrevMonth}
                         onClick={() => shiftCalendarMonth(-1)}
-                        className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-neutral-200 text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-35"
+                        className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-neutral-200 text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-35"
                       >
                         <ChevronLeft className="h-3.5 w-3.5" />
                       </button>
                       <span className="min-w-[112px] text-center text-xs font-bold text-[#0F172A]">
-                        Tháng {String(calendarMonth.month).padStart(2, '0')} / {calendarMonth.year}
+                        {t('courtDetail.monthYear', {
+                          month: String(calendarMonth.month).padStart(2, '0'),
+                          year: calendarMonth.year,
+                        })}
                       </span>
                       <button
                         type="button"
-                        aria-label="Tháng sau"
+                        aria-label={t('courtDetail.nextMonthAria')}
                         disabled={!canNextMonth}
                         onClick={() => shiftCalendarMonth(1)}
-                        className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-neutral-200 text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-35"
+                        className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-neutral-200 text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-35"
                       >
                         <ChevronRight className="h-3.5 w-3.5" />
                       </button>
@@ -1018,13 +1012,13 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                         onClick={() => selectDateSafely(todayIso, true)}
                         className="cursor-pointer rounded-full bg-[#F4F8F4] px-2.5 py-1 text-[10.5px] font-bold text-[#16422C] hover:bg-[#E7F7D4]"
                       >
-                        Về hôm nay ({formatShortVnDate(todayIso)})
+                        {t('courtDetail.jumpToday', { date: formatShortDate(todayIso) })}
                       </button>
                     )}
                   </div>
 
                   <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                    {['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((dow, idx) => (
+                    {weekdaysShort.map((dow, idx) => (
                       <div key={dow} className={idx >= 5 ? 'text-[#16422C]/80' : undefined}>
                         {dow}
                       </div>
@@ -1054,8 +1048,11 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                           onClick={() => selectDateSafely(cell.iso, true)}
                           title={
                             outOfRange
-                              ? `Chủ sân chỉ mở đặt từ ${formatShortVnDate(todayIso)} đến ${formatShortVnDate(maxDateIso)}`
-                              : `Chọn ngày ${formatShortVnDate(cell.iso)}`
+                              ? t('courtDetail.dayOutOfRangeTitle', {
+                                  from: formatShortDate(todayIso),
+                                  to: formatShortDate(maxDateIso),
+                                })
+                              : t('courtDetail.selectDayTitle', { date: formatShortDate(cell.iso) })
                           }
                           className={`relative flex h-8 cursor-pointer items-center justify-center rounded-lg text-[11.5px] tabular-nums transition ${
                             isSelected
@@ -1080,25 +1077,25 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
 
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-2 text-[10px] text-neutral-500">
                     <span>
-                      Khả dụng: <strong className="text-[#16422C]">{formatShortVnDate(todayIso)}</strong> –{' '}
-                      <strong className="text-[#16422C]">{formatShortVnDate(maxDateIso)}</strong>
+                      {t('courtDetail.availableLabel')}{' '}
+                      <strong className="text-[#16422C]">{formatShortDate(todayIso)}</strong> –{' '}
+                      <strong className="text-[#16422C]">{formatShortDate(maxDateIso)}</strong>
                     </span>
                     <button
                       type="button"
                       onClick={() => setCalendarOpen(false)}
                       className="cursor-pointer font-semibold text-neutral-600 hover:text-[#0F172A]"
                     >
-                      Đóng lịch
+                      {t('courtDetail.closeCalendar')}
                     </button>
                   </div>
                 </div>
               )}
 
-              {/* Row 2: Multi-Hour Continuous Duration Option Pills (e.g., 1h..3h or 1h..5h) */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-200/80 pt-2">
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-neutral-600">
                   <Clock3 className="h-3 w-3 text-[#16422C]" />
-                  Số giờ thuê
+                  {t('courtDetail.durationHoursLabel')}
                 </span>
                 <div className="flex flex-wrap items-center gap-1">
                   {Array.from({ length: maxDurationHours }, (_, idx) => idx + 1).map((hrs) => {
@@ -1126,16 +1123,18 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
               </div>
             </div>
 
-            {/* Concise Chronological Slot Picker (Filtered by Chosen Day & Consecutive Duration) */}
             <div className="mt-3.5">
               <div className="mb-2 flex items-center justify-between text-xs font-semibold text-[#0F172A]">
                 <span>
                   {selectedDateIso === todayIso
-                    ? `Ca sắp tới hôm nay (${durationBadgeLabel}/lượt):`
-                    : `Khung giờ ngày ${formatShortVnDate(selectedDateIso)} (${durationBadgeLabel}/lượt):`}
+                    ? t('courtDetail.slotsTodayTitle', { duration: durationBadgeLabel })
+                    : t('courtDetail.slotsDateTitle', {
+                        date: formatShortDate(selectedDateIso),
+                        duration: durationBadgeLabel,
+                      })}
                 </span>
                 <span className="text-[10.5px] font-normal text-neutral-500">
-                  {displayedSlots.length} khung giờ
+                  {t('courtDetail.slotCount', { count: displayedSlots.length })}
                 </span>
               </div>
 
@@ -1155,8 +1154,11 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                 <div className="rounded-2xl border border-dashed border-neutral-300 bg-[#F8FAFC] p-4 text-center text-xs text-neutral-600 space-y-2">
                   <p>
                     {selectedDateIso === todayIso
-                      ? `Hôm nay không còn chuỗi ${durationBadgeLabel} liên tiếp nào trước giờ đóng cửa.`
-                      : `Ngày ${formatShortVnDate(selectedDateIso)} chưa có khung ${durationBadgeLabel} liên tiếp phù hợp.`}
+                      ? t('courtDetail.noSlotsToday', { duration: durationBadgeLabel })
+                      : t('courtDetail.noSlotsDate', {
+                          date: formatShortDate(selectedDateIso),
+                          duration: durationBadgeLabel,
+                        })}
                   </p>
                   {selectedDateIso === todayIso && maxAdvanceDays >= 1 && (
                     <button
@@ -1164,7 +1166,7 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                       onClick={() => selectDateSafely(tomorrowIso)}
                       className="cursor-pointer rounded-full bg-[#16422C] px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#0F172A]"
                     >
-                      Xem ca trống Ngày mai ({formatShortVnDate(tomorrowIso)}) →
+                      {t('courtDetail.viewTomorrowSlots', { date: formatShortDate(tomorrowIso) })}
                     </button>
                   )}
                 </div>
@@ -1177,7 +1179,9 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                       activeListingMatches(activeQuote, listing) &&
                       activeSlotStart === slot.slotStart &&
                       (activeQuote?.durationSlots ?? 1) === durationSlots;
-                    const periodLabel = slot.timePeriod ? PERIOD_LABELS[slot.timePeriod] : 'Khung giờ';
+                    const periodLabel = slot.timePeriod
+                      ? t(`courtDetail.periods.${slot.timePeriod}`)
+                      : t('courtDetail.periods.DEFAULT');
                     return (
                       <button
                         key={slot.slotStart}
@@ -1194,7 +1198,7 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                       >
                         <div className="flex items-center justify-between gap-1.5">
                           <span className="tabular-nums text-xs font-bold">
-                            {formatCompactTimeWindow(slot.slotStart, slot.slotEnd)}
+                            {formatCompactTimeWindow(slot.slotStart, slot.slotEnd, dateLocale)}
                           </span>
                           <span
                             className={`rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold ${
@@ -1209,10 +1213,10 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                           >
                             {soldOut
                               ? durationSlots > 1
-                                ? `Kín ${durationBadgeLabel}`
-                                : 'Hết sân'
+                                ? t('courtDetail.soldOutMulti', { duration: durationBadgeLabel })
+                                : t('courtDetail.soldOutSingle')
                               : durationSlots > 1
-                                ? `${durationBadgeLabel} liền`
+                                ? t('courtDetail.continuousLabel', { duration: durationBadgeLabel })
                                 : periodLabel}
                           </span>
                         </div>
@@ -1224,8 +1228,11 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                             }`}
                           >
                             {soldOut
-                              ? 'Không đủ sân liên tục'
-                              : `Còn ${slot.availableCourts}/${slot.totalCapacity} sân`}
+                              ? t('courtDetail.insufficientContinuous')
+                              : t('courtDetail.slotsRemaining', {
+                                  avail: slot.availableCourts,
+                                  total: slot.totalCapacity,
+                                })}
                           </span>
                           <span
                             className={`tabular-nums text-xs font-bold ${
@@ -1247,30 +1254,33 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
             </div>
           </div>
 
-          {/* Right Bottom-Anchored Escrow Summary + Immediate CTA */}
           <div className="mt-auto space-y-3 rounded-2xl border border-neutral-200/85 bg-[#F8FAFC] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#0F172A]">
                 <ShieldCheck className="h-3.5 w-3.5 text-[#16422C]" />
-                Bảo đảm ký quỹ
+                {t('courtDetail.escrowHeader')}
               </span>
               <span className="rounded-full bg-[#E7F7D4] px-2.5 py-0.5 text-[10px] font-semibold text-[#16422C]">
-                Hoàn 100% cọc khi hủy ≥ 11h
+                {t('courtDetail.refundBadge')}
               </span>
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="rounded-xl border border-neutral-200/75 bg-white px-2.5 py-2">
-                <div className="text-[10px] text-neutral-500">Khung giờ chọn ({durationBadgeLabel})</div>
+                <div className="text-[10px] text-neutral-500">
+                  {t('courtDetail.selectedWindowLabel', { duration: durationBadgeLabel })}
+                </div>
                 <div className="mt-0.5 truncate font-semibold tabular-nums text-[#0F172A]">
                   {selectedSlotObj
-                    ? `${formatShortVnDate(selectedDateIso)} · ${formatCompactTimeWindow(selectedSlotObj.slotStart, selectedSlotObj.slotEnd)}`
-                    : 'Chọn ca bên trên'}
+                    ? `${formatShortDate(selectedDateIso)} · ${formatCompactTimeWindow(selectedSlotObj.slotStart, selectedSlotObj.slotEnd, dateLocale)}`
+                    : t('courtDetail.pickSlotAbove')}
                 </div>
               </div>
 
               <div className="rounded-xl border border-neutral-200/75 bg-white px-2.5 py-2">
-                <div className="text-[10px] text-neutral-500">Trả thêm tại sân</div>
+                <div className="text-[10px] text-neutral-500">
+                  {t('courtDetail.remainingAtVenue')}
+                </div>
                 <div className="mt-0.5 truncate font-semibold tabular-nums text-[#0F172A]">
                   {formatVnd(Math.max(0, grandTotal - depositAmount))}
                 </div>
@@ -1280,7 +1290,7 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
             {!isAuthenticated && hasAnyAvailable && (
               <div className="flex items-start gap-2 rounded-xl border border-amber-200/90 bg-amber-50/75 px-3 py-2 text-[11px] text-amber-950">
                 <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span>Đăng nhập tài khoản để giữ sân &amp; thanh toán ký quỹ.</span>
+                <span>{t('courtDetail.loginRequiredToHold')}</span>
               </div>
             )}
 
@@ -1295,54 +1305,71 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
               >
                 {hasAnyAvailable && selectedSlotObj
                   ? !isAuthenticated
-                    ? `Đăng nhập để Đặt ${durationBadgeLabel} (${formatVnd(grandTotal)})`
+                    ? t('courtDetail.ctaLoginToBook', {
+                        duration: durationBadgeLabel,
+                        total: formatVnd(grandTotal),
+                      })
                     : addOnsTotal > 0
-                      ? `Giữ sân ${durationBadgeLabel} & Cọc ${formatVnd(depositAmount)} (Tổng ${formatVnd(grandTotal)})`
-                      : `Giữ sân ${durationBadgeLabel} & Đặt cọc ${formatVnd(depositAmount)}`
-                  : `Chưa có sân trống ${durationBadgeLabel} ở ngày này`}
+                      ? t('courtDetail.ctaHoldWithAddons', {
+                          duration: durationBadgeLabel,
+                          deposit: formatVnd(depositAmount),
+                          total: formatVnd(grandTotal),
+                        })
+                      : t('courtDetail.ctaHold', {
+                          duration: durationBadgeLabel,
+                          deposit: formatVnd(depositAmount),
+                        })
+                  : t('courtDetail.ctaNoSlots', { duration: durationBadgeLabel })}
               </ActionButton>
-              <ActionButton variant="outline" size="md" onClick={() => onOpenVenueChat(listing)} className="w-full">
-                Chat hỏi bên cho thuê
+              <ActionButton
+                variant="outline"
+                size="md"
+                onClick={() => onOpenVenueChat(listing)}
+                className="w-full"
+              >
+                {t('courtDetail.chatLessorBtn')}
               </ActionButton>
             </div>
           </div>
         </div>
 
-        {/* FULL-WIDTH 12-COL PIPELINE STRIP */}
-        <div className="space-y-4 border-t border-neutral-100 pt-5 lg:col-span-12">
+        <div className="order-3 space-y-4 border-t border-neutral-100 pt-5 lg:col-span-12">
           <div className="rounded-2xl border border-neutral-200/80 bg-[#F8F9FA] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
-                Tiến trình giao dịch qua sàn ArenaPulse
+                {t('courtDetail.pipelineTitle')}
               </span>
               <span className="text-[11px] font-medium text-neutral-500">
-                Ký quỹ an toàn • Khóa cứng sân vật lý suốt trọn thời lượng đã chọn
+                {t('courtDetail.pipelineSub')}
               </span>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4 text-xs">
               {[
                 {
                   step: '01',
-                  label: 'Chọn ca, số giờ & vị trí sân',
-                  desc: 'Sơ đồ bên trái lọc theo số giờ thực tế',
+                  label: t('courtDetail.steps.s1Label'),
+                  desc: t('courtDetail.steps.s1Desc'),
                   active: true,
                 },
                 {
                   step: '02',
-                  label: 'Khóa giá động 10 phút',
-                  desc: 'Giữ nguyên tổng đơn giá đang chọn',
+                  label: t('courtDetail.steps.s2Label'),
+                  desc: t('courtDetail.steps.s2Desc'),
                   active: Boolean(activeQuote && activeListingMatches(activeQuote, listing)),
                 },
                 {
                   step: '03',
-                  label: `Đặt cọc ký quỹ ${listing.depositPercent}%`,
-                  desc: 'Sàn bảo vệ tiền cọc 2 chiều',
+                  label: t('courtDetail.steps.s3Label', { pct: listing.depositPercent }),
+                  desc: t('courtDetail.steps.s3Desc'),
                   active: false,
                 },
                 {
                   step: '04',
-                  label: listing.checkinMode === 'QR_STAFF' ? 'Vé QR vào sân' : 'Mã PIN 6 số nhận sân',
-                  desc: 'Xác thực 1 chạm tại quầy',
+                  label:
+                    listing.checkinMode === 'QR_STAFF'
+                      ? t('courtDetail.steps.s4LabelQr')
+                      : t('courtDetail.steps.s4LabelPin'),
+                  desc: t('courtDetail.steps.s4Desc'),
                   active: false,
                 },
               ].map((st) => (
@@ -1359,13 +1386,9 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                       st.active ? 'text-[#16422C]' : 'text-neutral-400'
                     }`}
                   >
-                    Bước {st.step}
+                    {t('courtDetail.stepLabel', { step: st.step })}
                   </div>
-                  <div
-                    className={`mt-0.5 font-semibold ${
-                      st.active ? 'text-[#0F172A]' : 'text-neutral-600'
-                    }`}
-                  >
+                  <div className={`mt-0.5 font-semibold ${st.active ? 'text-[#0F172A]' : 'text-neutral-600'}`}>
                     {st.label}
                   </div>
                   <div className="mt-0.5 text-[10.5px] text-neutral-500">{st.desc}</div>
@@ -1376,277 +1399,270 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
         </div>
       </div>
 
-      {/* ===================================================================== */}
-      {/* LESSOR-CONFIGURED ADD-ON SERVICES & QUANTITY CALCULATOR               */}
-      {/* ===================================================================== */}
       {availableServices.length > 0 ? (
-      <ScrollReveal
-        delay={0.03}
-        className="rounded-[28px] border border-neutral-200/90 bg-white p-5 sm:p-7 shadow-xs space-y-5"
-      >
-        <div id="court-addon-services" className="scroll-mt-24 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between border-b border-neutral-100 pb-5">
-          <div>
-            <div className="inline-flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-[0.12em] text-[#16422C]">
-              <span>Dịch vụ &amp; Sản phẩm Đi kèm do Chủ sân Cung cấp</span>
-              {(activeRole === 'MANAGER' || activeRole === 'ADMIN') &&
-                onOpenManageServicesInternal && (
+        <ScrollReveal
+          delay={0.03}
+          className="rounded-[28px] border border-neutral-200/90 bg-white p-5 sm:p-7 shadow-xs space-y-5"
+        >
+          <div
+            id="court-addon-services"
+            className="scroll-mt-24 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between border-b border-neutral-100 pb-5"
+          >
+            <div>
+              <div className="inline-flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-[0.12em] text-[#16422C]">
+                <span>{t('courtDetail.addonsEyebrow')}</span>
+                {(activeRole === 'MANAGER' || activeRole === 'ADMIN') && onOpenManageServicesInternal && (
                   <button
                     type="button"
                     onClick={onOpenManageServicesInternal}
                     className="inline-flex items-center gap-1 rounded-full border border-[#16422C]/30 bg-[#F4F8F4] px-2.5 py-0.5 text-[10px] font-bold normal-case tracking-normal text-[#16422C] hover:bg-[#16422C] hover:text-[#E7F7D4]"
                   >
                     <Settings className="h-3 w-3" />
-                    Chỉnh sửa danh mục trong Nội bộ →
+                    {t('courtDetail.manageAddonsBtn')}
                   </button>
                 )}
+              </div>
+              <h3 className="mt-1 text-lg sm:text-xl font-bold tracking-[-0.015em] text-[#0F172A]">
+                {t('courtDetail.addonsHeading')}
+              </h3>
+              <p className="mt-1 text-xs text-neutral-500">
+                {t('courtDetail.addonsSubPrefix')}{' '}
+                <strong>{provider?.providerName ?? listing.venueName}</strong>{' '}
+                {t('courtDetail.addonsSubSuffix')}
+              </p>
             </div>
-            <h3 className="mt-1 text-lg sm:text-xl font-bold tracking-[-0.015em] text-[#0F172A]">
-              Chọn thêm Nước uống, Dụng cụ &amp; Hỗ trợ tại cơ sở này
-            </h3>
-            <p className="mt-1 text-xs text-neutral-500">
-              Danh mục dưới đây do <strong>{provider?.providerName ?? listing.venueName}</strong> trực tiếp mở bán cho cụm sân này — chuẩn bị sẵn trước giờ nhận ca và cộng vào tổng hóa đơn.
-            </p>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {(['ALL', 'DRINKS', 'EQUIPMENT', 'SUPPORT', 'FACILITY'] as const).map((cat) => {
-              const countInCat =
-                cat === 'ALL'
-                  ? availableServices.length
-                  : availableServices.filter((s) => s.category === cat).length;
-              if (cat !== 'ALL' && countInCat === 0) return null;
-              const active = serviceCatFilter === cat;
-              return (
+            <div className="flex flex-wrap items-center gap-2">
+              {(['ALL', 'DRINKS', 'EQUIPMENT', 'SUPPORT', 'FACILITY'] as const).map((cat) => {
+                const countInCat =
+                  cat === 'ALL'
+                    ? availableServices.length
+                    : availableServices.filter((s) => s.category === cat).length;
+                if (cat !== 'ALL' && countInCat === 0) return null;
+                const active = serviceCatFilter === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => {
+                      setServiceCatFilter(cat);
+                      servicesTrackRef.current?.scrollTo({ left: 0, behavior: 'smooth' });
+                    }}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                      active
+                        ? 'bg-[#16422C] text-[#E7F7D4] shadow-2xs'
+                        : 'border border-neutral-200 bg-[#F8F9FA] text-neutral-600 hover:border-[#16422C]/40 hover:text-[#0F172A]'
+                    }`}
+                  >
+                    {t(`services.categories.${cat}`)}
+                  </button>
+                );
+              })}
+
+              <div className="hidden sm:inline-flex items-center gap-1.5 pl-2 ml-1 border-l border-neutral-200">
                 <button
-                  key={cat}
                   type="button"
-                  onClick={() => {
-                    setServiceCatFilter(cat);
-                    servicesTrackRef.current?.scrollTo({ left: 0, behavior: 'smooth' });
-                  }}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
-                    active
-                      ? 'bg-[#16422C] text-[#E7F7D4] shadow-2xs'
-                      : 'border border-neutral-200 bg-[#F8F9FA] text-neutral-600 hover:border-[#16422C]/40 hover:text-[#0F172A]'
-                  }`}
+                  aria-label={t('courtDetail.scrollLeftAria')}
+                  onClick={() => scrollServicesBy(-340)}
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-neutral-200 bg-white text-sm font-semibold text-[#0F172A] shadow-2xs hover:border-[#16422C] hover:text-[#16422C] transition-colors"
                 >
-                  {COURT_SERVICE_CATEGORY_LABELS[cat]}
+                  ←
                 </button>
-              );
-            })}
-
-            {/* Horizontal Carousel Controls */}
-            <div className="hidden sm:inline-flex items-center gap-1.5 pl-2 ml-1 border-l border-neutral-200">
-              <button
-                type="button"
-                aria-label="Cuộn dịch vụ sang trái"
-                onClick={() => scrollServicesBy(-340)}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-neutral-200 bg-white text-sm font-semibold text-[#0F172A] shadow-2xs hover:border-[#16422C] hover:text-[#16422C] transition-colors"
-              >
-                ←
-              </button>
-              <button
-                type="button"
-                aria-label="Cuộn dịch vụ sang phải"
-                onClick={() => scrollServicesBy(340)}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-neutral-200 bg-white text-sm font-semibold text-[#0F172A] shadow-2xs hover:border-[#16422C] hover:text-[#16422C] transition-colors"
-              >
-                →
-              </button>
+                <button
+                  type="button"
+                  aria-label={t('courtDetail.scrollRightAria')}
+                  onClick={() => scrollServicesBy(340)}
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-neutral-200 bg-white text-sm font-semibold text-[#0F172A] shadow-2xs hover:border-[#16422C] hover:text-[#16422C] transition-colors"
+                >
+                  →
+                </button>
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Horizontal Snap-Scrolling Product Carousel with Real Product Photography */}
-        <div className="relative">
-          <div
-            ref={servicesTrackRef}
-            className="no-scrollbar flex gap-4 overflow-x-auto pb-2 pt-1 snap-x snap-mandatory scroll-smooth"
-          >
-            {filteredServices.map((srv) => {
-              const qty = effectiveServiceQty[srv.id] ?? 0;
-              const isSelected = qty > 0;
-              const lineSubtotal = qty * srv.unitPrice;
-              return (
-                <div
-                  key={srv.id}
-                  className={`group snap-start shrink-0 w-[268px] sm:w-[292px] flex flex-col justify-between overflow-hidden rounded-[22px] border transition-all duration-300 ${
-                    isSelected
-                      ? 'border-[#16422C] bg-[#F4F8F4]/70 shadow-[0_14px_32px_rgba(22,66,44,0.12)] ring-1 ring-[#16422C]/20'
-                      : 'border-neutral-200/90 bg-white hover:border-[#16422C]/45 hover:shadow-[0_12px_28px_rgba(15,23,42,0.07)]'
-                  }`}
-                >
-                  <div>
-                    {/* Product Photography Header */}
-                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#F2F4F3]">
-                      <img
-                        src={srv.imageUrl}
-                        alt={srv.name}
-                        loading="lazy"
-                        decoding="async"
-                        className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-                      />
-                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" />
+          <div className="relative">
+            <div
+              ref={servicesTrackRef}
+              className="no-scrollbar flex gap-4 overflow-x-auto pb-2 pt-1 snap-x snap-mandatory scroll-smooth"
+            >
+              {filteredServices.map((srv) => {
+                const qty = effectiveServiceQty[srv.id] ?? 0;
+                const isSelected = qty > 0;
+                const lineSubtotal = qty * srv.unitPrice;
+                return (
+                  <div
+                    key={srv.id}
+                    className={`group snap-start shrink-0 w-[268px] sm:w-[292px] flex flex-col justify-between overflow-hidden rounded-[22px] border transition-all duration-300 ${
+                      isSelected
+                        ? 'border-[#16422C] bg-[#F4F8F4]/70 shadow-[0_14px_32px_rgba(22,66,44,0.12)] ring-1 ring-[#16422C]/20'
+                        : 'border-neutral-200/90 bg-white hover:border-[#16422C]/45 hover:shadow-[0_12px_28px_rgba(15,23,42,0.07)]'
+                    }`}
+                  >
+                    <div>
+                      <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#F2F4F3]">
+                        <img
+                          src={srv.imageUrl}
+                          alt={srv.name}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                        />
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" />
 
-                      <div className="absolute left-2.5 top-2.5 flex items-center gap-1.5">
-                        <span className="rounded-full bg-white/92 px-2.5 py-0.5 text-[10px] font-semibold text-[#0F172A] backdrop-blur-xs shadow-2xs">
-                          {COURT_SERVICE_CATEGORY_LABELS[srv.category]}
-                        </span>
+                        <div className="absolute left-2.5 top-2.5 flex items-center gap-1.5">
+                          <span className="rounded-full bg-white/92 px-2.5 py-0.5 text-[10px] font-semibold text-[#0F172A] backdrop-blur-xs shadow-2xs">
+                            {t(`services.categories.${srv.category}`)}
+                          </span>
+                        </div>
+
+                        {srv.popular && (
+                          <span className="absolute right-2.5 top-2.5 rounded-full bg-[#16422C] px-2.5 py-0.5 text-[10px] font-bold text-[#E7F7D4] shadow-xs">
+                            {t('courtDetail.popularBadge')}
+                          </span>
+                        )}
+
+                        {isSelected && (
+                          <span className="absolute bottom-2.5 right-2.5 rounded-full bg-[#E7F7D4] px-2.5 py-0.5 tabular-nums text-[10.5px] font-extrabold text-[#0B2217] shadow-xs">
+                            {t('courtDetail.selectedQtyBadge', { qty })}
+                          </span>
+                        )}
                       </div>
 
-                      {srv.popular && (
-                        <span className="absolute right-2.5 top-2.5 rounded-full bg-[#16422C] px-2.5 py-0.5 text-[10px] font-bold text-[#E7F7D4] shadow-xs">
-                          Phổ biến
-                        </span>
-                      )}
-
-                      {isSelected && (
-                        <span className="absolute bottom-2.5 right-2.5 rounded-full bg-[#E7F7D4] px-2.5 py-0.5 tabular-nums text-[10.5px] font-extrabold text-[#0B2217] shadow-xs">
-                          Đã chọn ×{qty}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Product Title & Description */}
-                    <div className="p-4 pb-3">
-                      <h4 className="line-clamp-2 min-h-[38px] text-[13.5px] font-semibold leading-snug text-[#0F172A]">
-                        {srv.name}
-                      </h4>
-                      <p className="mt-1 line-clamp-2 min-h-[34px] text-[11.5px] leading-relaxed text-neutral-500">
-                        {srv.description}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Price & Quantity Stepper Footer */}
-                  <div className="flex items-center justify-between gap-2.5 border-t border-neutral-100 px-4 py-3 bg-[#FAFAFA]/70">
-                    <div className="min-w-0">
-                      <div className="tabular-nums text-[14.5px] font-bold text-[#16422C]">
-                        {formatVnd(srv.unitPrice)}
-                        <span className="text-[11px] font-normal text-neutral-400">
-                          /{srv.unitLabel}
-                        </span>
+                      <div className="p-4 pb-3">
+                        <h4 className="line-clamp-2 min-h-[38px] text-[13.5px] font-semibold leading-snug text-[#0F172A]">
+                          {srv.name}
+                        </h4>
+                        <p className="mt-1 line-clamp-2 min-h-[34px] text-[11.5px] leading-relaxed text-neutral-500">
+                          {srv.description}
+                        </p>
                       </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2.5 border-t border-neutral-100 px-4 py-3 bg-[#FAFAFA]/70">
+                      <div className="min-w-0">
+                        <div className="tabular-nums text-[14.5px] font-bold text-[#16422C]">
+                          {formatVnd(srv.unitPrice)}
+                          <span className="text-[11px] font-normal text-neutral-400">
+                            /{srv.unitLabel}
+                          </span>
+                        </div>
+                        {isSelected ? (
+                          <div className="tabular-nums text-[11px] font-semibold text-[#0E4F7E]">
+                            = {formatVnd(lineSubtotal)}
+                          </div>
+                        ) : (
+                          <div className="text-[10.5px] text-neutral-400">
+                            {t('courtDetail.maxQtyHint', { max: srv.maxQty, unit: srv.unitLabel })}
+                          </div>
+                        )}
+                      </div>
+
                       {isSelected ? (
-                        <div className="tabular-nums text-[11px] font-semibold text-[#0E4F7E]">
-                          = {formatVnd(lineSubtotal)}
+                        <div className="inline-flex items-center gap-1 rounded-full border border-[#16422C]/30 bg-white p-0.5 shadow-2xs shrink-0">
+                          <button
+                            type="button"
+                            aria-label={t('courtDetail.decreaseQtyAria', { name: srv.name })}
+                            onClick={() => updateServiceQty(srv.id, qty - 1)}
+                            className="flex h-7 w-7 items-center justify-center rounded-full bg-neutral-100 text-sm font-bold text-[#0F172A] hover:bg-neutral-200"
+                          >
+                            −
+                          </button>
+                          <span className="min-w-[22px] text-center tabular-nums text-xs font-bold text-[#16422C]">
+                            {qty}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={t('courtDetail.increaseQtyAria', { name: srv.name })}
+                            disabled={qty >= srv.maxQty}
+                            onClick={() => updateServiceQty(srv.id, Math.min(srv.maxQty, qty + 1))}
+                            className="flex h-7 w-7 items-center justify-center rounded-full bg-[#16422C] text-sm font-bold text-[#E7F7D4] hover:bg-[#0F172A] disabled:opacity-40"
+                          >
+                            +
+                          </button>
                         </div>
                       ) : (
-                        <div className="text-[10.5px] text-neutral-400">
-                          Tối đa {srv.maxQty} {srv.unitLabel}
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => updateServiceQty(srv.id, 1)}
+                          className="shrink-0 rounded-full border border-[#16422C] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#16422C] hover:bg-[#16422C] hover:text-[#E7F7D4] transition-colors"
+                        >
+                          {t('courtDetail.addServiceBtn')}
+                        </button>
                       )}
                     </div>
-
-                    {isSelected ? (
-                      <div className="inline-flex items-center gap-1 rounded-full border border-[#16422C]/30 bg-white p-0.5 shadow-2xs shrink-0">
-                        <button
-                          type="button"
-                          aria-label={`Giảm số lượng ${srv.name}`}
-                          onClick={() => updateServiceQty(srv.id, qty - 1)}
-                          className="flex h-7 w-7 items-center justify-center rounded-full bg-neutral-100 text-sm font-bold text-[#0F172A] hover:bg-neutral-200"
-                        >
-                          −
-                        </button>
-                        <span className="min-w-[22px] text-center tabular-nums text-xs font-bold text-[#16422C]">
-                          {qty}
-                        </span>
-                        <button
-                          type="button"
-                          aria-label={`Tăng số lượng ${srv.name}`}
-                          disabled={qty >= srv.maxQty}
-                          onClick={() => updateServiceQty(srv.id, Math.min(srv.maxQty, qty + 1))}
-                          className="flex h-7 w-7 items-center justify-center rounded-full bg-[#16422C] text-sm font-bold text-[#E7F7D4] hover:bg-[#0F172A] disabled:opacity-40"
-                        >
-                          +
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => updateServiceQty(srv.id, 1)}
-                        className="shrink-0 rounded-full border border-[#16422C] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#16422C] hover:bg-[#16422C] hover:text-[#E7F7D4] transition-colors"
-                      >
-                        + Thêm
-                      </button>
-                    )}
                   </div>
-                </div>
-              );
-            })}
-          </div>
-          <div className="mt-1 flex items-center justify-between text-[11px] text-neutral-400 px-1">
-            <span>Vuốt ngang hoặc bấm ← / → để xem đầy đủ {filteredServices.length} sản phẩm dịch vụ</span>
-            <span className="hidden sm:inline tabular-nums font-medium text-neutral-500">
-              {totalSelectedServiceCount > 0
-                ? `Đang chọn ${totalSelectedServiceCount} sản phẩm`
-                : 'Chưa chọn dịch vụ'}
-            </span>
-          </div>
-        </div>
-
-        {/* Live Total Bar (Court + Add-on Services) */}
-        <div className="flex flex-col gap-4 rounded-2xl border border-[#16422C]/20 bg-[#F4F8F4] p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-600">
-              <span>
-                Giá thuê sân:{' '}
-                <strong className="tabular-nums text-[#0F172A]">{formatVnd(effectivePrice)}</strong>
-              </span>
-              <span>+</span>
-              <span>
-                Dịch vụ đi kèm ({totalSelectedServiceCount} món):{' '}
-                <strong className="tabular-nums text-[#16422C]">{formatVnd(addOnsTotal)}</strong>
-              </span>
-              {totalSelectedServiceCount > 0 && (
-                <button
-                  type="button"
-                  onClick={clearAllSelectedServices}
-                  className="ml-1 text-[11px] font-semibold text-rose-600 hover:underline"
-                >
-                  Xóa dịch vụ
-                </button>
-              )}
+                );
+              })}
             </div>
-            <div className="flex flex-wrap items-baseline gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-                Tổng cộng đơn sân + dịch vụ:
-              </span>
-              <span className="tabular-nums text-2xl font-bold text-[#16422C]">
-                {formatVnd(grandTotal)}
+            <div className="mt-1 flex items-center justify-between text-[11px] text-neutral-400 px-1">
+              <span>{t('courtDetail.carouselHint', { count: filteredServices.length })}</span>
+              <span className="hidden sm:inline tabular-nums font-medium text-neutral-500">
+                {totalSelectedServiceCount > 0
+                  ? t('courtDetail.selectedCount', { count: totalSelectedServiceCount })
+                  : t('courtDetail.noServiceSelected')}
               </span>
             </div>
           </div>
 
-          <ActionButton
-            variant="forest"
-            size="md"
-            arrow="right"
-            disabled={!hasAnyAvailable}
-            onClick={onProceedToHold}
-            className="shrink-0"
-          >
-            {hasAnyAvailable
-              ? isAuthenticated
-                ? `Đặt sân & dịch vụ (${formatVnd(grandTotal)})`
-                : `Đăng nhập để Đặt sân (${formatVnd(grandTotal)})`
-              : 'Đã kín lịch hôm nay'}
-          </ActionButton>
-        </div>
-      </ScrollReveal>
+          <div className="flex flex-col gap-3 rounded-2xl border border-[#16422C]/20 bg-[#F4F8F4] p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-600">
+                <span>
+                  {t('courtDetail.priceForDuration', {
+                    duration: durationBadgeLabel,
+                    window: `${listing.slotMinutes}m`,
+                  })}
+                  : <strong>{formatVnd(effectivePrice)}</strong>
+                </span>
+                {addOnsTotal > 0 && (
+                  <span>
+                    • {t('courtDetail.servicesAddLabel', { amount: formatVnd(addOnsTotal) })}
+                  </span>
+                )}
+                {totalSelectedServiceCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={clearAllSelectedServices}
+                    className="ml-1 text-[11px] font-semibold text-rose-600 hover:underline"
+                  >
+                    {t('courtDetail.clearServices')}
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap items-baseline gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+                  {t('courtDetail.grandTotalLabel')}
+                </span>
+                <span className="tabular-nums text-2xl font-bold text-[#16422C]">
+                  {formatVnd(grandTotal)}
+                </span>
+              </div>
+            </div>
+
+            <ActionButton
+              variant="forest"
+              size="md"
+              arrow="right"
+              disabled={!hasAnyAvailable}
+              onClick={onProceedToHold}
+              className="shrink-0"
+            >
+              {hasAnyAvailable
+                ? isAuthenticated
+                  ? t('courtDetail.ctaBookWithServices', { total: formatVnd(grandTotal) })
+                  : t('courtDetail.ctaLoginWithServices', { total: formatVnd(grandTotal) })
+                : t('courtDetail.soldOutToday')}
+            </ActionButton>
+          </div>
+        </ScrollReveal>
       ) : (activeRole === 'MANAGER' || activeRole === 'ADMIN') && onOpenManageServicesInternal ? (
         <ScrollReveal
           delay={0.03}
           className="flex flex-col gap-3 rounded-[24px] border border-dashed border-[#16422C]/35 bg-[#F4F8F4]/70 p-5 sm:flex-row sm:items-center sm:justify-between text-xs"
         >
           <div>
-            <div className="font-bold text-[#16422C]">
-              Cụm sân này chưa bật bán sản phẩm / dịch vụ đi kèm trực tuyến
-            </div>
-            <p className="mt-0.5 text-neutral-600">
-              Là Chủ sân / Admin, bạn có thể thêm nước uống, bóng, vợt hoặc trọng tài riêng cho cụm
-              sân này trong Hệ thống Nội bộ.
-            </p>
+            <div className="font-bold text-[#16422C]">{t('courtDetail.noAddonsAdminTitle')}</div>
+            <p className="mt-0.5 text-neutral-600">{t('courtDetail.noAddonsAdminDesc')}</p>
           </div>
           <ActionButton
             variant="forest"
@@ -1655,14 +1671,11 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
             onClick={onOpenManageServicesInternal}
             className="shrink-0"
           >
-            Thiết lập Nước &amp; Dịch vụ Sân
+            {t('courtDetail.setupAddonsBtn')}
           </ActionButton>
         </ScrollReveal>
       ) : null}
 
-      {/* ===================================================================== */}
-      {/* SHOPEE-STYLE PROVIDER / LESSOR SHOP PROFILE CARD                      */}
-      {/* ===================================================================== */}
       {provider && (
         <ScrollReveal
           delay={0.04}
@@ -1680,10 +1693,10 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
-                    Bên cho thuê cung cấp địa điểm
+                    {t('courtDetail.providerEyebrow')}
                   </span>
                   <span className="rounded-full bg-[#E7F7D4] px-2.5 py-0.5 text-[10px] font-semibold text-[#204E18]">
-                    Đã xác thực pháp lý
+                    {t('courtDetail.providerVerified')}
                   </span>
                 </div>
                 <button
@@ -1694,19 +1707,16 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                   {provider.providerName}
                 </button>
                 <p className="text-xs text-neutral-500">
-                  Cơ sở: {listing.venueName} • {provider.district}, {provider.city}
+                  {t('courtDetail.venuePrefix', { venue: listing.venueName })} • {provider.district},{' '}
+                  {provider.city}
                 </p>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              <ActionButton
-                variant="outline"
-                size="sm"
-                onClick={() => onOpenVenueChat(listing)}
-              >
+              <ActionButton variant="outline" size="sm" onClick={() => onOpenVenueChat(listing)}>
                 <MessageSquare className="mr-1.5 h-3.5 w-3.5" />
-                Chat Ngay
+                {t('courtDetail.chatNowBtn')}
               </ActionButton>
               <ActionButton
                 variant="ink"
@@ -1717,37 +1727,34 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                     : onFilterByProvider(listing.venueName)
                 }
               >
-                Xem Gian Hàng →
+                {t('courtDetail.viewShopBtn')}
               </ActionButton>
             </div>
           </div>
         </ScrollReveal>
       )}
 
-      {/* ===================================================================== */}
-      {/* TECHNICAL SPECS & FROZEN CANCELLATION COMMITMENT                      */}
-      {/* ===================================================================== */}
       <ScrollReveal delay={0.08} className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="rounded-[26px] border border-neutral-200/90 bg-white p-6 lg:col-span-7 space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h3 className="text-base font-semibold text-[#0F172A]">
-                Thông số kỹ thuật mặt sân &amp; Tiện ích đi kèm
+                {t('courtDetail.techSpecsHeading')}
               </h3>
               <p className="mt-0.5 text-[11.5px] text-neutral-500">
-                Thông tin mô tả &amp; tiêu chuẩn vận hành do Chủ sân cập nhật trực tiếp cho cụm {listing.groupName}.
+                {t('courtDetail.techSpecsSub', { group: listing.groupName })}
               </p>
             </div>
             <span className="inline-flex items-center gap-1 rounded-full bg-[#F4F8F4] px-2.5 py-1 text-[10.5px] font-semibold text-[#16422C]">
               <ShieldCheck className="h-3.5 w-3.5" />
-              Chủ sân cung cấp
+              {t('courtDetail.ownerProvidedBadge')}
             </span>
           </div>
 
           {listing.description && (
             <div className="rounded-2xl border border-[#16422C]/15 bg-[#F8FBF9] p-4">
               <div className="mb-1 text-[10.5px] font-bold uppercase tracking-wider text-[#16422C]">
-                Bài viết giới thiệu từ Chủ sân
+                {t('courtDetail.ownerIntroTitle')}
               </div>
               <p className="whitespace-pre-line text-xs leading-relaxed text-[#0F172A]">
                 {listing.description}
@@ -1757,26 +1764,28 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
 
           <div className="space-y-2.5 text-xs">
             <div className="grid grid-cols-3 gap-2 border-b border-neutral-100 pb-2.5">
-              <span className="text-neutral-500">Chất liệu mặt sân</span>
+              <span className="text-neutral-500">{t('courtDetail.specSurface')}</span>
               <span className="col-span-2 font-medium text-[#0F172A]">
-                {listing.specs?.surface || `Mặt sân tiêu chuẩn thi đấu ${listing.sportName}`}
+                {listing.specs?.surface ||
+                  t('courtDetail.defaultCompSurface', { sport: listing.sportName })}
               </span>
             </div>
             <div className="grid grid-cols-3 gap-2 border-b border-neutral-100 pb-2.5">
-              <span className="text-neutral-500">Hệ thống chiếu sáng</span>
+              <span className="text-neutral-500">{t('courtDetail.specLighting')}</span>
               <span className="col-span-2 font-medium text-[#0F172A]">
-                {listing.specs?.lighting || 'Đèn LED chống chói tiêu chuẩn thể thao'}
+                {listing.specs?.lighting || t('courtDetail.defaultCompLighting')}
               </span>
             </div>
             <div className="grid grid-cols-3 gap-2 border-b border-neutral-100 pb-2.5">
-              <span className="text-neutral-500">Kích thước tiêu chuẩn</span>
+              <span className="text-neutral-500">{t('courtDetail.specDimensions')}</span>
               <span className="col-span-2 font-medium text-[#0F172A]">
-                {listing.specs?.dimensions || `Kích thước tiêu chuẩn ${listing.sportName}`}
+                {listing.specs?.dimensions ||
+                  t('courtDetail.defaultDimensions', { sport: listing.sportName })}
               </span>
             </div>
             {listing.specs?.roofType && (
               <div className="grid grid-cols-3 gap-2 border-b border-neutral-100 pb-2.5">
-                <span className="text-neutral-500">Không gian &amp; Mái che</span>
+                <span className="text-neutral-500">{t('courtDetail.specRoof')}</span>
                 <span className="col-span-2 font-medium text-[#0F172A]">
                   {listing.specs.roofType}
                 </span>
@@ -1787,7 +1796,7 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
           {listing.specs?.highlights && listing.specs.highlights.length > 0 && (
             <div className="rounded-2xl border border-neutral-200/80 bg-[#F8FAFC] p-3.5">
               <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#0F172A]">
-                Điểm nổi bật tại cơ sở
+                {t('courtDetail.highlightsTitle')}
               </div>
               <ul className="space-y-1.5 text-xs text-[#0F172A]">
                 {listing.specs.highlights.map((hl) => (
@@ -1802,17 +1811,17 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
 
           <div>
             <div className="mb-2 text-xs font-semibold text-neutral-600">
-              Tiện ích tại cơ sở cho thuê
+              {t('courtDetail.amenitiesTitle')}
             </div>
             <div className="flex flex-wrap gap-2">
               {(listing.specs?.amenities && listing.specs.amenities.length > 0
                 ? listing.specs.amenities
                 : [
-                    'Bãi đỗ xe rộng rãi',
-                    'Phòng thay đồ & Nhà vệ sinh',
+                    t('courtDetail.defaultAmenities.parking'),
+                    t('courtDetail.defaultAmenities.restroom'),
                     listing.checkinMode === 'PIN_COUNTER'
-                      ? 'Nhận sân bằng PIN 6 số'
-                      : 'Check-in mã QR nhanh',
+                      ? t('courtDetail.defaultAmenities.pin')
+                      : t('courtDetail.defaultAmenities.qr'),
                   ]
               ).map((a) => (
                 <span
@@ -1828,43 +1837,36 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
 
           {listing.specs?.venueRules && (
             <div className="rounded-2xl border border-amber-200/90 bg-amber-50/60 px-4 py-3 text-xs text-amber-950">
-              <span className="font-bold">Lưu ý &amp; Nội quy sân: </span>
+              <span className="font-bold">{t('courtDetail.rulesPrefix')} </span>
               <span>{listing.specs.venueRules}</span>
             </div>
           )}
         </div>
 
         <div className="rounded-[26px] border border-neutral-200/90 bg-[#F8F9FA] p-6 lg:col-span-5">
-          <h3 className="text-base font-semibold text-[#0F172A]">
-            Chính sách hoàn cọc &amp; Bảo vệ người thuê
-          </h3>
-          <p className="mt-1 text-xs text-neutral-500">
-            Được chụp cứng vào đơn đặt sân — sàn trung gian ArenaPulse giám sát thực thi tự động.
-          </p>
+          <h3 className="text-base font-semibold text-[#0F172A]">{t('courtDetail.policyHeading')}</h3>
+          <p className="mt-1 text-xs text-neutral-500">{t('courtDetail.policySub')}</p>
           <div className="mt-4 space-y-2.5 text-xs">
             <div className="flex justify-between rounded-xl bg-white px-3.5 py-2.5 border border-neutral-200/70">
-              <span className="font-medium text-[#0F172A]">Hủy trước giờ chơi ≥ 11 giờ</span>
-              <span className="font-semibold text-[#16422C]">Hoàn 100% cọc</span>
+              <span className="font-medium text-[#0F172A]">{t('courtDetail.policyRows.r1Label')}</span>
+              <span className="font-semibold text-[#16422C]">{t('courtDetail.policyRows.r1Value')}</span>
             </div>
             <div className="flex justify-between rounded-xl bg-white px-3.5 py-2.5 border border-neutral-200/70">
-              <span className="font-medium text-[#0F172A]">Hủy từ 4 giờ đến dưới 11 giờ</span>
-              <span className="font-semibold text-[#0E4F7E]">Hoàn 50% cọc</span>
+              <span className="font-medium text-[#0F172A]">{t('courtDetail.policyRows.r2Label')}</span>
+              <span className="font-semibold text-[#0E4F7E]">{t('courtDetail.policyRows.r2Value')}</span>
             </div>
             <div className="flex justify-between rounded-xl bg-white px-3.5 py-2.5 border border-neutral-200/70">
-              <span className="font-medium text-[#0F172A]">Sát giờ &lt; 4 giờ</span>
-              <span className="font-semibold text-neutral-600">Khấu trừ cọc</span>
+              <span className="font-medium text-[#0F172A]">{t('courtDetail.policyRows.r3Label')}</span>
+              <span className="font-semibold text-neutral-600">{t('courtDetail.policyRows.r3Value')}</span>
             </div>
             <div className="flex justify-between rounded-xl bg-[#E7F7D4] px-3.5 py-2.5 text-[#204E18]">
-              <span className="font-semibold">Đối tác hủy sân / Mưa lớn</span>
-              <span className="font-bold">Hoàn 100% tức thì</span>
+              <span className="font-semibold">{t('courtDetail.policyRows.r4Label')}</span>
+              <span className="font-bold">{t('courtDetail.policyRows.r4Value')}</span>
             </div>
           </div>
         </div>
       </ScrollReveal>
 
-      {/* ===================================================================== */}
-      {/* SHOPEE-STYLE VERIFIED COURT PRODUCT REVIEWS                           */}
-      {/* ===================================================================== */}
       <CourtShopeeReviewSection
         groupId={listing.groupId}
         groupName={listing.groupName}
@@ -1878,4 +1880,3 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
 function activeListingMatches(quote: PriceQuote | null, listing: PublishedListing): boolean {
   return Boolean(quote && quote.groupId === listing.groupId);
 }
-

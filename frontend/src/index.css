@@ -10,6 +10,7 @@
     --fairway-sky: #0e4f7e;
     --fairway-mint: #e7f7d4;
     --fairway-mint-ink: #204e18;
+    --mobile-nav-height: 4rem;
     --ease-fairway: cubic-bezier(0.16, 1, 0.3, 1);
   }
 
@@ -25,6 +26,7 @@
     overflow-x: clip;
     background-color: #ffffff;
     color: var(--fairway-ink);
+    -webkit-tap-highlight-color: transparent;
   }
 
   h1,
@@ -105,5 +107,43 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Shared phone chrome uses one safe-area budget across navigation and chat. */
+.mobile-bottom-nav {
+  padding-bottom: max(0.375rem, env(safe-area-inset-bottom));
+  min-height: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom));
+}
+
+@media (max-width: 767px) {
+  .web-app-content {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .mobile-site-header {
+    top: max(0.5rem, env(safe-area-inset-top));
+  }
+
+  .mobile-header-popover {
+    position: fixed;
+    inset: 4.75rem 1rem auto;
+    width: auto;
+    max-width: none;
+    max-height: calc(100dvh - 10rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    margin-top: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .mobile-header-drawer button {
+    min-height: 44px;
+  }
+
+  /* Avoid automatic Safari zoom while a phone form is focused. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: max(16px, 1em);
   }
 }

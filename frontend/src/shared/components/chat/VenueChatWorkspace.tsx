@@ -13,6 +13,8 @@ import {
   X,
 } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
+import { getCurrentLanguage } from '@shared/i18n';
 import {
   marketplaceApi,
   type VenueConversationSummary,
@@ -35,23 +37,34 @@ interface VenueChatWorkspaceProps {
   onClose?: () => void;
 }
 
-const clockFmt = new Intl.DateTimeFormat('vi-VN', {
-  hour: '2-digit',
-  minute: '2-digit',
-  timeZone: 'Asia/Ho_Chi_Minh',
-});
-
-const dateFmt = new Intl.DateTimeFormat('vi-VN', {
-  day: '2-digit',
-  month: '2-digit',
-  timeZone: 'Asia/Ho_Chi_Minh',
-});
+function formatClock(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const locale = getCurrentLanguage() === 'en' ? 'en-US' : 'vi-VN';
+  return new Intl.DateTimeFormat(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Ho_Chi_Minh',
+  }).format(d);
+}
 
 function formatChatTime(iso?: string | null): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return `${clockFmt.format(d)} · ${dateFmt.format(d)}`;
+  const locale = getCurrentLanguage() === 'en' ? 'en-US' : 'vi-VN';
+  const clock = new Intl.DateTimeFormat(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Ho_Chi_Minh',
+  }).format(d);
+  const date = new Intl.DateTimeFormat(locale, {
+    day: '2-digit',
+    month: '2-digit',
+    timeZone: 'Asia/Ho_Chi_Minh',
+  }).format(d);
+  return `${clock} · ${date}`;
 }
 
 function initialsOf(name: string): string {
@@ -61,17 +74,17 @@ function initialsOf(name: string): string {
   return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
 }
 
-const STAFF_QUICK_REPLIES = [
-  'Dạ sân hiện có sẵn vợt & bóng cho thuê ngay tại quầy ạ!',
-  'Quý khách vui lòng mang mã QR đến quầy trước 10 phút để nhận sân nhé.',
-  'Cơ sở có khu gửi xe rộng ngay cạnh cổng chính, mời anh/chị ghé sân ạ.',
-];
+const STAFF_QUICK_REPLY_KEYS = [
+  'sharedExtra.chat.quickReplies.staff1',
+  'sharedExtra.chat.quickReplies.staff2',
+  'sharedExtra.chat.quickReplies.staff3',
+] as const;
 
-const USER_QUICK_QUESTIONS = [
-  'Cho mình hỏi sân có cho thuê vợt không ạ?',
-  'Cổng vào và khu gửi xe của sân ở hướng nào vậy ạ?',
-  'Mình muốn hỏi thêm về khung giờ trống tối nay.',
-];
+const USER_QUICK_QUESTION_KEYS = [
+  'sharedExtra.chat.quickQuestions.user1',
+  'sharedExtra.chat.quickQuestions.user2',
+  'sharedExtra.chat.quickQuestions.user3',
+] as const;
 
 export function VenueChatWorkspace({
   mode,
@@ -85,6 +98,7 @@ export function VenueChatWorkspace({
   onUnreadCountChange,
   onClose,
 }: VenueChatWorkspaceProps) {
+  const { t } = useTranslation();
   const prefersReduced = useReducedMotion();
   const isVenueOperator = activeRole === 'STAFF' || activeRole === 'MANAGER';
   const userId = session?.userId ?? null;
@@ -164,12 +178,12 @@ export function VenueChatWorkspace({
       if (!background) setError('');
     } catch (err) {
       if (!background && scope === threadScopeRef.current) {
-        setError(err instanceof Error ? err.message : 'Không tải được danh sách tin nhắn.');
+        setError(err instanceof Error ? err.message : t('sharedExtra.chat.errors.loadThreads'));
       }
     } finally {
       if (!background && scope === threadScopeRef.current) setLoadingThreads(false);
     }
-  }, [userId, isVenueOperator, effectiveTenantId]);
+  }, [userId, isVenueOperator, effectiveTenantId, t]);
 
   useEffect(() => {
     onUnreadCountChange?.(threads.reduce((sum, thread) => sum + (thread.unreadCount || 0), 0));
@@ -192,12 +206,12 @@ export function VenueChatWorkspace({
       if (!background) setError('');
     } catch (err) {
       if (!background && activeThreadRef.current === convId) {
-        setError(err instanceof Error ? err.message : 'Không tải được nội dung cuộc trò chuyện.');
+        setError(err instanceof Error ? err.message : t('sharedExtra.chat.errors.loadMessages'));
       }
     } finally {
       if (!background && activeThreadRef.current === convId) setLoadingMessages(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void refreshThreads();
@@ -318,7 +332,7 @@ export function VenueChatWorkspace({
       await refreshThreads();
       setSelectedThreadId(created.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không mở được hội thoại với cơ sở.');
+      setError(err instanceof Error ? err.message : t('sharedExtra.chat.errors.openThread'));
     }
   }
 
@@ -341,18 +355,18 @@ export function VenueChatWorkspace({
       setSelectedThreadId(convId);
       await refreshThreads();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gửi tin nhắn thất bại.');
+      setError(err instanceof Error ? err.message : t('sharedExtra.chat.errors.sendMessage'));
     } finally {
       setSending(false);
     }
   }
 
   const filteredThreads = useMemo(() => {
-    const q = searchQuery.trim().toLocaleLowerCase('vi');
+    const q = searchQuery.trim().toLocaleLowerCase(getCurrentLanguage());
     return threads.filter((t) => {
       if (threadFilter === 'UNREAD' && (t.unreadCount || 0) <= 0) return false;
       if (!q) return true;
-      const text = `${t.customerName} ${t.venueName} ${t.lastMessageBody ?? ''}`.toLocaleLowerCase('vi');
+      const text = `${t.customerName} ${t.venueName} ${t.lastMessageBody ?? ''}`.toLocaleLowerCase(getCurrentLanguage());
       return text.includes(q);
     });
   }, [threads, searchQuery, threadFilter]);
@@ -365,19 +379,22 @@ export function VenueChatWorkspace({
   const activeTyping = activeThreadId ? typingByConv[activeThreadId] : null;
   const showTypingBubble = Boolean(activeTyping && activeTyping.userId !== userId);
 
-  const quickTemplates = isVenueOperator ? STAFF_QUICK_REPLIES : USER_QUICK_QUESTIONS;
+  const quickTemplates = (isVenueOperator ? STAFF_QUICK_REPLY_KEYS : USER_QUICK_QUESTION_KEYS).map((key) =>
+    t(key)
+  );
   const peerDisplayName = activeThread
     ? isVenueOperator
       ? activeThread.customerName
       : activeThread.venueName
-    : availableVenues.find(([id]) => id === (newVenuePickerId || effectiveTenantId))?.[1] ?? 'Hỗ trợ Cơ sở';
+    : availableVenues.find(([id]) => id === (newVenuePickerId || effectiveTenantId))?.[1] ??
+      t('sharedExtra.chat.defaultVenueSupport');
 
   const containerHeightClass = mode === 'PORTAL' ? 'h-[min(74vh,640px)] min-h-[520px]' : 'h-[min(76vh,620px)] min-h-[460px]';
 
   return (
     <ScrollReveal yOffset={12}>
       <section
-        aria-label="Trung tâm Nhắn tin Trực tuyến"
+        aria-label={t('sharedExtra.chat.workspaceAriaLabel')}
         className="overflow-hidden rounded-[26px] border border-[#DCEAE7] bg-white shadow-[0_14px_44px_rgba(15,44,35,0.1)]"
       >
         {/* Messenger Top Bar */}
@@ -389,7 +406,9 @@ export function VenueChatWorkspace({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-bold tracking-tight sm:text-lg">
-                  {isVenueOperator ? 'Tin nhắn & Chăm sóc Khách hàng' : 'Chat Trực Tiếp Với Sân'}
+                  {isVenueOperator
+                    ? t('sharedExtra.chat.headerTitleOperator')
+                    : t('sharedExtra.chat.headerTitleCustomer')}
                 </h2>
                 <span
                   className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
@@ -399,13 +418,13 @@ export function VenueChatWorkspace({
                   }`}
                 >
                   {connected ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
-                  {connected ? 'Socket.IO Realtime' : 'Đang đồng bộ'}
+                  {connected ? t('sharedExtra.chat.realtimeConnected') : t('sharedExtra.chat.syncing')}
                 </span>
               </div>
               <p className="truncate text-xs text-emerald-100/80">
                 {isVenueOperator
-                  ? 'Trao đổi trực tiếp thời gian thực với khách đặt sân của cơ sở.'
-                  : 'Nhắn tin tức thì với nhân viên trực quầy & chủ sân.'}
+                  ? t('sharedExtra.chat.subtitleOperator')
+                  : t('sharedExtra.chat.subtitleCustomer')}
               </p>
             </div>
           </div>
@@ -419,7 +438,7 @@ export function VenueChatWorkspace({
                     : 'bg-rose-100 text-rose-800'
                 }`}
               >
-                {staffChatEnabled ? 'Kênh Staff: ĐANG BẬT' : 'Kênh Staff: TẠM KHÓA'}
+                {staffChatEnabled ? t('sharedExtra.chat.staffChannelOn') : t('sharedExtra.chat.staffChannelOff')}
               </span>
             )}
             {isVenueOperator && activeRole !== 'STAFF' && onToggleStaffChat && (
@@ -428,13 +447,13 @@ export function VenueChatWorkspace({
                 onClick={onToggleStaffChat}
                 className="cursor-pointer rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20"
               >
-                {staffChatEnabled ? 'Khóa chat Staff' : 'Mở lại Staff'}
+                {staffChatEnabled ? t('sharedExtra.chat.lockStaffChat') : t('sharedExtra.chat.unlockStaffChat')}
               </button>
             )}
             <button
               type="button"
               onClick={() => void refreshThreads()}
-              aria-label="Làm mới hội thoại"
+              aria-label={t('sharedExtra.chat.refreshAria')}
               className="grid h-8 w-8 cursor-pointer place-items-center rounded-full bg-white/12 text-white transition hover:bg-white/25"
             >
               <RefreshCw className={`h-4 w-4 ${loadingThreads ? 'animate-spin' : ''}`} />
@@ -443,7 +462,7 @@ export function VenueChatWorkspace({
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Đóng cửa sổ chat"
+                aria-label={t('sharedExtra.chat.closeAria')}
                 className="grid h-8 w-8 cursor-pointer place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
               >
                 <X className="h-4 w-4" />
@@ -454,9 +473,9 @@ export function VenueChatWorkspace({
 
         {!userId ? (
           <div className="px-6 py-16 text-center space-y-2">
-            <p className="text-base font-bold text-[#152938]">Vui lòng đăng nhập để sử dụng tin nhắn thời gian thực</p>
+            <p className="text-base font-bold text-[#152938]">{t('sharedExtra.chat.loginTitle')}</p>
             <p className="text-xs text-[#526674]">
-              Tin nhắn được đồng bộ xuyên suốt giữa khách đặt sân, nhân viên quầy và chủ cơ sở.
+              {t('sharedExtra.chat.loginSubtitle')}
             </p>
           </div>
         ) : (
@@ -467,7 +486,7 @@ export function VenueChatWorkspace({
                 {!isVenueOperator && availableVenues.length > 0 && (
                   <div className="flex items-center gap-1.5">
                     <select
-                      aria-label="Chọn cơ sở để nhắn tin"
+                      aria-label={t('sharedExtra.chat.selectVenueAria')}
                       value={newVenuePickerId || effectiveTenantId || ''}
                       onChange={(e) => void handleStartOrSelectVenueThread(e.target.value)}
                       className="min-w-0 flex-1 rounded-xl border border-[#D8E5DF] bg-white px-2.5 py-2 text-xs font-semibold text-[#152938] focus:border-[#16422C] focus:outline-none"
@@ -481,7 +500,7 @@ export function VenueChatWorkspace({
                     <button
                       type="button"
                       onClick={() => void handleStartOrSelectVenueThread(newVenuePickerId || effectiveTenantId || '')}
-                      title="Mở cuộc trò chuyện mới"
+                      title={t('sharedExtra.chat.newThreadTitle')}
                       className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#16422C] text-white hover:bg-[#23563C]"
                     >
                       <Plus className="h-4 w-4" />
@@ -495,15 +514,19 @@ export function VenueChatWorkspace({
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder={isVenueOperator ? 'Tìm tên khách hoặc tin nhắn...' : 'Tìm tên sân, tin nhắn...'}
+                    placeholder={
+                      isVenueOperator
+                        ? t('sharedExtra.chat.searchPlaceholderOperator')
+                        : t('sharedExtra.chat.searchPlaceholderCustomer')
+                    }
                     className="w-full rounded-xl border border-[#D8E5DF] bg-white py-2 pl-9 pr-3 text-xs text-[#0F172A] placeholder:text-slate-400 focus:border-[#16422C] focus:outline-none"
                   />
                 </label>
 
                 <div className="flex gap-1.5 text-[11px] font-semibold">
                   {[
-                    { id: 'ALL' as const, label: `Tất cả (${threads.length})` },
-                    { id: 'UNREAD' as const, label: `Chưa đọc (${totalUnread})` },
+                    { id: 'ALL' as const, label: t('sharedExtra.chat.filterAll', { count: threads.length }) },
+                    { id: 'UNREAD' as const, label: t('sharedExtra.chat.filterUnread', { count: totalUnread }) },
                   ].map((f) => (
                     <button
                       key={f.id}
@@ -525,21 +548,21 @@ export function VenueChatWorkspace({
                 {filteredThreads.length === 0 ? (
                   <div className="px-4 py-10 text-center text-xs text-[#526674]">
                     {loadingThreads
-                      ? 'Đang tải danh sách hội thoại...'
+                      ? t('sharedExtra.chat.loadingThreads')
                       : isVenueOperator
-                        ? 'Chưa có khách nào nhắn tin cho cơ sở.'
-                        : 'Chưa có cuộc trò chuyện nào. Hãy chọn cơ sở ở trên và gửi tin nhắn đầu tiên!'}
+                        ? t('sharedExtra.chat.emptyThreadsOperator')
+                        : t('sharedExtra.chat.emptyThreadsCustomer')}
                   </div>
                 ) : (
-                  filteredThreads.map((t) => {
-                    const isSelected = t.id === activeThreadId;
-                    const title = isVenueOperator ? t.customerName : t.venueName;
-                    const isOnline = isVenueOperator ? onlineUserIds.has(t.userId) : false;
+                  filteredThreads.map((item) => {
+                    const isSelected = item.id === activeThreadId;
+                    const title = isVenueOperator ? item.customerName : item.venueName;
+                    const isOnline = isVenueOperator ? onlineUserIds.has(item.userId) : false;
                     return (
                       <button
-                        key={t.id}
+                        key={item.id}
                         type="button"
-                        onClick={() => setSelectedThreadId(t.id)}
+                        onClick={() => setSelectedThreadId(item.id)}
                         className={`flex w-full cursor-pointer items-start gap-3 px-3.5 py-3 text-left transition ${
                           isSelected
                             ? 'bg-[#E7F3ED] border-l-4 border-l-[#16422C]'
@@ -558,7 +581,7 @@ export function VenueChatWorkspace({
                           </span>
                           {isOnline && (
                             <span
-                              title="Đang trực tuyến"
+                              title={t('sharedExtra.chat.onlineTitle')}
                               className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500"
                             />
                           )}
@@ -569,18 +592,18 @@ export function VenueChatWorkspace({
                               {title}
                             </span>
                             <span className="shrink-0 text-[10px] tabular-nums text-[#637683]">
-                              {t.lastMessageAt ? clockFmt.format(new Date(t.lastMessageAt)) : ''}
+                              {item.lastMessageAt ? formatClock(item.lastMessageAt) : ''}
                             </span>
                           </div>
                           <div className="mt-0.5 flex items-center justify-between gap-2">
                             <p className="truncate text-[11px] text-[#526674]">
-                              {t.lastMessageBody
-                                ? `${t.lastSenderRole && t.lastSenderRole !== 'USER' && isVenueOperator ? 'Bạn: ' : ''}${t.lastMessageBody}`
-                                : 'Bắt đầu trao đổi…'}
+                              {item.lastMessageBody
+                                ? `${item.lastSenderRole && item.lastSenderRole !== 'USER' && isVenueOperator ? t('sharedExtra.chat.youPrefix') : ''}${item.lastMessageBody}`
+                                : t('sharedExtra.chat.startConversationSnippet')}
                             </p>
-                            {t.unreadCount > 0 && (
+                            {item.unreadCount > 0 && (
                               <span className="shrink-0 rounded-full bg-[#16422C] px-1.5 py-0.2 text-[10px] font-bold text-white tabular-nums">
-                                {t.unreadCount}
+                                {item.unreadCount}
                               </span>
                             )}
                           </div>
@@ -608,8 +631,8 @@ export function VenueChatWorkspace({
                         {activeThread
                           ? isVenueOperator
                             ? `${activeThread.venueName}${activeThread.customerPhoneLast4 ? ` · •••• ${activeThread.customerPhoneLast4}` : ''}`
-                            : 'Hỗ trợ trực tuyến từ cơ sở'
-                          : 'Chọn hoặc bắt đầu một hội thoại mới'}
+                            : t('sharedExtra.chat.onlineSupportLabel')
+                          : t('sharedExtra.chat.selectOrStartThread')}
                       </span>
                     </p>
                   </div>
@@ -618,9 +641,9 @@ export function VenueChatWorkspace({
                   <span className="rounded-full border border-[#DCEAE7] bg-[#FAFDFC] px-2.5 py-1 text-[10.5px] font-semibold text-[#145D4A]">
                     {isVenueOperator
                       ? onlineUserIds.has(activeThread.userId)
-                        ? '● Khách đang online'
-                        : 'Hội thoại mở'
-                      : '● Phản hồi trực tiếp'}
+                        ? t('sharedExtra.chat.customerOnline')
+                        : t('sharedExtra.chat.threadOpen')
+                      : t('sharedExtra.chat.directReply')}
                   </span>
                 )}
               </div>
@@ -635,21 +658,23 @@ export function VenueChatWorkspace({
                   <div className="grid h-full place-items-center text-center">
                     <div className="max-w-sm space-y-2">
                       <MessageSquare className="mx-auto h-9 w-9 text-[#84A899]" />
-                      <p className="text-sm font-bold text-[#152938]">Chưa chọn cuộc trò chuyện</p>
+                      <p className="text-sm font-bold text-[#152938]">{t('sharedExtra.chat.noThreadTitle')}</p>
                       <p className="text-xs text-[#526674]">
-                        Chọn một khách hàng ở danh sách bên trái để xem lịch sử nhắn tin và trả lời ngay qua Socket.IO.
+                        {t('sharedExtra.chat.noThreadDesc')}
                       </p>
                     </div>
                   </div>
                 ) : loadingMessages && messages.length === 0 ? (
-                  <p className="py-10 text-center text-xs text-[#526674]">Đang tải nội dung tin nhắn…</p>
+                  <p className="py-10 text-center text-xs text-[#526674]">{t('sharedExtra.chat.loadingMessages')}</p>
                 ) : messages.length === 0 ? (
                   <div className="grid h-full place-items-center text-center">
                     <div className="max-w-sm space-y-2 rounded-2xl border border-dashed border-[#CBE0D6] bg-white/80 p-5">
                       <Sparkles className="mx-auto h-6 w-6 text-[#148162]" />
-                      <p className="text-sm font-bold text-[#152938]">Bắt đầu cuộc trò chuyện với {peerDisplayName}</p>
+                      <p className="text-sm font-bold text-[#152938]">
+                        {t('sharedExtra.chat.emptyMessagesTitle', { name: peerDisplayName })}
+                      </p>
                       <p className="text-xs text-[#526674]">
-                        Gửi tin nhắn hoặc chọn mẫu câu gợi ý bên dưới. Tin nhắn sẽ truyền tức thì qua Socket.IO.
+                        {t('sharedExtra.chat.emptyMessagesDesc')}
                       </p>
                     </div>
                   </div>
@@ -658,12 +683,12 @@ export function VenueChatWorkspace({
                     {messages.map((m) => {
                       const isMine = m.senderUserId === userId;
                       const senderTag = isMine
-                        ? 'Bạn'
+                        ? t('sharedExtra.chat.senderYou')
                         : m.senderRole === 'USER'
-                          ? 'Khách đặt sân'
+                          ? t('sharedExtra.chat.senderPlayer')
                           : m.senderRole === 'MANAGER'
-                            ? 'Chủ sân'
-                            : 'Nhân viên trực sân';
+                            ? t('sharedExtra.chat.senderManager')
+                            : t('sharedExtra.chat.senderStaff');
                       return (
                         <motion.li
                           key={m.id.id}
@@ -686,7 +711,7 @@ export function VenueChatWorkspace({
                           </div>
                           {isMine && (
                             <span className="mt-0.5 inline-flex items-center gap-1 px-1 text-[10px] text-[#526674]">
-                              <CheckCheck className="h-3 w-3 text-[#148162]" /> Đã gửi
+                              <CheckCheck className="h-3 w-3 text-[#148162]" /> {t('sharedExtra.chat.sentStatus')}
                             </span>
                           )}
                         </motion.li>
@@ -695,7 +720,7 @@ export function VenueChatWorkspace({
                     {showTypingBubble && (
                       <li className="flex items-center gap-2 text-xs text-[#145D4A]">
                         <span className="rounded-2xl border border-[#DCEAE7] bg-white px-3.5 py-2 text-[11px] font-semibold shadow-2xs">
-                          {activeTyping?.fullName} đang soạn tin nhắn…
+                          {t('sharedExtra.chat.typingIndicator', { name: activeTyping?.fullName })}
                         </span>
                       </li>
                     )}
@@ -728,12 +753,12 @@ export function VenueChatWorkspace({
                   <form onSubmit={handleSend} className="flex items-center gap-2">
                     <input
                       type="text"
-                      aria-label="Nhập tin nhắn"
+                      aria-label={t('sharedExtra.chat.inputAria')}
                       value={draft}
                       maxLength={4000}
                       disabled={sending}
                       onChange={(e) => handleDraftChange(e.target.value)}
-                      placeholder="Nhập tin nhắn… (Nhấn Enter để gửi tức thì)"
+                      placeholder={t('sharedExtra.chat.inputPlaceholder')}
                       className="min-w-0 flex-1 rounded-2xl border border-[#D4E2DC] bg-[#F8FBF9] px-4 py-2.5 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#16422C] focus:bg-white focus:outline-none"
                     />
                     <button
@@ -742,7 +767,7 @@ export function VenueChatWorkspace({
                       className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-2xl bg-[#16422C] px-4 text-xs font-bold text-white shadow-xs transition hover:bg-[#23563C] disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       <Send className="h-3.5 w-3.5" />
-                      <span>{sending ? 'Đang gửi…' : 'Gửi tin'}</span>
+                      <span>{sending ? t('sharedExtra.chat.sending') : t('sharedExtra.chat.send')}</span>
                     </button>
                   </form>
                 </div>

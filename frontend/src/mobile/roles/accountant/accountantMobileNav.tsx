@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowLeftRight, BarChart3, Landmark, Receipt, Scale } from 'lucide-react';
+import i18n from '@shared/i18n';
 import type { AppPageId } from '@shared/types/marketplace';
 import type { AdminHeaderTabId } from '@web/layouts/FairwayHeader';
 import type { MobileNavTabItem } from '@mobile/roles/user/userMobileNav';
@@ -18,21 +19,21 @@ export function buildAccountantMobileTabs(
   return [
     {
       key: 'acc-ops',
-      label: 'Doanh thu',
+      label: i18n.t('mobileNav.accountant.revenue'),
       icon: <BarChart3 className="h-3.5 w-3.5" />,
       active: currentPage === 'governance' && adminTab === 'OPERATIONS',
       onClick: () => go('OPERATIONS'),
     },
     {
       key: 'acc-settlement',
-      label: 'Quyết toán',
+      label: i18n.t('mobileNav.accountant.settlement'),
       icon: <Landmark className="h-3.5 w-3.5" />,
       active: currentPage === 'governance' && adminTab === 'PARTNER_SETTLEMENT',
       onClick: () => go('PARTNER_SETTLEMENT'),
     },
     {
       key: 'acc-orders-vat',
-      label: 'Đơn & VAT',
+      label: i18n.t('mobileNav.accountant.ordersVat'),
       icon: <Receipt className="h-3.5 w-3.5" />,
       active:
         currentPage === 'governance' &&
@@ -41,14 +42,14 @@ export function buildAccountantMobileTabs(
     },
     {
       key: 'acc-ledger',
-      label: 'Sổ cái',
+      label: i18n.t('mobileNav.accountant.ledger'),
       icon: <Scale className="h-3.5 w-3.5" />,
       active: currentPage === 'governance' && adminTab === 'FINANCE_LEDGER',
       onClick: () => go('FINANCE_LEDGER'),
     },
     {
       key: 'acc-gateway',
-      label: 'Đối soát',
+      label: i18n.t('mobileNav.accountant.recon'),
       icon: <ArrowLeftRight className="h-3.5 w-3.5" />,
       active:
         currentPage === 'governance' &&

@@ -1,5 +1,6 @@
 import React from 'react';
 import { BarChart3, Building2, CalendarCheck2, ClipboardList, QrCode } from 'lucide-react';
+import i18n from '@shared/i18n';
 import type { AppPageId } from '@shared/types/marketplace';
 import type { LessorPortalTabId } from '@web/roles/lessor/components/LessorPartnerPortal';
 import type { MobileNavTabItem } from '@mobile/roles/user/userMobileNav';
@@ -18,35 +19,35 @@ export function buildStaffMobileTabs(
   return [
     {
       key: 'stf-overview',
-      label: 'Tổng quan',
+      label: i18n.t('mobileNav.staff.overview'),
       icon: <BarChart3 className="h-3.5 w-3.5" />,
       active: currentPage === 'governance' && lessorTab === 'OVERVIEW',
       onClick: () => go('OVERVIEW'),
     },
     {
       key: 'stf-qr',
-      label: 'Soát QR',
+      label: i18n.t('mobileNav.staff.qrScan'),
       icon: <QrCode className="h-3.5 w-3.5" />,
       active: currentPage === 'governance' && lessorTab === 'QR_CHECKIN',
       onClick: () => go('QR_CHECKIN'),
     },
     {
       key: 'stf-live',
-      label: 'Ca hôm nay',
+      label: i18n.t('mobileNav.staff.liveToday'),
       icon: <CalendarCheck2 className="h-3.5 w-3.5" />,
       active: currentPage === 'governance' && lessorTab === 'LIVE_COURTS',
       onClick: () => go('LIVE_COURTS'),
     },
     {
       key: 'stf-orders',
-      label: 'Đơn đặt',
+      label: i18n.t('mobileNav.staff.orders'),
       icon: <ClipboardList className="h-3.5 w-3.5" />,
       active: currentPage === 'governance' && lessorTab === 'ORDERS_CHECKIN',
       onClick: () => go('ORDERS_CHECKIN'),
     },
     {
       key: 'stf-courts',
-      label: 'Cụm sân',
+      label: i18n.t('mobileNav.staff.courts'),
       icon: <Building2 className="h-3.5 w-3.5" />,
       active: currentPage === 'governance' && lessorTab === 'COURTS_INVENTORY',
       onClick: () => go('COURTS_INVENTORY'),

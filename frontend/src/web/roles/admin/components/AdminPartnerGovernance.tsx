@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import {
   Building2,
@@ -67,6 +68,7 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
   managerAccountsCount,
   onFlashToast,
 }) => {
+  const { t } = useTranslation();
   const [dbTenants, setDbTenants] = useState<AdminTenantOverview[] | null>(null);
   const [liveFromDb, setLiveFromDb] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -97,7 +99,7 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
     dbTenantId: tenant.id,
     providerId: tenant.id,
     name: tenant.name,
-    legalEntityType: 'Đối tác',
+    legalEntityType: t('opsExtra.admin.partnerGov.defaultEntityType'),
     location: tenant.address,
     city: '',
     badge: tenant.code,
@@ -109,7 +111,7 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
     groups: listings.filter((listing) => listing.tenantId === tenant.id),
     publishedCount: tenant.publishedGroupCount,
     physicalCourts: tenant.unitCount,
-  })), [dbTenants, listings]);
+  })), [dbTenants, listings, t]);
 
   const filteredPartners = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -143,9 +145,9 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
     try {
       const updated = await marketplaceApi.updateAdminTenantStatusStrict(row.providerId, nextStatus);
       setDbTenants((prev) => (prev ?? []).map((tenant) => tenant.id === updated.id ? updated : tenant));
-      onFlashToast(nextStatus === 'ACTIVE' ? 'Đã kích hoạt cơ sở.' : 'Đã tạm đình chỉ cơ sở.');
+      onFlashToast(nextStatus === 'ACTIVE' ? t('opsExtra.admin.partnerGov.toastActivated') : t('opsExtra.admin.partnerGov.toastSuspended'));
     } catch (error) {
-      onFlashToast(error instanceof Error ? error.message : 'Chưa cập nhật được trạng thái cơ sở.');
+      onFlashToast(error instanceof Error ? error.message : t('opsExtra.admin.partnerGov.toastStatusError'));
     } finally {
       setTogglingKey(null);
     }
@@ -170,15 +172,15 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-[#0E4F7E]">
-                Quản lý Tuân thủ Đối tác • Multi-Tenant Privacy Shield
+                {t('opsExtra.admin.partnerGov.bannerTitle')}
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 border border-[#0F766E]/25 px-2.5 py-0.5 text-[10.5px] font-bold text-[#0F766E]">
                 <ShieldCheck className="h-3 w-3" />
-                Tôn trọng Quyền riêng tư Tenant
+                {t('opsExtra.admin.partnerGov.privacyBadge')}
               </span>
             </div>
             <p className="text-xs text-neutral-600 max-w-2xl leading-relaxed">
-              Admin chỉ quản lý <strong>trạng thái hoạt động Tenant, mức hoa hồng hợp đồng &amp; kiểm duyệt hiển thị cụm sân công khai</strong>. Dữ liệu nội bộ của chủ sân (đơn khách chi tiết, SĐT/Email người chơi, tài khoản nhân viên quầy &amp; cấu hình giá riêng) được cách ly hoàn toàn.
+              {t('opsExtra.admin.partnerGov.bannerDesc')}
             </p>
           </div>
         </div>
@@ -189,14 +191,14 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
             onClick={onJumpToKyc}
             className="rounded-xl border border-neutral-200 bg-white px-3.5 py-2 font-semibold text-[#0F172A] hover:bg-neutral-50 transition cursor-pointer"
           >
-            Hồ sơ KYC ({pendingKycCount} chờ)
+            {t('opsExtra.admin.partnerGov.kycQueueBtn', { count: pendingKycCount })}
           </button>
           <button
             type="button"
             onClick={onJumpToAccounts}
             className="rounded-xl bg-[#0E4F7E] px-3.5 py-2 font-semibold text-white hover:bg-[#0A192F] transition cursor-pointer"
           >
-            Tài khoản Chủ sân ({managerAccountsCount})
+            {t('opsExtra.admin.partnerGov.ownerAccountsBtn', { count: managerAccountsCount })}
           </button>
         </div>
       </motion.div>
@@ -206,37 +208,37 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
       {/* =================================================================== */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <div className="rounded-[22px] border border-neutral-200/90 bg-white p-4 shadow-xs">
-          <div className="text-[11px] font-semibold text-neutral-500">Tổng Đối tác Đã KYC</div>
+          <div className="text-[11px] font-semibold text-neutral-500">{t('opsExtra.admin.partnerGov.kpiTotalKyc')}</div>
           <div className="mt-1 text-2xl font-bold text-[#0F172A] tabular-nums">
-            {stats.total} Đơn vị
+            {t('opsExtra.admin.partnerGov.unitsCount', { count: stats.total })}
           </div>
           <div className="mt-1 text-[11px] text-[#0F766E] font-medium">
-            {liveFromDb ? 'Đồng bộ từ PostgreSQL' : 'Phiên làm việc đồng bộ'}
+            {liveFromDb ? t('opsExtra.admin.partnerGov.syncedPostgres') : t('opsExtra.admin.partnerGov.syncedSession')}
           </div>
         </div>
 
         <div className="rounded-[22px] border border-neutral-200/90 bg-white p-4 shadow-xs">
-          <div className="text-[11px] font-semibold text-neutral-500">Đang Hoạt động</div>
+          <div className="text-[11px] font-semibold text-neutral-500">{t('opsExtra.admin.partnerGov.kpiActive')}</div>
           <div className="mt-1 text-2xl font-bold text-[#0E4F7E] tabular-nums">
             {stats.active} Tenant
           </div>
-          <div className="mt-1 text-[11px] text-neutral-500">Tuân thủ chính sách sàn</div>
+          <div className="mt-1 text-[11px] text-neutral-500">{t('opsExtra.admin.partnerGov.kpiActiveNote')}</div>
         </div>
 
         <div className="rounded-[22px] border border-neutral-200/90 bg-white p-4 shadow-xs">
-          <div className="text-[11px] font-semibold text-neutral-500">Tạm Đình chỉ</div>
+          <div className="text-[11px] font-semibold text-neutral-500">{t('opsExtra.admin.partnerGov.kpiSuspended')}</div>
           <div className="mt-1 text-2xl font-bold text-rose-600 tabular-nums">
             {stats.suspended} Tenant
           </div>
-          <div className="mt-1 text-[11px] text-neutral-500">Khóa niêm yết tạm thời</div>
+          <div className="mt-1 text-[11px] text-neutral-500">{t('opsExtra.admin.partnerGov.kpiSuspendedNote')}</div>
         </div>
 
         <div className="rounded-[22px] border border-neutral-200/90 bg-white p-4 shadow-xs">
-          <div className="text-[11px] font-semibold text-neutral-500">Hoa hồng Sàn Bình quân</div>
+          <div className="text-[11px] font-semibold text-neutral-500">{t('opsExtra.admin.partnerGov.kpiAvgCommission')}</div>
           <div className="mt-1 text-2xl font-bold text-[#0F766E] tabular-nums">
             {stats.avgCommission}%
           </div>
-          <div className="mt-1 text-[11px] text-neutral-500">Theo hợp đồng đối tác</div>
+          <div className="mt-1 text-[11px] text-neutral-500">{t('opsExtra.admin.partnerGov.kpiAvgCommissionNote')}</div>
         </div>
       </div>
 
@@ -250,16 +252,16 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm đối tác, quận/huyện hoặc mã Tenant…"
+            placeholder={t('opsExtra.admin.partnerGov.searchPlaceholder')}
             className="w-full rounded-xl border border-neutral-200 bg-[#F8FAFC] py-2 pl-10 pr-4 text-xs text-[#0F172A] focus:border-[#0E4F7E] focus:outline-none"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
           {[
-            { id: 'ALL', label: `Tất cả (${stats.total})` },
-            { id: 'ACTIVE', label: `Hoạt động (${stats.active})` },
-            { id: 'SUSPEND', label: `Đình chỉ (${stats.suspended})` },
+            { id: 'ALL', label: t('opsExtra.admin.partnerGov.filterAll', { count: stats.total }) },
+            { id: 'ACTIVE', label: t('opsExtra.admin.partnerGov.filterActive', { count: stats.active }) },
+            { id: 'SUSPEND', label: t('opsExtra.admin.partnerGov.filterSuspended', { count: stats.suspended }) },
           ].map((f) => (
             <button
               key={f.id}
@@ -282,7 +284,7 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
             className="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-white px-3 py-1.5 font-semibold text-neutral-700 hover:border-[#0E4F7E] hover:text-[#0E4F7E] transition cursor-pointer"
           >
             <RefreshCw className={`h-3 w-3 ${loading ? 'animate-spin' : ''}`} />
-            Làm mới
+            {t('opsExtra.admin.partnerGov.refreshBtn')}
           </button>
         </div>
       </div>
@@ -293,7 +295,7 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
       <div className="space-y-3.5">
         {filteredPartners.length === 0 ? (
           <div className="rounded-[24px] border border-dashed border-neutral-200 bg-white p-8 text-center text-xs text-neutral-500">
-            Không tìm thấy đối tác cho thuê nào khớp điều kiện lọc.
+            {t('opsExtra.admin.partnerGov.emptyFiltered')}
           </div>
         ) : (
           filteredPartners.map((row, idx) => {
@@ -338,11 +340,11 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
                         ) : (
                           <ShieldAlert className="h-3 w-3" />
                         )}
-                        {isActive ? 'Đang hoạt động' : 'Tạm đình chỉ'}
+                        {isActive ? t('opsExtra.admin.partnerGov.statusActive') : t('opsExtra.admin.partnerGov.statusSuspended')}
                       </span>
                       {row.verified && (
                         <span className="rounded-full bg-[#E6F1F8] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#0E4F7E]">
-                          ✓ KYC Đã duyệt
+                          {t('opsExtra.admin.partnerGov.kycApprovedBadge')}
                         </span>
                       )}
                     </div>
@@ -353,19 +355,19 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
                       <span>{row.location}</span>
                       <span className="opacity-35">•</span>
                       <span>
-                        Niêm yết:{' '}
+                        {t('opsExtra.admin.partnerGov.listedPrefix')}:{' '}
                         <strong className="text-[#0F172A]">
-                          {row.publishedCount}/{row.groups.length} cụm
+                          {row.publishedCount}/{t('opsExtra.admin.partnerGov.groupsCount', { count: row.groups.length })}
                         </strong>{' '}
-                        ({row.physicalCourts} sân vật lý)
+                        ({t('opsExtra.admin.partnerGov.physicalCourtsCount', { count: row.physicalCourts })})
                       </span>
                       <span className="opacity-35">•</span>
                       <span>
-                        Hoa hồng HĐ:{' '}
-                        <strong className="text-[#0F766E]">{row.commissionRatePct}% / đơn</strong>
+                        {t('opsExtra.admin.partnerGov.contractCommissionPrefix')}:{' '}
+                        <strong className="text-[#0F766E]">{row.commissionRatePct}% / {t('opsExtra.admin.partnerGov.perOrderUnit')}</strong>
                       </span>
                       <span className="opacity-35">•</span>
-                      <span>Phản hồi: {row.responseRatePct}%</span>
+                      <span>{t('opsExtra.admin.partnerGov.responseRatePrefix')}: {row.responseRatePct}%</span>
                     </div>
                   </div>
 
@@ -378,7 +380,7 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
                       }
                       className="inline-flex items-center gap-1.5 rounded-xl border border-[#0E4F7E]/25 bg-[#F4F8FB] px-3.5 py-2 font-semibold text-[#0E4F7E] hover:bg-[#E6F1F8] transition cursor-pointer"
                     >
-                      <span>Kiểm duyệt cụm sân ({row.groups.length})</span>
+                      <span>{t('opsExtra.admin.partnerGov.moderateGroupsBtn', { count: row.groups.length })}</span>
                       {isExpanded ? (
                         <ChevronUp className="h-3.5 w-3.5" />
                       ) : (
@@ -392,7 +394,7 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
                         onClick={() => onOpenPublicShop(row.providerId)}
                         className="inline-flex items-center gap-1 rounded-xl border border-neutral-200 bg-white px-3 py-2 font-semibold text-[#0F172A] hover:bg-neutral-50 transition cursor-pointer"
                       >
-                        <span>Gian hàng Công khai</span>
+                        <span>{t('opsExtra.admin.partnerGov.publicShopBtn')}</span>
                         <ExternalLink className="h-3 w-3" />
                       </button>
                     )}
@@ -403,7 +405,7 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
                       className="inline-flex items-center gap-1 rounded-xl border border-neutral-200 bg-white px-3 py-2 font-semibold text-neutral-700 hover:bg-neutral-50 transition cursor-pointer"
                     >
                       <MessageSquare className="h-3.5 w-3.5" />
-                      <span>Điều phối</span>
+                      <span>{t('opsExtra.admin.partnerGov.coordinateBtn')}</span>
                     </button>
 
                     <button
@@ -417,10 +419,10 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
                       }`}
                     >
                       {togglingKey === row.key
-                        ? 'Đang lưu…'
+                        ? t('opsExtra.admin.partnerGov.savingBtn')
                         : isActive
-                          ? 'Đình chỉ Tenant'
-                          : 'Kích hoạt lại'}
+                          ? t('opsExtra.admin.partnerGov.suspendTenantBtn')
+                          : t('opsExtra.admin.partnerGov.reactivateTenantBtn')}
                     </button>
                   </div>
                 </div>
@@ -430,16 +432,16 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
                   <div className="border-t border-neutral-100 bg-[#F8FAFC] px-5 py-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                       <span className="font-bold uppercase tracking-wider text-[#0E4F7E]">
-                        Danh sách Cụm Sân Niêm yết Công khai — Kiểm duyệt Chính sách Sàn
+                        {t('opsExtra.admin.partnerGov.drawerTitle')}
                       </span>
                       <span className="text-neutral-500">
-                        Quyền riêng tư: Chỉ ẩn/hiện hiển thị sàn; đơn giá &amp; đơn khách thuộc quyền chủ sân.
+                        {t('opsExtra.admin.partnerGov.drawerPrivacyNote')}
                       </span>
                     </div>
 
                     {row.groups.length === 0 ? (
                       <div className="rounded-xl border border-dashed border-neutral-200 bg-white p-4 text-xs text-neutral-500">
-                        Đối tác chưa niêm yết cụm sân công khai nào.
+                        {t('opsExtra.admin.partnerGov.noPublishedGroups')}
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
@@ -456,14 +458,14 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
                                   {grp.groupName}
                                 </div>
                                 <div className="mt-0.5 text-[11px] text-neutral-500">
-                                  {grp.sportName} • {courtsCount} sân vật lý •{' '}
+                                  {grp.sportName} • {t('opsExtra.admin.partnerGov.physicalCourtsCount', { count: courtsCount })} •{' '}
                                   {published ? (
                                     <span className="font-semibold text-[#0F766E]">
-                                      Đang niêm yết
+                                      {t('opsExtra.admin.partnerGov.listingPublished')}
                                     </span>
                                   ) : (
                                     <span className="font-semibold text-rose-600">
-                                      Đã ẩn kiểm duyệt
+                                      {t('opsExtra.admin.partnerGov.listingHidden')}
                                     </span>
                                   )}
                                 </div>
@@ -476,8 +478,8 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
                                     onToggleListingPublished(grp.groupId);
                                     onFlashToast(
                                       published
-                                        ? `✓ Đã tạm ẩn hiển thị cụm sân "${grp.groupName}" để kiểm duyệt.`
-                                        : `✓ Đã mở lại hiển thị công khai cụm sân "${grp.groupName}".`
+                                        ? t('opsExtra.admin.partnerGov.toastGroupHidden', { name: grp.groupName })
+                                        : t('opsExtra.admin.partnerGov.toastGroupShown', { name: grp.groupName })
                                     );
                                   }}
                                   className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold transition cursor-pointer shrink-0 ${
@@ -489,12 +491,12 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
                                   {published ? (
                                     <>
                                       <EyeOff className="h-3.5 w-3.5" />
-                                      Tạm ẩn sàn
+                                      {t('opsExtra.admin.partnerGov.hideListingBtn')}
                                     </>
                                   ) : (
                                     <>
                                       <Eye className="h-3.5 w-3.5" />
-                                      Mở hiển thị
+                                      {t('opsExtra.admin.partnerGov.showListingBtn')}
                                     </>
                                   )}
                                 </button>

@@ -1,15 +1,16 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import { CalendarClock, ChevronRight } from 'lucide-react';
 import { formatVnd } from '@shared/api/marketplaceApi';
 import type { LessorBookingOrder } from '@shared/types/marketplace';
 
-export const weeklyBookingStatus: Record<LessorBookingOrder['status'], { title: string; card: string; marker: string }> = {
-  HELD: { title: 'Chờ thanh toán', card: 'border-[#E9DAB6] bg-[#FCF7EB] text-[#604721]', marker: 'bg-[#B08536]' },
-  CONFIRMED: { title: 'Chờ nhận sân', card: 'border-[#B9D6C5] bg-[#EAF4ED] text-[#174733]', marker: 'bg-[#34815C]' },
-  COMPLETED: { title: 'Đã nhận sân', card: 'border-[#B6CFCA] bg-[#E7F1EF] text-[#17493F]', marker: 'bg-[#276960]' },
-  CANCELLED: { title: 'Đã hủy', card: 'border-neutral-200 bg-neutral-50 text-neutral-700', marker: 'bg-neutral-400' },
-  NO_SHOW: { title: 'Bỏ lịch', card: 'border-neutral-200 bg-neutral-50 text-neutral-700', marker: 'bg-neutral-400' },
+export const weeklyBookingStatus: Record<LessorBookingOrder['status'], { titleKey: string; card: string; marker: string }> = {
+  HELD: { titleKey: 'opsExtra.staff.weeklyCard.status.HELD', card: 'border-[#E9DAB6] bg-[#FCF7EB] text-[#604721]', marker: 'bg-[#B08536]' },
+  CONFIRMED: { titleKey: 'opsExtra.staff.weeklyCard.status.CONFIRMED', card: 'border-[#B9D6C5] bg-[#EAF4ED] text-[#174733]', marker: 'bg-[#34815C]' },
+  COMPLETED: { titleKey: 'opsExtra.staff.weeklyCard.status.COMPLETED', card: 'border-[#B6CFCA] bg-[#E7F1EF] text-[#17493F]', marker: 'bg-[#276960]' },
+  CANCELLED: { titleKey: 'opsExtra.staff.weeklyCard.status.CANCELLED', card: 'border-neutral-200 bg-neutral-50 text-neutral-700', marker: 'bg-neutral-400' },
+  NO_SHOW: { titleKey: 'opsExtra.staff.weeklyCard.status.NO_SHOW', card: 'border-neutral-200 bg-neutral-50 text-neutral-700', marker: 'bg-neutral-400' },
 };
 
 interface WeeklyBookingCardProps {
@@ -22,7 +23,9 @@ interface WeeklyBookingCardProps {
 }
 
 export function WeeklyBookingCard({ order, dateLabel, timeLabel, onOpen, preview = false, roomy = false }: WeeklyBookingCardProps) {
+  const { t } = useTranslation();
   const status = weeklyBookingStatus[order.status];
+  const statusTitle = t(status.titleKey);
   const [showPreview, setShowPreview] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -99,7 +102,7 @@ export function WeeklyBookingCard({ order, dateLabel, timeLabel, onOpen, preview
           <span className={`mt-1 block truncate font-medium opacity-85 ${roomy ? 'text-[11px]' : 'text-[10px]'}`}>
             {order.unitNumber}{roomy || !preview ? ` · ${order.groupName}` : ''}
           </span>
-          <span className="sr-only">{status.title} · {order.orderId}</span>
+          <span className="sr-only">{statusTitle} · {order.orderId}</span>
         </span>
         {!preview && <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 self-center opacity-70" />}
       </button>
@@ -111,17 +114,17 @@ export function WeeklyBookingCard({ order, dateLabel, timeLabel, onOpen, preview
             ${roomy ? 'w-[334px] p-4' : 'w-[302px] p-3.5'}`}>
           <div className="flex items-start justify-between gap-2">
             <p className="min-w-0 break-words text-sm font-bold">{order.customerName}</p>
-            <span className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${status.card}`}>{status.title}</span>
+            <span className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${status.card}`}>{statusTitle}</span>
           </div>
           <p className="mt-2 flex items-start gap-1.5 text-xs font-semibold tabular-nums">
             <CalendarClock aria-hidden="true" className="mt-px h-3.5 w-3.5 shrink-0" /> {timeLabel} · {dateLabel}
           </p>
           <p className="mt-1 break-words text-xs text-[#465B50]">{order.groupName} · {order.unitNumber}</p>
           <dl className="mt-2.5 grid grid-cols-2 gap-2 border-t border-[#E5EEE8] pt-2.5 text-xs">
-            <div><dt className="text-[#465B50]">Đã thu online</dt><dd className="font-bold tabular-nums">{formatVnd(order.paidEscrow)}</dd></div>
-            <div><dt className="text-[#465B50]">Còn lại</dt><dd className="font-bold tabular-nums">{formatVnd(order.remainingAtVenue)}</dd></div>
+            <div><dt className="text-[#465B50]">{t('opsExtra.staff.weeklyCard.paidOnline')}</dt><dd className="font-bold tabular-nums">{formatVnd(order.paidEscrow)}</dd></div>
+            <div><dt className="text-[#465B50]">{t('opsExtra.staff.weeklyCard.remaining')}</dt><dd className="font-bold tabular-nums">{formatVnd(order.remainingAtVenue)}</dd></div>
           </dl>
-          <p className="mt-2 text-[10px] font-medium text-[#465B50]">Mã đơn <span className="font-mono font-semibold">{order.orderId}</span></p>
+          <p className="mt-2 text-[10px] font-medium text-[#465B50]">{t('opsExtra.staff.weeklyCard.orderCode')} <span className="font-mono font-semibold">{order.orderId}</span></p>
         </div>,
         document.body,
       )}

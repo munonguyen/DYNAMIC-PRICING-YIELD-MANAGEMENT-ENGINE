@@ -1,3 +1,4 @@
+import i18n from '@shared/i18n';
 import type { VenueFloorPlan, VenueFloorRect } from '@shared/types/marketplace';
 
 type Rectangle = VenueFloorRect & { rotationDeg?: number };
@@ -65,20 +66,35 @@ export function getVenueGeometryIssues(plan: VenueFloorPlan) {
     const ry = shape.radius([0, 1]);
     const [x, y] = shape.center;
     if (x - rx < -epsilon || y - ry < -epsilon || x + rx > plan.widthCm + epsilon || y + ry > plan.lengthCm + epsilon) {
-      issues.set('id' in item ? item.id : item.unitId, `${item.label} vượt ranh giới mặt bằng.`);
+      issues.set(
+        'id' in item ? item.id : item.unitId,
+        i18n.t('sharedExtra.venueFloor.outOfBounds', { label: item.label }),
+      );
     }
   }
   courts.forEach(({ item, shape }, index) => {
     for (const other of courts.slice(0, index)) {
       if (overlaps(shape, other.shape)) {
-        issues.set(item.unitId, `${item.label} chồng lên ${other.item.label}.`);
-        issues.set(other.item.unitId, `${other.item.label} chồng lên ${item.label}.`);
+        issues.set(
+          item.unitId,
+          i18n.t('sharedExtra.venueFloor.overlaps', { first: item.label, second: other.item.label }),
+        );
+        issues.set(
+          other.item.unitId,
+          i18n.t('sharedExtra.venueFloor.overlaps', { first: other.item.label, second: item.label }),
+        );
       }
     }
     for (const landmark of landmarks) {
       if (overlaps(shape, landmark.shape)) {
-        issues.set(item.unitId, `${item.label} chồng lên ${landmark.item.label}.`);
-        issues.set(landmark.item.id, `${landmark.item.label} chồng lên ${item.label}.`);
+        issues.set(
+          item.unitId,
+          i18n.t('sharedExtra.venueFloor.overlaps', { first: item.label, second: landmark.item.label }),
+        );
+        issues.set(
+          landmark.item.id,
+          i18n.t('sharedExtra.venueFloor.overlaps', { first: landmark.item.label, second: item.label }),
+        );
       }
     }
   });

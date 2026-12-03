@@ -53,34 +53,19 @@ interface AnnouncementsPageProps {
   onBrowseVenueCourts: (venueName: string, sportCode?: string) => void;
 }
 
-const CATEGORY_LABELS: Record<AnnouncementCategory | 'ALL', string> = {
-  ALL: 'Tất cả thông báo',
-  ACCOUNT_PAYMENT: 'Thanh toán & Vé QR',
-  WEATHER_OPS: 'Thời tiết & Hoàn cọc',
-  MAINTENANCE: 'Bảo trì sân bãi',
-  PROMOTION: 'Ưu đãi giờ chơi',
-  SYSTEM_UPDATE: 'Cập nhật hệ thống',
-  TOURNAMENT: 'Đối tác & Sự kiện',
-  ARTICLE: 'Tin tức',
-  VIP_PERK: 'Thông báo mở rộng',
-};
-
 const STATUS_DOT: Record<
   VenueLocationInfo['operationalStatus'],
-  { label: string; dotClass: string; badgeClass: string }
+  { dotClass: string; badgeClass: string }
 > = {
   NORMAL: {
-    label: 'Hoạt động tốt',
     dotClass: 'bg-emerald-500',
     badgeClass: 'bg-[#E7F7D4] text-[#204E18]',
   },
   WEATHER_WATCH: {
-    label: 'Theo dõi thời tiết',
     dotClass: 'bg-amber-500',
     badgeClass: 'bg-amber-100 text-amber-900',
   },
   PARTIAL_MAINTENANCE: {
-    label: 'Bảo trì 1 phần',
     dotClass: 'bg-sky-500',
     badgeClass: 'bg-[#E6F1F8] text-[#0E4F7E]',
   },
@@ -146,11 +131,11 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({
   const isEnglish = (i18n.resolvedLanguage || i18n.language || 'vi').toLowerCase().startsWith('en');
 
   const categoryLabel = (cat: AnnouncementCategory | 'ALL') =>
-    t(`announcements.categories.${cat}`, { defaultValue: CATEGORY_LABELS[cat] });
+    t(`announcements.categories.${cat}`);
 
   const statusMeta = (status: VenueLocationInfo['operationalStatus']) => ({
     ...STATUS_DOT[status],
-    label: t(`announcements.status.${status}`, { defaultValue: STATUS_DOT[status].label }),
+    label: t(`announcements.status.${status}`),
   });
 
   const [categoryFilter, setCategoryFilter] = useState<AnnouncementCategory | 'ALL'>('ALL');
@@ -366,7 +351,7 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({
         item.locationId === selectedLocationId;
       const matchCity =
         cityFilter === 'ALL' ||
-        item.city === 'Toàn quốc' ||
+        item.city === 'To\u00e0n qu\u1ed1c' ||
         item.city === 'Nationwide' ||
         item.city === cityFilter;
       const matchCat = categoryFilter === 'ALL' || item.category === categoryFilter;
@@ -999,9 +984,9 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({
         </AnimatePresence>
 
         {/* MAIN 2-COLUMN WORKSPACE */}
-        <div className="mt-8 grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+        <div className="mt-5 grid min-w-0 grid-cols-1 items-start gap-5 sm:mt-8 sm:gap-8 lg:grid-cols-12">
           {/* LEFT 8 COLS: SYSTEM-WIDE NOTIFICATIONS TO ALL USERS */}
-          <div className="lg:col-span-8 space-y-6">
+          <div className="min-w-0 lg:col-span-8 space-y-4 sm:space-y-6">
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
@@ -1315,10 +1300,10 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true, amount: 0.08 }}
             transition={{ duration: 0.52, delay: 0.08, ease: EXPO_EASE }}
-            className="lg:col-span-4 lg:sticky lg:top-24"
+            className="order-first min-w-0 lg:order-last lg:col-span-4 lg:sticky lg:top-24"
           >
             <div className="overflow-hidden rounded-[28px] border border-neutral-200/90 bg-white shadow-[0_20px_50px_rgba(15,23,42,0.08)]">
-              <div className="relative overflow-hidden bg-gradient-to-br from-[#0B2217] via-[#123524] to-[#0F172A] p-5 sm:p-6 text-white">
+              <div className="relative overflow-hidden bg-gradient-to-br from-[#0B2217] via-[#123524] to-[#0F172A] p-4 sm:p-6 text-white">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#E7F7D4]">
                     <span className="relative flex h-2 w-2">
@@ -1351,7 +1336,7 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({
                     : t('announcements.personalDefaultSubtitle')}
                 </p>
 
-                <div className="mt-4 flex items-center justify-between gap-2">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                   <div className="inline-flex rounded-xl bg-white/10 p-1 text-[11px] backdrop-blur-xs">
                     {[
                       {
@@ -1371,7 +1356,7 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({
                           key={String(tab.unread)}
                           type="button"
                           onClick={() => setPersonalUnreadOnly(tab.unread)}
-                          className="relative rounded-lg px-3 py-1 font-semibold transition-colors"
+                          className="relative min-h-11 rounded-lg px-3 py-1 font-semibold transition-colors"
                         >
                           {active && (
                             <motion.span
@@ -1392,7 +1377,7 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({
                     <button
                       type="button"
                       onClick={markAllPersonalRead}
-                      className="text-[11px] font-semibold text-[#E7F7D4] hover:underline"
+                      className="min-h-11 text-[11px] font-semibold text-[#E7F7D4] hover:underline"
                     >
                       {t('announcements.markAllShort')}
                     </button>
@@ -1400,7 +1385,7 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({
                 </div>
               </div>
 
-              <div className="divide-y divide-neutral-100 max-h-[600px] overflow-y-auto">
+              <div className="max-h-72 divide-y divide-neutral-100 overflow-y-auto lg:max-h-[600px]">
                 <AnimatePresence initial={false} mode="popLayout">
                   {visiblePersonalNotifications.map((notif, idx) => {
                     const isUnread = !personalReadIds.includes(notif.id);
@@ -1473,7 +1458,7 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({
                 )}
               </div>
 
-              <div className="border-t border-neutral-100 bg-[#F8FAFC] p-4 flex items-center justify-between gap-2 text-xs">
+              <div className="border-t border-neutral-100 bg-[#F8FAFC] p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
                 {session ? (
                   <>
                     <span className="text-[11px] text-neutral-500 truncate">
@@ -1498,7 +1483,7 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({
                       <button
                         type="button"
                         onClick={() => onNavigate('login')}
-                        className="shrink-0 rounded-lg bg-[#0F172A] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#1E293B]"
+                        className="min-h-11 shrink-0 rounded-lg bg-[#0F172A] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#1E293B]"
                       >
                         {t('announcements.loginBtn')}
                       </button>

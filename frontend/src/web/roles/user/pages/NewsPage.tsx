@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion } from 'framer-motion';
 import type {
   AppPageId,
@@ -17,13 +18,13 @@ interface NewsPageProps {
   onNavigate: (page: AppPageId) => void;
 }
 
-const NEWS_CAT_LABELS: Record<NewsCategory | 'ALL', string> = {
-  ALL: 'Tất cả chuyên mục',
-  YIELD_TECH: 'Công nghệ & Định giá',
-  COURT_GUIDE: 'Cẩm nang Mặt sân',
-  FINANCE_LAW: 'Tài chính & Pháp lý',
-  COMMUNITY: 'Cộng đồng & Đối tác',
-};
+const NEWS_CATEGORIES: (NewsCategory | 'ALL')[] = [
+  'ALL',
+  'YIELD_TECH',
+  'COURT_GUIDE',
+  'FINANCE_LAW',
+  'COMMUNITY',
+];
 
 function readArticleSlug(): string {
   const raw = window.location.hash.slice(1);
@@ -40,6 +41,8 @@ export const NewsPage: React.FC<NewsPageProps> = ({
   session,
   onNavigate,
 }) => {
+  const { t, i18n } = useTranslation();
+  const currentLang = i18n.resolvedLanguage || i18n.language || 'vi';
   const [selectedCategory, setSelectedCategory] = useState<NewsCategory | 'ALL'>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [slug, setSlug] = useState(readArticleSlug);
@@ -54,11 +57,10 @@ export const NewsPage: React.FC<NewsPageProps> = ({
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [showComposer, setShowComposer] = useState<boolean>(false);
 
-  // Admin-only article composer state
   const [draftCat, setDraftCat] = useState<NewsCategory>('YIELD_TECH');
   const [draftTitle, setDraftTitle] = useState<string>('');
   const [draftSapo, setDraftSapo] = useState<string>('');
-  const [draftHeading, setDraftHeading] = useState<string>('Phân tích chi tiết');
+  const [draftHeading, setDraftHeading] = useState<string>(() => t('news.defaultHeading'));
   const [draftBody, setDraftBody] = useState<string>('');
   const [draftQuote, setDraftQuote] = useState<string>('');
 
@@ -68,12 +70,19 @@ export const NewsPage: React.FC<NewsPageProps> = ({
     const controller = new AbortController();
     setListLoading(true);
     setListError('');
-    marketplaceApi.listNews(controller.signal)
-      .then(result => { if (!controller.signal.aborted) setArticles(result); })
-      .catch(() => { if (!controller.signal.aborted) setListError('Không tải được danh sách bài viết.'); })
-      .finally(() => { if (!controller.signal.aborted) setListLoading(false); });
+    marketplaceApi
+      .listNews(controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) setArticles(result);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setListError(t('news.listError'));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setListLoading(false);
+      });
     return () => controller.abort();
-  }, [retry]);
+  }, [retry, currentLang, t]);
 
   useEffect(() => {
     const sync = () => setSlug(readArticleSlug());
@@ -85,16 +94,23 @@ export const NewsPage: React.FC<NewsPageProps> = ({
     };
   }, []);
 
-  const listedArticle = articles.find(article => article.slug === slug);
+  const listedArticle = articles.find((article) => article.slug === slug);
   useEffect(() => {
     setDetailError('');
     if (!slug || listedArticle) return;
     const controller = new AbortController();
-    marketplaceApi.getNewsArticle(slug, controller.signal)
-      .then(article => { if (!controller.signal.aborted) setLoadedArticle(article); })
-      .catch(error => { if (!controller.signal.aborted) setDetailError(error instanceof Error ? error.message : 'Không tải được bài viết.'); });
+    marketplaceApi
+      .getNewsArticle(slug, controller.signal)
+      .then((article) => {
+        if (!controller.signal.aborted) setLoadedArticle(article);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setDetailError(error instanceof Error ? error.message : t('news.detailError'));
+        }
+      });
     return () => controller.abort();
-  }, [slug, listedArticle, retry]);
+  }, [slug, listedArticle, retry, currentLang, t]);
 
   const filteredArticles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -147,10 +163,14 @@ export const NewsPage: React.FC<NewsPageProps> = ({
     setPublishError('');
     try {
       const article = await marketplaceApi.publishNewsArticle({
-        category: draftCat, title: draftTitle.trim(), sapo: draftSapo.trim(),
-        heading: draftHeading.trim(), body: draftBody.trim(), quote: draftQuote.trim(),
+        category: draftCat,
+        title: draftTitle.trim(),
+        sapo: draftSapo.trim(),
+        heading: draftHeading.trim(),
+        body: draftBody.trim(),
+        quote: draftQuote.trim(),
       });
-      setArticles(previous => [article, ...previous.filter(item => item.id !== article.id)]);
+      setArticles((previous) => [article, ...previous.filter((item) => item.id !== article.id)]);
       setDraftTitle('');
       setDraftSapo('');
       setDraftBody('');
@@ -158,7 +178,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
       setShowComposer(false);
       openArticle(article);
     } catch (error) {
-      setPublishError(error instanceof Error ? error.message : 'Chưa xuất bản được bài viết.');
+      setPublishError(error instanceof Error ? error.message : t('news.publishError'));
     } finally {
       setPublishing(false);
     }
@@ -166,41 +186,35 @@ export const NewsPage: React.FC<NewsPageProps> = ({
 
   if (slug && !activeArticle) {
     return (
-      <main className="mx-auto max-w-[1160px] px-4 pb-20 pt-28 sm:px-8">
-        <ActionButton variant="outline" onClick={closeArticle}>Quay lại Bài viết</ActionButton>
+      <div className="mx-auto max-w-[1160px] px-4 pb-20 pt-24 sm:px-8 sm:pt-28">
+        <ActionButton variant="outline" onClick={closeArticle}>
+          {t('news.backToNews')}
+        </ActionButton>
         <p className="mt-4 text-sm text-neutral-700" role={detailError ? 'alert' : 'status'}>
-          {detailError || 'Đang tải bài viết…'}
+          {detailError || t('news.loadingArticle')}
         </p>
-        {detailError && <button type="button" className="mt-3 text-sm underline" onClick={() => setRetry(value => value + 1)}>Thử lại</button>}
-      </main>
+        {detailError && (
+          <button type="button" className="mt-3 text-sm underline" onClick={() => setRetry((value) => value + 1)}>
+            {t('news.retry')}
+          </button>
+        )}
+      </div>
     );
   }
 
-  // =========================================================================
-  // FULL NEWSPAPER ARTICLE READER VIEW
-  // =========================================================================
   if (activeArticle) {
     const related = articles.filter((a) => a.id !== activeArticle.id).slice(0, 3);
     return (
       <article className="bg-white pt-24 pb-20 sm:pt-28">
         <div className="mx-auto max-w-[1160px] px-4 sm:px-8">
-          {/* Breadcrumb & Back */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200/80 pb-4 text-xs">
-            <div className="flex items-center gap-2 text-neutral-500">
-              <button
-                type="button"
-                onClick={() => onNavigate('home')}
-                className="hover:text-[#0F172A]"
-              >
-                Trang chủ
+            <div className="flex min-w-0 flex-wrap items-center gap-2 text-neutral-500">
+              <button type="button" onClick={() => onNavigate('home')} className="hover:text-[#0F172A]">
+                {t('news.breadcrumbHome')}
               </button>
               <span>/</span>
-              <button
-                type="button"
-                onClick={closeArticle}
-                className="hover:text-[#0F172A]"
-              >
-                Bài viết
+              <button type="button" onClick={closeArticle} className="hover:text-[#0F172A]">
+                {t('news.breadcrumbNews')}
               </button>
               <span>/</span>
               <span className="font-semibold text-[#16422C]">{activeArticle.categoryLabel}</span>
@@ -209,14 +223,13 @@ export const NewsPage: React.FC<NewsPageProps> = ({
             <button
               type="button"
               onClick={closeArticle}
-              className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-[#F8FAFC] px-3.5 py-1.5 font-semibold text-[#0F172A] hover:border-neutral-400"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-neutral-200 bg-[#F8FAFC] px-3.5 py-1.5 font-semibold text-[#0F172A] hover:border-neutral-400"
             >
               <span aria-hidden="true">←</span>
-              <span>Quay lại trang Bài viết</span>
+              <span>{t('news.backToNewsPage')}</span>
             </button>
           </div>
 
-          {/* Editorial Headline */}
           <motion.header
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
@@ -235,17 +248,16 @@ export const NewsPage: React.FC<NewsPageProps> = ({
               {activeArticle.sapo}
             </p>
 
-            {/* Author Byline */}
             <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-y border-neutral-200/80 py-4 text-xs">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#16422C] text-sm font-bold text-[#E7F7D4]">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#16422C] text-sm font-bold text-[#E7F7D4]">
                   {activeArticle.authorName.charAt(0)}
                 </div>
                 <div>
                   <div className="font-semibold text-[#0F172A]">{activeArticle.authorName}</div>
                   <div className="text-neutral-500">
-                    {activeArticle.authorRole} • Đăng ngày {activeArticle.publishedDate} •{' '}
-                    {activeArticle.readMinutes} phút đọc
+                    {activeArticle.authorRole} • {t('news.publishedPrefix', { date: activeArticle.publishedDate })} •{' '}
+                    {t('news.minutesRead', { min: activeArticle.readMinutes })}
                   </div>
                 </div>
               </div>
@@ -253,14 +265,13 @@ export const NewsPage: React.FC<NewsPageProps> = ({
               <button
                 type="button"
                 onClick={() => handleCopyShareLink(activeArticle.slug)}
-                className="rounded-full border border-neutral-200 bg-white px-4 py-1.5 font-semibold text-[#0F172A] hover:border-neutral-400"
+                className="min-h-11 rounded-full border border-neutral-200 bg-white px-4 py-1.5 font-semibold text-[#0F172A] hover:border-neutral-400"
               >
-                {copiedLink ? 'Đã sao chép link ✓' : 'Sao chép liên kết bài báo'}
+                {copiedLink ? t('news.copiedLink') : t('news.copyLink')}
               </button>
             </div>
           </motion.header>
 
-          {/* Hero Figure */}
           <motion.figure
             initial={{ opacity: 0, scale: 0.99 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -277,13 +288,11 @@ export const NewsPage: React.FC<NewsPageProps> = ({
             </figcaption>
           </motion.figure>
 
-          {/* 2-Column Newspaper Body + Related Articles */}
           <div className="mx-auto mt-10 grid max-w-4xl grid-cols-1 gap-10 lg:grid-cols-12">
-            <div className="lg:col-span-8 space-y-8">
-              {/* Key Takeaways Box */}
+            <div className="min-w-0 space-y-8 break-words lg:col-span-8">
               <div className="rounded-2xl border border-[#16422C]/20 bg-[#F4F8F4] p-5 sm:p-6">
                 <div className="text-xs font-bold uppercase tracking-[0.1em] text-[#16422C]">
-                  Tóm tắt điểm chính
+                  {t('news.takeawaysTitle')}
                 </div>
                 <ul className="mt-3 space-y-2 text-sm text-[#0F172A]">
                   {activeArticle.keyTakeaways.map((point, idx) => (
@@ -295,7 +304,6 @@ export const NewsPage: React.FC<NewsPageProps> = ({
                 </ul>
               </div>
 
-              {/* Long-form Sections */}
               {activeArticle.sections.map((section, idx) => (
                 <section key={idx} className="space-y-3.5">
                   <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#0F172A]">
@@ -315,21 +323,20 @@ export const NewsPage: React.FC<NewsPageProps> = ({
                 </section>
               ))}
 
-              {/* Bottom CTA */}
               {activeArticle.ctaLabel && activeArticle.ctaTargetPage && (
                 <div className="flex flex-col justify-between gap-4 rounded-2xl bg-[#0F172A] p-6 text-white sm:flex-row sm:items-center">
                   <div>
                     <div className="text-xs font-semibold uppercase tracking-wider text-[#E7F7D4]">
-                      Trải nghiệm thực tế trên ArenaPulse.vn
+                      {t('news.ctaEyebrow')}
                     </div>
                     <div className="mt-1 text-base font-semibold">
-                      Áp dụng ngay kiến thức bài viết vào lượt đặt sân tiếp theo
+                      {t('news.ctaHeading')}
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => onNavigate(activeArticle.ctaTargetPage!)}
-                    className="shrink-0 rounded-full bg-[#E7F7D4] px-5 py-2.5 text-xs font-semibold text-[#0B2217] transition-colors hover:bg-white"
+                    className="min-h-11 shrink-0 rounded-full bg-[#E7F7D4] px-5 py-2.5 text-xs font-semibold text-[#0B2217] transition-colors hover:bg-white"
                   >
                     {activeArticle.ctaLabel}
                   </button>
@@ -337,11 +344,10 @@ export const NewsPage: React.FC<NewsPageProps> = ({
               )}
             </div>
 
-            {/* Right Related Stories */}
             <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-24 self-start">
               <div className="rounded-2xl border border-neutral-200 bg-[#F8FAFC] p-5 space-y-4">
                 <h3 className="border-b border-neutral-200 pb-2.5 text-sm font-semibold text-[#0F172A]">
-                  Bài viết đọc tiếp
+                  {t('news.relatedTitle')}
                 </h3>
                 <div className="space-y-4">
                   {related.map((rel) => (
@@ -358,7 +364,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
                         {rel.title}
                       </div>
                       <div className="mt-1 text-[11px] text-neutral-400">
-                        {rel.publishedDate} • {rel.readMinutes} phút đọc
+                        {rel.publishedDate} • {t('news.minutesRead', { min: rel.readMinutes })}
                       </div>
                     </button>
                   ))}
@@ -371,35 +377,26 @@ export const NewsPage: React.FC<NewsPageProps> = ({
     );
   }
 
-  // =========================================================================
-  // NEWSPAPER / EDITORIAL MAGAZINE FRONTPAGE
-  // =========================================================================
   return (
     <section className="bg-[#FAFBF9] pt-24 pb-20 sm:pt-28">
       <div className="mx-auto max-w-[1400px] px-4 sm:px-8">
-        {/* Newspaper Masthead */}
         <ScrollReveal className="border-b-2 border-[#0F172A] pb-6">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#16422C]">
-                Chuyên trang Tạp chí Thể thao &amp; Công nghệ • ArenaPulse.vn
+                {t('news.mastheadEyebrow')}
               </div>
               <h1 className="mt-2 text-3xl sm:text-[44px] font-semibold leading-[1.08] tracking-[-0.03em] text-[#0F172A]">
-                Bài viết, Phân tích &amp; Cẩm nang Sân bãi
+                {t('news.mastheadHeading')}
               </h1>
               <p className="mt-2 max-w-2xl text-sm sm:text-[15px] text-neutral-500">
-                Các bài báo chuyên sâu về công nghệ định giá động, kỹ thuật chọn sân thi đấu, cơ chế
-                ký quỹ bảo vệ người chơi và tiêu chuẩn vận hành đối tác.
+                {t('news.mastheadSub')}
               </p>
             </div>
 
             {isAdmin && (
-              <ActionButton
-                variant="forest"
-                size="sm"
-                onClick={() => setShowComposer((v) => !v)}
-              >
-                {showComposer ? 'Đóng trình soạn bài' : '+ Viết bài báo mới (Admin)'}
+              <ActionButton variant="forest" size="sm" onClick={() => setShowComposer((v) => !v)}>
+                {showComposer ? t('news.closeComposer') : t('news.newArticleBtn')}
               </ActionButton>
             )}
           </div>
@@ -407,11 +404,15 @@ export const NewsPage: React.FC<NewsPageProps> = ({
 
         {(listLoading || listError) && (
           <p className="mt-4 text-sm text-neutral-700" role={listError ? 'alert' : 'status'}>
-            {listError || 'Đang tải danh sách bài viết…'}
-            {listError && <button type="button" className="ml-2 underline" onClick={() => setRetry(value => value + 1)}>Thử lại</button>}
+            {listError || t('news.loadingList')}
+            {listError && (
+              <button type="button" className="ml-2 underline" onClick={() => setRetry((value) => value + 1)}>
+                {t('news.retry')}
+              </button>
+            )}
           </p>
         )}
-        {/* Admin-Only Article Composer */}
+
         <AnimatePresence>
           {isAdmin && showComposer && (
             <motion.form
@@ -420,35 +421,35 @@ export const NewsPage: React.FC<NewsPageProps> = ({
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.3, ease: EXPO_EASE }}
               onSubmit={handleCreateArticle}
-              className="mt-6 overflow-hidden rounded-[24px] border border-[#16422C]/25 bg-white p-6 shadow-sm space-y-4 text-xs"
+              className="mt-6 overflow-hidden rounded-[24px] border border-[#16422C]/25 bg-white p-4 sm:p-6 shadow-sm space-y-4 text-xs"
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-semibold text-[#0F172A]">
-                  Xuất bản bài viết mới lên Chuyên trang Báo chí (Admin)
+                  {t('news.composerHeading')}
                 </h2>
               </div>
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
                 <div>
                   <label htmlFor="news-cat" className="mb-1 block font-medium text-neutral-700">
-                    Chuyên mục
+                    {t('news.catLabel')}
                   </label>
                   <PillSelect
                     id="news-cat"
                     variant="field"
-                    ariaLabel="Chuyên mục"
+                    ariaLabel={t('news.catLabel')}
                     value={draftCat}
                     onChange={(v) => setDraftCat(v as NewsCategory)}
                     options={[
-                      { value: 'YIELD_TECH', label: 'Công nghệ & Định giá' },
-                      { value: 'COURT_GUIDE', label: 'Cẩm nang Mặt sân' },
-                      { value: 'FINANCE_LAW', label: 'Tài chính & Pháp lý' },
-                      { value: 'COMMUNITY', label: 'Cộng đồng & Đối tác' },
+                      { value: 'YIELD_TECH', label: t('news.categories.YIELD_TECH') },
+                      { value: 'COURT_GUIDE', label: t('news.categories.COURT_GUIDE') },
+                      { value: 'FINANCE_LAW', label: t('news.categories.FINANCE_LAW') },
+                      { value: 'COMMUNITY', label: t('news.categories.COMMUNITY') },
                     ]}
                   />
                 </div>
                 <div className="sm:col-span-2">
                   <label htmlFor="news-title" className="mb-1 block font-medium text-neutral-700">
-                    Tiêu đề bài báo *
+                    {t('news.titleLabel')}
                   </label>
                   <input
                     id="news-title"
@@ -456,13 +457,13 @@ export const NewsPage: React.FC<NewsPageProps> = ({
                     required
                     value={draftTitle}
                     onChange={(e) => setDraftTitle(e.target.value)}
-                    placeholder="Nhập tít bài hấp dẫn…"
+                    placeholder={t('news.titlePlaceholder')}
                     className="w-full rounded-xl border border-neutral-200 px-3.5 py-2.5 text-[#0F172A]"
                   />
                 </div>
                 <div className="sm:col-span-3">
                   <label htmlFor="news-sapo" className="mb-1 block font-medium text-neutral-700">
-                    Sapo (Tóm tắt mở đầu) *
+                    {t('news.sapoLabel')}
                   </label>
                   <input
                     id="news-sapo"
@@ -470,13 +471,13 @@ export const NewsPage: React.FC<NewsPageProps> = ({
                     required
                     value={draftSapo}
                     onChange={(e) => setDraftSapo(e.target.value)}
-                    placeholder="Đoạn mở đầu tóm tắt trọng tâm bài viết…"
+                    placeholder={t('news.sapoPlaceholder')}
                     className="w-full rounded-xl border border-neutral-200 px-3.5 py-2.5 text-[#0F172A]"
                   />
                 </div>
                 <div>
                   <label htmlFor="news-head" className="mb-1 block font-medium text-neutral-700">
-                    Tiêu đề mục chính
+                    {t('news.mainHeadingLabel')}
                   </label>
                   <input
                     id="news-head"
@@ -488,20 +489,20 @@ export const NewsPage: React.FC<NewsPageProps> = ({
                 </div>
                 <div className="sm:col-span-2">
                   <label htmlFor="news-quote" className="mb-1 block font-medium text-neutral-700">
-                    Trích dẫn nổi bật (Pull-Quote)
+                    {t('news.quoteLabel')}
                   </label>
                   <input
                     id="news-quote"
                     type="text"
                     value={draftQuote}
                     onChange={(e) => setDraftQuote(e.target.value)}
-                    placeholder="Câu trích dẫn nhấn mạnh giữa bài…"
+                    placeholder={t('news.quotePlaceholder')}
                     className="w-full rounded-xl border border-neutral-200 px-3.5 py-2.5 text-[#0F172A]"
                   />
                 </div>
                 <div className="sm:col-span-3">
                   <label htmlFor="news-body" className="mb-1 block font-medium text-neutral-700">
-                    Nội dung chi tiết (xuống dòng để tách đoạn) *
+                    {t('news.bodyLabel')}
                   </label>
                   <textarea
                     id="news-body"
@@ -513,27 +514,31 @@ export const NewsPage: React.FC<NewsPageProps> = ({
                   />
                 </div>
               </div>
-              {publishError && <p role="alert" className="text-sm font-semibold text-rose-800">{publishError}</p>}
+              {publishError && (
+                <p role="alert" className="text-sm font-semibold text-rose-800">
+                  {publishError}
+                </p>
+              )}
               <div className="flex justify-end">
                 <ActionButton type="submit" variant="forest" size="md" disabled={publishing}>
-                  {publishing ? 'Đang xuất bản…' : 'Đăng bài báo'}
+                  {publishing ? t('news.publishingBtn') : t('news.publishBtn')}
                 </ActionButton>
               </div>
             </motion.form>
           )}
         </AnimatePresence>
 
-        {/* Category Filter Tabs & Search */}
         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap gap-1.5">
-            {(Object.keys(NEWS_CAT_LABELS) as (NewsCategory | 'ALL')[]).map((cat) => {
+          <div className="no-scrollbar flex max-w-full flex-nowrap gap-2 overflow-x-auto py-1 sm:flex-wrap sm:gap-1.5">
+            {NEWS_CATEGORIES.map((cat) => {
               const active = selectedCategory === cat;
               return (
                 <button
                   key={cat}
                   type="button"
                   onClick={() => setSelectedCategory(cat)}
-                  className="relative rounded-full px-4 py-1.5 text-xs font-semibold transition-colors"
+                  aria-pressed={active}
+                  className="relative min-h-11 shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition-colors sm:min-h-0 sm:py-1.5"
                 >
                   {active ? (
                     <motion.span
@@ -545,7 +550,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
                     <span className="absolute inset-0 rounded-full border border-neutral-200 bg-white" />
                   )}
                   <span className={`relative z-10 ${active ? 'text-white' : 'text-neutral-600 hover:text-[#0F172A]'}`}>
-                    {NEWS_CAT_LABELS[cat]}
+                    {t(`news.categories.${cat}`)}
                   </span>
                 </button>
               );
@@ -556,12 +561,12 @@ export const NewsPage: React.FC<NewsPageProps> = ({
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm tên bài báo, tác giả..."
-            className="w-full sm:w-64 rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs text-[#0F172A] focus:border-[#16422C] focus:outline-none"
+            placeholder={t('news.searchPlaceholder')}
+            aria-label={t('news.searchPlaceholder')}
+            className="min-h-11 w-full shrink-0 sm:w-64 rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs text-[#0F172A] focus:border-[#16422C] focus:outline-none"
           />
         </div>
 
-        {/* Classic Newspaper Top Section: Lead Story (8 cols) + Top Reads (4 cols) */}
         {leadArticle && (
           <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
             <motion.article
@@ -573,7 +578,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
               onClick={() => openArticle(leadArticle)}
               className="group cursor-pointer lg:col-span-8 overflow-hidden rounded-[26px] border border-neutral-200/80 bg-white shadow-xs transition-shadow hover:shadow-lg"
             >
-              <div className="relative h-64 sm:h-80 overflow-hidden">
+              <div className="relative h-52 overflow-hidden sm:h-80">
                 <img
                   src={leadArticle.coverImageUrl}
                   alt={leadArticle.title}
@@ -583,39 +588,36 @@ export const NewsPage: React.FC<NewsPageProps> = ({
                   {leadArticle.categoryLabel}
                 </span>
               </div>
-              <div className="p-6 sm:p-8">
+              <div className="p-5 sm:p-8">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
                   <strong className="text-[#0F172A]">{leadArticle.authorName}</strong>
                   <span>•</span>
                   <span>{leadArticle.publishedDate}</span>
                   <span>•</span>
-                  <span>{leadArticle.readMinutes} phút đọc</span>
+                  <span>{t('news.minutesRead', { min: leadArticle.readMinutes })}</span>
                 </div>
                 <h2 className="mt-3 text-2xl sm:text-[28px] font-semibold leading-tight tracking-tight text-[#0F172A] group-hover:text-[#16422C] transition-colors">
                   {leadArticle.title}
                 </h2>
-                <p className="mt-3 text-sm leading-relaxed text-neutral-600">
-                  {leadArticle.sapo}
-                </p>
+                <p className="mt-3 text-sm leading-relaxed text-neutral-600">{leadArticle.sapo}</p>
                 <div className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#16422C]">
-                  <span>Đọc bài viết đầy đủ</span>
+                  <span>{t('news.readFullArticle')}</span>
                   <span className="transition-transform group-hover:translate-x-1">→</span>
                 </div>
               </div>
             </motion.article>
 
-            {/* Right Top Reads / Most Popular Editorial Sidebar */}
             <ScrollReveal
               delay={0.08}
               direction="right"
-              className="lg:col-span-4 rounded-[26px] border border-neutral-200/80 bg-white p-6 flex flex-col justify-between"
+              className="min-w-0 rounded-[26px] border border-neutral-200/80 bg-white p-5 sm:p-6 lg:col-span-4 flex flex-col justify-between"
             >
               <div>
                 <div className="border-b border-neutral-200 pb-3 flex items-center justify-between">
                   <h2 className="text-sm font-bold uppercase tracking-[0.08em] text-[#0F172A]">
-                    Đọc nhiều tuần này
+                    {t('news.topReadsHeading')}
                   </h2>
-                  <span className="text-[11px] text-neutral-400">Tạp chí ArenaPulse</span>
+                  <span className="text-[11px] text-neutral-400">{t('news.magazineLabel')}</span>
                 </div>
                 <div className="mt-4 divide-y divide-neutral-100">
                   {articles.map((item, idx) => (
@@ -629,14 +631,12 @@ export const NewsPage: React.FC<NewsPageProps> = ({
                         0{idx + 1}
                       </span>
                       <div className="min-w-0">
-                        <div className="text-[10.5px] font-semibold text-[#16422C]">
-                          {item.categoryLabel}
-                        </div>
+                        <div className="text-[10.5px] font-semibold text-[#16422C]">{item.categoryLabel}</div>
                         <h3 className="mt-0.5 text-xs sm:text-[13px] font-semibold leading-snug text-[#0F172A] group-hover:underline">
                           {item.title}
                         </h3>
                         <div className="mt-1 text-[11px] text-neutral-400">
-                          {item.readMinutes} phút đọc
+                          {t('news.minutesRead', { min: item.readMinutes })}
                         </div>
                       </div>
                     </button>
@@ -645,23 +645,20 @@ export const NewsPage: React.FC<NewsPageProps> = ({
               </div>
 
               <div className="mt-4 rounded-2xl bg-[#F4F8F4] border border-[#16422C]/15 p-4 text-xs">
-                <div className="font-semibold text-[#16422C]">Cần thông báo vận hành khẩn?</div>
-                <p className="mt-1 text-neutral-600">
-                  Theo dõi lịch bảo trì sân, thời tiết mưa và hộp tin cá nhân tại mục Thông báo.
-                </p>
+                <div className="font-semibold text-[#16422C]">{t('news.opsBannerTitle')}</div>
+                <p className="mt-1 text-neutral-600">{t('news.opsBannerDesc')}</p>
                 <button
                   type="button"
                   onClick={() => onNavigate('announcements')}
-                  className="mt-2 font-semibold text-[#0F172A] hover:underline"
+                  className="mt-2 inline-flex min-h-11 items-center font-semibold text-[#0F172A] hover:underline sm:min-h-0"
                 >
-                  Chuyển sang Thông báo →
+                  {t('news.opsBannerCta')}
                 </button>
               </div>
             </ScrollReveal>
           </div>
         )}
 
-        {/* Secondary Multi-Column Article Grid */}
         <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {filteredArticles
             .filter((a) => a.id !== leadArticle?.id)
@@ -692,15 +689,13 @@ export const NewsPage: React.FC<NewsPageProps> = ({
                     <h3 className="text-base sm:text-[17px] font-semibold leading-snug text-[#0F172A] group-hover:text-[#16422C] transition-colors">
                       {article.title}
                     </h3>
-                    <p className="mt-2 text-xs leading-relaxed text-neutral-600 line-clamp-3">
-                      {article.sapo}
-                    </p>
+                    <p className="mt-2 text-xs leading-relaxed text-neutral-600 line-clamp-3">{article.sapo}</p>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between border-t border-neutral-100 px-5 py-3 text-[11px] text-neutral-500">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 px-5 py-3 text-[11px] text-neutral-500">
                   <span>{article.authorName}</span>
-                  <span>{article.readMinutes} phút đọc →</span>
+                  <span>{t('news.minutesRead', { min: article.readMinutes })} →</span>
                 </div>
               </motion.article>
             ))}

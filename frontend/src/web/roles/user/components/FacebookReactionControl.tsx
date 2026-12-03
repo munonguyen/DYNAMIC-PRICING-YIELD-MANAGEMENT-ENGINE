@@ -1,7 +1,9 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ThumbsUp } from 'lucide-react';
 import type { CommunityPostItem, CommunityReactionType } from '@shared/types/marketplace';
+import i18n from '@shared/i18n';
 import { EXPO_EASE } from '@shared/components/ui/motionPrimitives';
 
 export interface ReactionMeta {
@@ -15,49 +17,49 @@ export interface ReactionMeta {
 export const FACEBOOK_REACTIONS: readonly ReactionMeta[] = [
   {
     type: 'LIKE',
-    label: 'Thích',
+    get label() { return i18n.t('userExtra.reactions.LIKE'); },
     textClass: 'text-[#1877F2]',
     activeBgClass: 'bg-sky-50 text-[#1877F2]',
     badgeBgClass: 'bg-[#1877F2]',
   },
   {
     type: 'LOVE',
-    label: 'Yêu thích',
+    get label() { return i18n.t('userExtra.reactions.LOVE'); },
     textClass: 'text-[#F33E58]',
     activeBgClass: 'bg-rose-50 text-[#F33E58]',
     badgeBgClass: 'bg-[#F33E58]',
   },
   {
     type: 'FIRE',
-    label: 'Chốt kèo',
+    get label() { return i18n.t('userExtra.reactions.FIRE'); },
     textClass: 'text-orange-600',
     activeBgClass: 'bg-orange-50 text-orange-700',
     badgeBgClass: 'bg-gradient-to-br from-amber-500 to-orange-600',
   },
   {
     type: 'HAHA',
-    label: 'Haha',
+    get label() { return i18n.t('userExtra.reactions.HAHA'); },
     textClass: 'text-amber-600',
     activeBgClass: 'bg-amber-50 text-amber-700',
     badgeBgClass: 'bg-[#F7B125]',
   },
   {
     type: 'WOW',
-    label: 'Wow',
+    get label() { return i18n.t('userExtra.reactions.WOW'); },
     textClass: 'text-amber-600',
     activeBgClass: 'bg-amber-50 text-amber-700',
     badgeBgClass: 'bg-[#F7B125]',
   },
   {
     type: 'SAD',
-    label: 'Buồn',
+    get label() { return i18n.t('userExtra.reactions.SAD'); },
     textClass: 'text-amber-600',
     activeBgClass: 'bg-amber-50 text-amber-700',
     badgeBgClass: 'bg-[#F7B125]',
   },
   {
     type: 'ANGRY',
-    label: 'Phẫn nộ',
+    get label() { return i18n.t('userExtra.reactions.ANGRY'); },
     textClass: 'text-[#E9710F]',
     activeBgClass: 'bg-orange-50 text-[#D9480F]',
     badgeBgClass: 'bg-gradient-to-b from-[#F56038] to-[#F7B125]',
@@ -207,6 +209,7 @@ export const FacebookReactionTrigger: React.FC<FacebookReactionTriggerProps> = (
   viewerReaction,
   onReact,
 }) => {
+  const { t } = useTranslation();
   const prefersReduced = useReducedMotion();
   const [trayOpen, setTrayOpen] = useState(false);
   const [hoveredType, setHoveredType] = useState<CommunityReactionType | null>(null);
@@ -315,8 +318,8 @@ export const FacebookReactionTrigger: React.FC<FacebookReactionTriggerProps> = (
           >
             <div
               role="toolbar"
-              aria-label="Chọn cảm xúc"
-              className="flex items-center gap-1.5 rounded-full border border-neutral-200/95 bg-white/98 px-2.5 py-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.18)] backdrop-blur-md"
+              aria-label={t('userExtra.reactions.pickerAria')}
+              className="grid w-max max-w-[calc(100vw-4rem)] grid-cols-4 items-center gap-1 rounded-2xl border border-neutral-200/95 bg-white/98 px-2 py-2 sm:flex sm:max-w-none sm:gap-1.5 sm:rounded-full sm:px-2.5 sm:py-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.18)] backdrop-blur-md"
             >
               {FACEBOOK_REACTIONS.map((item, idx) => {
                 const isHovered = hoveredType === item.type;
@@ -326,6 +329,7 @@ export const FacebookReactionTrigger: React.FC<FacebookReactionTriggerProps> = (
                     key={item.type}
                     type="button"
                     aria-label={item.label}
+                    aria-pressed={isSelected}
                     onMouseEnter={() => setHoveredType(item.type)}
                     onMouseLeave={() => setHoveredType((cur) => (cur === item.type ? null : cur))}
                     onClick={(e) => {
@@ -344,7 +348,7 @@ export const FacebookReactionTrigger: React.FC<FacebookReactionTriggerProps> = (
                       damping: 22,
                       delay: isHovered ? 0 : idx * 0.02,
                     }}
-                    className={`relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full focus:outline-none ${
+                    className={`relative flex h-11 w-11 shrink-0 cursor-pointer sm:h-9 sm:w-9 items-center justify-center rounded-full focus:outline-none ${
                       isSelected ? 'ring-2 ring-[#16422C]/40 ring-offset-1' : ''
                     }`}
                   >
@@ -370,14 +374,14 @@ export const FacebookReactionTrigger: React.FC<FacebookReactionTriggerProps> = (
         )}
       </AnimatePresence>
 
-      {/* Primary "Thích" button */}
+      {/* Primary "Like" button */}
       <motion.button
         type="button"
         whileTap={prefersReduced ? undefined : { scale: 0.94 }}
         onClick={handlePrimaryButtonClick}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className={`flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition ${
+        className={`flex min-h-11 w-full cursor-pointer sm:min-h-0 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition ${
           activeMeta
             ? activeMeta.activeBgClass
             : 'text-neutral-600 hover:bg-[#F4F7F5] hover:text-[#16422C]'
@@ -391,7 +395,7 @@ export const FacebookReactionTrigger: React.FC<FacebookReactionTriggerProps> = (
         ) : (
           <>
             <ThumbsUp className="h-3.5 w-3.5" />
-            <span>Thích</span>
+            <span>{t('userExtra.reactions.LIKE')}</span>
           </>
         )}
       </motion.button>
@@ -400,6 +404,7 @@ export const FacebookReactionTrigger: React.FC<FacebookReactionTriggerProps> = (
 };
 
 export const FacebookReactionSummary: React.FC<{ post: CommunityPostItem }> = ({ post }) => {
+  const { t } = useTranslation();
   const counts: Array<{ meta: ReactionMeta; count: number }> = [
     { meta: REACTION_META_MAP.LIKE, count: post.likeCount ?? 0 },
     { meta: REACTION_META_MAP.LOVE, count: post.loveCount ?? 0 },
@@ -415,7 +420,7 @@ export const FacebookReactionSummary: React.FC<{ post: CommunityPostItem }> = ({
   const totalCount = counts.reduce((sum, entry) => sum + entry.count, 0);
 
   if (totalCount === 0) {
-    return <span className="text-[11.5px] text-neutral-400">Hãy là người đầu tiên thả cảm xúc</span>;
+    return <span className="text-[11.5px] text-neutral-400">{t('userExtra.reactions.beFirst')}</span>;
   }
 
   const topIcons = counts.slice(0, 3);
@@ -439,9 +444,9 @@ export const FacebookReactionSummary: React.FC<{ post: CommunityPostItem }> = ({
       </div>
       <span className="font-semibold text-neutral-700 group-hover:underline">
         {post.viewerReaction && totalCount > 1
-          ? `Bạn và ${totalCount - 1} người khác`
+          ? t('userExtra.reactions.youAndOthers', { count: totalCount - 1 })
           : post.viewerReaction && totalCount === 1
-          ? 'Bạn'
+          ? t('userExtra.reactions.you')
           : totalCount}
       </span>
       <span className="hidden sm:inline text-[11px] text-neutral-400">

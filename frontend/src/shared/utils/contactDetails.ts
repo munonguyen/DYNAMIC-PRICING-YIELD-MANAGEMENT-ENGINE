@@ -1,11 +1,12 @@
 import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js/max';
+import i18n from '@shared/i18n';
 
 export function contactNameError(raw: string): string | null {
   const value = raw.normalize('NFC').trim().replace(/\s+/gu, ' ');
   const parts = value.split(' ');
   return value.length > 150 || parts.length < 2
     || parts.some(part => !/^\p{L}[\p{L}\p{M}]*(?:['’.-]\p{L}[\p{L}\p{M}]*)*$/u.test(part))
-    ? 'Nhập đầy đủ họ và tên như trên giấy tờ, ít nhất 2 từ; không chứa số hoặc ký tự đặc biệt.' : null;
+    ? i18n.t('common.fullNameValidation') : null;
 }
 
 export function normalizedContactPhone(raw: string, country: CountryCode): string | null {

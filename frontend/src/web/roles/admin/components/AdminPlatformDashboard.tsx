@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
@@ -43,6 +44,17 @@ interface AdminPlatformDashboardProps {
 const SPORT_PALETTE = ['#0E4F7E', '#0F766E', '#D97706', '#2563EB', '#6366F1', '#475569'];
 const CARD_VIEWPORT = { once: true, amount: 0.14 } as const;
 
+const isPeakTier = (tier: string) => tier === 'GI\u1edc V\u00c0NG' || tier === 'PEAK';
+const isLowTier = (tier: string) => tier === 'TH\u1ea4P \u0110I\u1ec2M' || tier === 'LOW';
+const translateTier = (tier: string, t: (key: string) => string) =>
+  isPeakTier(tier)
+    ? t('opsExtra.admin.dashboard.tierPeak')
+    : isLowTier(tier)
+      ? t('opsExtra.admin.dashboard.tierLow')
+      : tier === 'TI\u00caU CHU\u1ea8N' || tier === 'STANDARD'
+        ? t('opsExtra.admin.dashboard.tierStandard')
+        : tier;
+
 export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
   analytics,
   reconciliation,
@@ -61,6 +73,7 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
   isLiveDb = false,
   onJumpToTab,
 }) => {
+  const { t } = useTranslation();
   const dailySeries = analytics.dailyRevenue;
   const hourlySeries = analytics.hourlyOccupancy;
   const sportBreakdown = analytics.channelBreakdown;
@@ -270,7 +283,7 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
         providerName: l.provider?.providerName || l.venueName,
         district: l.provider?.district || '',
         city: l.provider?.city || '',
-        legalEntityType: l.provider?.legalEntityType || 'Hộ / Doanh nghiệp',
+        legalEntityType: l.provider?.legalEntityType || t('opsExtra.admin.dashboard.defaultEntityType'),
         commissionRatePct: l.provider?.commissionRatePct ?? 0,
         groups: 0,
         courts: 0,
@@ -340,15 +353,15 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
               ? `Elasticsearch CQRS • ${analytics.queryLatencyMs}ms (${analytics.indexedDocuments} docs)`
               : isLiveDb
                 ? 'PostgreSQL Live Data'
-                : 'Dữ liệu Phiên đồng bộ'}
+                : t('opsExtra.admin.dashboard.sessionSyncedData')}
           </span>
           <span className="text-neutral-500">
-            Toàn sàn:{' '}
-            <strong className="text-[#0F172A]">{totalProviders} Đối tác</strong> •{' '}
+            {t('opsExtra.admin.dashboard.platformScope')}:{' '}
+            <strong className="text-[#0F172A]">{t('opsExtra.admin.dashboard.partnersCount', { count: totalProviders })}</strong> •{' '}
             <strong className="text-[#0F172A]">
-              {publishedGroups}/{totalGroups} cụm
+              {publishedGroups}/{t('opsExtra.admin.dashboard.groupsCount', { count: totalGroups })}
             </strong>{' '}
-            ({totalPhysicalCourts} sân)
+            ({t('opsExtra.admin.dashboard.courtsCount', { count: totalPhysicalCourts })})
           </span>
         </div>
 
@@ -357,10 +370,10 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
             type="button"
             onClick={() => setReplayEpoch((prev) => prev + 1)}
             className="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-neutral-600 hover:border-[#0E4F7E] hover:text-[#0E4F7E] transition cursor-pointer"
-            title="Phát lại hiệu ứng xuất hiện toàn bộ biểu đồ"
+            title={t('opsExtra.admin.dashboard.replayTitle')}
           >
             <Sparkles className="h-3 w-3" />
-            Hiệu ứng
+            {t('opsExtra.admin.dashboard.replayBtn')}
           </button>
 
           <div className="inline-flex items-center rounded-full border border-neutral-200 bg-[#F8FAFC] p-0.5 text-[11px]">
@@ -378,7 +391,7 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
                     : 'text-neutral-600 hover:text-[#0F172A]'
                 }`}
               >
-                {d} ngày qua
+                {t('opsExtra.admin.dashboard.lastNDays', { days: d })}
               </button>
             ))}
           </div>
@@ -393,7 +406,7 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
             className="inline-flex items-center gap-1.5 rounded-full border border-[#0E4F7E]/25 bg-[#F4F8FB] px-3.5 py-1.5 text-[11px] font-bold text-[#0E4F7E] hover:bg-[#E6F1F8] disabled:opacity-60 transition cursor-pointer"
           >
             <RefreshCw className={`h-3 w-3 ${syncing ? 'animate-spin' : ''}`} />
-            {syncing ? 'Đang đồng bộ…' : 'Đồng bộ Chỉ số'}
+            {syncing ? t('opsExtra.admin.dashboard.syncingBtn') : t('opsExtra.admin.dashboard.syncMetricsBtn')}
           </button>
         </div>
       </motion.div>
@@ -412,7 +425,7 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
         >
           <div className="flex items-start justify-between gap-2">
             <span className="text-[11px] font-medium text-sky-100/80">
-              Tổng GMV ({days} ngày)
+              {t('opsExtra.admin.dashboard.kpiGmvTitle', { days })}
             </span>
             <span
               className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
@@ -431,8 +444,8 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
 
           <div className="space-y-1.5 text-[10.5px] text-sky-100/85">
             <div className="flex items-center justify-between">
-              <span>{analytics.totalBookings} ca đặt hợp lệ</span>
-              <span className="font-semibold text-white">TB {formatVnd(aovVnd)}/đơn</span>
+              <span>{t('opsExtra.admin.dashboard.validBookingsCount', { count: analytics.totalBookings })}</span>
+              <span className="font-semibold text-white">{t('opsExtra.admin.dashboard.avgPerOrder', { amount: formatVnd(aovVnd) })}</span>
             </div>
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/15 flex">
               <div
@@ -445,8 +458,8 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
               />
             </div>
             <div className="flex justify-between text-[10px] text-sky-100/75 opacity-80 group-hover:opacity-100 transition">
-              <span>Sân: {100 - serviceSharePct}%</span>
-              <span>Dịch vụ: {serviceSharePct}%</span>
+              <span>{t('opsExtra.admin.dashboard.courtShareLabel')}: {100 - serviceSharePct}%</span>
+              <span>{t('opsExtra.admin.dashboard.serviceShareLabel')}: {serviceSharePct}%</span>
             </div>
           </div>
         </motion.div>
@@ -462,7 +475,7 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
           <div className="flex items-start justify-between gap-2">
             <div>
               <span className="text-[11px] font-semibold text-neutral-500">
-                Hoa hồng Nền tảng Thu về
+                {t('opsExtra.admin.dashboard.kpiCommissionTitle')}
               </span>
               <div className="mt-1 text-2xl font-bold text-[#0F766E] tabular-nums">
                 <AnimatedCounter value={platformCommission} formatAsVnd />
@@ -487,7 +500,7 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
                   )}
                 </span>
               ) : (
-                <span>Rê vào từng cột xem ngày</span>
+                <span>{t('opsExtra.admin.dashboard.sparkHoverHint')}</span>
               )}
             </div>
             <div className="flex items-end gap-1 h-8">
@@ -528,26 +541,26 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
           <div className="flex items-start justify-between gap-2">
             <div>
               <span className="text-[11px] font-semibold text-neutral-500">
-                Công nợ Tất toán Chủ sân
+                {t('opsExtra.admin.dashboard.kpiPayableTitle')}
               </span>
               <div className="mt-1 text-2xl font-bold text-[#0E4F7E] tabular-nums">
                 <AnimatedCounter value={venuePayable} formatAsVnd />
               </div>
             </div>
             <span className="rounded-lg bg-sky-50 px-2 py-1 text-[10.5px] font-bold text-[#0E4F7E]">
-              {reconciliation?.doubleEntryBalanced ? 'Nợ = Có' : 'Sổ cái'}
+              {reconciliation?.doubleEntryBalanced ? t('opsExtra.admin.dashboard.debitEqualsCredit') : t('opsExtra.admin.dashboard.ledgerShort')}
             </span>
           </div>
 
           <div className="mt-3 space-y-1.5 text-[11px]">
             <div className="flex justify-between text-neutral-500">
-              <span>Ký quỹ đang giữ</span>
+              <span>{t('opsExtra.admin.dashboard.escrowHeldLabel')}</span>
               <span className="font-bold text-[#0F172A] tabular-nums">
                 {formatVnd(analytics.escrowHeld)}
               </span>
             </div>
             <div className="flex justify-between text-neutral-500">
-              <span>Hoàn hủy / Điều chỉnh</span>
+              <span>{t('opsExtra.admin.dashboard.refundsAndAdjustmentsLabel')}</span>
               <span className="font-semibold text-rose-600 tabular-nums">
                 {formatVnd(customerRefunds)}
               </span>
@@ -565,17 +578,16 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
         >
           <div className="space-y-1">
             <span className="text-[11px] font-semibold text-neutral-500">
-              Lấp đầy Trung bình Sàn
+              {t('opsExtra.admin.dashboard.kpiOccupancyTitle')}
             </span>
             <div className="text-2xl font-bold text-[#0F172A] tabular-nums">
               <AnimatedCounter value={occPct} suffix="%" />
             </div>
             <div className="text-[11px] text-neutral-500">
-              <strong className="text-[#0E4F7E]">{analytics.pendingCheckins}</strong> đơn chờ
-              check-in
+              <strong className="text-[#0E4F7E]">{analytics.pendingCheckins}</strong> {t('opsExtra.admin.dashboard.pendingCheckinSuffix')}
             </div>
             <div className="text-[10.5px] text-amber-700 font-semibold">
-              {hourlySeries.filter((h) => h.tier === 'GIỜ VÀNG').length} khung giờ vàng
+              {t('opsExtra.admin.dashboard.peakHoursCount', { count: hourlySeries.filter((h) => isPeakTier(h.tier)).length })}
             </div>
           </div>
 
@@ -627,10 +639,10 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
             <div>
               <div className="flex items-center gap-2 text-xs font-bold text-[#0E4F7E]">
                 <BarChart3 className="h-4 w-4" />
-                <span>Biểu đồ Kết hợp: Tiền Sân, Dịch vụ Đi kèm &amp; Số ca đặt</span>
+                <span>{t('opsExtra.admin.dashboard.comboChartTitle')}</span>
               </div>
               <p className="mt-0.5 text-xs text-neutral-500">
-                Rê chuột trực tiếp lên cột để hiện thông tin chi tiết ngay tại điểm đang xem.
+                {t('opsExtra.admin.dashboard.comboChartSubtitle')}
               </p>
             </div>
 
@@ -646,14 +658,14 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
                 >
                   <div className="flex items-center justify-between gap-4 font-bold text-[#0E4F7E]">
                     <span>{activeDay.fullDateLabel}</span>
-                    <span>{activeDay.bookingsCount} ca đặt</span>
+                    <span>{t('opsExtra.admin.dashboard.bookingsCountUnit', { count: activeDay.bookingsCount })}</span>
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px] tabular-nums">
                     <span className="text-[#0F172A]">
-                      Sân: <strong>{formatVnd(activeDay.courtRevenue)}</strong>
+                      {t('opsExtra.admin.dashboard.courtShareLabel')}: <strong>{formatVnd(activeDay.courtRevenue)}</strong>
                     </span>
                     <span className="text-[#0F766E]">
-                      Dịch vụ: <strong>{formatVnd(activeDay.serviceRevenue)}</strong>
+                      {t('opsExtra.admin.dashboard.serviceShareLabel')}: <strong>{formatVnd(activeDay.serviceRevenue)}</strong>
                     </span>
                   </div>
                 </motion.div>
@@ -664,15 +676,15 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
           <div className="flex flex-wrap items-center gap-4 text-[11px] font-medium text-neutral-600">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-sm bg-[#0E4F7E]" />
-              Tiền thuê sân
+              {t('opsExtra.admin.dashboard.legendCourtFee')}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-sm bg-[#0F766E]" />
-              Dịch vụ &amp; Vợt/Nước
+              {t('opsExtra.admin.dashboard.legendServices')}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-0.5 w-4 bg-[#D97706]" />
-              Đường số ca đặt
+              {t('opsExtra.admin.dashboard.legendBookingsLine')}
             </span>
           </div>
 
@@ -698,24 +710,24 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
                   <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-1.5 font-bold text-sky-200">
                     <span>{hoveredBarData.day.fullDateLabel}</span>
                     <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] text-amber-200">
-                      {hoveredBarData.day.bookingsCount} ca đặt
+                      {t('opsExtra.admin.dashboard.bookingsCountUnit', { count: hoveredBarData.day.bookingsCount })}
                     </span>
                   </div>
                   <div className="mt-1.5 space-y-1 tabular-nums">
                     <div className="flex justify-between gap-4">
-                      <span className="text-white/70">Tổng GMV:</span>
+                      <span className="text-white/70">{t('opsExtra.admin.dashboard.totalGmvLabel')}:</span>
                       <strong className="text-white">{formatVnd(hoveredBarData.total)}</strong>
                     </div>
                     <div className="flex justify-between gap-4">
-                      <span className="text-sky-200/80">Tiền thuê sân:</span>
+                      <span className="text-sky-200/80">{t('opsExtra.admin.dashboard.legendCourtFee')}:</span>
                       <span>{formatVnd(hoveredBarData.day.courtRevenue)}</span>
                     </div>
                     <div className="flex justify-between gap-4">
-                      <span className="text-teal-300/90">Dịch vụ đi kèm:</span>
+                      <span className="text-teal-300/90">{t('opsExtra.admin.dashboard.addOnServicesLabel')}:</span>
                       <span>{formatVnd(hoveredBarData.day.serviceRevenue)}</span>
                     </div>
                     <div className="flex justify-between gap-4 border-t border-white/10 pt-1 text-[10px] text-white/75">
-                      <span>TB / ca đặt:</span>
+                      <span>{t('opsExtra.admin.dashboard.avgPerBookingLabel')}:</span>
                       <span>
                         {hoveredBarData.day.bookingsCount > 0
                           ? formatVnd(
@@ -733,7 +745,7 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
               viewBox={`0 0 ${chartW} ${chartH}`}
               className="w-full min-w-[460px] h-56 overflow-visible"
               role="img"
-              aria-label="Biểu đồ cột chồng doanh thu sân, dịch vụ và đường số lượt đặt"
+              aria-label={t('opsExtra.admin.dashboard.comboChartAria')}
             >
               {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
                 const y = padTop + plotH - ratio * (plotH * 0.88);
@@ -756,7 +768,7 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
                       fontSize="10"
                       fill="#64748B"
                     >
-                      {ratio === 0 ? '0đ' : `${valM}M`}
+                      {ratio === 0 ? '0' : `${valM}M`}
                     </text>
                   </g>
                 );
@@ -876,23 +888,23 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
 
           <div className="grid grid-cols-2 gap-2.5 border-t border-neutral-100 pt-3.5 text-xs sm:grid-cols-4">
             <div className="rounded-xl bg-[#F8FAFC] px-3 py-2">
-              <div className="text-[10.5px] text-neutral-500">Trung bình / ngày</div>
+              <div className="text-[10.5px] text-neutral-500">{t('opsExtra.admin.dashboard.avgPerDayLabel')}</div>
               <div className="font-bold text-[#0F172A] tabular-nums">{formatVnd(avgDailyRev)}</div>
             </div>
             <div className="rounded-xl bg-[#F8FAFC] px-3 py-2">
               <div className="text-[10.5px] text-neutral-500">
-                Ngày đỉnh ({peakDay?.dayLabel ?? '—'})
+                {t('opsExtra.admin.dashboard.peakDayLabel')} ({peakDay?.dayLabel ?? '—'})
               </div>
               <div className="font-bold text-[#0E4F7E] tabular-nums">
                 {peakDay ? formatVnd(peakDay.courtRevenue + peakDay.serviceRevenue) : '—'}
               </div>
             </div>
             <div className="rounded-xl bg-[#F8FAFC] px-3 py-2">
-              <div className="text-[10.5px] text-neutral-500">Tỷ trọng Dịch vụ</div>
+              <div className="text-[10.5px] text-neutral-500">{t('opsExtra.admin.dashboard.serviceWeightLabel')}</div>
               <div className="font-bold text-[#0F766E] tabular-nums">{serviceSharePct}% GMV</div>
             </div>
             <div className="rounded-xl bg-[#F8FAFC] px-3 py-2">
-              <div className="text-[10.5px] text-neutral-500">Giá trị TB / đơn</div>
+              <div className="text-[10.5px] text-neutral-500">{t('opsExtra.admin.dashboard.avgOrderValueLabel')}</div>
               <div className="font-bold text-[#0F172A] tabular-nums">{formatVnd(aovVnd)}</div>
             </div>
           </div>
@@ -909,19 +921,19 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
           <div>
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#0F766E]">
               <PieChart className="h-3.5 w-3.5" />
-              Cơ cấu Bộ môn Thể thao
+              {t('opsExtra.admin.dashboard.sportDonutBadge')}
             </span>
             <h4 className="mt-0.5 text-base font-bold text-[#0F172A]">
-              Tỷ trọng GMV Theo Lĩnh vực
+              {t('opsExtra.admin.dashboard.sportDonutTitle')}
             </h4>
             <p className="mt-0.5 text-[11px] text-neutral-500">
-              Rê chuột vào biểu đồ tròn hoặc từng môn để soi chi tiết.
+              {t('opsExtra.admin.dashboard.sportDonutSubtitle')}
             </p>
           </div>
 
           {sportBreakdown.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-neutral-200 bg-[#F8FAFC] p-5 text-xs text-neutral-500">
-              Chưa có dữ liệu bộ môn trong kỳ này.
+              {t('opsExtra.admin.dashboard.noSportData')}
             </div>
           ) : (
             <>
@@ -956,7 +968,7 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
                 </svg>
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-4">
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">
-                    {activeDonutItem ? activeDonutItem.label : 'Tổng GMV'}
+                    {activeDonutItem ? activeDonutItem.label : t('opsExtra.admin.dashboard.totalGmvLabel')}
                   </span>
                   <span className="text-sm font-bold text-[#0F172A] tabular-nums">
                     {activeDonutItem ? `${activeDonutItem.pct}%` : formatVnd(grossGmv)}
@@ -1002,7 +1014,7 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
                       </div>
                       {active && (
                         <div className="mt-1 flex items-center justify-between text-[10.5px] text-sky-100/80 border-t border-white/10 pt-1">
-                          <span>Hoa hồng sàn ước tính ({takeRatePct}%):</span>
+                          <span>{t('opsExtra.admin.dashboard.estPlatformCommLabel', { rate: takeRatePct })}:</span>
                           <strong className="text-emerald-300 tabular-nums">
                             {formatVnd(estComm)}
                           </strong>
@@ -1033,20 +1045,20 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
             <div>
               <div className="flex items-center gap-1.5 text-xs font-bold text-[#0F172A]">
                 <Clock className="h-4 w-4 text-[#0E4F7E]" />
-                <span>Biểu đồ Công suất &amp; Giá Động theo Khung giờ</span>
+                <span>{t('opsExtra.admin.dashboard.hourlyChartTitle')}</span>
               </div>
               <p className="mt-0.5 text-xs text-neutral-500">
-                Rê vào từng khung giờ để xem giá động, tỷ lệ lấp đầy và phân tầng giờ.
+                {t('opsExtra.admin.dashboard.hourlyChartSubtitle')}
               </p>
             </div>
 
             {activeHour && (
               <div className="rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3 py-1.5 text-right text-[11px]">
                 <div className="font-bold text-[#0F172A]">
-                  {activeHour.hourLabel} • {activeHour.occupancyPct}% lấp đầy
+                  {activeHour.hourLabel} • {t('opsExtra.admin.dashboard.occupancySuffix', { pct: activeHour.occupancyPct })}
                 </div>
                 <div className="text-[#0E4F7E] font-semibold tabular-nums">
-                  {formatVnd(activeHour.avgPrice)} ({activeHour.tier})
+                  {formatVnd(activeHour.avgPrice)} ({translateTier(activeHour.tier, t)})
                 </div>
               </div>
             )}
@@ -1054,7 +1066,7 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
 
           {hourlySeries.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-neutral-200 bg-[#F8FAFC] p-5 text-xs text-neutral-500">
-              Chưa ghi nhận khung giờ đặt sân trong kỳ.
+              {t('opsExtra.admin.dashboard.noHourlyData')}
             </div>
           ) : (
             <div className="space-y-3">
@@ -1063,8 +1075,8 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
                 onMouseLeave={() => setHoveredHourIdx(null)}
               >
                 {hourlySeries.map((pt, idx) => {
-                  const isPeak = pt.tier === 'GIỜ VÀNG';
-                  const isLow = pt.tier === 'THẤP ĐIỂM';
+                  const isPeak = isPeakTier(pt.tier);
+                  const isLow = isLowTier(pt.tier);
                   const isSelected = hoveredHourIdx === idx;
                   const barHeightPct = Math.max(12, Math.min(100, pt.occupancyPct));
                   const priceRatio = Math.round((pt.avgPrice / maxHourPrice) * 100);
@@ -1079,13 +1091,13 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
                       {isSelected && (
                         <div className="pointer-events-none absolute -top-2 left-1/2 z-20 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-xl border border-white/15 bg-[#0A192F]/95 px-2.5 py-1.5 text-[10.5px] text-white shadow-lg">
                           <div className="font-bold text-sky-200">
-                            {pt.hourLabel} • {pt.tier}
+                            {pt.hourLabel} • {translateTier(pt.tier, t)}
                           </div>
                           <div className="tabular-nums">
-                            Lấp đầy: <strong>{pt.occupancyPct}%</strong>
+                            {t('opsExtra.admin.dashboard.occupancyLabel')}: <strong>{pt.occupancyPct}%</strong>
                           </div>
                           <div className="tabular-nums text-emerald-300">
-                            Giá TB: <strong>{formatVnd(pt.avgPrice)}</strong>
+                            {t('opsExtra.admin.dashboard.avgPriceLabel')}: <strong>{formatVnd(pt.avgPrice)}</strong>
                           </div>
                         </div>
                       )}
@@ -1134,19 +1146,19 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
               <div className="flex flex-wrap items-center gap-3 text-[10.5px] text-neutral-500 pt-1">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="h-2.5 w-2.5 rounded-sm bg-amber-500" />
-                  Giờ vàng
+                  {t('opsExtra.admin.dashboard.tierPeak')}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="h-2.5 w-2.5 rounded-sm bg-[#0E4F7E]" />
-                  Tiêu chuẩn
+                  {t('opsExtra.admin.dashboard.tierStandard')}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="h-2.5 w-2.5 rounded-sm bg-slate-400" />
-                  Thấp điểm
+                  {t('opsExtra.admin.dashboard.tierLow')}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full bg-[#0F766E]" />
-                  Mốc giá động
+                  {t('opsExtra.admin.dashboard.dynamicPriceMarker')}
                 </span>
               </div>
             </div>
@@ -1165,10 +1177,10 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
             <div>
               <div className="flex items-center gap-1.5 text-xs font-bold text-[#0F766E]">
                 <Building2 className="h-4 w-4" />
-                <span>Xếp hạng Thị phần Đối tác Cho thuê ({providerRows.length})</span>
+                <span>{t('opsExtra.admin.dashboard.providerShareTitle', { count: providerRows.length })}</span>
               </div>
               <p className="mt-0.5 text-xs text-neutral-500">
-                Rê vào từng đối tác để xem khu vực, pháp nhân KYC &amp; hoa hồng sàn thu về.
+                {t('opsExtra.admin.dashboard.providerShareSubtitle')}
               </p>
             </div>
             {onJumpToTab && (
@@ -1177,7 +1189,7 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
                 onClick={() => onJumpToTab('LESSOR_INSPECTOR')}
                 className="rounded-xl bg-[#F4F8FB] px-3 py-1.5 text-[11px] font-bold text-[#0E4F7E] hover:bg-[#E6F1F8] transition cursor-pointer shrink-0"
               >
-                Soi chi tiết →
+                {t('opsExtra.admin.dashboard.inspectDetailsBtn')}
               </button>
             )}
           </div>
@@ -1214,14 +1226,14 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
                           {prov.providerName}
                         </div>
                         <div className="text-[10.5px] text-neutral-500">
-                          {prov.groups} cụm • {prov.courts} sân • Phí sàn {prov.commissionRatePct}%
+                          {t('opsExtra.admin.dashboard.groupsCount', { count: prov.groups })} • {t('opsExtra.admin.dashboard.courtsCount', { count: prov.courts })} • {t('opsExtra.admin.dashboard.platformFeeLabel')} {prov.commissionRatePct}%
                         </div>
                       </div>
                     </div>
                     <div className="text-right shrink-0 tabular-nums">
                       <div className="font-bold text-[#0F172A]">{formatVnd(prov.revenue)}</div>
                       <div className="text-[10.5px] font-semibold text-[#0E4F7E]">
-                        {prov.sharePct}% thị phần
+                        {t('opsExtra.admin.dashboard.marketSharePct', { pct: prov.sharePct })}
                       </div>
                     </div>
                   </div>
@@ -1245,11 +1257,11 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
                   {hovered && (
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#0E4F7E]/15 pt-1.5 text-[10.5px] text-[#0E4F7E]">
                       <span>
-                        Khu vực: <strong>{[prov.district, prov.city].filter(Boolean).join(', ')}</strong> •{' '}
+                        {t('opsExtra.admin.dashboard.areaLabel')}: <strong>{[prov.district, prov.city].filter(Boolean).join(', ')}</strong> •{' '}
                         {prov.legalEntityType}
                       </span>
                       <span className="font-bold text-[#0F766E] tabular-nums">
-                        Hoa hồng dự thu: {formatVnd(prov.estCommission)}
+                        {t('opsExtra.admin.dashboard.estCommShortLabel')}: {formatVnd(prov.estCommission)}
                       </span>
                     </div>
                   )}
@@ -1275,10 +1287,10 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
           <div className="flex flex-col gap-3 border-b border-neutral-100 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h4 className="text-sm font-bold text-[#0F172A]">
-                Chi tiết Hiệu suất Cụm Sân ({filteredCourtPerf.length})
+                {t('opsExtra.admin.dashboard.courtPerfTitle', { count: filteredCourtPerf.length })}
               </h4>
               <p className="text-[11px] text-neutral-500">
-                Rê vào từng dòng để xem tỷ trọng đóng góp &amp; doanh thu bình quân mỗi ca.
+                {t('opsExtra.admin.dashboard.courtPerfSubtitle')}
               </p>
             </div>
 
@@ -1294,7 +1306,7 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
                       : 'bg-[#F8FAFC] text-neutral-600 hover:bg-neutral-100'
                   }`}
                 >
-                  {sp === 'ALL' ? 'Tất cả' : sp}
+                  {sp === 'ALL' ? t('opsExtra.admin.dashboard.allSportsFilter') : sp}
                 </button>
               ))}
             </div>
@@ -1304,12 +1316,12 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
             <table className="w-full text-left text-xs">
               <thead className="bg-[#F8FAFC] text-[10.5px] uppercase text-neutral-500 border-b border-neutral-100">
                 <tr>
-                  <th className="px-5 py-2.5 font-semibold">Cụm Sân</th>
-                  <th className="px-3 py-2.5 font-semibold">Bộ môn</th>
-                  <th className="px-3 py-2.5 text-right font-semibold">Giá gốc</th>
-                  <th className="px-3 py-2.5 text-right font-semibold">Lượt đặt</th>
-                  <th className="px-3 py-2.5 text-right font-semibold">Doanh thu</th>
-                  <th className="px-5 py-2.5 text-right font-semibold">Lấp đầy</th>
+                  <th className="px-5 py-2.5 font-semibold">{t('opsExtra.admin.dashboard.colGroup')}</th>
+                  <th className="px-3 py-2.5 font-semibold">{t('opsExtra.admin.dashboard.colSport')}</th>
+                  <th className="px-3 py-2.5 text-right font-semibold">{t('opsExtra.admin.dashboard.colBasePrice')}</th>
+                  <th className="px-3 py-2.5 text-right font-semibold">{t('opsExtra.admin.dashboard.colBookings')}</th>
+                  <th className="px-3 py-2.5 text-right font-semibold">{t('opsExtra.admin.dashboard.colRevenue')}</th>
+                  <th className="px-5 py-2.5 text-right font-semibold">{t('opsExtra.admin.dashboard.colOccupancy')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
@@ -1361,11 +1373,11 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
                           <td colSpan={6} className="px-5 py-2">
                             <div className="flex flex-wrap items-center justify-between gap-3">
                               <span className="text-sky-200">
-                                Tỷ trọng toàn sàn: <strong>{share}%</strong> • Bình quân:{' '}
-                                <strong>{formatVnd(avgPerBooking)}/ca</strong>
+                                {t('opsExtra.admin.dashboard.platformShareLabel')}: <strong>{share}%</strong> • {t('opsExtra.admin.dashboard.avgLabel')}:{' '}
+                                <strong>{formatVnd(avgPerBooking)}/{t('opsExtra.admin.dashboard.shiftUnit')}</strong>
                               </span>
                               <span className="text-emerald-300 font-semibold tabular-nums">
-                                Hoa hồng sàn ước tính ({takeRatePct}%):{' '}
+                                {t('opsExtra.admin.dashboard.estPlatformCommLabel', { rate: takeRatePct })}:{' '}
                                 {formatVnd(Math.round((court.totalRevenue * Number(takeRatePct)) / 100))}
                               </span>
                             </div>
@@ -1392,7 +1404,7 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F172A]">
                 <Activity className="h-4 w-4 text-[#0F766E]" />
-                <span>Nhịp Vận hành Toàn Sàn</span>
+                <span>{t('opsExtra.admin.dashboard.opsPulseTitle')}</span>
               </span>
             </div>
 
@@ -1404,7 +1416,7 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
               >
                 <div className="flex items-center gap-1.5 text-[10.5px] font-semibold text-[#0E4F7E]">
                   <Users className="h-3.5 w-3.5" />
-                  Tài khoản
+                  {t('opsExtra.admin.dashboard.accountsBtnLabel')}
                 </div>
                 <div className="mt-1 text-base font-bold text-[#0F172A] tabular-nums">
                   {activeAccounts}/{totalAccounts}
@@ -1418,10 +1430,10 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
               >
                 <div className="flex items-center gap-1.5 text-[10.5px] font-semibold text-amber-800">
                   <ShieldCheck className="h-3.5 w-3.5" />
-                  KYC chờ duyệt
+                  {t('opsExtra.admin.dashboard.pendingKycLabel')}
                 </div>
                 <div className="mt-1 text-base font-bold text-amber-900 tabular-nums">
-                  {pendingKycCount} hồ sơ
+                  {t('opsExtra.admin.dashboard.kycDocsCount', { count: pendingKycCount })}
                 </div>
               </button>
             </div>
@@ -1430,14 +1442,14 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
               <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-neutral-400">
                 <span className="inline-flex items-center gap-1">
                   <CreditCard className="h-3 w-3" />
-                  Đơn phát sinh Gần nhất
+                  {t('opsExtra.admin.dashboard.recentOrdersTitle')}
                 </span>
-                <span>Trạng thái</span>
+                <span>{t('opsExtra.admin.dashboard.recentOrdersStatusCol')}</span>
               </div>
 
               {recentOrders.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-neutral-200 bg-[#F8FAFC] p-3 text-[11px] text-neutral-500">
-                  Đang đồng bộ danh sách đơn gần nhất từ các cụm sân.
+                  {t('opsExtra.admin.dashboard.syncingRecentOrders')}
                 </div>
               ) : (
                 <div className="divide-y divide-neutral-100 text-xs">
@@ -1469,7 +1481,7 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
           <div className="flex items-center justify-between rounded-xl bg-[#F8FAFC] px-3 py-2 text-[11px] text-neutral-600 border border-neutral-200/60">
             <span className="inline-flex items-center gap-1.5">
               <Layers className="h-3.5 w-3.5 text-[#0E4F7E]" />
-              Số liệu đồng bộ toàn bộ Cổng
+              {t('opsExtra.admin.dashboard.portalSyncNote')}
             </span>
             <span className="font-bold text-[#0F766E]">✓ Real-time</span>
           </div>

@@ -50,7 +50,7 @@ export const ActionButton: React.FC<ActionButtonProps> = ({
   return (
     <button
       type={type}
-      className={`fairway-interactive group ${displayClass} items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold disabled:pointer-events-none disabled:opacity-55 ${
+      className={`fairway-interactive group ${displayClass} items-center justify-center gap-2 max-w-full text-center whitespace-normal sm:whitespace-nowrap rounded-full font-semibold disabled:pointer-events-none disabled:opacity-55 ${
         VARIANT_CLASSES[variant]
       } ${badgePadding} ${fullWidth ? 'w-full' : ''} ${className}`}
       {...rest}
@@ -68,7 +68,7 @@ export const ActionButton: React.FC<ActionButtonProps> = ({
         </svg>
       )}
 
-      <span>{children}</span>
+      <span className="min-w-0">{children}</span>
 
       {arrow === 'right' && !arrowBadge && (
         <svg
@@ -253,7 +253,7 @@ export const PillSelect: React.FC<PillSelectProps> = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.97 }}
             transition={{ duration: 0.16, ease: EXPO_EASE }}
-            className={`absolute z-[80] mt-2 min-w-[200px] max-h-64 overflow-y-auto rounded-2xl border border-neutral-200/90 bg-white/98 p-1.5 text-left shadow-[0_18px_48px_rgba(15,23,42,0.16)] backdrop-blur-xl ${menuAlignClass}`}
+            className={`absolute z-[80] mt-2 min-w-[min(200px,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] max-h-64 overflow-y-auto rounded-2xl border border-neutral-200/90 bg-white/98 p-1.5 text-left shadow-[0_18px_48px_rgba(15,23,42,0.16)] backdrop-blur-xl ${menuAlignClass}`}
           >
             {options.map((opt) => {
               const selected = opt.value === value;

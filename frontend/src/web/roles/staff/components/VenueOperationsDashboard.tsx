@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { formatVnd, marketplaceApi } from '@shared/api/marketplaceApi';
 import { InlineAlertBanner } from '@shared/components/ui/SystemToast';
 import { describeSystemError } from '@shared/utils/systemMessages';
@@ -31,39 +32,32 @@ import {
 } from '@shared/components/ui/motionPrimitives';
 
 const periods = [
-  { label: 'Hôm nay', key: 'today', Icon: Wallet },
-  { label: 'Tuần này', key: 'week', Icon: CalendarRange },
-  { label: 'Tháng này', key: 'month', Icon: CalendarDays },
+  { labelKey: 'opsExtra.staff.opsDashboard.period.today', key: 'today', Icon: Wallet },
+  { labelKey: 'opsExtra.staff.opsDashboard.period.week', key: 'week', Icon: CalendarRange },
+  { labelKey: 'opsExtra.staff.opsDashboard.period.month', key: 'month', Icon: CalendarDays },
 ] as const;
 
-const timeLabel = new Intl.DateTimeFormat('vi-VN', {
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  timeZone: 'Asia/Ho_Chi_Minh',
-});
-
 const STATUS_CHART_CONFIG = [
-  { key: 'COMPLETED', label: 'Đã nhận sân', color: '#148162', dot: 'bg-[#148162]' },
-  { key: 'CONFIRMED', label: 'Chờ check-in', color: '#2F6FED', dot: 'bg-[#2F6FED]' },
-  { key: 'HELD', label: 'Đang giữ thanh toán', color: '#E69F24', dot: 'bg-[#E69F24]' },
-  { key: 'CANCEL_NOSHOW', label: 'Hủy / Bỏ lịch', color: '#E15267', dot: 'bg-[#E15267]' },
+  { key: 'COMPLETED', labelKey: 'opsExtra.staff.opsDashboard.orderStatus.COMPLETED', color: '#148162', dot: 'bg-[#148162]' },
+  { key: 'CONFIRMED', labelKey: 'opsExtra.staff.opsDashboard.orderStatus.CONFIRMED', color: '#2F6FED', dot: 'bg-[#2F6FED]' },
+  { key: 'HELD', labelKey: 'opsExtra.staff.opsDashboard.orderStatus.HELD', color: '#E69F24', dot: 'bg-[#E69F24]' },
+  { key: 'CANCEL_NOSHOW', labelKey: 'opsExtra.staff.opsDashboard.orderStatus.CANCEL_NOSHOW', color: '#E15267', dot: 'bg-[#E15267]' },
 ] as const;
 
 const TIME_BANDS = [
-  { id: 'EARLY', label: '06–09h', title: 'Sáng sớm', min: 0, max: 9 },
-  { id: 'MORNING', label: '09–12h', title: 'Buổi sáng', min: 9, max: 12 },
-  { id: 'AFTERNOON', label: '12–16h', title: 'Buổi chiều', min: 12, max: 16 },
-  { id: 'EVENING', label: '16–19h', title: 'Giờ tan tầm', min: 16, max: 19 },
-  { id: 'PRIME', label: '19–23h', title: 'Giờ vàng tối', min: 19, max: 24 },
+  { id: 'EARLY', label: '06–09h', titleKey: 'opsExtra.staff.opsDashboard.timeBand.EARLY', min: 0, max: 9 },
+  { id: 'MORNING', label: '09–12h', titleKey: 'opsExtra.staff.opsDashboard.timeBand.MORNING', min: 9, max: 12 },
+  { id: 'AFTERNOON', label: '12–16h', titleKey: 'opsExtra.staff.opsDashboard.timeBand.AFTERNOON', min: 12, max: 16 },
+  { id: 'EVENING', label: '16–19h', titleKey: 'opsExtra.staff.opsDashboard.timeBand.EVENING', min: 16, max: 19 },
+  { id: 'PRIME', label: '19–23h', titleKey: 'opsExtra.staff.opsDashboard.timeBand.PRIME', min: 19, max: 24 },
 ] as const;
 
 const COURT_STATUS_BARS = [
-  { key: 'RENTED', label: 'Đang thi đấu', color: 'bg-[#137C5E]' },
-  { key: 'AWAITING_CHECK_IN', label: 'Chờ khách đến', color: 'bg-[#3B74D4]' },
-  { key: 'PAYMENT_HOLD', label: 'Đang giữ chờ thanh toán', color: 'bg-[#E5A22E]' },
-  { key: 'AVAILABLE', label: 'Sẵn sàng mở đặt', color: 'bg-[#B9D8CE]' },
-  { key: 'UNAVAILABLE', label: 'Tạm khóa / Bảo trì', color: 'bg-slate-300' },
+  { key: 'RENTED', labelKey: 'opsExtra.staff.opsDashboard.courtStatus.RENTED', color: 'bg-[#137C5E]' },
+  { key: 'AWAITING_CHECK_IN', labelKey: 'opsExtra.staff.opsDashboard.courtStatus.AWAITING_CHECK_IN', color: 'bg-[#3B74D4]' },
+  { key: 'PAYMENT_HOLD', labelKey: 'opsExtra.staff.opsDashboard.courtStatus.PAYMENT_HOLD', color: 'bg-[#E5A22E]' },
+  { key: 'AVAILABLE', labelKey: 'opsExtra.staff.opsDashboard.courtStatus.AVAILABLE', color: 'bg-[#B9D8CE]' },
+  { key: 'UNAVAILABLE', labelKey: 'opsExtra.staff.opsDashboard.courtStatus.UNAVAILABLE', color: 'bg-slate-300' },
 ] as const;
 
 function resolveOrderHour(order: LessorBookingOrder): number {
@@ -109,6 +103,18 @@ export function VenueOperationsDashboard({
   orders?: LessorBookingOrder[];
   courtSnapshot?: VenueCourtSnapshot | null;
 }) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage?.startsWith('en') ? 'en-US' : 'vi-VN';
+  const timeLabel = useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale, {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        timeZone: 'Asia/Ho_Chi_Minh',
+      }),
+    [locale]
+  );
   const prefersReduced = useReducedMotion();
   const [snapshot, setSnapshot] = useState<{ tenantId: string; result: VenueOperationsSnapshot } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -143,7 +149,7 @@ export function VenueOperationsDashboard({
         setError(null);
       } catch (err) {
         if (!request.signal.aborted) {
-          setError(describeSystemError(err, 'Chưa tải được số liệu cơ sở.').message);
+          setError(describeSystemError(err, t('opsExtra.staff.opsDashboard.loadMetricsError')).message);
         }
       } finally {
         inFlight = false;
@@ -184,10 +190,10 @@ export function VenueOperationsDashboard({
       const items = mapByKey[cfg.key] ?? [];
       const pct = totalOrders > 0 ? (items.length / totalOrders) * 100 : 0;
       const gmv = items.reduce((s, o) => s + (o.courtPrice || 0) + (o.addOnTotal || 0), 0);
-      return { ...cfg, count: items.length, pct, gmv };
+      return { ...cfg, label: t(cfg.labelKey), count: items.length, pct, gmv };
     });
     return { totalOrders, checkinRatePct, slices };
-  }, [orders]);
+  }, [orders, t]);
 
   const timeBandStats = useMemo(() => {
     const counts = TIME_BANDS.map((band) => {
@@ -197,11 +203,11 @@ export function VenueOperationsDashboard({
         return h >= band.min && h < band.max;
       });
       const revenue = matched.reduce((sum, o) => sum + (o.courtPrice || 0) + (o.addOnTotal || 0), 0);
-      return { ...band, count: matched.length, revenue };
+      return { ...band, title: t(band.titleKey), count: matched.length, revenue };
     });
     const maxCount = Math.max(1, ...counts.map((c) => c.count));
     return { counts, maxCount };
-  }, [orders]);
+  }, [orders, t]);
 
   const courtBreakdown = useMemo(() => {
     const allCourts = courtSnapshot?.courts ?? [];
@@ -209,28 +215,30 @@ export function VenueOperationsDashboard({
     const rows = COURT_STATUS_BARS.map((cfg) => {
       const count = allCourts.filter((c) => c.status === cfg.key).length;
       const pct = totalCourts > 0 ? Math.round((count / totalCourts) * 100) : 0;
-      return { ...cfg, count, pct };
+      return { ...cfg, label: t(cfg.labelKey), count, pct };
     });
     const busyCount = allCourts.filter((c) => c.status === 'RENTED' || c.status === 'AWAITING_CHECK_IN').length;
     return { totalCourts, busyCount, rows };
-  }, [courtSnapshot]);
+  }, [courtSnapshot, t]);
 
   const channelMix = useMemo(() => {
     const valid = orders.filter((o) => o.status === 'CONFIRMED' || o.status === 'COMPLETED');
+    const payOs = valid.filter((o) => o.paymentGateway.includes('PAYOS')).reduce((s, o) => s + o.paidEscrow, 0);
     const vietQr = valid.filter((o) => o.paymentGateway.includes('VIETQR')).reduce((s, o) => s + o.paidEscrow, 0);
     const momo = valid.filter((o) => o.paymentGateway.includes('MOMO')).reduce((s, o) => s + o.paidEscrow, 0);
     const vnPay = valid.filter((o) => o.paymentGateway.includes('VNPAY')).reduce((s, o) => s + o.paidEscrow, 0);
     const atVenue = valid.reduce((s, o) => s + (o.remainingAtVenue || 0), 0);
-    const grandTotal = vietQr + momo + vnPay + atVenue;
-    const maxVal = Math.max(1, vietQr, momo, vnPay, atVenue);
+    const grandTotal = payOs + vietQr + momo + vnPay + atVenue;
+    const maxVal = Math.max(1, payOs, vietQr, momo, vnPay, atVenue);
     const shareOf = (amt: number) => (grandTotal > 0 ? Math.round((amt / grandTotal) * 100) : 0);
     return [
-      { id: 'VIETQR', label: 'Chuyển khoản VietQR', amount: vietQr, sharePct: shareOf(vietQr), color: 'from-[#0E4F7E] to-[#2B82C9]', pct: (vietQr / maxVal) * 100 },
-      { id: 'MOMO', label: 'Ví điện tử MoMo', amount: momo, sharePct: shareOf(momo), color: 'from-[#A50064] to-[#D82D8B]', pct: (momo / maxVal) * 100 },
-      { id: 'VNPAY', label: 'Cổng thanh toán VNPAY', amount: vnPay, sharePct: shareOf(vnPay), color: 'from-[#005BAA] to-[#2A8BE4]', pct: (vnPay / maxVal) * 100 },
-      { id: 'COUNTER', label: 'Phần còn thu tại quầy', amount: atVenue, sharePct: shareOf(atVenue), color: 'from-[#16422C] to-[#287D52]', pct: (atVenue / maxVal) * 100 },
+      { id: 'PAYOS', label: 'payOS', amount: payOs, sharePct: shareOf(payOs), color: 'from-[#16422C] to-[#287D52]', pct: (payOs / maxVal) * 100 },
+      { id: 'VIETQR', label: t('opsExtra.staff.opsDashboard.channel.VIETQR'), amount: vietQr, sharePct: shareOf(vietQr), color: 'from-[#0E4F7E] to-[#2B82C9]', pct: (vietQr / maxVal) * 100 },
+      { id: 'MOMO', label: t('opsExtra.staff.opsDashboard.channel.MOMO'), amount: momo, sharePct: shareOf(momo), color: 'from-[#A50064] to-[#D82D8B]', pct: (momo / maxVal) * 100 },
+      { id: 'VNPAY', label: t('opsExtra.staff.opsDashboard.channel.VNPAY'), amount: vnPay, sharePct: shareOf(vnPay), color: 'from-[#005BAA] to-[#2A8BE4]', pct: (vnPay / maxVal) * 100 },
+      { id: 'COUNTER', label: t('opsExtra.staff.opsDashboard.channel.COUNTER'), amount: atVenue, sharePct: shareOf(atVenue), color: 'from-[#16422C] to-[#287D52]', pct: (atVenue / maxVal) * 100 },
     ];
-  }, [orders]);
+  }, [orders, t]);
 
   // Compute SVG Donut arcs (radius 38, circumference ~238.76)
   const donutRadius = 38;
@@ -266,7 +274,7 @@ export function VenueOperationsDashboard({
     : null;
 
   return (
-    <section aria-label="Bảng điều hành và biểu đồ trực quan nhân viên" className="space-y-4">
+    <section aria-label={t('opsExtra.staff.opsDashboard.sectionAria')} className="space-y-4">
       {/* Main Revenue + Combo Weekly Activity Card */}
       <ScrollReveal yOffset={16}>
         <div className="rounded-[26px] border border-[#DCEAE7] bg-white p-4 shadow-[0_12px_40px_rgba(21,49,43,0.06)] sm:p-6">
@@ -274,25 +282,25 @@ export function VenueOperationsDashboard({
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECF7F2] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#145D4A]">
                 <TrendingUp className="h-3 w-3" />
-                Điều hành Trực quan Ca &amp; Doanh thu
+                {t('opsExtra.staff.opsDashboard.badge')}
               </span>
               <h2 className="mt-1.5 text-xl font-bold tracking-tight text-[#152938]">
-                Doanh thu thực thu &amp; Nhịp vận hành
+                {t('opsExtra.staff.opsDashboard.heading')}
               </h2>
               <p className="mt-0.5 text-xs text-neutral-600">
-                Tiền online đã xác nhận và tiền tại quầy có biên nhận, trừ các khoản hoàn online đã xác minh.
+                {t('opsExtra.staff.opsDashboard.subtitle')}
               </p>
             </div>
             <div className="flex items-center gap-2">
               {data && (
                 <p className="text-xs tabular-nums text-[#526674]">
-                  Cập nhật {timeLabel.format(new Date(data.updatedAt))}
+                  {t('opsExtra.staff.opsDashboard.updatedAt', { time: timeLabel.format(new Date(data.updatedAt)) })}
                 </p>
               )}
               <button
                 type="button"
-                aria-label="Làm mới số liệu"
-                title="Làm mới số liệu"
+                aria-label={t('opsExtra.staff.opsDashboard.refreshAria')}
+                title={t('opsExtra.staff.opsDashboard.refreshAria')}
                 onClick={() => setReload((value) => value + 1)}
                 className="rounded-full border border-neutral-200 p-2 text-[#16422C] hover:bg-emerald-50 transition cursor-pointer"
               >
@@ -304,12 +312,12 @@ export function VenueOperationsDashboard({
           {error && (
             <InlineAlertBanner
               kind="warning"
-              message={`${error}${data ? ' Đang hiển thị số liệu lần cập nhật trước.' : ''}`}
+              message={`${error}${data ? ` ${t('opsExtra.staff.opsDashboard.staleFallbackHint')}` : ''}`}
               onDismiss={() => setError(null)}
               className="mt-3"
             />
           )}
-          {!data && !error && <p role="status" className="mt-3 text-sm text-neutral-600">Đang tải dữ liệu cơ sở…</p>}
+          {!data && !error && <p role="status" className="mt-3 text-sm text-neutral-600">{t('opsExtra.staff.opsDashboard.loading')}</p>}
 
           {data && (
             <>
@@ -319,7 +327,7 @@ export function VenueOperationsDashboard({
                 animate="show"
                 className="mt-4 grid grid-cols-2 gap-2.5 lg:grid-cols-4 sm:gap-3"
               >
-                {periods.map(({ label, key, Icon }) => {
+                {periods.map(({ labelKey, key, Icon }) => {
                   const primary = key === 'today';
                   return (
                     <motion.div
@@ -340,14 +348,14 @@ export function VenueOperationsDashboard({
                         >
                           <Icon aria-hidden="true" className="h-3.5 w-3.5" />
                         </span>
-                        {label}
+                        {t(labelKey)}
                       </dt>
                       <dd className="mt-2 break-words text-xl font-bold tracking-tight lg:text-2xl">
                         <AnimatedVnd value={data.totalRevenue?.[key] ?? data.revenue[key]} />
                       </dd>
                       <dd className={`mt-2 space-y-0.5 text-[10px] leading-relaxed ${primary ? 'text-emerald-100/80' : 'text-neutral-500'}`}>
-                        <div>Online: {formatVnd(data.revenue[key])}</div>
-                        <div>Tại quầy: {data.counterRevenue ? formatVnd(data.counterRevenue[key]) : 'Chưa có dữ liệu'}</div>
+                        <div>{t('opsExtra.staff.opsDashboard.onlineLabel')}: {formatVnd(data.revenue[key])}</div>
+                        <div>{t('opsExtra.staff.opsDashboard.counterLabel')}: {data.counterRevenue ? formatVnd(data.counterRevenue[key]) : t('opsExtra.staff.opsDashboard.noData')}</div>
                       </dd>
                     </motion.div>
                   );
@@ -363,12 +371,12 @@ export function VenueOperationsDashboard({
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white text-[#2F6FED] shadow-2xs">
                       <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />
                     </span>
-                    Tỷ lệ nhận sân
+                    {t('opsExtra.staff.opsDashboard.checkinRateTitle')}
                   </dt>
                   <dd className="mt-2 flex items-baseline gap-2 text-xl font-bold tracking-tight lg:text-2xl">
                     <AnimatedCounter value={orderStats.checkinRatePct} suffix="%" />
                     <span className="text-[11px] font-medium text-[#4A6595]">
-                      ({orderStats.totalOrders} đơn)
+                      ({t('opsExtra.staff.opsDashboard.ordersCountParens', { count: orderStats.totalOrders })})
                     </span>
                   </dd>
                 </motion.div>
@@ -391,8 +399,8 @@ export function VenueOperationsDashboard({
                   <PieChart className="h-4 w-4" />
                 </span>
                 <div>
-                  <h3 className="text-sm font-bold text-[#152938]">Cơ cấu Trạng thái Đơn</h3>
-                  <p className="text-[11px] text-[#526674]">Rê chuột lên vòng tròn hoặc mục bên dưới</p>
+                  <h3 className="text-sm font-bold text-[#152938]">{t('opsExtra.staff.opsDashboard.donutTitle')}</h3>
+                  <p className="text-[11px] text-[#526674]">{t('opsExtra.staff.opsDashboard.donutSubtitle')}</p>
                 </div>
               </div>
             </div>
@@ -412,8 +420,8 @@ export function VenueOperationsDashboard({
                       {focusedSlice.label}
                     </div>
                     <div className="mt-1 space-y-0.5 tabular-nums">
-                      <p className="flex justify-between"><span className="text-emerald-100/80">Số lượng:</span><strong>{focusedSlice.count} đơn ({Math.round(focusedSlice.pct)}%)</strong></p>
-                      <p className="flex justify-between"><span className="text-emerald-100/80">Tổng GMV:</span><strong>{formatVnd(focusedSlice.gmv)}</strong></p>
+                      <p className="flex justify-between"><span className="text-emerald-100/80">{t('opsExtra.staff.opsDashboard.quantityLabel')}:</span><strong>{t('opsExtra.staff.opsDashboard.ordersCountWithPct', { count: focusedSlice.count, pct: Math.round(focusedSlice.pct) })}</strong></p>
+                      <p className="flex justify-between"><span className="text-emerald-100/80">{t('opsExtra.staff.opsDashboard.totalGmvLabel')}:</span><strong>{formatVnd(focusedSlice.gmv)}</strong></p>
                     </div>
                   </motion.div>
                 )}
@@ -448,7 +456,7 @@ export function VenueOperationsDashboard({
                 </svg>
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-4">
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-[#526674]">
-                    {focusedSlice ? focusedSlice.label : 'Tổng đơn'}
+                    {focusedSlice ? focusedSlice.label : t('opsExtra.staff.opsDashboard.totalOrdersLabel')}
                   </span>
                   <span className="mt-0.5 text-2xl font-bold tabular-nums text-[#0F172A]">
                     {focusedSlice ? focusedSlice.count : orderStats.totalOrders}
@@ -456,7 +464,7 @@ export function VenueOperationsDashboard({
                   <span className="text-[11px] font-semibold tabular-nums text-[#148162]">
                     {focusedSlice
                       ? `${Math.round(focusedSlice.pct)}% • ${formatVnd(focusedSlice.gmv)}`
-                      : `${orderStats.checkinRatePct}% hoàn tất`}
+                      : t('opsExtra.staff.opsDashboard.pctCompleted', { pct: orderStats.checkinRatePct })}
                   </span>
                 </div>
               </div>
@@ -497,8 +505,8 @@ export function VenueOperationsDashboard({
                   <Clock3 className="h-4 w-4" />
                 </span>
                 <div>
-                  <h3 className="text-sm font-bold text-[#152938]">Mật độ theo Khung giờ</h3>
-                  <p className="text-[11px] text-[#526674]">Rê chuột lên biểu đồ để soi từng khung giờ</p>
+                  <h3 className="text-sm font-bold text-[#152938]">{t('opsExtra.staff.opsDashboard.timeBandTitle')}</h3>
+                  <p className="text-[11px] text-[#526674]">{t('opsExtra.staff.opsDashboard.timeBandSubtitle')}</p>
                 </div>
               </div>
             </div>
@@ -509,7 +517,7 @@ export function VenueOperationsDashboard({
                   {focusedBand.title} ({focusedBand.label})
                 </span>
                 <span className="tabular-nums font-semibold text-[#5C3A16]">
-                  {focusedBand.count} ca • {formatVnd(focusedBand.revenue)}
+                  {t('opsExtra.staff.opsDashboard.shiftsCount', { count: focusedBand.count })} • {formatVnd(focusedBand.revenue)}
                 </span>
               </div>
             )}
@@ -535,11 +543,11 @@ export function VenueOperationsDashboard({
                     </div>
                     <div className="mt-1 space-y-0.5 tabular-nums">
                       <p className="flex justify-between">
-                        <span className="text-emerald-100/80">Số ca đặt:</span>
-                        <strong>{hoveredBand.count} ca ({Math.round((hoveredBand.count / totalTimeBandOrders) * 100)}%)</strong>
+                        <span className="text-emerald-100/80">{t('opsExtra.staff.opsDashboard.bookedShiftsLabel')}:</span>
+                        <strong>{t('opsExtra.staff.opsDashboard.shiftsCountWithPct', { count: hoveredBand.count, pct: Math.round((hoveredBand.count / totalTimeBandOrders) * 100) })}</strong>
                       </p>
                       <p className="flex justify-between">
-                        <span className="text-emerald-100/80">Doanh thu:</span>
+                        <span className="text-emerald-100/80">{t('opsExtra.staff.opsDashboard.revenueLabel')}:</span>
                         <strong className="text-[#FDBA74]">{formatVnd(hoveredBand.revenue)}</strong>
                       </p>
                     </div>
@@ -608,7 +616,7 @@ export function VenueOperationsDashboard({
                     <button
                       key={pt.id}
                       type="button"
-                      aria-label={`${pt.title} (${pt.label}): ${pt.count} ca, ${formatVnd(pt.revenue)}`}
+                      aria-label={`${pt.title} (${pt.label}): ${t('opsExtra.staff.opsDashboard.shiftsCount', { count: pt.count })}, ${formatVnd(pt.revenue)}`}
                       onMouseEnter={() => setHoveredBandId(pt.id)}
                       onMouseLeave={() => setHoveredBandId(null)}
                       onFocus={() => setHoveredBandId(pt.id)}
@@ -645,7 +653,7 @@ export function VenueOperationsDashboard({
                     }`}
                   >
                     <div className="font-semibold">{pt.label}</div>
-                    <div className="tabular-nums text-[10px] opacity-80">{pt.count} ca</div>
+                    <div className="tabular-nums text-[10px] opacity-80">{t('opsExtra.staff.opsDashboard.shiftsCount', { count: pt.count })}</div>
                   </button>
                 );
               })}
@@ -664,11 +672,11 @@ export function VenueOperationsDashboard({
                     <Building2 className="h-4 w-4" />
                   </span>
                   <div>
-                    <h3 className="text-sm font-bold text-[#152938]">Công suất Sân Vật lý</h3>
+                    <h3 className="text-sm font-bold text-[#152938]">{t('opsExtra.staff.opsDashboard.courtCapacityTitle')}</h3>
                     <p className="text-[11px] text-[#526674]">
                       {courtBreakdown.totalCourts > 0
-                        ? `${courtBreakdown.busyCount}/${courtBreakdown.totalCourts} sân đang vận hành / chờ khách`
-                        : 'Đồng bộ từ sơ đồ sân trực tiếp'}
+                        ? t('opsExtra.staff.opsDashboard.courtCapacityBusy', { busy: courtBreakdown.busyCount, total: courtBreakdown.totalCourts })
+                        : t('opsExtra.staff.opsDashboard.courtCapacitySynced')}
                     </p>
                   </div>
                 </div>
@@ -688,7 +696,7 @@ export function VenueOperationsDashboard({
                       {focusedCourtStatus.label}
                     </div>
                     <p className="mt-0.5 tabular-nums text-emerald-100">
-                      <strong>{focusedCourtStatus.count}</strong>/{courtBreakdown.totalCourts} sân ({focusedCourtStatus.pct}%)
+                      {t('opsExtra.staff.opsDashboard.courtsFractionPct', { count: focusedCourtStatus.count, total: courtBreakdown.totalCourts, pct: focusedCourtStatus.pct })}
                     </p>
                   </motion.div>
                 )}
@@ -701,7 +709,7 @@ export function VenueOperationsDashboard({
                       key={row.key}
                       onMouseEnter={() => setHoveredCourtStatus(row.key)}
                       onMouseLeave={() => setHoveredCourtStatus(null)}
-                      title={`${row.label}: ${row.count} sân (${row.pct}%)`}
+                      title={`${row.label}: ${t('opsExtra.staff.opsDashboard.courtsCountWithPct', { count: row.count, pct: row.pct })}`}
                       className={`h-full cursor-pointer transition-opacity ${row.color} ${
                         hoveredCourtStatus && hoveredCourtStatus !== row.key ? 'opacity-45' : ''
                       }`}
@@ -743,9 +751,9 @@ export function VenueOperationsDashboard({
             <div className="relative border-t border-[#E6EFEC] pt-4 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-[#0E4F7E]">
-                  Kênh thu cọc &amp; Thu tại quầy
+                  {t('opsExtra.staff.opsDashboard.channelMixTitle')}
                 </h4>
-                <span className="text-[10.5px] text-[#526674]">Rê chuột để xem %</span>
+                <span className="text-[10.5px] text-[#526674]">{t('opsExtra.staff.opsDashboard.hoverForPct')}</span>
               </div>
 
               <AnimatePresence>
@@ -759,7 +767,7 @@ export function VenueOperationsDashboard({
                   >
                     <div className="font-bold text-[#E7F7D4]">{focusedChannel.label}</div>
                     <p className="mt-0.5 tabular-nums text-emerald-100">
-                      <strong>{formatVnd(focusedChannel.amount)}</strong> · {focusedChannel.sharePct}% tổng thu
+                      <strong>{formatVnd(focusedChannel.amount)}</strong> · {t('opsExtra.staff.opsDashboard.shareOfTotal', { pct: focusedChannel.sharePct })}
                     </p>
                   </motion.div>
                 )}
@@ -805,10 +813,10 @@ export function VenueOperationsDashboard({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h4 className="text-xs font-bold uppercase tracking-wider text-[#16422C]">
-                Phản hồi Khách sau Check-in (Chỉ xem · Nhắc vận hành quầy)
+                {t('opsExtra.staff.opsDashboard.recentReviewsTitle')}
               </h4>
               <p className="text-[11px] text-neutral-500">
-                Nhân viên trực nắm nhanh góp ý về mặt sân, đèn, gửi xe để chuẩn bị đón lượt tiếp theo.
+                {t('opsExtra.staff.opsDashboard.recentReviewsSubtitle')}
               </p>
             </div>
           </div>
@@ -828,7 +836,7 @@ export function VenueOperationsDashboard({
                   {rev.groupName} {rev.unitNumber ? `· ${rev.unitNumber}` : ''}
                 </div>
                 <p className="line-clamp-2 text-[11.5px] leading-relaxed text-neutral-700">
-                  {rev.commentText || 'Đánh giá nhanh bằng số sao'}
+                  {rev.commentText || t('opsExtra.staff.opsDashboard.starOnlyRating')}
                 </p>
               </div>
             ))}

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -36,6 +37,7 @@ import type {
   AdminTenantOverview,
   AppPageId,
   AuthSession,
+  CommissionAuditResponse,
   LessorApplicationRecord,
   OrderRevenueCalcRow,
   PartnerPayoutReceipt,
@@ -43,9 +45,7 @@ import type {
   PlatformRevenueReport,
   ReconciliationSummary,
   SportTypeItem,
-  VietQrReviewItem,
-  VnPayQueryDrResult,
-  VnPayRefundResult,
+  PayOsReviewItem,
 } from '@shared/types/marketplace';
 import { formatVnd, marketplaceApi } from '@shared/api/marketplaceApi';
 import type { AdminHeaderTabId } from '@web/layouts/FairwayHeader';
@@ -57,7 +57,7 @@ import {
   EXPO_EASE,
   ScrollReveal,
 } from '@shared/components/ui/motionPrimitives';
-import { VietQrReviewPanel } from './VietQrReviewPanel';
+import { PayOsReviewPanel } from './PayOsReviewPanel';
 
 interface AccountantAuditPortalProps {
   session: AuthSession;
@@ -77,7 +77,7 @@ type RevenueWorkspaceTab =
   | 'FINANCE_LEDGER'
   | 'GATEWAY_RECON';
 
-type GatewaySubTab = 'VIETQR_VNPAY' | 'PARTNER_TAX_KYC' | 'AUDIT_TRAIL';
+type GatewaySubTab = 'PAYOS' | 'PARTNER_TAX_KYC' | 'AUDIT_TRAIL';
 
 type PeriodPreset = 'TODAY' | '7D' | '30D' | 'ALL' | 'CUSTOM';
 
@@ -90,11 +90,11 @@ function normalizeWorkspaceTab(tab?: AdminHeaderTabId): RevenueWorkspaceTab {
   return 'OPERATIONS';
 }
 
-function formatDateTimeVi(iso?: string | null): string {
+function formatDateTimeLocale(iso?: string | null, locale = 'vi-VN'): string {
   if (!iso) return '—';
   const ts = Date.parse(iso);
   if (Number.isNaN(ts)) return iso;
-  return new Intl.DateTimeFormat('vi-VN', {
+  return new Intl.DateTimeFormat(locale, {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -104,8 +104,16 @@ function formatDateTimeVi(iso?: string | null): string {
   }).format(new Date(ts));
 }
 
-function formatShortDateVi(dayIso: string): string {
+function formatShortDateLocale(dayIso: string, locale = 'vi-VN'): string {
   if (!dayIso) return '';
+  const parsed = new Date(`${dayIso}T00:00:00+07:00`);
+  if (!Number.isNaN(parsed.getTime())) {
+    return new Intl.DateTimeFormat(locale, {
+      day: '2-digit',
+      month: '2-digit',
+      timeZone: 'Asia/Ho_Chi_Minh',
+    }).format(parsed);
+  }
   const parts = dayIso.split('-');
   if (parts.length === 3) return `${parts[2]}/${parts[1]}`;
   return dayIso;
@@ -153,38 +161,56 @@ function downloadCsvUtf8(filename: string, headers: string[], rows: Array<Array<
   URL.revokeObjectURL(url);
 }
 
-const ACCOUNT_CODE_LABELS: Record<string, { label: string; category: string }> = {
-  GATEWAY_CLEARING: { label: 'Tài khoản Thanh toán Cổng (Gateway Clearing)', category: 'Tài sản tiền' },
-  PLATFORM_ESCROW_LIABILITY: { label: 'Quỹ Ký quỹ Trung gian Giữ hộ (Escrow)', category: 'Nợ phải trả trung gian' },
-  PLATFORM_COMMISSION_REVENUE: { label: 'Doanh thu Hoa hồng Hệ thống (Platform Revenue)', category: 'Doanh thu Sàn' },
-  VENUE_PAYABLE: { label: 'Công nợ Phải trả Chủ sân (Partner Payable)', category: 'Công nợ đối tác' },
-  CUSTOMER_REFUND_PAYABLE: { label: 'Phải trả Hoàn tiền Khách hàng', category: 'Nghĩa vụ hoàn tiền' },
-  FORFEITED_DEPOSIT_REVENUE: { label: 'Doanh thu Khấu trừ Cọc phạt (Forfeited)', category: 'Doanh thu Sàn' },
+const ACCOUNT_CODE_LABEL_KEYS: Record<string, { labelKey: string; categoryKey: string }> = {
+  GATEWAY_CLEARING: {
+    labelKey: 'opsExtra.accountant.portal.accounts.gatewayClearing.label',
+    categoryKey: 'opsExtra.accountant.portal.accounts.gatewayClearing.category',
+  },
+  PLATFORM_ESCROW_LIABILITY: {
+    labelKey: 'opsExtra.accountant.portal.accounts.escrowLiability.label',
+    categoryKey: 'opsExtra.accountant.portal.accounts.escrowLiability.category',
+  },
+  PLATFORM_COMMISSION_REVENUE: {
+    labelKey: 'opsExtra.accountant.portal.accounts.commissionRevenue.label',
+    categoryKey: 'opsExtra.accountant.portal.accounts.commissionRevenue.category',
+  },
+  VENUE_PAYABLE: {
+    labelKey: 'opsExtra.accountant.portal.accounts.venuePayable.label',
+    categoryKey: 'opsExtra.accountant.portal.accounts.venuePayable.category',
+  },
+  CUSTOMER_REFUND_PAYABLE: {
+    labelKey: 'opsExtra.accountant.portal.accounts.customerRefundPayable.label',
+    categoryKey: 'opsExtra.accountant.portal.accounts.customerRefundPayable.category',
+  },
+  FORFEITED_DEPOSIT_REVENUE: {
+    labelKey: 'opsExtra.accountant.portal.accounts.forfeitedDepositRevenue.label',
+    categoryKey: 'opsExtra.accountant.portal.accounts.forfeitedDepositRevenue.category',
+  },
 };
 
-const RECOGNITION_BADGE: Record<string, { label: string; className: string }> = {
+const RECOGNITION_BADGE_CONFIG: Record<string, { labelKey: string; className: string }> = {
   REALIZED: {
-    label: 'Đã ghi nhận (Hoàn tất)',
+    labelKey: 'opsExtra.accountant.portal.recognition.realized',
     className: 'border-emerald-200 bg-emerald-50 text-emerald-800',
   },
   FORFEIT_REALIZED: {
-    label: 'Đã ghi nhận từ phạt cọc',
+    labelKey: 'opsExtra.accountant.portal.recognition.forfeitRealized',
     className: 'border-teal-200 bg-teal-50 text-teal-800',
   },
   ACCRUED: {
-    label: 'Dự thu (Đã xác nhận)',
+    labelKey: 'opsExtra.accountant.portal.recognition.accrued',
     className: 'border-amber-200 bg-amber-50 text-amber-800',
   },
   REFUNDED_ZERO: {
-    label: 'Hoàn cọc (0đ doanh thu)',
+    labelKey: 'opsExtra.accountant.portal.recognition.refundedZero',
     className: 'border-slate-200 bg-slate-100 text-slate-600',
   },
   REFUND_PENDING: {
-    label: 'Chờ xác nhận hoàn tiền',
+    labelKey: 'opsExtra.accountant.portal.recognition.refundPending',
     className: 'border-amber-200 bg-amber-50 text-amber-800',
   },
   CANCELLED_ZERO: {
-    label: 'Đã hủy · Không ghi nhận doanh thu',
+    labelKey: 'opsExtra.accountant.portal.recognition.cancelledZero',
     className: 'border-slate-200 bg-slate-100 text-slate-600',
   },
 };
@@ -192,50 +218,50 @@ const RECOGNITION_BADGE: Record<string, { label: string; className: string }> = 
 const WORKSPACE_TABS: Array<{
   id: RevenueWorkspaceTab;
   headerTab: AdminHeaderTabId;
-  label: string;
-  shortDesc: string;
+  labelKey: string;
+  shortDescKey: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   {
     id: 'OPERATIONS',
     headerTab: 'OPERATIONS',
-    label: 'Tính Doanh thu Sàn',
-    shortDesc: 'P&L, GMV, Hoa hồng & VAT 10%',
+    labelKey: 'opsExtra.accountant.portal.tabs.operations.label',
+    shortDescKey: 'opsExtra.accountant.portal.tabs.operations.shortDesc',
     icon: BarChart3,
   },
   {
     id: 'PARTNER_SETTLEMENT',
     headerTab: 'PARTNER_SETTLEMENT',
-    label: 'Quyết toán Chủ sân',
-    shortDesc: 'Công nợ & Lệnh giải ngân đối tác',
+    labelKey: 'opsExtra.accountant.portal.tabs.partnerSettlement.label',
+    shortDescKey: 'opsExtra.accountant.portal.tabs.partnerSettlement.shortDesc',
     icon: Landmark,
   },
   {
     id: 'ORDER_REVENUE_SHEET',
     headerTab: 'ORDER_REVENUE_SHEET',
-    label: 'Bảng kê Đơn & VAT',
-    shortDesc: 'Chi tiết từng đơn, HĐĐT & Mô phỏng',
+    labelKey: 'opsExtra.accountant.portal.tabs.orderSheet.label',
+    shortDescKey: 'opsExtra.accountant.portal.tabs.orderSheet.shortDesc',
     icon: Receipt,
   },
   {
     id: 'COMMISSION_RULES',
     headerTab: 'COMMISSION_RULES',
-    label: 'Công thức Hoa hồng',
-    shortDesc: 'Tỷ lệ %, Giá khóa vs Tiền cọc',
+    labelKey: 'opsExtra.accountant.portal.tabs.commissionRules.label',
+    shortDescKey: 'opsExtra.accountant.portal.tabs.commissionRules.shortDesc',
     icon: Percent,
   },
   {
     id: 'FINANCE_LEDGER',
     headerTab: 'FINANCE_LEDGER',
-    label: 'Sổ cái Kép',
-    shortDesc: 'Đối chiếu Nợ = Có bất biến',
+    labelKey: 'opsExtra.accountant.portal.tabs.financeLedger.label',
+    shortDescKey: 'opsExtra.accountant.portal.tabs.financeLedger.shortDesc',
     icon: Scale,
   },
   {
     id: 'GATEWAY_RECON',
     headerTab: 'GATEWAY_RECON',
-    label: 'Đối soát Cổng & KYC',
-    shortDesc: 'VietQR, VNPAY, MST & Audit',
+    labelKey: 'opsExtra.accountant.portal.tabs.gatewayRecon.label',
+    shortDescKey: 'opsExtra.accountant.portal.tabs.gatewayRecon.shortDesc',
     icon: ArrowLeftRight,
   },
 ];
@@ -248,6 +274,8 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
   onOpenPublicShop,
   onLogout,
 }) => {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage?.startsWith('en') ? 'en-US' : 'vi-VN';
   const prefersReducedMotion = useReducedMotion();
   const [internalTab, setInternalTab] = useState<RevenueWorkspaceTab>(() =>
     normalizeWorkspaceTab(controlledTab)
@@ -255,7 +283,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
   const [gatewaySubTab, setGatewaySubTab] = useState<GatewaySubTab>(() => {
     if (controlledTab === 'ADMIN_KYC') return 'PARTNER_TAX_KYC';
     if (controlledTab === 'AUDIT_TRAIL') return 'AUDIT_TRAIL';
-    return 'VIETQR_VNPAY';
+    return 'PAYOS';
   });
 
   useEffect(() => {
@@ -295,11 +323,18 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
   const [successBanner, setSuccessBanner] = useState<string | null>(null);
 
   const [revenueReport, setRevenueReport] = useState<PlatformRevenueReport | null>(null);
+  const [commissionAudit, setCommissionAudit] = useState<CommissionAuditResponse | null>(null);
+  const [auditPage, setAuditPage] = useState<number>(0);
+  const [auditPageSize, setAuditPageSize] = useState<number>(50);
+  const [auditLoading, setAuditLoading] = useState<boolean>(false);
+  const [auditError, setAuditError] = useState<string | null>(null);
+  const [ledgerSubTab, setLedgerSubTab] = useState<'COMMISSION_AUDIT' | 'DOUBLE_ENTRY'>('COMMISSION_AUDIT');
+  const [vatLockedByServer, setVatLockedByServer] = useState<boolean>(false);
   const [reconciliation, setReconciliation] = useState<ReconciliationSummary | null>(null);
   const [tenants, setTenants] = useState<AdminTenantOverview[]>([]);
   const [commissionRules, setCommissionRules] = useState<AdminCommissionRule[]>([]);
   const [ledgerEntries, setLedgerEntries] = useState<AdminLedgerEntry[]>([]);
-  const [vietQrQueue, setVietQrQueue] = useState<VietQrReviewItem[]>([]);
+  const [payOsQueue, setPayOsQueue] = useState<PayOsReviewItem[]>([]);
   const [kycRecords, setKycRecords] = useState<LessorApplicationRecord[]>([]);
   const [auditLogs, setAuditLogs] = useState<AdminAuditLogEntry[]>([]);
 
@@ -361,18 +396,6 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
   const [ledgerSearch, setLedgerSearch] = useState<string>('');
   const [expandedJournalId, setExpandedJournalId] = useState<string | null>(null);
 
-  // --- VNPAY QueryDR & Refund State ---
-  const [queryTxnRef, setQueryTxnRef] = useState<string>('');
-  const [queryLoading, setQueryLoading] = useState<boolean>(false);
-  const [queryResult, setQueryResult] = useState<VnPayQueryDrResult | null>(null);
-
-  const [refundTxnRef, setRefundTxnRef] = useState<string>('');
-  const [refundAmount, setRefundAmount] = useState<string>('');
-  const [refundType, setRefundType] = useState<'02' | '03'>('02');
-  const [refundReason, setRefundReason] = useState<string>('');
-  const [refundLoading, setRefundLoading] = useState<boolean>(false);
-  const [refundResult, setRefundResult] = useState<VnPayRefundResult | null>(null);
-
   // --- KYC & Audit Filter State ---
   const [kycStatusFilter, setKycStatusFilter] = useState<'ALL' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED'>('ALL');
   const [auditSearch, setAuditSearch] = useState<string>('');
@@ -385,23 +408,23 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
       const vietnamDate = new Date(now.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
       const start = new Date(`${vietnamDate}T00:00:00+07:00`);
       const end = new Date(`${vietnamDate}T23:59:59.999+07:00`);
-      return { from: start.toISOString(), to: end.toISOString(), label: 'Hôm nay' };
+      return { from: start.toISOString(), to: end.toISOString(), label: t('opsExtra.accountant.portal.periods.today') };
     }
     if (periodPreset === '7D') {
       const start = new Date(now.getTime() - 7 * 86400_000);
-      return { from: start.toISOString(), to: now.toISOString(), label: '7 ngày gần nhất' };
+      return { from: start.toISOString(), to: now.toISOString(), label: t('opsExtra.accountant.portal.periods.last7d') };
     }
     if (periodPreset === '30D') {
       const start = new Date(now.getTime() - 30 * 86400_000);
-      return { from: start.toISOString(), to: now.toISOString(), label: '30 ngày gần nhất' };
+      return { from: start.toISOString(), to: now.toISOString(), label: t('opsExtra.accountant.portal.periods.last30d') };
     }
     if (periodPreset === 'CUSTOM' && customFromDate && customToDate) {
       const fromIso = new Date(`${customFromDate}T00:00:00+07:00`).toISOString();
       const toIso = new Date(`${customToDate}T23:59:59+07:00`).toISOString();
       return { from: fromIso, to: toIso, label: `${customFromDate} → ${customToDate}` };
     }
-    return { label: 'Toàn kỳ hoạt động' };
-  }, [periodPreset, customFromDate, customToDate]);
+    return { label: t('opsExtra.accountant.portal.periods.allRange') };
+  }, [periodPreset, customFromDate, customToDate, t]);
 
   const loadAllRevenueData = useCallback(
     async (silent = false) => {
@@ -418,7 +441,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
           tenantsRes,
           rulesRes,
           ledgerRes,
-          vietQrRes,
+          payOsRes,
           kycRes,
           auditRes,
         ] = await Promise.allSettled([
@@ -435,7 +458,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
           marketplaceApi.fetchAdminTenantsStrict(),
           marketplaceApi.fetchAdminCommissionRulesStrict(),
           marketplaceApi.fetchAdminLedgerEntriesStrict(tenantParam, 150),
-          marketplaceApi.getVietQrReviewQueue(),
+          marketplaceApi.getPayOsReviewQueue(),
           marketplaceApi.listLessorApplicationsStrict(),
           marketplaceApi.fetchAdminAuditLogsStrict('ALL', tenantParam, 100),
         ]);
@@ -445,7 +468,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
         if (tenantsRes.status === 'fulfilled') setTenants(tenantsRes.value);
         if (rulesRes.status === 'fulfilled') setCommissionRules(rulesRes.value);
         if (ledgerRes.status === 'fulfilled') setLedgerEntries(ledgerRes.value);
-        if (vietQrRes.status === 'fulfilled') setVietQrQueue(vietQrRes.value);
+        if (payOsRes.status === 'fulfilled') setPayOsQueue(payOsRes.value);
         if (kycRes.status === 'fulfilled') setKycRecords(kycRes.value);
         if (auditRes.status === 'fulfilled') setAuditLogs(auditRes.value);
 
@@ -453,7 +476,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
           setErrorBanner(
             revRes.reason instanceof Error
               ? revRes.reason.message
-              : 'Không thể tải dữ liệu báo cáo doanh thu từ máy chủ.'
+              : t('opsExtra.accountant.portal.errors.loadReport')
           );
         }
       } finally {
@@ -461,13 +484,50 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
         setRefreshing(false);
       }
     },
-    [selectedTenantId, computedPeriodRange]
+    [selectedTenantId, computedPeriodRange, t]
   );
+
+  const loadCommissionAudit = useCallback(async () => {
+    setAuditLoading(true);
+    setAuditError(null);
+    const tenantParam = selectedTenantId !== 'ALL' ? selectedTenantId : undefined;
+    try {
+      const res = await marketplaceApi.fetchCommissionAuditStrict({
+        tenantId: tenantParam,
+        from: computedPeriodRange.from,
+        to: computedPeriodRange.to,
+        page: auditPage,
+        size: auditPageSize,
+      });
+      setCommissionAudit(res);
+    } catch (err) {
+      setAuditError(err instanceof Error ? err.message : t('opsExtra.accountant.portal.errors.loadAudit'));
+    } finally {
+      setAuditLoading(false);
+    }
+  }, [selectedTenantId, computedPeriodRange, auditPage, auditPageSize, t]);
+
+  useEffect(() => {
+    setAuditPage(0);
+  }, [selectedTenantId, computedPeriodRange]);
+
+  useEffect(() => {
+    void loadCommissionAudit();
+  }, [loadCommissionAudit]);
 
   useEffect(() => {
     void marketplaceApi.pendingSettlementDisputes().then(setDisputes).catch(error => setErrorBanner(error.message));
     void loadAllRevenueData(false);
   }, [loadAllRevenueData]);
+
+  const taxTreatmentStatus =
+    commissionAudit?.taxTreatmentStatus ?? revenueReport?.taxTreatmentStatus ?? 'NOT_CONFIGURED_REVIEW_REQUIRED';
+  const taxTreatmentNote =
+    commissionAudit?.taxTreatmentNote ??
+    revenueReport?.taxTreatmentNote ??
+    t('opsExtra.accountant.portal.tax.defaultNote');
+  const isTaxUnconfigured =
+    vatLockedByServer || taxTreatmentStatus === 'NOT_CONFIGURED_REVIEW_REQUIRED';
 
   // --- Derived Revenue Figures ---
   const headlineRevenue = useMemo(() => {
@@ -536,7 +596,6 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
   // --- Simulator Computed Output ---
   const simResult = useMemo(() => {
     const completedRate = Math.max(0, 100 - simForfeitRatePct) / 100;
-    const forfeitRate = simForfeitRatePct / 100;
     const completedOrders = Math.round(simMonthlyOrders * completedRate);
     const forfeitOrders = simMonthlyOrders - completedOrders;
 
@@ -578,8 +637,8 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
     setPayoutModalPartner(partner);
     setPayoutAmount(partner.remainingPayable > 0 ? String(partner.remainingPayable) : '');
     setPayoutBankRef('');
-    setPayoutPeriodLabel(`Quyết toán ${computedPeriodRange.label}`);
-    setPayoutNote(`Giải ngân doanh thu đặt sân đối tác ${partner.tenantName}`);
+    setPayoutPeriodLabel(t('opsExtra.accountant.portal.payout.defaultPeriodLabel', { period: computedPeriodRange.label }));
+    setPayoutNote(t('opsExtra.accountant.portal.payout.defaultNote', { tenantName: partner.tenantName }));
   };
 
   const handleExecutePartnerPayout = async (e: React.FormEvent) => {
@@ -587,11 +646,11 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
     if (!payoutModalPartner) return;
     const numericAmount = Number(payoutAmount.replace(/[^0-9]/g, ''));
     if (!Number.isFinite(numericAmount) || numericAmount < 1000) {
-      setErrorBanner('Số tiền giải ngân tối thiểu là 1.000₫.');
+      setErrorBanner(t('opsExtra.accountant.portal.errors.minPayout'));
       return;
     }
     if (!payoutBankRef.trim()) {
-      setErrorBanner('Vui lòng nhập mã Ủy nhiệm chi / Mã tham chiếu ngân hàng.');
+      setErrorBanner(t('opsExtra.accountant.portal.errors.missingBankRef'));
       return;
     }
 
@@ -609,11 +668,15 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
       setLastPayoutReceipt(receipt);
       setPayoutModalPartner(null);
       setSuccessBanner(
-        `Đã ghi nhận giải ngân ${formatVnd(receipt.disbursedAmount)} cho "${receipt.tenantName}" (Mã UNC: ${receipt.bankTransferRef}) vào Sổ cái Kép!`
+        t('opsExtra.accountant.portal.toasts.payoutSuccess', {
+          amount: formatVnd(receipt.disbursedAmount),
+          tenantName: receipt.tenantName,
+          bankRef: receipt.bankTransferRef,
+        })
       );
       await loadAllRevenueData(true);
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : 'Không thể ghi nhận lệnh giải ngân đối tác.');
+      setErrorBanner(err instanceof Error ? err.message : t('opsExtra.accountant.portal.errors.payoutFailed'));
     } finally {
       setPayoutSubmitting(false);
     }
@@ -625,17 +688,26 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
     setVatInvoiceNumber(order.vatInvoiceNumber || `1C26TAA-${seq}`);
     setVatCompanyInput(order.vatCompanyName || order.customerName);
     setVatTaxCodeInput(order.vatTaxCode || '');
-    setVatNoteInput(`Xuất HĐĐT GTGT cho đơn ${order.orderCode} (${order.groupName})`);
+    setVatNoteInput(
+      t('opsExtra.accountant.portal.vat.defaultNote', {
+        orderCode: order.orderCode,
+        groupName: order.groupName,
+      })
+    );
   };
 
   const handleIssueVatInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isTaxUnconfigured) {
+      setErrorBanner(t('opsExtra.accountant.portal.errors.vatLockedUnconfigured'));
+      return;
+    }
     if (!vatModalOrder?.bookingId) {
-      setErrorBanner('Đơn này không có mã booking gốc để gắn hóa đơn VAT.');
+      setErrorBanner(t('opsExtra.accountant.portal.errors.missingBookingIdForVat'));
       return;
     }
     if (!vatInvoiceNumber.trim()) {
-      setErrorBanner('Vui lòng nhập số hóa đơn điện tử GTGT.');
+      setErrorBanner(t('opsExtra.accountant.portal.errors.missingVatInvoiceNumber'));
       return;
     }
     setVatSubmitting(true);
@@ -649,11 +721,23 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
       });
       setVatModalOrder(null);
       setSuccessBanner(
-        `Đã phát hành và lưu vết Hóa đơn Đỏ VAT số ${res.invoiceNumber} cho đơn ${vatModalOrder.orderCode}.`
+        t('opsExtra.accountant.portal.toasts.vatSuccess', {
+          invoiceNumber: res.invoiceNumber,
+          orderCode: vatModalOrder.orderCode,
+        })
       );
       await loadAllRevenueData(true);
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : 'Lỗi khi phát hành hóa đơn VAT.');
+      const message = err instanceof Error ? err.message : t('opsExtra.accountant.portal.errors.vatIssueFailed');
+      if (/TAX_TREATMENT_NOT_CONFIGURED|409|ch\u01b0a c\u1ea5u h\u00ecnh|not configured/i.test(message)) {
+        setVatLockedByServer(true);
+        setVatModalOrder(null);
+        setErrorBanner(
+          t('opsExtra.accountant.portal.errors.taxTreatmentNotConfigured', { message })
+        );
+      } else {
+        setErrorBanner(message);
+      }
     } finally {
       setVatSubmitting(false);
     }
@@ -663,7 +747,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
     e.preventDefault();
     const rate = Number(ruleRatePercent);
     if (!Number.isFinite(rate) || rate < 0 || rate > 100) {
-      setErrorBanner('Tỷ lệ hoa hồng phải nằm trong khoảng 0% đến 100%.');
+      setErrorBanner(t('opsExtra.accountant.portal.errors.invalidCommissionRate'));
       return;
     }
     setRuleSubmitting(true);
@@ -679,59 +763,23 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
         effectiveTo: new Date(`${ruleEffectiveTo}T23:59:59Z`).toISOString(),
       });
       setSuccessBanner(
-        `Đã kích hoạt công thức tính hoa hồng ${rate}% (${ruleBasis === 'LOCKED_PRICE' ? 'Trên Tổng giá khóa' : 'Trên Tiền cọc thu hộ'}) thành công.`
+        t('opsExtra.accountant.portal.toasts.ruleCreated', {
+          rate,
+          basis:
+            ruleBasis === 'LOCKED_PRICE'
+              ? t('opsExtra.accountant.portal.commissionRules.basisLockedPrice')
+              : t('opsExtra.accountant.portal.commissionRules.basisCollectedDeposit'),
+        })
       );
       await loadAllRevenueData(true);
     } catch (err) {
       setErrorBanner(
         err instanceof Error
           ? err.message
-          : 'Không thể tạo quy tắc hoa hồng (kiểm tra trùng lặp khoảng thời gian hiệu lực GiST).'
+          : t('opsExtra.accountant.portal.errors.ruleCreateFailed')
       );
     } finally {
       setRuleSubmitting(false);
-    }
-  };
-
-  const handleRunVnPayQueryDr = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!queryTxnRef.trim()) return;
-    setQueryLoading(true);
-    setErrorBanner(null);
-    try {
-      const res = await marketplaceApi.queryVnPayTransactionStrict({ txnRef: queryTxnRef.trim() });
-      setQueryResult(res);
-    } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : 'Không thể truy vấn giao dịch VNPAY.');
-    } finally {
-      setQueryLoading(false);
-    }
-  };
-
-  const handleRunVnPayRefund = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const amt = Number(refundAmount);
-    if (!refundTxnRef.trim() || !Number.isFinite(amt) || amt <= 0 || !refundReason.trim()) {
-      setErrorBanner('Vui lòng điền đầy đủ Mã giao dịch, Số tiền hoàn và Lý do hoàn tiền.');
-      return;
-    }
-    setRefundLoading(true);
-    setErrorBanner(null);
-    try {
-      const res = await marketplaceApi.refundVnPayTransactionStrict({
-        txnRef: refundTxnRef.trim(),
-        amountVnd: amt,
-        transactionType: refundType,
-        createdBy: session.username || 'ketoan.san',
-        orderInfo: refundReason.trim(),
-      });
-      setRefundResult(res);
-      setSuccessBanner(`Đã thực thi lệnh hoàn tiền VNPAY cho mã ${refundTxnRef.trim()}.`);
-      await loadAllRevenueData(true);
-    } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : 'Hoàn tiền VNPAY thất bại.');
-    } finally {
-      setRefundLoading(false);
     }
   };
 
@@ -739,17 +787,17 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
   const exportPlatformSummaryCsv = () => {
     if (!revenueReport) return;
     downloadCsvUtf8(
-      `bao-cao-doanh-thu-he-thong-${new Date().toISOString().slice(0, 10)}.csv`,
+      `platform-revenue-summary-${new Date().toISOString().slice(0, 10)}.csv`,
       [
-        'Ngày ghi nhận',
-        'Số đơn phát sinh',
-        'Tổng GMV Đặt sân (VND)',
-        'Thu hộ Online (VND)',
-        'Doanh thu Hoa hồng Đã ghi nhận (VND)',
-        'Doanh thu Hoa hồng Dự thu (VND)',
-        'Tổng Doanh thu Hệ thống (VND)',
-        'Phải trả đối tác (VND)',
-        'Hoàn tiền Khách hàng (VND)',
+        t('opsExtra.accountant.portal.csv.summary.date'),
+        t('opsExtra.accountant.portal.csv.summary.ordersCount'),
+        t('opsExtra.accountant.portal.csv.summary.grossGmv'),
+        t('opsExtra.accountant.portal.csv.summary.onlineCollected'),
+        t('opsExtra.accountant.portal.csv.summary.realizedCommission'),
+        t('opsExtra.accountant.portal.csv.summary.accruedCommission'),
+        t('opsExtra.accountant.portal.csv.summary.totalPlatformRevenue'),
+        t('opsExtra.accountant.portal.csv.summary.partnerNet'),
+        t('opsExtra.accountant.portal.csv.summary.refundAmount'),
       ],
       revenueReport.dailySeries.map((d) => [
         d.date,
@@ -768,27 +816,27 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
   const exportPartnerSettlementCsv = () => {
     if (!revenueReport) return;
     downloadCsvUtf8(
-      `bang-quyet-toan-doi-tac-${new Date().toISOString().slice(0, 10)}.csv`,
+      `partner-settlement-${new Date().toISOString().slice(0, 10)}.csv`,
       [
-        'Mã Đối tác',
-        'Tên Cơ sở Chủ sân',
-        'Mã số thuế',
-        'Ngân hàng thụ hưởng',
-        'Số tài khoản',
-        'Chủ tài khoản',
-        'Tỷ lệ Hoa hồng (%)',
-        'Cơ sở tính',
-        'Đơn hoàn tất',
-        'Đơn đã xác nhận',
-        'Đơn hủy / Bỏ lịch',
-        'Tổng GMV (VND)',
-        'Thu hộ Online (VND)',
-        'Hoàn khách (VND)',
-        'Hoa hồng Sàn Đã ghi nhận (VND)',
-        'Hoa hồng Dự thu (VND)',
-        'Tổng Phải trả Chủ sân (VND)',
-        'Đã Giải ngân (VND)',
-        'Còn Phải Chi Kỳ này (VND)',
+        t('opsExtra.accountant.portal.csv.settlement.tenantCode'),
+        t('opsExtra.accountant.portal.csv.settlement.tenantName'),
+        t('opsExtra.accountant.portal.csv.settlement.taxCode'),
+        t('opsExtra.accountant.portal.csv.settlement.bankCode'),
+        t('opsExtra.accountant.portal.csv.settlement.bankAccount'),
+        t('opsExtra.accountant.portal.csv.settlement.bankHolder'),
+        t('opsExtra.accountant.portal.csv.settlement.commissionRate'),
+        t('opsExtra.accountant.portal.csv.settlement.commissionBasis'),
+        t('opsExtra.accountant.portal.csv.settlement.completedOrders'),
+        t('opsExtra.accountant.portal.csv.settlement.confirmedOrders'),
+        t('opsExtra.accountant.portal.csv.settlement.cancelledOrders'),
+        t('opsExtra.accountant.portal.csv.settlement.grossGmv'),
+        t('opsExtra.accountant.portal.csv.settlement.onlineCollected'),
+        t('opsExtra.accountant.portal.csv.settlement.customerRefunds'),
+        t('opsExtra.accountant.portal.csv.settlement.realizedCommission'),
+        t('opsExtra.accountant.portal.csv.settlement.accruedCommission'),
+        t('opsExtra.accountant.portal.csv.settlement.grossPartnerPayable'),
+        t('opsExtra.accountant.portal.csv.settlement.alreadyDisbursed'),
+        t('opsExtra.accountant.portal.csv.settlement.remainingPayable'),
       ],
       revenueReport.partnerSettlements.map((p) => [
         p.tenantCode,
@@ -816,39 +864,39 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
 
   const exportOrderSheetCsv = () => {
     downloadCsvUtf8(
-      `bang-ke-tinh-doanh-thu-don-hang-vat-${new Date().toISOString().slice(0, 10)}.csv`,
+      `order-revenue-vat-${new Date().toISOString().slice(0, 10)}.csv`,
       [
-        'Mã Đơn',
-        'Khung giờ sân',
-        'Cơ sở Đối tác',
-        'Cụm sân',
-        'Bộ môn',
-        'Khách hàng',
-        'SĐT',
-        'Trạng thái đơn',
-        'Trạng thái Ghi nhận Doanh thu',
-        'Giá khóa sân (VND)',
-        'Phụ phí dịch vụ (VND)',
-        'Tổng giá trị đơn GMV (VND)',
-        'Đã thu Online (VND)',
-        'Thu thêm tại quầy (VND)',
-        'Hoàn khách (VND)',
-        'Phạt cọc (VND)',
-        'Tỷ lệ Hoa hồng (%)',
-        'Cơ sở tính',
-        'Doanh thu Hoa hồng Sàn (VND)',
-        'Thuế GTGT 10% (VND)',
-        'Doanh thu Thuần Sàn sau thuế (VND)',
-        'Công nợ chủ sân sau phí (VND)',
-        'Cổng thanh toán',
-        'Yêu cầu Hóa đơn VAT',
-        'Đơn vị nhận HĐ VAT',
-        'Mã số thuế VAT',
-        'Số Hóa đơn Đã cấp',
+        t('opsExtra.accountant.portal.csv.orders.orderCode'),
+        t('opsExtra.accountant.portal.csv.orders.slotStart'),
+        t('opsExtra.accountant.portal.csv.orders.tenantName'),
+        t('opsExtra.accountant.portal.csv.orders.groupName'),
+        t('opsExtra.accountant.portal.csv.orders.sportName'),
+        t('opsExtra.accountant.portal.csv.orders.customerName'),
+        t('opsExtra.accountant.portal.csv.orders.customerPhone'),
+        t('opsExtra.accountant.portal.csv.orders.status'),
+        t('opsExtra.accountant.portal.csv.orders.recognitionState'),
+        t('opsExtra.accountant.portal.csv.orders.lockedPrice'),
+        t('opsExtra.accountant.portal.csv.orders.addOnAmount'),
+        t('opsExtra.accountant.portal.csv.orders.grossAmount'),
+        t('opsExtra.accountant.portal.csv.orders.onlinePaid'),
+        t('opsExtra.accountant.portal.csv.orders.counterRemaining'),
+        t('opsExtra.accountant.portal.csv.orders.refundAmount'),
+        t('opsExtra.accountant.portal.csv.orders.forfeitedAmount'),
+        t('opsExtra.accountant.portal.csv.orders.commissionRate'),
+        t('opsExtra.accountant.portal.csv.orders.commissionBasis'),
+        t('opsExtra.accountant.portal.csv.orders.platformCommission'),
+        t('opsExtra.accountant.portal.csv.orders.vatAmount'),
+        t('opsExtra.accountant.portal.csv.orders.netPlatformRevenue'),
+        t('opsExtra.accountant.portal.csv.orders.partnerNet'),
+        t('opsExtra.accountant.portal.csv.orders.paymentProvider'),
+        t('opsExtra.accountant.portal.csv.orders.needVatInvoice'),
+        t('opsExtra.accountant.portal.csv.orders.vatCompanyName'),
+        t('opsExtra.accountant.portal.csv.orders.vatTaxCode'),
+        t('opsExtra.accountant.portal.csv.orders.vatInvoiceNumber'),
       ],
       filteredOrderRows.map((o) => [
         o.orderCode,
-        formatDateTimeVi(o.slotStart),
+        formatDateTimeLocale(o.slotStart, locale),
         o.tenantName,
         o.groupName,
         o.sportName,
@@ -870,7 +918,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
         o.netPlatformRevenue,
         o.partnerNetAmount,
         o.paymentProvider,
-        o.needVatInvoice ? 'CÓ' : 'KHÔNG',
+        o.needVatInvoice ? t('opsExtra.accountant.portal.csv.yes') : t('opsExtra.accountant.portal.csv.no'),
         o.vatCompanyName,
         o.vatTaxCode,
         o.vatInvoiceNumber,
@@ -934,21 +982,21 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
     const slices = [
       {
         key: 'completed',
-        label: 'Hoa hồng ca hoàn tất (Đã ghi nhận)',
+        label: t('opsExtra.accountant.portal.donut.completed'),
         amount: completed,
         color: '#16422C',
         pct: Math.round((completed * 1000) / total) / 10,
       },
       {
         key: 'forfeit',
-        label: 'Hoa hồng từ cọc phạt (Hủy / Bỏ lịch)',
+        label: t('opsExtra.accountant.portal.donut.forfeit'),
         amount: forfeit,
         color: '#0D9488',
         pct: Math.round((forfeit * 1000) / total) / 10,
       },
       {
         key: 'accrued',
-        label: 'Hoa hồng dự thu (Ca đã xác nhận)',
+        label: t('opsExtra.accountant.portal.donut.accrued'),
         amount: accrued,
         color: '#D97706',
         pct: Math.round((accrued * 1000) / total) / 10,
@@ -965,14 +1013,14 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
     });
 
     return { r, circumference, total: completed + forfeit + accrued, arcs };
-  }, [revenueReport]);
+  }, [revenueReport, t]);
 
   const tenantOptions = useMemo(
     () => [
-      { value: 'ALL', label: 'Toàn bộ Cơ sở trên Hệ thống' },
-      ...tenants.map((t) => ({ value: t.id, label: `${t.name} (${t.commissionRatePercent}%)` })),
+      { value: 'ALL', label: t('opsExtra.accountant.portal.allTenantsOption') },
+      ...tenants.map((tenant) => ({ value: tenant.id, label: `${tenant.name} (${tenant.commissionRatePercent}%)` })),
     ],
-    [tenants]
+    [tenants, t]
   );
 
   const isLedgerBalanced = revenueReport?.doubleEntryBalanced ?? reconciliation?.doubleEntryBalanced ?? true;
@@ -998,7 +1046,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-full bg-[#E7F7D4] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#16422C]">
-                  Hệ thống Kế toán Doanh thu • REVENUE ACCOUNTANT
+                  {t('opsExtra.accountant.portal.hero.badge')}
                 </span>
                 <span
                   className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium ${
@@ -1007,10 +1055,12 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                       : 'border-amber-300/40 bg-amber-500/20 text-amber-100'
                   }`}
                 >
-                  {isLedgerBalanced ? '✓ Sổ cái Kép Cân bằng (Nợ = Có)' : '⚠ Cần rà soát lệch đối ứng'}
+                  {isLedgerBalanced
+                    ? t('opsExtra.accountant.portal.hero.ledgerBalanced')
+                    : t('opsExtra.accountant.portal.hero.ledgerUnbalanced')}
                 </span>
                 <span className="rounded-full border border-white/15 bg-black/25 px-3 py-1 text-[11px] text-white/80">
-                  Phiên: @{session.username}
+                  {t('opsExtra.accountant.portal.hero.sessionUser', { username: session.username })}
                 </span>
                 {revenueReport?.queryExecutionMs !== undefined && (
                   <span className="rounded-full border border-emerald-300/30 bg-emerald-400/15 px-3 py-1 text-[11px] font-semibold text-emerald-100 tabular-nums">
@@ -1020,13 +1070,17 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
               </div>
 
               <h1 className="text-2xl sm:text-[32px] font-bold tracking-[-0.025em] leading-tight text-white">
-                Trung tâm Tính Doanh thu Hệ thống, Thuế GTGT & Quyết toán Đối tác
+                {t('opsExtra.accountant.portal.hero.title')}
               </h1>
               <p className="max-w-3xl text-xs sm:text-sm text-emerald-100/85">
-                Tổng doanh thu gộp sàn:{' '}
+                {t('opsExtra.accountant.portal.hero.grossRevenueLabel')}{' '}
                 <strong className="text-white">{formatVnd(revenueReport?.grossSystemRevenue ?? 0)}</strong> (Take-rate{' '}
-                <strong>{revenueReport?.effectiveTakeRatePct ?? 0}% GMV</strong>) • Doanh thu thuần sau VAT 10%:{' '}
-                <strong className="text-[#E7F7D4]">{formatVnd(headlineNetAfterVat)}</strong> • Công nợ chờ giải ngân:{' '}
+                <strong>{revenueReport?.effectiveTakeRatePct ?? 0}% GMV</strong>) •{' '}
+                {t('opsExtra.accountant.portal.hero.taxLabel')}{' '}
+                <strong className="text-amber-200">
+                  {isTaxUnconfigured ? t('opsExtra.accountant.portal.tax.unconfigured') : formatVnd(headlineNetAfterVat)}
+                </strong>{' '}
+                • {t('opsExtra.accountant.portal.hero.payableLabel')}{' '}
                 <strong className="text-amber-200">{formatVnd(revenueReport?.remainingPartnerPayable ?? 0)}</strong>
               </p>
             </div>
@@ -1039,7 +1093,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                 className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold text-white hover:bg-white/20 transition disabled:opacity-50 cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5" />
-                Xuất Báo cáo Kỳ (CSV)
+                {t('opsExtra.accountant.portal.actions.exportPeriodCsv')}
               </button>
 
               <button
@@ -1049,7 +1103,9 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                 className="inline-flex items-center gap-1.5 rounded-full bg-[#E7F7D4] px-4 py-2 text-xs font-bold text-[#16422C] hover:bg-white transition disabled:opacity-60 cursor-pointer"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-                {refreshing ? 'Đang tính lại...' : 'Tính lại từ DB'}
+                {refreshing
+                  ? t('opsExtra.accountant.portal.actions.recalculating')
+                  : t('opsExtra.accountant.portal.actions.recalculateDb')}
               </button>
 
               {onLogout && (
@@ -1058,7 +1114,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                   onClick={onLogout}
                   className="inline-flex items-center rounded-full border border-white/25 bg-black/20 px-4 py-2 text-xs font-semibold text-white hover:bg-black/35 transition cursor-pointer"
                 >
-                  Đăng xuất
+                  {t('opsExtra.accountant.portal.actions.logout')}
                 </button>
               )}
             </div>
@@ -1069,15 +1125,15 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-200">
                 <Calendar className="h-3.5 w-3.5" />
-                Kỳ kế toán:
+                {t('opsExtra.accountant.portal.filters.periodLabel')}
               </span>
               {(
                 [
-                  { id: 'TODAY', label: 'Hôm nay' },
-                  { id: '7D', label: '7 ngày' },
-                  { id: '30D', label: '30 ngày' },
-                  { id: 'ALL', label: 'Toàn kỳ' },
-                  { id: 'CUSTOM', label: 'Tùy chọn ngày' },
+                  { id: 'TODAY', label: t('opsExtra.accountant.portal.periods.today') },
+                  { id: '7D', label: t('opsExtra.accountant.portal.periods.short7d') },
+                  { id: '30D', label: t('opsExtra.accountant.portal.periods.short30d') },
+                  { id: 'ALL', label: t('opsExtra.accountant.portal.periods.all') },
+                  { id: 'CUSTOM', label: t('opsExtra.accountant.portal.periods.custom') },
                 ] as Array<{ id: PeriodPreset; label: string }>
               ).map((p) => (
                 <button
@@ -1118,7 +1174,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                 value={selectedTenantId}
                 onChange={setSelectedTenantId}
                 options={tenantOptions}
-                ariaLabel="Chọn phạm vi cơ sở đối tác"
+                ariaLabel={t('opsExtra.accountant.portal.filters.tenantScopeAria')}
               />
             </div>
           </div>
@@ -1175,7 +1231,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
           {/* LEFT 3 COLS: STICKY SIDEBAR NAVIGATION + REVENUE SUMMARY POD */}
           <aside className="lg:col-span-3 lg:sticky lg:top-24 space-y-4">
             <nav
-              aria-label="Phân hệ Kế toán Doanh thu"
+              aria-label={t('opsExtra.accountant.portal.sidebar.navAria')}
               className="rounded-[26px] border border-neutral-200/90 bg-white p-3.5 shadow-xs space-y-1.5"
             >
               {WORKSPACE_TABS.map((tab) => {
@@ -1184,23 +1240,23 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                   revenueReport?.partnerSettlements.filter((p) => p.remainingPayable > 0).length ?? 0;
                 const badgeLabel =
                   tab.id === 'OPERATIONS'
-                    ? `${revenueReport?.totalActiveOrders ?? 0} đơn`
+                    ? t('opsExtra.accountant.portal.sidebar.badges.orders', { count: revenueReport?.totalActiveOrders ?? 0 })
                     : tab.id === 'PARTNER_SETTLEMENT'
                       ? unpaidPartners > 0
-                        ? `${unpaidPartners} chờ chi`
-                        : `${tenants.length} ĐT`
+                        ? t('opsExtra.accountant.portal.sidebar.badges.pendingPayout', { count: unpaidPartners })
+                        : t('opsExtra.accountant.portal.sidebar.badges.partners', { count: tenants.length })
                       : tab.id === 'ORDER_REVENUE_SHEET'
                         ? (revenueReport?.vatInvoiceRequiredCount ?? 0) > 0
                           ? `${revenueReport?.vatInvoiceRequiredCount} VAT`
                           : undefined
                         : tab.id === 'COMMISSION_RULES'
-                          ? `${commissionRules.length} luật`
+                          ? t('opsExtra.accountant.portal.sidebar.badges.rules', { count: commissionRules.length })
                           : tab.id === 'FINANCE_LEDGER'
                             ? isLedgerBalanced
-                              ? 'Cân bằng'
-                              : 'Lệch'
-                            : vietQrQueue.length > 0
-                              ? `${vietQrQueue.length} treo`
+                              ? t('opsExtra.accountant.portal.sidebar.badges.balanced')
+                              : t('opsExtra.accountant.portal.sidebar.badges.unbalanced')
+                            : payOsQueue.length > 0
+                              ? t('opsExtra.accountant.portal.sidebar.badges.pendingQueue', { count: payOsQueue.length })
                               : undefined;
 
                 return (
@@ -1215,7 +1271,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[13px] font-bold leading-snug">{tab.label}</span>
+                      <span className="text-[13px] font-bold leading-snug">{t(tab.labelKey)}</span>
                       {badgeLabel && (
                         <span
                           className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
@@ -1233,7 +1289,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                         isActive ? 'text-emerald-100/85' : 'text-neutral-500'
                       }`}
                     >
-                      {tab.shortDesc}
+                      {t(tab.shortDescKey)}
                     </p>
                   </button>
                 );
@@ -1243,7 +1299,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
             {/* Quick Accounting & Double-Entry Ledger Pod (matching Lessor & Admin sidebar pod) */}
             <div className="rounded-[24px] border border-neutral-200/90 bg-white p-5 shadow-xs space-y-3 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-[#0F172A]">Tóm tắt Chốt kỳ & Sổ cái</span>
+                <span className="font-bold text-[#0F172A]">{t('opsExtra.accountant.portal.sidebar.summaryTitle')}</span>
                 <span
                   className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                     isLedgerBalanced
@@ -1252,33 +1308,43 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                   }`}
                 >
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
-                  {isLedgerBalanced ? 'NỢ = CÓ' : 'RÀ SOÁT'}
+                  {isLedgerBalanced
+                    ? t('opsExtra.accountant.portal.sidebar.debitEqCredit')
+                    : t('opsExtra.accountant.portal.sidebar.reviewRequired')}
                 </span>
               </div>
 
               <div className="space-y-2 border-t border-slate-100 pt-2.5 text-[11.5px]">
                 <div className="flex items-center justify-between">
-                  <span className="text-neutral-500">Tổng GMV kỳ này:</span>
+                  <span className="text-neutral-500">{t('opsExtra.accountant.portal.sidebar.periodGmv')}</span>
                   <strong className="text-[#0F172A] tabular-nums">
                     {formatVnd(revenueReport?.grossMerchandiseValue ?? 0)}
                   </strong>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-neutral-500">Doanh thu Sàn gộp:</span>
+                  <span className="text-neutral-500">{t('opsExtra.accountant.portal.sidebar.grossPlatformRev')}</span>
                   <strong className="text-[#16422C] tabular-nums">
                     {formatVnd(revenueReport?.grossSystemRevenue ?? 0)}
                   </strong>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-neutral-500">Thuế GTGT (10%):</span>
+                  <span className="text-neutral-500">
+                    {isTaxUnconfigured
+                      ? t('opsExtra.accountant.portal.sidebar.taxLegacyLabel')
+                      : t('opsExtra.accountant.portal.sidebar.vat10Label')}
+                  </span>
                   <strong className="text-amber-700 tabular-nums">
-                    -{formatVnd(headlineVat)}
+                    {isTaxUnconfigured ? t('opsExtra.accountant.portal.tax.unconfigured') : `-${formatVnd(headlineVat)}`}
                   </strong>
                 </div>
                 <div className="flex items-center justify-between border-t border-slate-100 pt-2">
-                  <span className="font-bold text-[#0F172A]">Doanh thu Thuần:</span>
+                  <span className="font-bold text-[#0F172A]">
+                    {isTaxUnconfigured
+                      ? t('opsExtra.accountant.portal.sidebar.preTaxCommission')
+                      : t('opsExtra.accountant.portal.sidebar.netRevenue')}
+                  </span>
                   <strong className="text-[#16422C] tabular-nums">
-                    {formatVnd(headlineNetAfterVat)}
+                    {formatVnd(isTaxUnconfigured ? headlineRevenue : headlineNetAfterVat)}
                   </strong>
                 </div>
               </div>
@@ -1292,7 +1358,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                 className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] py-2.5 text-[11px] font-semibold text-white hover:bg-[#16422C] transition cursor-pointer"
               >
                 <Calculator className="h-3.5 w-3.5" />
-                Mở Bàn tính Mô phỏng Doanh thu
+                {t('opsExtra.accountant.portal.sidebar.openSimulatorBtn')}
               </button>
             </div>
           </aside>
@@ -1315,7 +1381,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
         ) : (
           <AnimatePresence mode="wait">
             {/* ========================================================================
-                TAB 1: OPERATIONS — BẢNG TÍNH DOANH THU HỆ THỐNG (PLATFORM REVENUE P&L)
+                TAB 1: OPERATIONS — PLATFORM REVENUE P&L WORKSHEET
                ======================================================================== */}
             {activeTab === 'OPERATIONS' && revenueReport && (
               <motion.div
@@ -1331,10 +1397,10 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-4">
                     <div>
                       <span className="text-[11px] font-bold uppercase tracking-wider text-[#16422C]">
-                        Phương pháp Kế toán Doanh thu Sàn Trung gian (Marketplace Revenue Formula)
+                        {t('opsExtra.accountant.portal.operations.waterfallEyebrow')}
                       </span>
                       <h2 className="mt-0.5 text-lg font-extrabold text-slate-900">
-                        Thác Kết chuyển Dòng tiền Đặt sân → Doanh thu Thuần Hệ thống
+                        {t('opsExtra.accountant.portal.operations.waterfallTitle')}
                       </h2>
                     </div>
 
@@ -1348,7 +1414,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
-                        Quản trị Gộp (Đã ghi nhận + Dự thu)
+                        {t('opsExtra.accountant.portal.operations.viewCombined')}
                       </button>
                       <button
                         type="button"
@@ -1359,7 +1425,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
-                        Chỉ doanh thu đã ghi nhận
+                        {t('opsExtra.accountant.portal.operations.viewRealizedOnly')}
                       </button>
                     </div>
                   </div>
@@ -1367,62 +1433,87 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                   <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
                     <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4">
                       <p className="text-[11px] font-bold uppercase text-slate-500">
-                        1. Tổng GMV Đặt Sân
+                        {t('opsExtra.accountant.portal.operations.step1Title')}
                       </p>
                       <p className="mt-1.5 text-lg font-extrabold text-slate-900">
                         {formatVnd(revenueReport.grossMerchandiseValue)}
                       </p>
                       <p className="mt-1 text-[11.5px] text-slate-500">
-                        {revenueReport.totalActiveOrders} ca sân hoạt động ({revenueReport.completedOrders} hoàn tất, {revenueReport.confirmedOrders} chờ chơi)
+                        {t('opsExtra.accountant.portal.operations.step1Sub', {
+                          active: revenueReport.totalActiveOrders,
+                          completed: revenueReport.completedOrders,
+                          confirmed: revenueReport.confirmedOrders,
+                        })}
                       </p>
                     </div>
 
                     <div className="rounded-2xl border border-sky-200/80 bg-sky-50/50 p-4">
                       <p className="text-[11px] font-bold uppercase text-sky-800">
-                        2. Sàn Thu hộ Online (Escrow)
+                        {t('opsExtra.accountant.portal.operations.step2Title')}
                       </p>
                       <p className="mt-1.5 text-lg font-extrabold text-sky-950">
                         {formatVnd(revenueReport.onlineEscrowCollected)}
                       </p>
                       <p className="mt-1 text-[11.5px] text-sky-700">
-                        Khách trả thêm tại sân: {formatVnd(revenueReport.counterRemainingCash)}
+                        {t('opsExtra.accountant.portal.operations.step2Sub', {
+                          amount: formatVnd(revenueReport.counterRemainingCash),
+                        })}
                       </p>
                     </div>
 
                     <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4">
                       <p className="text-[11px] font-bold uppercase text-emerald-800">
-                        3. Doanh thu Hoa hồng Sàn
+                        {t('opsExtra.accountant.portal.operations.step3Title')}
                       </p>
                       <p className="mt-1.5 text-lg font-extrabold text-emerald-950">
                         {formatVnd(headlineRevenue)}
                       </p>
                       <p className="mt-1 text-[11.5px] text-emerald-700">
-                        Đã ghi nhận: {formatVnd(revenueReport.realizedPlatformRevenue)} • Dự thu: {formatVnd(revenueReport.accruedConfirmedCommission)}
+                        {t('opsExtra.accountant.portal.operations.step3Sub', {
+                          realized: formatVnd(revenueReport.realizedPlatformRevenue),
+                          accrued: formatVnd(revenueReport.accruedConfirmedCommission),
+                        })}
                       </p>
                     </div>
 
                     <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
                       <p className="text-[11px] font-bold uppercase text-amber-800">
-                        4. Khấu trừ Thuế GTGT (10%)
+                        {isTaxUnconfigured
+                          ? t('opsExtra.accountant.portal.operations.step4TitleUnconfigured')
+                          : t('opsExtra.accountant.portal.operations.step4TitleConfigured')}
                       </p>
                       <p className="mt-1.5 text-lg font-extrabold text-amber-950">
-                        -{formatVnd(headlineVat)}
+                        {isTaxUnconfigured ? t('opsExtra.accountant.portal.tax.unconfigured') : `-${formatVnd(headlineVat)}`}
                       </p>
                       <p className="mt-1 text-[11.5px] text-amber-800">
-                        Phí cổng TT ước tính (~1.1%): {formatVnd(revenueReport.estimatedGatewayFeeCost)}
+                        {isTaxUnconfigured
+                          ? t('opsExtra.accountant.portal.operations.step4SubUnconfigured', {
+                              vat: formatVnd(headlineVat),
+                              gatewayFee: formatVnd(revenueReport.estimatedGatewayFeeCost),
+                            })
+                          : t('opsExtra.accountant.portal.operations.step4SubConfigured', {
+                              gatewayFee: formatVnd(revenueReport.estimatedGatewayFeeCost),
+                            })}
                       </p>
                     </div>
 
                     <div className="rounded-2xl border-2 border-[#16422C] bg-[#16422C] p-4 text-white shadow-md">
                       <p className="text-[11px] font-bold uppercase text-emerald-200">
-                        5. Doanh thu Thuần Hệ thống
+                        {isTaxUnconfigured
+                          ? t('opsExtra.accountant.portal.operations.step5TitleUnconfigured')
+                          : t('opsExtra.accountant.portal.operations.step5TitleConfigured')}
                       </p>
                       <p className="mt-1.5 text-xl font-extrabold text-white">
-                        {formatVnd(headlineNetAfterVat)}
+                        {formatVnd(isTaxUnconfigured ? headlineRevenue : headlineNetAfterVat)}
                       </p>
                       <p className="mt-1 text-[11.5px] text-emerald-100/90">
-                        Biên ròng sau phí cổng:{' '}
-                        {formatVnd(Math.max(0, headlineNetAfterVat - revenueReport.estimatedGatewayFeeCost))}
+                        {isTaxUnconfigured
+                          ? t('opsExtra.accountant.portal.operations.step5SubUnconfigured', {
+                              amount: formatVnd(Math.max(0, headlineRevenue - revenueReport.estimatedGatewayFeeCost)),
+                            })
+                          : t('opsExtra.accountant.portal.operations.step5SubConfigured', {
+                              amount: formatVnd(Math.max(0, headlineNetAfterVat - revenueReport.estimatedGatewayFeeCost)),
+                            })}
                       </p>
                     </div>
                   </div>
@@ -1441,7 +1532,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                        Doanh thu Hoa hồng Đã ghi nhận
+                        {t('opsExtra.accountant.portal.operations.kpis.realizedTitle')}
                       </span>
                       <span className="rounded-xl bg-emerald-50 p-2 text-[#16422C]">
                         <TrendingUp className="h-4 w-4" />
@@ -1451,9 +1542,15 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                       <AnimatedVnd value={revenueReport.realizedPlatformRevenue} />
                     </p>
                     <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
-                      <span>Ca hoàn tất: {formatVnd(revenueReport.realizedCompletedCommission)}</span>
+                      <span>
+                        {t('opsExtra.accountant.portal.operations.kpis.completedCommission', {
+                          amount: formatVnd(revenueReport.realizedCompletedCommission),
+                        })}
+                      </span>
                       <span className="font-semibold text-teal-700">
-                        Phạt cọc: {formatVnd(revenueReport.realizedForfeitCommission)}
+                        {t('opsExtra.accountant.portal.operations.kpis.forfeitCommission', {
+                          amount: formatVnd(revenueReport.realizedForfeitCommission),
+                        })}
                       </span>
                     </div>
                   </motion.div>
@@ -1464,7 +1561,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                        Doanh thu Dự thu (Pipeline)
+                        {t('opsExtra.accountant.portal.operations.kpis.accruedTitle')}
                       </span>
                       <span className="rounded-xl bg-amber-50 p-2 text-amber-700">
                         <Clock3 className="h-4 w-4" />
@@ -1474,7 +1571,11 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                       <AnimatedVnd value={revenueReport.accruedConfirmedCommission} />
                     </p>
                     <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
-                      <span>Từ {revenueReport.confirmedOrders} đơn đã xác nhận cọc</span>
+                      <span>
+                        {t('opsExtra.accountant.portal.operations.kpis.accruedSub', {
+                          count: revenueReport.confirmedOrders,
+                        })}
+                      </span>
                       <button
                         type="button"
                         onClick={() => {
@@ -1483,7 +1584,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                         }}
                         className="font-bold text-[#16422C] hover:underline"
                       >
-                        Xem đơn →
+                        {t('opsExtra.accountant.portal.operations.kpis.viewOrders')}
                       </button>
                     </div>
                   </motion.div>
@@ -1494,7 +1595,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                        Công nợ Quyết toán Chủ sân
+                        {t('opsExtra.accountant.portal.operations.kpis.payableTitle')}
                       </span>
                       <span className="rounded-xl bg-sky-50 p-2 text-sky-700">
                         <Landmark className="h-4 w-4" />
@@ -1504,13 +1605,17 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                       <AnimatedVnd value={revenueReport.remainingPartnerPayable} />
                     </p>
                     <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
-                      <span>Tổng phát sinh: {formatVnd(revenueReport.totalPartnerGrossPayable)}</span>
+                      <span>
+                        {t('opsExtra.accountant.portal.operations.kpis.payableSub', {
+                          amount: formatVnd(revenueReport.totalPartnerGrossPayable),
+                        })}
+                      </span>
                       <button
                         type="button"
                         onClick={() => selectTab('PARTNER_SETTLEMENT')}
                         className="font-bold text-[#16422C] hover:underline"
                       >
-                        Giải ngân →
+                        {t('opsExtra.accountant.portal.operations.kpis.disburseAction')}
                       </button>
                     </div>
                   </motion.div>
@@ -1521,18 +1626,39 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                        Thuế GTGT Đầu ra & Hóa đơn Đỏ
+                        {isTaxUnconfigured
+                          ? t('opsExtra.accountant.portal.operations.kpis.vatTitleUnconfigured')
+                          : t('opsExtra.accountant.portal.operations.kpis.vatTitleConfigured')}
                       </span>
                       <span className="rounded-xl bg-purple-50 p-2 text-purple-700">
                         <Receipt className="h-4 w-4" />
                       </span>
                     </div>
-                    <p className="mt-3 text-2xl font-extrabold text-slate-900">
-                      <AnimatedVnd value={revenueReport.estimatedVatPayable} />
-                    </p>
+                    {isTaxUnconfigured ? (
+                      <div className="mt-3 space-y-1">
+                        <p className="text-lg font-extrabold text-amber-900">
+                          {t('opsExtra.accountant.portal.tax.unconfiguredTitle')}
+                        </p>
+                        <p className="text-[11px] text-amber-800 leading-snug">
+                          {taxTreatmentNote}
+                        </p>
+                        <p className="text-[10.5px] text-slate-400">
+                          {t('opsExtra.accountant.portal.operations.kpis.vatLegacyNote', {
+                            amount: formatVnd(revenueReport.estimatedVatPayable),
+                          })}
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="mt-3 text-2xl font-extrabold text-slate-900">
+                        <AnimatedVnd value={revenueReport.estimatedVatPayable} />
+                      </p>
+                    )}
                     <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
                       <span>
-                        HĐĐT đã cấp: {revenueReport.vatInvoiceIssuedCount}/{revenueReport.vatInvoiceRequiredCount} đơn yêu cầu
+                        {t('opsExtra.accountant.portal.operations.kpis.vatIssuedCount', {
+                          issued: revenueReport.vatInvoiceIssuedCount,
+                          required: revenueReport.vatInvoiceRequiredCount,
+                        })}
                       </span>
                       <button
                         type="button"
@@ -1542,7 +1668,9 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                         }}
                         className="font-bold text-[#16422C] hover:underline"
                       >
-                        Cấp HĐĐT →
+                        {isTaxUnconfigured
+                          ? t('opsExtra.accountant.portal.operations.kpis.viewSheetAction')
+                          : t('opsExtra.accountant.portal.operations.kpis.issueVatAction')}
                       </button>
                     </div>
                   </motion.div>
@@ -1553,7 +1681,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                        Hoàn tiền & Khấu trừ Phạt cọc
+                        {t('opsExtra.accountant.portal.operations.kpis.forfeitTitle')}
                       </span>
                       <span className="rounded-xl bg-rose-50 p-2 text-rose-700">
                         <RotateCcw className="h-4 w-4" />
@@ -1563,8 +1691,16 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                       <AnimatedVnd value={revenueReport.totalForfeitedDeposits} />
                     </p>
                     <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
-                      <span>Đã hoàn khách: {formatVnd(revenueReport.totalCustomerRefunded)}</span>
-                      <span>Chờ hoàn: {formatVnd(revenueReport.pendingCustomerRefunds)}</span>
+                      <span>
+                        {t('opsExtra.accountant.portal.operations.kpis.refundedSub', {
+                          amount: formatVnd(revenueReport.totalCustomerRefunded),
+                        })}
+                      </span>
+                      <span>
+                        {t('opsExtra.accountant.portal.operations.kpis.pendingRefundSub', {
+                          amount: formatVnd(revenueReport.pendingCustomerRefunds),
+                        })}
+                      </span>
                     </div>
                   </motion.div>
 
@@ -1574,7 +1710,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                        Hiệu suất Take-Rate Sàn
+                        {t('opsExtra.accountant.portal.operations.kpis.takeRateTitle')}
                       </span>
                       <span className="rounded-xl bg-emerald-50 p-2 text-[#16422C]">
                         <Percent className="h-4 w-4" />
@@ -1590,7 +1726,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                         onClick={() => selectTab('COMMISSION_RULES')}
                         className="font-bold text-[#16422C] hover:underline"
                       >
-                        Cấu hình % →
+                        {t('opsExtra.accountant.portal.operations.kpis.configureRateAction')}
                       </button>
                     </div>
                   </motion.div>
@@ -1603,28 +1739,28 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <h3 className="text-base font-extrabold text-slate-900">
-                          Biểu đồ Đối chiếu GMV Đặt sân & Doanh thu Hoa hồng theo Ngày
+                          {t('opsExtra.accountant.portal.charts.dailyTitle')}
                         </h3>
                         <p className="text-xs text-slate-500">
-                          Đường cong: Tổng GMV ca sân • Cột xanh đậm: Hoa hồng đã ghi nhận • Cột vàng: Hoa hồng dự thu
+                          {t('opsExtra.accountant.portal.charts.dailySubtitle')}
                         </p>
                       </div>
                       <div className="flex items-center gap-3 text-[11px] font-semibold">
                         <span className="inline-flex items-center gap-1.5 text-slate-700">
-                          <span className="h-2.5 w-2.5 rounded-full bg-[#0E4F7E]" /> GMV Đặt sân
+                          <span className="h-2.5 w-2.5 rounded-full bg-[#0E4F7E]" /> {t('opsExtra.accountant.portal.charts.legendGmv')}
                         </span>
                         <span className="inline-flex items-center gap-1.5 text-slate-700">
-                          <span className="h-2.5 w-2.5 rounded-sm bg-[#16422C]" /> Đã ghi nhận
+                          <span className="h-2.5 w-2.5 rounded-sm bg-[#16422C]" /> {t('opsExtra.accountant.portal.charts.legendRealized')}
                         </span>
                         <span className="inline-flex items-center gap-1.5 text-slate-700">
-                          <span className="h-2.5 w-2.5 rounded-sm bg-amber-500" /> Dự thu
+                          <span className="h-2.5 w-2.5 rounded-sm bg-amber-500" /> {t('opsExtra.accountant.portal.charts.legendAccrued')}
                         </span>
                       </div>
                     </div>
 
                     {chartGeometry.items.length === 0 ? (
                       <div className="flex h-60 items-center justify-center text-sm text-slate-400">
-                        Chưa có dữ liệu phát sinh trong khoảng thời gian đã chọn.
+                        {t('opsExtra.accountant.portal.charts.dailyEmpty')}
                       </div>
                     ) : (
                       <div className="relative mt-4">
@@ -1660,8 +1796,12 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                                   className="fill-slate-400 text-[10px]"
                                 >
                                   {labelVal >= 1_000_000
-                                    ? `${(labelVal / 1_000_000).toFixed(1)}tr`
-                                    : `${Math.round(labelVal / 1000)}k`}
+                                    ? t('opsExtra.accountant.portal.charts.millionsUnit', {
+                                        val: (labelVal / 1_000_000).toFixed(1),
+                                      })
+                                    : t('opsExtra.accountant.portal.charts.thousandsUnit', {
+                                        val: Math.round(labelVal / 1000),
+                                      })}
                                 </text>
                               </g>
                             );
@@ -1728,7 +1868,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                                   textAnchor="middle"
                                   className="fill-slate-500 text-[10px] font-medium"
                                 >
-                                  {formatShortDateVi(pt.date)}
+                                  {formatShortDateLocale(pt.date, locale)}
                                 </text>
                                 <rect
                                   x={pt.x - 20}
@@ -1746,21 +1886,24 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                         {hoveredDayIdx !== null && chartGeometry.items[hoveredDayIdx] && (
                           <div className="mt-2 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs">
                             <span className="font-bold text-slate-900">
-                              Ngày {chartGeometry.items[hoveredDayIdx].date} ({chartGeometry.items[hoveredDayIdx].ordersCount} đơn)
+                              {t('opsExtra.accountant.portal.charts.tooltipDay', {
+                                date: chartGeometry.items[hoveredDayIdx].date,
+                                count: chartGeometry.items[hoveredDayIdx].ordersCount,
+                              })}
                             </span>
                             <span>
                               GMV: <strong>{formatVnd(chartGeometry.items[hoveredDayIdx].gmv)}</strong>
                             </span>
                             <span className="text-[#16422C]">
-                              Hoa hồng đã ghi nhận:{' '}
+                              {t('opsExtra.accountant.portal.charts.tooltipRealized')}{' '}
                               <strong>{formatVnd(chartGeometry.items[hoveredDayIdx].realizedCommission)}</strong>
                             </span>
                             <span className="text-amber-700">
-                              Dự thu:{' '}
+                              {t('opsExtra.accountant.portal.charts.tooltipAccrued')}{' '}
                               <strong>{formatVnd(chartGeometry.items[hoveredDayIdx].accruedCommission)}</strong>
                             </span>
                             <span className="text-sky-800">
-                              Trả chủ sân:{' '}
+                              {t('opsExtra.accountant.portal.charts.tooltipPartnerNet')}{' '}
                               <strong>{formatVnd(chartGeometry.items[hoveredDayIdx].partnerNet)}</strong>
                             </span>
                           </div>
@@ -1774,12 +1917,12 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                     <div>
                       <div className="flex items-center justify-between">
                         <h3 className="text-base font-extrabold text-slate-900">
-                          Cơ cấu Nguồn thu Hệ thống
+                          {t('opsExtra.accountant.portal.donut.title')}
                         </h3>
                         <PieChart className="h-4 w-4 text-[#16422C]" />
                       </div>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        Tỷ trọng từng cấu phần đóng góp vào Tổng Doanh thu Sàn
+                        {t('opsExtra.accountant.portal.donut.subtitle')}
                       </p>
                     </div>
 
@@ -1813,7 +1956,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                         </svg>
                         <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-3">
                           <span className="text-[10px] font-bold uppercase text-slate-400">
-                            Tổng cộng
+                            {t('opsExtra.accountant.portal.donut.totalLabel')}
                           </span>
                           <span className="text-sm font-extrabold text-slate-900">
                             {formatVnd(revenueDonut.total)}
@@ -1852,10 +1995,10 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                     <div className="flex items-center justify-between mb-4">
                       <div>
                         <h3 className="text-base font-extrabold text-slate-900">
-                          Phân tích Biên Doanh thu Hệ thống theo Bộ môn Thể thao
+                          {t('opsExtra.accountant.portal.sportTable.title')}
                         </h3>
                         <p className="text-xs text-slate-500">
-                          So sánh sản lượng GMV, tiền thu hộ và tỷ lệ Take-rate thực tế của từng môn
+                          {t('opsExtra.accountant.portal.sportTable.subtitle')}
                         </p>
                       </div>
                     </div>
@@ -1864,12 +2007,12 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                       <table className="w-full text-left text-xs">
                         <thead>
                           <tr className="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
-                            <th className="py-2.5 pr-3">Bộ môn</th>
-                            <th className="py-2.5 px-2 text-right">Số đơn</th>
-                            <th className="py-2.5 px-2 text-right">Tổng GMV</th>
-                            <th className="py-2.5 px-2 text-right">Đã ghi nhận</th>
-                            <th className="py-2.5 px-2 text-right">Dự thu</th>
-                            <th className="py-2.5 pl-2 text-right">Tổng Hoa hồng (Take-rate)</th>
+                            <th className="py-2.5 pr-3">{t('opsExtra.accountant.portal.sportTable.cols.sport')}</th>
+                            <th className="py-2.5 px-2 text-right">{t('opsExtra.accountant.portal.sportTable.cols.orders')}</th>
+                            <th className="py-2.5 px-2 text-right">{t('opsExtra.accountant.portal.sportTable.cols.grossGmv')}</th>
+                            <th className="py-2.5 px-2 text-right">{t('opsExtra.accountant.portal.sportTable.cols.realized')}</th>
+                            <th className="py-2.5 px-2 text-right">{t('opsExtra.accountant.portal.sportTable.cols.accrued')}</th>
+                            <th className="py-2.5 pl-2 text-right">{t('opsExtra.accountant.portal.sportTable.cols.totalCommission')}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
@@ -1901,7 +2044,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                           {revenueReport.sportBreakdown.length === 0 && (
                             <tr>
                               <td colSpan={6} className="py-8 text-center text-slate-400">
-                                Chưa có phát sinh theo bộ môn trong kỳ này.
+                                {t('opsExtra.accountant.portal.sportTable.empty')}
                               </td>
                             </tr>
                           )}
@@ -1914,10 +2057,10 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                   <div className="lg:col-span-5 rounded-3xl border border-neutral-200/90 bg-white p-6 shadow-sm">
                     <div className="mb-4">
                       <h3 className="text-base font-extrabold text-slate-900">
-                        Lưu lượng Thanh toán Ròng qua Cổng (Gateway Clearing)
+                        {t('opsExtra.accountant.portal.gatewaySplit.title')}
                       </h3>
                       <p className="text-xs text-slate-500">
-                        Đối chiếu dòng tiền thực thu trừ hoàn tiền trên từng kênh thanh toán
+                        {t('opsExtra.accountant.portal.gatewaySplit.subtitle')}
                       </p>
                     </div>
 
@@ -1929,10 +2072,16 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                         >
                           <div className="flex items-center justify-between text-xs">
                             <span className="font-extrabold text-slate-900">
-                              {gw.provider} ({gw.transactionsCount} GD)
+                              {t('opsExtra.accountant.portal.gatewaySplit.providerTxCount', {
+                                provider: gw.provider,
+                                count: gw.transactionsCount,
+                              })}
                             </span>
                             <span className="font-bold text-[#16422C]">
-                              Ròng: {formatVnd(gw.netClearedVolume)} ({gw.sharePct}%)
+                              {t('opsExtra.accountant.portal.gatewaySplit.netLabel', {
+                                amount: formatVnd(gw.netClearedVolume),
+                                pct: gw.sharePct,
+                              })}
                             </span>
                           </div>
                           <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200">
@@ -1944,14 +2093,22 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                             />
                           </div>
                           <div className="mt-1.5 flex justify-between text-[11px] text-slate-500">
-                            <span>Thu vào: {formatVnd(gw.collectedVolume)}</span>
-                            <span>Hoàn ra: {formatVnd(gw.refundedVolume)}</span>
+                            <span>
+                              {t('opsExtra.accountant.portal.gatewaySplit.collectedLabel', {
+                                amount: formatVnd(gw.collectedVolume),
+                              })}
+                            </span>
+                            <span>
+                              {t('opsExtra.accountant.portal.gatewaySplit.refundedLabel', {
+                                amount: formatVnd(gw.refundedVolume),
+                              })}
+                            </span>
                           </div>
                         </div>
                       ))}
                       {revenueReport.gatewayBreakdown.length === 0 && (
                         <p className="py-8 text-center text-xs text-slate-400">
-                          Chưa có giao dịch cổng thanh toán trong kỳ này.
+                          {t('opsExtra.accountant.portal.gatewaySplit.empty')}
                         </p>
                       )}
                     </div>
@@ -1961,7 +2118,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
             )}
 
             {/* ========================================================================
-                TAB 2: PARTNER_SETTLEMENT — QUYẾT TOÁN & GIẢI NGÂN CHỦ SÂN
+                TAB 2: PARTNER_SETTLEMENT — PARTNER SETTLEMENT & PAYOUTS
                ======================================================================== */}
             {activeTab === 'PARTNER_SETTLEMENT' && revenueReport && (
               <motion.div
@@ -1976,18 +2133,20 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <span className="text-[11px] font-bold uppercase tracking-wider text-[#16422C]">
-                        Bảng Tính Công nợ & Phân chia Doanh thu Đối tác (Partner Payout Engine)
+                        {t('opsExtra.accountant.portal.settlement.eyebrow')}
                       </span>
                       <h2 className="mt-0.5 text-xl font-extrabold text-slate-900">
-                        Quyết toán Doanh thu Thu hộ, Khấu trừ Hoa hồng Sàn & Lập Lệnh Giải ngân
+                        {t('opsExtra.accountant.portal.settlement.title')}
                       </h2>
                       <p className="mt-1 text-xs text-slate-500">
-                        Công thức quyết toán chuẩn: <strong>Số dư Phải trả Chủ sân</strong> = Tiền Sàn Thu hộ (ca đã hoàn tất + cọc phạt) − Hoa hồng Hệ thống Khấu trừ − Đã giải ngân chuyển khoản.
+                        {t('opsExtra.accountant.portal.settlement.formulaPrefix')}{' '}
+                        <strong>{t('opsExtra.accountant.portal.settlement.formulaBalance')}</strong>{' '}
+                        {t('opsExtra.accountant.portal.settlement.formulaBody')}
                       </p>
                     </div>
                     <ActionButton variant="outline" onClick={exportPartnerSettlementCsv}>
                       <FileSpreadsheet className="h-4 w-4" />
-                      Xuất Bảng Quyết toán Excel (CSV)
+                      {t('opsExtra.accountant.portal.settlement.exportCsvBtn')}
                     </ActionButton>
                   </div>
 
@@ -1995,14 +2154,17 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                     <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-950 flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <span className="font-extrabold uppercase text-emerald-800">
-                          Chứng từ Giải ngân vừa lập:
+                          {t('opsExtra.accountant.portal.settlement.receiptCreatedLabel')}
                         </span>{' '}
-                        Đối tác <strong>{lastPayoutReceipt.tenantName}</strong> • Số tiền:{' '}
-                        <strong>{formatVnd(lastPayoutReceipt.disbursedAmount)}</strong> • Mã UNC:{' '}
+                        {t('opsExtra.accountant.portal.settlement.receiptPartnerLabel')}{' '}
+                        <strong>{lastPayoutReceipt.tenantName}</strong> •{' '}
+                        {t('opsExtra.accountant.portal.settlement.receiptAmountLabel')}{' '}
+                        <strong>{formatVnd(lastPayoutReceipt.disbursedAmount)}</strong> •{' '}
+                        {t('opsExtra.accountant.portal.settlement.receiptBankRefLabel')}{' '}
                         <code className="rounded bg-white px-1.5 py-0.5 font-mono">
                           {lastPayoutReceipt.bankTransferRef}
                         </code>{' '}
-                        • Bút toán Sổ cái Kép:{' '}
+                        • {t('opsExtra.accountant.portal.settlement.receiptJournalLabel')}{' '}
                         <code className="rounded bg-white px-1.5 py-0.5 font-mono">
                           {lastPayoutReceipt.journalId.slice(0, 8)}
                         </code>
@@ -2012,28 +2174,39 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                         onClick={() => selectTab('FINANCE_LEDGER')}
                         className="font-bold text-[#16422C] hover:underline"
                       >
-                        Kiểm tra trên Sổ cái Kép →
+                        {t('opsExtra.accountant.portal.settlement.verifyLedgerLink')}
                       </button>
                     </div>
                   )}
 
                   {disputes.map(item => (
                     <div key={item.reservationId} className="my-2 rounded-xl border p-3">
-                      <strong>Khoản đang tranh chấp · {item.reservationId}</strong><p>{item.reason}</p>
+                      <strong>
+                        {t('opsExtra.accountant.portal.settlement.disputeItemTitle', { id: item.reservationId })}
+                      </strong>
+                      <p>{item.reason}</p>
                       <button onClick={async () => {
-                        const reason = window.prompt('Ghi kết quả đối soát và căn cứ để mở khóa khoản phải trả');
+                        const reason = window.prompt(t('opsExtra.accountant.portal.settlement.disputePrompt'));
                         if (!reason?.trim()) return;
                         try {
                           await marketplaceApi.releaseDispute(item.reservationId, reason);
                           setDisputes(await marketplaceApi.pendingSettlementDisputes());
-                        } catch (error) { setErrorBanner(error instanceof Error ? error.message : 'Chưa mở khóa được.'); }
-                      }}>Hoàn tất đối soát và mở khóa</button>
+                        } catch (error) {
+                          setErrorBanner(
+                            error instanceof Error
+                              ? error.message
+                              : t('opsExtra.accountant.portal.errors.releaseDisputeFailed')
+                          );
+                        }
+                      }}>{t('opsExtra.accountant.portal.settlement.releaseDisputeBtn')}</button>
                     </div>
                   ))}
                   {(revenueReport.pendingPayoutRequests?.length ?? 0) > 0 && (
                     <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50/80 p-4 space-y-2.5">
                       <div className="text-xs font-extrabold uppercase tracking-wider text-amber-900">
-                        🔔 Yêu cầu Tất toán & Giải ngân từ Chủ sân ({revenueReport.pendingPayoutRequests.length} chờ duyệt)
+                        {t('opsExtra.accountant.portal.settlement.pendingRequestsHeader', {
+                          count: revenueReport.pendingPayoutRequests.length,
+                        })}
                       </div>
                       <div className="space-y-2">
                         {revenueReport.pendingPayoutRequests.map((req) => {
@@ -2049,20 +2222,27 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                                 <span className="font-mono font-bold text-amber-800">
                                   {req.requestCode}
                                 </span>{' '}
-                                • <strong className="text-slate-900">{req.tenantName}</strong> • Yêu cầu rút:{' '}
+                                • <strong className="text-slate-900">{req.tenantName}</strong> •{' '}
+                                {t('opsExtra.accountant.portal.settlement.requestedWithdrawalLabel')}{' '}
                                 <strong className="text-[#16422C]">{formatVnd(req.requestedAmount)}</strong>
                                 {req.note && (
                                   <span className="text-slate-500"> — "{req.note}"</span>
                                 )}
                               </div>
                               <button className="rounded-xl border px-3 py-1.5" onClick={async () => {
-                                const note = window.prompt('Lý do trả lại yêu cầu giải ngân');
+                                const note = window.prompt(t('opsExtra.accountant.portal.settlement.rejectPrompt'));
                                 if (!note?.trim()) return;
                                 try {
                                   await marketplaceApi.rejectPayout(req.requestId, note.trim());
                                   await loadAllRevenueData(true);
-                                } catch (error) { setErrorBanner(error instanceof Error ? error.message : 'Chưa xử lý được yêu cầu.'); }
-                              }}>Trả lại yêu cầu</button>
+                                } catch (error) {
+                                  setErrorBanner(
+                                    error instanceof Error
+                                      ? error.message
+                                      : t('opsExtra.accountant.portal.errors.rejectPayoutFailed')
+                                  );
+                                }
+                              }}>{t('opsExtra.accountant.portal.settlement.returnRequestBtn')}</button>
                               {matchedPartner && (
                                 <button
                                   type="button"
@@ -2071,12 +2251,15 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                                     setPayoutRequestId(req.requestId);
                                     setPayoutAmount(String(req.requestedAmount));
                                     setPayoutNote(
-                                      `Giải ngân theo yêu cầu ${req.requestCode} của chủ sân${req.note ? `: ${req.note}` : ''}`
+                                      t('opsExtra.accountant.portal.payout.requestNoteTemplate', {
+                                        code: req.requestCode,
+                                        noteSuffix: req.note ? `: ${req.note}` : '',
+                                      })
                                     );
                                   }}
                                   className="rounded-xl bg-[#16422C] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#1E563A] cursor-pointer"
                                 >
-                                  Đối soát chuyển khoản
+                                  {t('opsExtra.accountant.portal.settlement.reconcileTransferBtn')}
                                 </button>
                               )}
                             </div>
@@ -2090,17 +2273,17 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                     <table className="w-full text-left text-xs">
                       <thead>
                         <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase text-slate-600">
-                          <th className="py-3 pl-3 pr-2">Đối tác Chủ sân & MST</th>
-                          <th className="py-3 px-2">Tài khoản Thụ hưởng</th>
-                          <th className="py-3 px-2 text-center">Biểu phí HH</th>
-                          <th className="py-3 px-2 text-center">Đơn (HT/XN/Hủy)</th>
-                          <th className="py-3 px-2 text-right">Tổng GMV</th>
-                          <th className="py-3 px-2 text-right">Sàn Thu hộ</th>
-                          <th className="py-3 px-2 text-right text-[#16422C]">(-) Hoa hồng Sàn</th>
-                          <th className="py-3 px-2 text-right">Phải trả Đối tác</th>
-                          <th className="py-3 px-2 text-right">Đã giải ngân</th>
-                          <th className="py-3 px-2 text-right text-amber-800">Còn phải chi</th>
-                          <th className="py-3 pl-2 pr-3 text-right">Thao tác</th>
+                          <th className="py-3 pl-3 pr-2">{t('opsExtra.accountant.portal.settlement.cols.partnerTax')}</th>
+                          <th className="py-3 px-2">{t('opsExtra.accountant.portal.settlement.cols.beneficiaryBank')}</th>
+                          <th className="py-3 px-2 text-center">{t('opsExtra.accountant.portal.settlement.cols.commissionFee')}</th>
+                          <th className="py-3 px-2 text-center">{t('opsExtra.accountant.portal.settlement.cols.ordersSplit')}</th>
+                          <th className="py-3 px-2 text-right">{t('opsExtra.accountant.portal.settlement.cols.grossGmv')}</th>
+                          <th className="py-3 px-2 text-right">{t('opsExtra.accountant.portal.settlement.cols.onlineEscrow')}</th>
+                          <th className="py-3 px-2 text-right text-[#16422C]">{t('opsExtra.accountant.portal.settlement.cols.platformCommission')}</th>
+                          <th className="py-3 px-2 text-right">{t('opsExtra.accountant.portal.settlement.cols.partnerPayable')}</th>
+                          <th className="py-3 px-2 text-right">{t('opsExtra.accountant.portal.settlement.cols.alreadyDisbursed')}</th>
+                          <th className="py-3 px-2 text-right text-amber-800">{t('opsExtra.accountant.portal.settlement.cols.remainingPayable')}</th>
+                          <th className="py-3 pl-2 pr-3 text-right">{t('opsExtra.accountant.portal.settlement.cols.action')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
@@ -2109,14 +2292,14 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                             <td className="py-3.5 pl-3 pr-2">
                               <div className="font-extrabold text-slate-900">{p.tenantName}</div>
                               <div className="mt-0.5 flex items-center gap-2 text-[11px] text-slate-500">
-                                <span>MST: {p.taxCode}</span>
+                                <span>{t('opsExtra.accountant.portal.common.taxCodePrefix', { code: p.taxCode })}</span>
                                 {onOpenPublicShop && (
                                   <button
                                     type="button"
                                     onClick={() => onOpenPublicShop(p.tenantId)}
                                     className="inline-flex items-center gap-0.5 text-[#16422C] font-semibold hover:underline"
                                   >
-                                    Gian hàng <ExternalLink className="h-2.5 w-2.5" />
+                                    {t('opsExtra.accountant.portal.settlement.shopLink')} <ExternalLink className="h-2.5 w-2.5" />
                                   </button>
                                 )}
                               </div>
@@ -2134,7 +2317,9 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                                 {p.commissionRatePct}%
                               </span>
                               <div className="mt-0.5 text-[10px] text-slate-400">
-                                {p.commissionBasis === 'LOCKED_PRICE' ? 'Giá khóa' : 'Tiền cọc'}
+                                {p.commissionBasis === 'LOCKED_PRICE'
+                                  ? t('opsExtra.accountant.portal.commissionRules.basisLockedShort')
+                                  : t('opsExtra.accountant.portal.commissionRules.basisDepositShort')}
                               </div>
                             </td>
                             <td className="py-3.5 px-2 text-center font-medium text-slate-700">
@@ -2152,11 +2337,13 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                               <div className="font-extrabold text-[#16422C]">
                                 {p.realizedCommission > 0
                                   ? `-${formatVnd(p.realizedCommission)}`
-                                  : '0₫'}
+                                  : formatVnd(0)}
                               </div>
                               {p.accruedCommission > 0 && (
                                 <div className="text-[10px] text-amber-700">
-                                  Dự thu: {formatVnd(p.accruedCommission)}
+                                  {t('opsExtra.accountant.portal.settlement.accruedInline', {
+                                    amount: formatVnd(p.accruedCommission),
+                                  })}
                                 </div>
                               )}
                             </td>
@@ -2167,7 +2354,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                               {formatVnd(p.alreadyDisbursed)}
                               {p.lastDisbursedAt && (
                                 <div className="text-[10px] text-slate-400">
-                                  {formatDateTimeVi(p.lastDisbursedAt)}
+                                  {formatDateTimeLocale(p.lastDisbursedAt, locale)}
                                 </div>
                               )}
                             </td>
@@ -2192,7 +2379,9 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                                 }`}
                               >
                                 <Send className="h-3 w-3" />
-                                {p.remainingPayable > 0 ? 'Chốt & Giải ngân' : 'Đã tất toán'}
+                                {p.remainingPayable > 0
+                                  ? t('opsExtra.accountant.portal.settlement.settleDisburseBtn')
+                                  : t('opsExtra.accountant.portal.settlement.settledBadge')}
                               </button>
                             </td>
                           </tr>
@@ -2207,10 +2396,12 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                     <div>
                       <span className="text-[11px] font-bold uppercase tracking-wider text-[#16422C]">
-                        Lưu trữ Bảng Quan hệ PostgreSQL (partner_settlements ⇄ ledger_journals)
+                        {t('opsExtra.accountant.portal.settlement.historyEyebrow')}
                       </span>
                       <h3 className="mt-0.5 text-base font-extrabold text-slate-900">
-                        Lịch sử Chứng từ Giải ngân Đối tác Đã Hạch toán ({revenueReport.settlementHistory?.length ?? 0})
+                        {t('opsExtra.accountant.portal.settlement.historyTitle', {
+                          count: revenueReport.settlementHistory?.length ?? 0,
+                        })}
                       </h3>
                     </div>
                   </div>
@@ -2219,14 +2410,14 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                     <table className="w-full text-left text-xs">
                       <thead>
                         <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase text-slate-600">
-                          <th className="py-2.5 pl-3 pr-2">Mã Quyết toán</th>
-                          <th className="py-2.5 px-2">Đối tác Thụ hưởng</th>
-                          <th className="py-2.5 px-2">Ngân hàng & STK</th>
-                          <th className="py-2.5 px-2">Mã UNC Ngân hàng</th>
-                          <th className="py-2.5 px-2">Kỳ chốt</th>
-                          <th className="py-2.5 px-2 text-right">Số tiền đã chi</th>
-                          <th className="py-2.5 px-2 text-right">Còn lại sau chi</th>
-                          <th className="py-2.5 pl-2 pr-3 text-right">Thời gian hạch toán</th>
+                          <th className="py-2.5 pl-3 pr-2">{t('opsExtra.accountant.portal.settlement.historyCols.code')}</th>
+                          <th className="py-2.5 px-2">{t('opsExtra.accountant.portal.settlement.historyCols.partner')}</th>
+                          <th className="py-2.5 px-2">{t('opsExtra.accountant.portal.settlement.historyCols.bankAccount')}</th>
+                          <th className="py-2.5 px-2">{t('opsExtra.accountant.portal.settlement.historyCols.bankRef')}</th>
+                          <th className="py-2.5 px-2">{t('opsExtra.accountant.portal.settlement.historyCols.period')}</th>
+                          <th className="py-2.5 px-2 text-right">{t('opsExtra.accountant.portal.settlement.historyCols.disbursed')}</th>
+                          <th className="py-2.5 px-2 text-right">{t('opsExtra.accountant.portal.settlement.historyCols.remainingAfter')}</th>
+                          <th className="py-2.5 pl-2 pr-3 text-right">{t('opsExtra.accountant.portal.settlement.historyCols.postedAt')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
@@ -2252,14 +2443,14 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                               {formatVnd(s.remainingAfterSnapshot)}
                             </td>
                             <td className="py-3 pl-2 pr-3 text-right text-slate-500">
-                              {formatDateTimeVi(s.disbursedAt)}
+                              {formatDateTimeLocale(s.disbursedAt, locale)}
                             </td>
                           </tr>
                         ))}
                         {(revenueReport.settlementHistory?.length ?? 0) === 0 && (
                           <tr>
                             <td colSpan={8} className="py-8 text-center text-slate-400">
-                              Chưa có chứng từ giải ngân nào trong khoảng thời gian đã chọn.
+                              {t('opsExtra.accountant.portal.settlement.historyEmpty')}
                             </td>
                           </tr>
                         )}
@@ -2271,7 +2462,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
             )}
 
             {/* ========================================================================
-                TAB 3: ORDER_REVENUE_SHEET — BẢNG KÊ TỪNG ĐƠN, HÓA ĐƠN VAT & MÔ PHỎNG
+                TAB 3: ORDER_REVENUE_SHEET — ORDER SHEET, VAT E-INVOICES & SIMULATOR
                ======================================================================== */}
             {activeTab === 'ORDER_REVENUE_SHEET' && revenueReport && (
               <motion.div
@@ -2291,10 +2482,10 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                       </div>
                       <div>
                         <h3 className="text-base font-extrabold text-slate-900">
-                           Bàn Tính Mô phỏng & Dự phóng Doanh thu Hệ thống (Interactive Revenue Simulator)
+                          {t('opsExtra.accountant.portal.simulator.title')}
                         </h3>
                         <p className="text-xs text-slate-500">
-                          Thử nghiệm kịch bản thay đổi % Hoa hồng, Cơ sở tính (Giá khóa vs Tiền cọc) và sản lượng đơn để tính Lợi nhuận thuần Sàn
+                          {t('opsExtra.accountant.portal.simulator.subtitle')}
                         </p>
                       </div>
                     </div>
@@ -2303,7 +2494,9 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                       onClick={() => setShowSimulator((v) => !v)}
                       className="inline-flex items-center gap-1.5 rounded-full border border-[#16422C]/25 bg-[#F4F8F4] px-4 py-2 text-xs font-bold text-[#16422C] hover:bg-emerald-100/60 transition"
                     >
-                      {showSimulator ? 'Thu gọn bàn tính' : 'Mở Bàn tính Mô phỏng Doanh thu'}
+                      {showSimulator
+                        ? t('opsExtra.accountant.portal.simulator.collapseBtn')
+                        : t('opsExtra.accountant.portal.simulator.expandBtn')}
                       <ChevronDown
                         className={`h-4 w-4 transition-transform ${showSimulator ? 'rotate-180' : ''}`}
                       />
@@ -2322,7 +2515,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                           <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <label className="block text-xs">
                               <span className="font-bold text-slate-700">
-                                Sản lượng đơn dự kiến / tháng: {simMonthlyOrders} đơn
+                                {t('opsExtra.accountant.portal.simulator.monthlyOrders', { count: simMonthlyOrders })}
                               </span>
                               <input
                                 type="range"
@@ -2337,7 +2530,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
 
                             <label className="block text-xs">
                               <span className="font-bold text-slate-700">
-                                Giá khóa trung bình / ca: {formatVnd(simAvgPrice)}
+                                {t('opsExtra.accountant.portal.simulator.avgPrice', { price: formatVnd(simAvgPrice) })}
                               </span>
                               <input
                                 type="range"
@@ -2352,7 +2545,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
 
                             <label className="block text-xs">
                               <span className="font-bold text-slate-700">
-                                Tỷ lệ đặt cọc Online: {simDepositPct}%
+                                {t('opsExtra.accountant.portal.simulator.depositPct', { pct: simDepositPct })}
                               </span>
                               <input
                                 type="range"
@@ -2367,7 +2560,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
 
                             <label className="block text-xs">
                               <span className="font-bold text-slate-700">
-                                Tỷ lệ Hoa hồng Sàn áp dụng: {simCommissionPct}%
+                                {t('opsExtra.accountant.portal.simulator.commissionPct', { pct: simCommissionPct })}
                               </span>
                               <input
                                 type="range"
@@ -2382,7 +2575,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
 
                             <label className="block text-xs">
                               <span className="font-bold text-slate-700">
-                                Tỷ lệ khách bỏ lịch / phạt cọc: {simForfeitRatePct}%
+                                {t('opsExtra.accountant.portal.simulator.forfeitRatePct', { pct: simForfeitRatePct })}
                               </span>
                               <input
                                 type="range"
@@ -2397,7 +2590,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
 
                             <div className="text-xs">
                               <span className="font-bold text-slate-700 block mb-1.5">
-                                Cơ sở tính Hoa hồng:
+                                {t('opsExtra.accountant.portal.simulator.basisLabel')}
                               </span>
                               <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1">
                                 <button
@@ -2409,7 +2602,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                                       : 'text-slate-600'
                                   }`}
                                 >
-                                  Trên Giá khóa (100%)
+                                  {t('opsExtra.accountant.portal.simulator.basisLockedBtn')}
                                 </button>
                                 <button
                                   type="button"
@@ -2420,7 +2613,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                                       : 'text-slate-600'
                                   }`}
                                 >
-                                  Trên Tiền cọc ({simDepositPct}%)
+                                  {t('opsExtra.accountant.portal.simulator.basisDepositBtn', { pct: simDepositPct })}
                                 </button>
                               </div>
                             </div>
@@ -2428,39 +2621,39 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
 
                           <div className="lg:col-span-5 rounded-2xl border border-[#16422C]/20 bg-[#F4F8F4] p-4 space-y-2.5 text-xs">
                             <div className="flex justify-between">
-                              <span className="text-slate-600">Dự phóng Tổng GMV tháng:</span>
+                              <span className="text-slate-600">{t('opsExtra.accountant.portal.simulator.projectedGmv')}</span>
                               <strong className="text-slate-900">{formatVnd(simResult.totalGmv)}</strong>
                             </div>
                             <div className="flex justify-between">
-                              <span className="text-slate-600">Dòng tiền Sàn thu hộ Online:</span>
+                              <span className="text-slate-600">{t('opsExtra.accountant.portal.simulator.onlineEscrow')}</span>
                               <strong className="text-sky-900">{formatVnd(simResult.onlineCollected)}</strong>
                             </div>
                             <div className="flex justify-between">
                               <span className="text-slate-600">
-                                Doanh thu Hoa hồng Gộp ({simResult.effectiveTakeRate}% GMV):
+                                {t('opsExtra.accountant.portal.simulator.grossCommission', { rate: simResult.effectiveTakeRate })}
                               </span>
                               <strong className="text-[#16422C] text-sm">
                                 {formatVnd(simResult.grossPlatformRev)}
                               </strong>
                             </div>
                             <div className="flex justify-between text-amber-800">
-                              <span>(-) Thuế GTGT đầu ra (10%):</span>
+                              <span>{t('opsExtra.accountant.portal.simulator.legacyVat')}</span>
                               <strong>-{formatVnd(simResult.vat10)}</strong>
                             </div>
                             <div className="flex justify-between text-slate-500">
-                              <span>(-) Phí cổng thanh toán (~1.1%):</span>
+                              <span>{t('opsExtra.accountant.portal.simulator.gatewayCost')}</span>
                               <strong>-{formatVnd(simResult.gatewayCost)}</strong>
                             </div>
                             <div className="border-t border-[#16422C]/20 pt-2 flex justify-between text-sm">
                               <span className="font-extrabold text-[#16422C]">
-                                (=) Lợi nhuận Thuần Hệ thống:
+                                {t('opsExtra.accountant.portal.simulator.netProfit')}
                               </span>
                               <span className="font-extrabold text-[#16422C]">
                                 {formatVnd(simResult.netOperatingProfit)}
                               </span>
                             </div>
                             <div className="flex justify-between text-[11px] text-slate-500 pt-1">
-                              <span>Tổng thu nhập ròng phía Đối tác Chủ sân:</span>
+                              <span>{t('opsExtra.accountant.portal.simulator.partnerNetIncome')}</span>
                               <strong>{formatVnd(simResult.partnerTotalIncome)}</strong>
                             </div>
                           </div>
@@ -2475,10 +2668,10 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                   <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                     <div>
                       <span className="text-[11px] font-bold uppercase tracking-wider text-[#16422C]">
-                        Bảng Kê Tính Doanh thu Chi tiết Từng Đơn & Phát hành Hóa đơn Đỏ VAT
+                        {t('opsExtra.accountant.portal.orderSheet.eyebrow')}
                       </span>
                       <h2 className="mt-0.5 text-xl font-extrabold text-slate-900">
-                        Đối chiếu Công thức Tính Hoa hồng & Nghĩa vụ Hóa đơn GTGT theo Đơn đặt sân
+                        {t('opsExtra.accountant.portal.orderSheet.title')}
                       </h2>
                     </div>
 
@@ -2493,12 +2686,14 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                         }`}
                       >
                         <Receipt className="h-3.5 w-3.5" />
-                        Cần xuất Hóa đơn Đỏ VAT ({revenueReport.vatInvoiceRequiredCount})
+                        {t('opsExtra.accountant.portal.orderSheet.vatFilterBtn', {
+                          count: revenueReport.vatInvoiceRequiredCount,
+                        })}
                       </button>
 
                       <ActionButton variant="outline" onClick={exportOrderSheetCsv}>
                         <Download className="h-4 w-4" />
-                        Xuất Bảng kê Đơn & VAT (CSV)
+                        {t('opsExtra.accountant.portal.orderSheet.exportCsvBtn')}
                       </ActionButton>
                     </div>
                   </div>
@@ -2511,7 +2706,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                         type="text"
                         value={orderSearch}
                         onChange={(e) => setOrderSearch(e.target.value)}
-                        placeholder="Tìm mã ORD, tên khách, cơ sở, tên công ty hoặc MST..."
+                        placeholder={t('opsExtra.accountant.portal.orderSheet.searchPlaceholder')}
                         className="w-full rounded-full border border-slate-200 bg-slate-50 py-2 pl-9 pr-4 text-xs focus:border-[#16422C] focus:bg-white focus:outline-none"
                       />
                     </div>
@@ -2519,13 +2714,13 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                     <div className="flex flex-wrap items-center gap-1.5 text-xs">
                       {(
                         [
-                          { id: 'ALL', label: 'Tất cả đơn' },
-                          { id: 'REALIZED', label: 'Đã ghi nhận' },
-                          { id: 'FORFEIT_REALIZED', label: 'Thu từ phạt cọc' },
-                          { id: 'ACCRUED', label: 'Dự thu (Chờ check-in)' },
-                          { id: 'REFUNDED_ZERO', label: 'Đã hoàn cọc' },
-                          { id: 'REFUND_PENDING', label: 'Chờ hoàn tiền' },
-                          { id: 'CANCELLED_ZERO', label: 'Đã hủy, không doanh thu' },
+                          { id: 'ALL', labelKey: 'opsExtra.accountant.portal.orderSheet.filters.all' },
+                          { id: 'REALIZED', labelKey: 'opsExtra.accountant.portal.orderSheet.filters.realized' },
+                          { id: 'FORFEIT_REALIZED', labelKey: 'opsExtra.accountant.portal.orderSheet.filters.forfeitRealized' },
+                          { id: 'ACCRUED', labelKey: 'opsExtra.accountant.portal.orderSheet.filters.accrued' },
+                          { id: 'REFUNDED_ZERO', labelKey: 'opsExtra.accountant.portal.orderSheet.filters.refundedZero' },
+                          { id: 'REFUND_PENDING', labelKey: 'opsExtra.accountant.portal.orderSheet.filters.refundPending' },
+                          { id: 'CANCELLED_ZERO', labelKey: 'opsExtra.accountant.portal.orderSheet.filters.cancelledZero' },
                         ] as const
                       ).map((st) => (
                         <button
@@ -2538,7 +2733,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                               : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                           }`}
                         >
-                          {st.label}
+                          {t(st.labelKey)}
                         </button>
                       ))}
                     </div>
@@ -2548,31 +2743,34 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                     <table className="w-full text-left text-xs">
                       <thead>
                         <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase text-slate-600">
-                          <th className="py-3 pl-3 pr-2">Mã Đơn & Ca sân</th>
-                          <th className="py-3 px-2">Cơ sở / Cụm sân</th>
-                          <th className="py-3 px-2">Khách hàng</th>
-                          <th className="py-3 px-2 text-center">Ghi nhận DT</th>
-                          <th className="py-3 px-2 text-right">Giá trị GMV</th>
-                          <th className="py-3 px-2 text-right">Thu Online</th>
-                          <th className="py-3 px-2 text-center">% HH</th>
-                          <th className="py-3 px-2 text-right text-[#16422C]">Doanh thu Sàn</th>
-                          <th className="py-3 px-2 text-right">Thuần sau VAT</th>
-                          <th className="py-3 px-2 text-right">Phần Chủ sân</th>
-                          <th className="py-3 pl-2 pr-3 text-right">Hóa đơn VAT</th>
+                          <th className="py-3 pl-3 pr-2">{t('opsExtra.accountant.portal.orderSheet.cols.orderSlot')}</th>
+                          <th className="py-3 px-2">{t('opsExtra.accountant.portal.orderSheet.cols.partnerVenue')}</th>
+                          <th className="py-3 px-2">{t('opsExtra.accountant.portal.orderSheet.cols.customer')}</th>
+                          <th className="py-3 px-2 text-center">{t('opsExtra.accountant.portal.orderSheet.cols.recognition')}</th>
+                          <th className="py-3 px-2 text-right">{t('opsExtra.accountant.portal.orderSheet.cols.gmv')}</th>
+                          <th className="py-3 px-2 text-right">{t('opsExtra.accountant.portal.orderSheet.cols.onlinePaid')}</th>
+                          <th className="py-3 px-2 text-center">{t('opsExtra.accountant.portal.orderSheet.cols.ratePct')}</th>
+                          <th className="py-3 px-2 text-right text-[#16422C]">{t('opsExtra.accountant.portal.orderSheet.cols.platformRev')}</th>
+                          <th className="py-3 px-2 text-right">{t('opsExtra.accountant.portal.orderSheet.cols.netAfterVat')}</th>
+                          <th className="py-3 px-2 text-right">{t('opsExtra.accountant.portal.orderSheet.cols.partnerShare')}</th>
+                          <th className="py-3 pl-2 pr-3 text-right">{t('opsExtra.accountant.portal.orderSheet.cols.vatInvoice')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {visibleOrderRows.map((o) => {
-                          const badge = RECOGNITION_BADGE[o.revenueRecognitionState] ?? {
-                            label: o.revenueRecognitionState,
-                            className: 'border-slate-200 bg-slate-50 text-slate-700',
-                          };
+                          const badgeConf = RECOGNITION_BADGE_CONFIG[o.revenueRecognitionState];
+                          const badge = badgeConf
+                            ? { label: t(badgeConf.labelKey), className: badgeConf.className }
+                            : {
+                                label: o.revenueRecognitionState,
+                                className: 'border-slate-200 bg-slate-50 text-slate-700',
+                              };
                           return (
                             <tr key={o.reservationId} className="hover:bg-slate-50/80">
                               <td className="py-3 pl-3 pr-2">
                                 <div className="font-mono font-bold text-slate-900">{o.orderCode}</div>
                                 <div className="text-[11px] text-slate-500">
-                                  {formatDateTimeVi(o.slotStart)} • {o.unitNumber}
+                                  {formatDateTimeLocale(o.slotStart, locale)} • {o.unitNumber}
                                 </div>
                               </td>
                               <td className="py-3 px-2">
@@ -2601,7 +2799,9 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                                 {formatVnd(o.onlinePaid)}
                                 {o.refundAmount > 0 && (
                                   <div className="text-[10px] text-rose-600">
-                                    Hoàn: {formatVnd(o.refundAmount)}
+                                    {t('opsExtra.accountant.portal.orderSheet.refundInline', {
+                                      amount: formatVnd(o.refundAmount),
+                                    })}
                                   </div>
                                 )}
                               </td>
@@ -2628,7 +2828,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                                     </span>
                                     {o.vatTaxCode && (
                                       <div className="text-[10px] text-slate-400 mt-0.5">
-                                        MST: {o.vatTaxCode}
+                                        {t('opsExtra.accountant.portal.common.taxCodePrefix', { code: o.vatTaxCode })}
                                       </div>
                                     )}
                                   </div>
@@ -2636,22 +2836,28 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                                   <div>
                                     <button
                                       type="button"
+                                      disabled={isTaxUnconfigured}
                                       onClick={() => openIssueVatModal(o)}
-                                      className="rounded-xl bg-purple-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-purple-700"
+                                      className="rounded-xl bg-purple-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-purple-700 disabled:cursor-not-allowed disabled:bg-neutral-300 disabled:text-neutral-600"
                                     >
-                                      Xuất HĐĐT VAT
+                                      {isTaxUnconfigured
+                                        ? t('opsExtra.accountant.portal.orderSheet.vatLockedBtn')
+                                        : t('opsExtra.accountant.portal.orderSheet.issueVatBtn')}
                                     </button>
                                     <div className="text-[10px] text-purple-700 mt-0.5 truncate max-w-[130px]">
-                                      {o.vatCompanyName || o.vatTaxCode || 'Khách yêu cầu VAT'}
+                                      {o.vatCompanyName || o.vatTaxCode || t('opsExtra.accountant.portal.orderSheet.customerRequestedVat')}
                                     </div>
                                   </div>
                                 ) : o.bookingId ? (
                                   <button
                                     type="button"
+                                    disabled={isTaxUnconfigured}
                                     onClick={() => openIssueVatModal(o)}
-                                    className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100"
+                                    className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-400"
                                   >
-                                    + Cấp HĐ VAT
+                                    {isTaxUnconfigured
+                                      ? t('opsExtra.accountant.portal.tax.unconfigured')
+                                      : t('opsExtra.accountant.portal.orderSheet.addVatBtn')}
                                   </button>
                                 ) : (
                                   <span className="text-slate-300">—</span>
@@ -2663,7 +2869,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                         {filteredOrderRows.length === 0 && (
                           <tr>
                             <td colSpan={11} className="py-10 text-center text-slate-400">
-                              Không có đơn đặt sân nào khớp bộ lọc hiện tại.
+                              {t('opsExtra.accountant.portal.orderSheet.empty')}
                             </td>
                           </tr>
                         )}
@@ -2672,13 +2878,34 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                   </div>
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
                     <span role="status">
-                      {filteredOrderRows.length === 0 ? '0 đơn' : `Hiển thị ${(currentOrderSheetPage - 1) * orderSheetPageSize + 1}–${Math.min(currentOrderSheetPage * orderSheetPageSize, filteredOrderRows.length)} / ${filteredOrderRows.length} đơn`}
-                      {' · '}CSV xuất toàn bộ kết quả khớp bộ lọc.
+                      {filteredOrderRows.length === 0
+                        ? t('opsExtra.accountant.portal.orderSheet.zeroOrdersCount')
+                        : t('opsExtra.accountant.portal.orderSheet.showingRange', {
+                            from: (currentOrderSheetPage - 1) * orderSheetPageSize + 1,
+                            to: Math.min(currentOrderSheetPage * orderSheetPageSize, filteredOrderRows.length),
+                            total: filteredOrderRows.length,
+                          })}
+                      {' · '}
+                      {t('opsExtra.accountant.portal.orderSheet.csvExportNote')}
                     </span>
-                    <nav aria-label="Phân trang bảng kê đơn hàng" className="flex items-center gap-2">
-                      <button type="button" disabled={currentOrderSheetPage <= 1} onClick={() => setOrderSheetPage(currentOrderSheetPage - 1)} className="rounded-lg border border-slate-200 px-3 py-2 font-semibold hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">Trang trước</button>
+                    <nav aria-label={t('opsExtra.accountant.portal.orderSheet.paginationAria')} className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={currentOrderSheetPage <= 1}
+                        onClick={() => setOrderSheetPage(currentOrderSheetPage - 1)}
+                        className="rounded-lg border border-slate-200 px-3 py-2 font-semibold hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        {t('opsExtra.accountant.portal.common.prevPage')}
+                      </button>
                       <span>{currentOrderSheetPage} / {orderSheetPageCount}</span>
-                      <button type="button" disabled={currentOrderSheetPage >= orderSheetPageCount} onClick={() => setOrderSheetPage(currentOrderSheetPage + 1)} className="rounded-lg border border-slate-200 px-3 py-2 font-semibold hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">Trang sau</button>
+                      <button
+                        type="button"
+                        disabled={currentOrderSheetPage >= orderSheetPageCount}
+                        onClick={() => setOrderSheetPage(currentOrderSheetPage + 1)}
+                        className="rounded-lg border border-slate-200 px-3 py-2 font-semibold hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        {t('opsExtra.accountant.portal.common.nextPage')}
+                      </button>
                     </nav>
                   </div>
                 </div>
@@ -2687,10 +2914,12 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                 <div className="rounded-3xl border border-neutral-200/90 bg-white p-6 shadow-sm">
                   <div className="mb-4">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-purple-700">
-                      Lưu trữ Bảng Quan hệ PostgreSQL (vat_invoices ⇄ bookings)
+                      {t('opsExtra.accountant.portal.vatRegistry.eyebrow')}
                     </span>
                     <h3 className="mt-0.5 text-base font-extrabold text-slate-900">
-                      Sổ Hóa đơn Điện tử GTGT Đã Phát hành ({revenueReport.vatInvoices?.length ?? 0})
+                      {t('opsExtra.accountant.portal.vatRegistry.title', {
+                        count: revenueReport.vatInvoices?.length ?? 0,
+                      })}
                     </h3>
                   </div>
 
@@ -2698,14 +2927,14 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                     <table className="w-full text-left text-xs">
                       <thead>
                         <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase text-slate-600">
-                          <th className="py-2.5 pl-3 pr-2">Số Hóa đơn Đỏ</th>
-                          <th className="py-2.5 px-2">Mã Đơn</th>
-                          <th className="py-2.5 px-2">Đơn vị Mua & MST</th>
-                          <th className="py-2.5 px-2">Cơ sở cung ứng</th>
-                          <th className="py-2.5 px-2 text-right">Giá trị Đơn</th>
-                          <th className="py-2.5 px-2 text-right">Phí HH chịu thuế</th>
-                          <th className="py-2.5 px-2 text-right text-purple-800">Thuế GTGT 10%</th>
-                          <th className="py-2.5 pl-2 pr-3 text-right">Ngày cấp</th>
+                          <th className="py-2.5 pl-3 pr-2">{t('opsExtra.accountant.portal.vatRegistry.cols.invoiceNumber')}</th>
+                          <th className="py-2.5 px-2">{t('opsExtra.accountant.portal.vatRegistry.cols.orderCode')}</th>
+                          <th className="py-2.5 px-2">{t('opsExtra.accountant.portal.vatRegistry.cols.buyerTax')}</th>
+                          <th className="py-2.5 px-2">{t('opsExtra.accountant.portal.vatRegistry.cols.provider')}</th>
+                          <th className="py-2.5 px-2 text-right">{t('opsExtra.accountant.portal.vatRegistry.cols.orderValue')}</th>
+                          <th className="py-2.5 px-2 text-right">{t('opsExtra.accountant.portal.vatRegistry.cols.taxableCommission')}</th>
+                          <th className="py-2.5 px-2 text-right text-purple-800">{t('opsExtra.accountant.portal.vatRegistry.cols.vat10')}</th>
+                          <th className="py-2.5 pl-2 pr-3 text-right">{t('opsExtra.accountant.portal.vatRegistry.cols.issuedAt')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
@@ -2719,7 +2948,9 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                             </td>
                             <td className="py-3 px-2">
                               <div className="font-bold text-slate-900">{inv.buyerCompanyName}</div>
-                              <div className="text-[11px] text-slate-500">MST: {inv.buyerTaxCode}</div>
+                              <div className="text-[11px] text-slate-500">
+                                {t('opsExtra.accountant.portal.common.taxCodePrefix', { code: inv.buyerTaxCode })}
+                              </div>
                             </td>
                             <td className="py-3 px-2 font-medium text-slate-700">{inv.tenantName}</td>
                             <td className="py-3 px-2 text-right font-semibold text-slate-800">
@@ -2732,14 +2963,14 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                               {formatVnd(inv.vatAmount)}
                             </td>
                             <td className="py-3 pl-2 pr-3 text-right text-slate-500">
-                              {formatDateTimeVi(inv.issuedAt)}
+                              {formatDateTimeLocale(inv.issuedAt, locale)}
                             </td>
                           </tr>
                         ))}
                         {(revenueReport.vatInvoices?.length ?? 0) === 0 && (
                           <tr>
                             <td colSpan={8} className="py-8 text-center text-slate-400">
-                              Chưa có hóa đơn điện tử GTGT nào được phát hành trong kỳ này.
+                              {t('opsExtra.accountant.portal.vatRegistry.empty')}
                             </td>
                           </tr>
                         )}
@@ -2751,7 +2982,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
             )}
 
             {/* ========================================================================
-                TAB 4: COMMISSION_RULES — CÔNG THỨC & TỶ LỆ HOA HỒNG (UC-19)
+                TAB 4: COMMISSION_RULES — COMMISSION FORMULAS & RATES (UC-19)
                ======================================================================== */}
             {activeTab === 'COMMISSION_RULES' && (
               <motion.div
@@ -2769,29 +3000,33 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                 >
                   <div>
                     <span className="text-[11px] font-bold uppercase tracking-wider text-[#16422C]">
-                      Thiết lập Công thức Thu Doanh thu Sàn (UC-19)
+                      {t('opsExtra.accountant.portal.commissionRules.formEyebrow')}
                     </span>
                     <h2 className="mt-0.5 text-lg font-extrabold text-slate-900">
-                      Ban hành Quy tắc & Tỷ lệ Hoa hồng Mới
+                      {t('opsExtra.accountant.portal.commissionRules.formTitle')}
                     </h2>
                     <p className="mt-1 text-xs text-slate-500">
-                      PostgreSQL tự động kiểm tra ràng buộc loại trừ <code className="font-mono">EXCLUDE USING gist</code> chống chồng lấn thời gian hiệu lực trên cùng đối tác và bộ môn.
+                      {t('opsExtra.accountant.portal.commissionRules.formDescPrefix')}{' '}
+                      <code className="font-mono">EXCLUDE USING gist</code>{' '}
+                      {t('opsExtra.accountant.portal.commissionRules.formDescSuffix')}
                     </p>
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Phạm vi Cơ sở Đối tác
+                      {t('opsExtra.accountant.portal.commissionRules.partnerScopeLabel')}
                     </label>
                     <select
                       value={ruleTenantId}
                       onChange={(e) => setRuleTenantId(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold"
                     >
-                      <option value="ALL">Mặc định Toàn Sàn (Áp dụng chung)</option>
-                      {tenants.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          Riêng đối tác: {t.name}
+                      <option value="ALL">{t('opsExtra.accountant.portal.commissionRules.platformDefaultOption')}</option>
+                      {tenants.map((tenant) => (
+                        <option key={tenant.id} value={tenant.id}>
+                          {t('opsExtra.accountant.portal.commissionRules.specificPartnerOption', {
+                            name: tenant.name,
+                          })}
                         </option>
                       ))}
                     </select>
@@ -2799,14 +3034,14 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Phạm vi Bộ môn Thể thao
+                      {t('opsExtra.accountant.portal.commissionRules.sportScopeLabel')}
                     </label>
                     <select
                       value={ruleSportId}
                       onChange={(e) => setRuleSportId(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold"
                     >
-                      <option value="ALL">Tất cả Bộ môn Thể thao</option>
+                      <option value="ALL">{t('opsExtra.accountant.portal.commissionRules.allSportsOption')}</option>
                       {sports.map((s) => (
                         <option key={s.id} value={String(s.id)}>
                           {s.name} ({s.code})
@@ -2818,7 +3053,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Tỷ lệ Hoa hồng Sàn (%)
+                        {t('opsExtra.accountant.portal.commissionRules.rateLabel')}
                       </label>
                       <input
                         type="number"
@@ -2833,7 +3068,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
 
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Cơ sở tính Doanh thu
+                        {t('opsExtra.accountant.portal.commissionRules.basisLabel')}
                       </label>
                       <select
                         value={ruleBasis}
@@ -2842,8 +3077,12 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                         }
                         className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800"
                       >
-                        <option value="LOCKED_PRICE">LOCKED_PRICE (% Giá khóa ca sân)</option>
-                        <option value="COLLECTED_DEPOSIT">COLLECTED_DEPOSIT (% Tiền thu hộ)</option>
+                        <option value="LOCKED_PRICE">
+                          {t('opsExtra.accountant.portal.commissionRules.lockedPriceOption')}
+                        </option>
+                        <option value="COLLECTED_DEPOSIT">
+                          {t('opsExtra.accountant.portal.commissionRules.collectedDepositOption')}
+                        </option>
                       </select>
                     </div>
                   </div>
@@ -2851,7 +3090,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Hiệu lực từ ngày
+                        {t('opsExtra.accountant.portal.commissionRules.effectiveFromLabel')}
                       </label>
                       <input
                         type="date"
@@ -2862,7 +3101,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Đến hết ngày
+                        {t('opsExtra.accountant.portal.commissionRules.effectiveToLabel')}
                       </label>
                       <input
                         type="date"
@@ -2881,35 +3120,45 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                       className="h-4 w-4 accent-[#16422C]"
                     />
                     <span className="font-medium text-slate-700">
-                      Áp dụng cùng tỷ lệ hoa hồng này trên khoản <strong>Tiền phạt cọc</strong> khi khách hủy muộn hoặc bỏ lịch (No-show)
+                      {t('opsExtra.accountant.portal.commissionRules.appliesToForfeitPrefix')}{' '}
+                      <strong>{t('opsExtra.accountant.portal.commissionRules.appliesToForfeitHighlight')}</strong>{' '}
+                      {t('opsExtra.accountant.portal.commissionRules.appliesToForfeitSuffix')}
                     </span>
                   </label>
 
                   <ActionButton type="submit" disabled={ruleSubmitting} className="w-full justify-center">
                     <Plus className="h-4 w-4" />
-                    {ruleSubmitting ? 'Đang kích hoạt...' : 'Kích hoạt Quy tắc Tính Doanh thu'}
+                    {ruleSubmitting
+                      ? t('opsExtra.accountant.portal.commissionRules.submittingBtn')
+                      : t('opsExtra.accountant.portal.commissionRules.submitBtn')}
                   </ActionButton>
                 </form>
 
                 {/* Right 7 cols: Active & Historical Commission Rules */}
                 <div className="lg:col-span-7 rounded-3xl border border-neutral-200/90 bg-white p-6 shadow-sm">
                   <h3 className="text-lg font-extrabold text-slate-900">
-                    Danh mục Biểu phí & Công thức Hoa hồng Đang lưu hành ({commissionRules.length})
+                    {t('opsExtra.accountant.portal.commissionRules.listTitle', {
+                      count: commissionRules.length,
+                    })}
                   </h3>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    Thứ tự ưu tiên khớp tự động khi tính doanh thu: <strong>Đối tác + Bộ môn</strong> → <strong>Riêng Đối tác</strong> → <strong>Riêng Bộ môn</strong> → <strong>Mặc định Toàn sàn</strong>.
+                    {t('opsExtra.accountant.portal.commissionRules.priorityPrefix')}{' '}
+                    <strong>{t('opsExtra.accountant.portal.commissionRules.priority1')}</strong> →{' '}
+                    <strong>{t('opsExtra.accountant.portal.commissionRules.priority2')}</strong> →{' '}
+                    <strong>{t('opsExtra.accountant.portal.commissionRules.priority3')}</strong> →{' '}
+                    <strong>{t('opsExtra.accountant.portal.commissionRules.priority4')}</strong>.
                   </p>
 
                   <div className="mt-4 overflow-x-auto">
                     <table className="w-full text-left text-xs">
                       <thead>
                         <tr className="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
-                          <th className="py-2.5 pr-2">Phạm vi Đối tác</th>
-                          <th className="py-2.5 px-2">Bộ môn</th>
-                          <th className="py-2.5 px-2 text-center">Tỷ lệ %</th>
-                          <th className="py-2.5 px-2">Cơ sở tính</th>
-                          <th className="py-2.5 px-2 text-center">Phạt cọc</th>
-                          <th className="py-2.5 pl-2 text-right">Trạng thái</th>
+                          <th className="py-2.5 pr-2">{t('opsExtra.accountant.portal.commissionRules.cols.partnerScope')}</th>
+                          <th className="py-2.5 px-2">{t('opsExtra.accountant.portal.commissionRules.cols.sport')}</th>
+                          <th className="py-2.5 px-2 text-center">{t('opsExtra.accountant.portal.commissionRules.cols.rate')}</th>
+                          <th className="py-2.5 px-2">{t('opsExtra.accountant.portal.commissionRules.cols.basis')}</th>
+                          <th className="py-2.5 px-2 text-center">{t('opsExtra.accountant.portal.commissionRules.cols.forfeit')}</th>
+                          <th className="py-2.5 pl-2 text-right">{t('opsExtra.accountant.portal.commissionRules.cols.status')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
@@ -2924,11 +3173,13 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                             </td>
                             <td className="py-3 px-2 font-medium text-slate-700">
                               {rule.commissionBasis === 'LOCKED_PRICE'
-                                ? 'Trên Tổng giá khóa'
-                                : 'Trên Tiền cọc thu hộ'}
+                                ? t('opsExtra.accountant.portal.commissionRules.basisLockedPrice')
+                                : t('opsExtra.accountant.portal.commissionRules.basisCollectedDeposit')}
                             </td>
                             <td className="py-3 px-2 text-center">
-                              {rule.appliesToForfeit ? 'Có thu' : 'Miễn 0%'}
+                              {rule.appliesToForfeit
+                                ? t('opsExtra.accountant.portal.commissionRules.forfeitApplies')
+                                : t('opsExtra.accountant.portal.commissionRules.forfeitExempt')}
                             </td>
                             <td className="py-3 pl-2 text-right">
                               <span
@@ -2951,7 +3202,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
             )}
 
             {/* ========================================================================
-                TAB 5: FINANCE_LEDGER — SỔ CÁI KẾ TOÁN KÉP BẤT BIẾN (UC-20)
+                TAB 5: FINANCE_LEDGER — IMMUTABLE DOUBLE-ENTRY LEDGER (UC-20)
                ======================================================================== */}
             {activeTab === 'FINANCE_LEDGER' && (
               <motion.div
@@ -2962,14 +3213,386 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                 transition={{ duration: 0.35, ease: EXPO_EASE }}
                 className="space-y-6"
               >
+                <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-neutral-200 bg-white p-2 shadow-xs">
+                  <button
+                    type="button"
+                    onClick={() => setLedgerSubTab('COMMISSION_AUDIT')}
+                    className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
+                      ledgerSubTab === 'COMMISSION_AUDIT'
+                        ? 'bg-[#16422C] text-white'
+                        : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    {t('opsExtra.accountant.portal.ledger.subTabAudit')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLedgerSubTab('DOUBLE_ENTRY')}
+                    className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
+                      ledgerSubTab === 'DOUBLE_ENTRY'
+                        ? 'bg-[#16422C] text-white'
+                        : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    {t('opsExtra.accountant.portal.ledger.subTabDoubleEntry')}
+                  </button>
+                </div>
+
+                {ledgerSubTab === 'COMMISSION_AUDIT' && (
+                  <div className="rounded-3xl border border-neutral-200/90 bg-white p-6 shadow-sm space-y-5">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#16422C]">
+                          <Scale className="h-3.5 w-3.5" /> Source-Ledger Commission Audit (/api/v1/finance/commission-audit)
+                        </span>
+                        <h2 className="mt-0.5 text-xl font-extrabold text-slate-900">
+                          {t('opsExtra.accountant.portal.ledger.auditTitle')}
+                        </h2>
+                        <p className="mt-1 text-xs text-slate-600">
+                          {t('opsExtra.accountant.portal.ledger.auditDescPart1')}{' '}
+                          (<code>commission net = credit - debit</code>)
+                          {t('opsExtra.accountant.portal.ledger.auditDescPart2')}{' '}
+                          <code>LEGACY_JOURNAL_ONLY</code>{' '}
+                          {t('opsExtra.accountant.portal.ledger.auditDescPart3')}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <ActionButton
+                          variant="outline"
+                          onClick={() => void loadCommissionAudit()}
+                          disabled={auditLoading}
+                        >
+                          <RefreshCw className={`h-4 w-4 ${auditLoading ? 'animate-spin' : ''}`} />
+                          {t('opsExtra.accountant.portal.ledger.reloadAuditBtn')}
+                        </ActionButton>
+                        <ActionButton
+                          variant="outline"
+                          disabled={!commissionAudit}
+                          onClick={() => {
+                            if (!commissionAudit) return;
+                            const metaHeaders = [
+                              t('opsExtra.accountant.portal.csv.audit.rowType'),
+                              'Tenant Filter',
+                              'From',
+                              'To',
+                              'Page',
+                              'Size',
+                              'HasMore',
+                              'TotalEntries',
+                              'JournalCount',
+                              'CommissionCredits',
+                              'CommissionDebits',
+                              'NetCommissionRevenue',
+                              'UnbalancedJournals',
+                              'TaxTreatmentStatus',
+                              'TaxTreatmentNote',
+                              'LedgerEntryId',
+                              'JournalId',
+                              'ReservationId',
+                              'BookingId',
+                              'EntryTenantId',
+                              'EventType',
+                              'IdempotencyKey',
+                              'RecognizedAt',
+                              'ServiceAt',
+                              'Direction',
+                              'Amount',
+                              'Currency',
+                              'CommissionBasisAmount',
+                              'CommissionRatePct',
+                              'CommissionSnapshotStatus',
+                              'TaxTreatmentCode',
+                            ];
+                            const metaRow = [
+                              'SUMMARY_METADATA',
+                              commissionAudit.tenantId ?? 'ALL',
+                              commissionAudit.fromTime,
+                              commissionAudit.toTime,
+                              commissionAudit.page,
+                              commissionAudit.size,
+                              String(commissionAudit.hasMore),
+                              commissionAudit.totalEntries,
+                              commissionAudit.journalCount,
+                              commissionAudit.commissionCredits,
+                              commissionAudit.commissionDebits,
+                              commissionAudit.netCommissionRevenue,
+                              commissionAudit.unbalancedJournalCount,
+                              commissionAudit.taxTreatmentStatus,
+                              commissionAudit.taxTreatmentNote,
+                              '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '',
+                            ];
+                            const entryRows = commissionAudit.entries.map((entry) => [
+                              'LEDGER_ENTRY',
+                              commissionAudit.tenantId ?? 'ALL',
+                              commissionAudit.fromTime,
+                              commissionAudit.toTime,
+                              commissionAudit.page,
+                              commissionAudit.size,
+                              String(commissionAudit.hasMore),
+                              commissionAudit.totalEntries,
+                              commissionAudit.journalCount,
+                              commissionAudit.commissionCredits,
+                              commissionAudit.commissionDebits,
+                              commissionAudit.netCommissionRevenue,
+                              commissionAudit.unbalancedJournalCount,
+                              commissionAudit.taxTreatmentStatus,
+                              commissionAudit.taxTreatmentNote,
+                              entry.ledgerEntryId,
+                              entry.journalId,
+                              entry.reservationId ?? '',
+                              entry.bookingId ?? '',
+                              entry.tenantId,
+                              entry.eventType,
+                              entry.idempotencyKey,
+                              entry.recognizedAt,
+                              entry.serviceAt ?? '',
+                              entry.direction,
+                              entry.amount,
+                              entry.currency,
+                              entry.commissionBasisAmount ?? 'LEGACY_UNKNOWN',
+                              entry.commissionRatePct ?? 'LEGACY_UNKNOWN',
+                              entry.commissionSnapshotStatus,
+                              entry.taxTreatmentCode,
+                            ]);
+                            downloadCsvUtf8(
+                              `commission-audit-page-${commissionAudit.page + 1}-${new Date().toISOString().slice(0, 10)}.csv`,
+                              metaHeaders,
+                              [metaRow, ...entryRows]
+                            );
+                          }}
+                        >
+                          <Download className="h-4 w-4" />
+                          {t('opsExtra.accountant.portal.ledger.exportAuditCsvBtn')}
+                        </ActionButton>
+                      </div>
+                    </div>
+
+                    {/* Tax status banner */}
+                    <div className="rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-950 space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
+                        <span>
+                          {t('opsExtra.accountant.portal.ledger.taxStatusLabel', { status: taxTreatmentStatus })}
+                        </span>
+                        <span>
+                          {t('opsExtra.accountant.portal.ledger.scopeLabel', { scope: computedPeriodRange.label })}
+                        </span>
+                      </div>
+                      <p>{taxTreatmentNote}</p>
+                    </div>
+
+                    {auditError && (
+                      <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800">
+                        {auditError}
+                      </div>
+                    )}
+
+                    {commissionAudit && (
+                      <>
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 text-xs">
+                          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                            <div className="text-slate-500">Commission Credits</div>
+                            <div className="mt-1 text-base font-extrabold tabular-nums text-[#16422C]">
+                              {formatVnd(commissionAudit.commissionCredits)}
+                            </div>
+                          </div>
+                          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                            <div className="text-slate-500">Commission Debits</div>
+                            <div className="mt-1 text-base font-extrabold tabular-nums text-rose-700">
+                              {formatVnd(commissionAudit.commissionDebits)}
+                            </div>
+                          </div>
+                          <div className="rounded-2xl border border-[#16422C]/25 bg-[#F4F8F4] p-3">
+                            <div className="text-[#16422C] font-semibold">Net Commission (C-D)</div>
+                            <div className="mt-1 text-base font-extrabold tabular-nums text-[#16422C]">
+                              {formatVnd(commissionAudit.netCommissionRevenue)}
+                            </div>
+                          </div>
+                          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                            <div className="text-slate-500">{t('opsExtra.accountant.portal.ledger.kpis.entriesJournals')}</div>
+                            <div className="mt-1 text-base font-extrabold tabular-nums text-slate-900">
+                              {commissionAudit.totalEntries} / {commissionAudit.journalCount}
+                            </div>
+                          </div>
+                          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                            <div className="text-slate-500">{t('opsExtra.accountant.portal.ledger.kpis.unbalancedJournals')}</div>
+                            <div className={`mt-1 text-base font-extrabold tabular-nums ${commissionAudit.unbalancedJournalCount > 0 ? 'text-rose-700' : 'text-emerald-700'}`}>
+                              {commissionAudit.unbalancedJournalCount}
+                            </div>
+                          </div>
+                          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                            <div className="text-slate-500">{t('opsExtra.accountant.portal.ledger.kpis.pageSize')}</div>
+                            <div className="mt-1 text-base font-extrabold tabular-nums text-slate-900">
+                              #{commissionAudit.page + 1} ({commissionAudit.size})
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+                          <div className="flex items-center gap-2 text-slate-600">
+                            <span>{t('opsExtra.accountant.portal.ledger.pageSizeLabel')}</span>
+                            <select
+                              aria-label={t('opsExtra.accountant.portal.ledger.pageSizeAria')}
+                              value={auditPageSize}
+                              onChange={(e) => {
+                                setAuditPageSize(Number(e.target.value));
+                                setAuditPage(0);
+                              }}
+                              className="rounded-full border border-slate-200 bg-white px-3 py-1 font-semibold"
+                            >
+                              {[25, 50, 100, 200].map((s) => (
+                                <option key={s} value={s}>
+                                  {t('opsExtra.accountant.portal.ledger.rowsPerPage', { count: s })}
+                                </option>
+                              ))}
+                            </select>
+                            <span>
+                              {t('opsExtra.accountant.portal.ledger.dateRangeLabel', {
+                                from: commissionAudit.fromTime.slice(0, 10),
+                                to: commissionAudit.toTime.slice(0, 10),
+                              })}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={auditLoading || auditPage <= 0}
+                              onClick={() => setAuditPage((p) => Math.max(0, p - 1))}
+                              className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                            >
+                              ← {t('opsExtra.accountant.portal.common.prevPage')}
+                            </button>
+                            <span className="font-bold tabular-nums text-slate-700">
+                              {t('opsExtra.accountant.portal.ledger.pageIndicator', {
+                                page: commissionAudit.page + 1,
+                                status: commissionAudit.hasMore
+                                  ? t('opsExtra.accountant.portal.ledger.hasMoreSuffix')
+                                  : t('opsExtra.accountant.portal.ledger.lastPageSuffix'),
+                              })}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={auditLoading || !commissionAudit.hasMore}
+                              onClick={() => setAuditPage((p) => p + 1)}
+                              className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                            >
+                              {t('opsExtra.accountant.portal.common.nextPage')} →
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left text-xs">
+                            <thead>
+                              <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase text-slate-600">
+                                <th className="py-3 pl-3 pr-2">{t('opsExtra.accountant.portal.ledger.auditCols.recognizedService')}</th>
+                                <th className="py-3 px-2">{t('opsExtra.accountant.portal.ledger.auditCols.eventDirection')}</th>
+                                <th className="py-3 px-2 text-right">{t('opsExtra.accountant.portal.ledger.auditCols.commissionAmount')}</th>
+                                <th className="py-3 px-2 text-right">{t('opsExtra.accountant.portal.ledger.auditCols.basisRate')}</th>
+                                <th className="py-3 px-2">{t('opsExtra.accountant.portal.ledger.auditCols.snapshotStatus')}</th>
+                                <th className="py-3 pl-2 pr-3">{t('opsExtra.accountant.portal.ledger.auditCols.taxRef')}</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {commissionAudit.entries.map((entry) => {
+                                const isLegacy = entry.commissionSnapshotStatus !== 'FROZEN_BOOKING_SNAPSHOT';
+                                const isCredit = entry.direction.toUpperCase() === 'CREDIT';
+                                return (
+                                  <tr key={entry.ledgerEntryId} className="hover:bg-slate-50/80">
+                                    <td className="py-3 pl-3 pr-2 text-[11px] text-slate-600">
+                                      <div className="font-semibold text-slate-900">
+                                        {new Date(entry.recognizedAt).toLocaleString(locale)}
+                                      </div>
+                                      <div className="text-[10px] text-slate-400">
+                                        {t('opsExtra.accountant.portal.ledger.serviceSlotPrefix')}{' '}
+                                        {entry.serviceAt ? new Date(entry.serviceAt).toLocaleString(locale) : '—'}
+                                      </div>
+                                    </td>
+                                    <td className="py-3 px-2">
+                                      <div className="font-mono text-[11px] font-bold text-slate-800">
+                                        {entry.eventType}
+                                      </div>
+                                      <span
+                                        className={`mt-0.5 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                          isCredit
+                                            ? 'bg-emerald-50 text-emerald-800'
+                                            : 'bg-rose-50 text-rose-700'
+                                        }`}
+                                      >
+                                        {entry.direction}
+                                      </span>
+                                    </td>
+                                    <td className="py-3 px-2 text-right font-extrabold tabular-nums text-slate-900">
+                                      {formatVnd(entry.amount)}
+                                    </td>
+                                    <td className="py-3 px-2 text-right tabular-nums">
+                                      {!isLegacy && entry.commissionBasisAmount != null && entry.commissionRatePct != null ? (
+                                        <div>
+                                          <div className="font-semibold text-slate-900">
+                                            {formatVnd(entry.commissionBasisAmount)}
+                                          </div>
+                                          <div className="text-[10.5px] text-emerald-700 font-bold">
+                                            {entry.commissionRatePct}%
+                                          </div>
+                                        </div>
+                                      ) : (
+                                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                                          Legacy / Unknown
+                                        </span>
+                                      )}
+                                    </td>
+                                    <td className="py-3 px-2">
+                                      <span
+                                        className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                                          isLegacy
+                                            ? 'bg-amber-50 text-amber-900 border border-amber-200'
+                                            : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                        }`}
+                                      >
+                                        {entry.commissionSnapshotStatus}
+                                      </span>
+                                    </td>
+                                    <td className="py-3 pl-2 pr-3 text-[10.5px] text-slate-500">
+                                      <div className="font-mono font-semibold text-slate-700">
+                                        {entry.taxTreatmentCode}
+                                      </div>
+                                      <div className="truncate max-w-[180px]" title={entry.journalId}>
+                                        J: {entry.journalId}
+                                      </div>
+                                      {entry.bookingId && (
+                                        <div className="truncate max-w-[180px]" title={entry.bookingId}>
+                                          B: {entry.bookingId}
+                                        </div>
+                                      )}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                              {commissionAudit.entries.length === 0 && (
+                                <tr>
+                                  <td colSpan={6} className="py-8 text-center text-slate-400">
+                                    {t('opsExtra.accountant.portal.ledger.auditEmpty')}
+                                  </td>
+                                </tr>
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {ledgerSubTab === 'DOUBLE_ENTRY' && (
                 <div className="rounded-3xl border border-neutral-200/90 bg-white p-6 shadow-sm">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#16422C]">
-                        <Lock className="h-3.5 w-3.5" /> Append-Only Double-Entry Ledger (Trigger PostgreSQL Chặn Sửa/Xóa)
+                        <Lock className="h-3.5 w-3.5" /> {t('opsExtra.accountant.portal.ledger.doubleEntryEyebrow')}
                       </span>
                       <h2 className="mt-0.5 text-xl font-extrabold text-slate-900">
-                        Sổ cái Kế toán Kép & Đối chiếu Cặp Bút toán Nợ / Có
+                        {t('opsExtra.accountant.portal.ledger.doubleEntryTitle')}
                       </h2>
                     </div>
 
@@ -2977,15 +3600,15 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                       variant="outline"
                       onClick={() =>
                         downloadCsvUtf8(
-                          `so-cai-ke-toan-kep-${new Date().toISOString().slice(0, 10)}.csv`,
+                          `double-entry-ledger-${new Date().toISOString().slice(0, 10)}.csv`,
                           [
-                            'Thời gian',
-                            'Mã Bút toán (Journal)',
-                            'Cơ sở',
-                            'Tài khoản Kế toán',
-                            'Loại bút toán',
-                            'Chiều Nợ/Có',
-                            'Số tiền (VND)',
+                            t('opsExtra.accountant.portal.csv.ledger.occurredAt'),
+                            t('opsExtra.accountant.portal.csv.ledger.journalId'),
+                            t('opsExtra.accountant.portal.csv.ledger.tenantName'),
+                            t('opsExtra.accountant.portal.csv.ledger.accountCode'),
+                            t('opsExtra.accountant.portal.csv.ledger.entryType'),
+                            t('opsExtra.accountant.portal.csv.ledger.direction'),
+                            t('opsExtra.accountant.portal.csv.ledger.amount'),
                           ],
                           filteredLedgerEntries.map((e) => [
                             e.occurredAt,
@@ -3000,7 +3623,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                       }
                     >
                       <Download className="h-4 w-4" />
-                      Xuất Sổ cái Kép (CSV)
+                      {t('opsExtra.accountant.portal.ledger.exportLedgerCsvBtn')}
                     </ActionButton>
                   </div>
 
@@ -3011,7 +3634,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                         type="text"
                         value={ledgerSearch}
                         onChange={(e) => setLedgerSearch(e.target.value)}
-                        placeholder="Tìm theo mã Journal, tài khoản, cơ sở..."
+                        placeholder={t('opsExtra.accountant.portal.ledger.searchPlaceholder')}
                         className="w-full rounded-full border border-slate-200 bg-slate-50 py-2 pl-9 pr-4 text-xs"
                       />
                     </div>
@@ -3021,10 +3644,10 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                       onChange={(e) => setLedgerAccountFilter(e.target.value)}
                       className="rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold"
                     >
-                      <option value="ALL">Tất cả Tài khoản Kế toán</option>
-                      {Object.entries(ACCOUNT_CODE_LABELS).map(([code, meta]) => (
+                      <option value="ALL">{t('opsExtra.accountant.portal.ledger.allAccountsOption')}</option>
+                      {Object.entries(ACCOUNT_CODE_LABEL_KEYS).map(([code, meta]) => (
                         <option key={code} value={code}>
-                          {code} — {meta.label}
+                          {code} — {t(meta.labelKey)}
                         </option>
                       ))}
                     </select>
@@ -3034,9 +3657,9 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                       onChange={(e) => setLedgerDirectionFilter(e.target.value)}
                       className="rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold"
                     >
-                      <option value="ALL">Cả Nợ (DEBIT) & Có (CREDIT)</option>
-                      <option value="DEBIT">Chỉ bên Nợ (DEBIT)</option>
-                      <option value="CREDIT">Chỉ bên Có (CREDIT)</option>
+                      <option value="ALL">{t('opsExtra.accountant.portal.ledger.directionAllOption')}</option>
+                      <option value="DEBIT">{t('opsExtra.accountant.portal.ledger.directionDebitOption')}</option>
+                      <option value="CREDIT">{t('opsExtra.accountant.portal.ledger.directionCreditOption')}</option>
                     </select>
                   </div>
 
@@ -3044,12 +3667,12 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                     <table className="w-full text-left text-xs">
                       <thead>
                         <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase text-slate-600">
-                          <th className="py-3 pl-3 pr-2">Thời gian</th>
+                          <th className="py-3 pl-3 pr-2">{t('opsExtra.accountant.portal.ledger.doubleEntryCols.time')}</th>
                           <th className="py-3 px-2">Journal ID</th>
-                          <th className="py-3 px-2">Cơ sở</th>
-                          <th className="py-3 px-2">Tài khoản Kế toán</th>
-                          <th className="py-3 px-2 text-center">Nợ / Có</th>
-                          <th className="py-3 pl-2 pr-3 text-right">Số tiền</th>
+                          <th className="py-3 px-2">{t('opsExtra.accountant.portal.ledger.doubleEntryCols.partner')}</th>
+                          <th className="py-3 px-2">{t('opsExtra.accountant.portal.ledger.doubleEntryCols.account')}</th>
+                          <th className="py-3 px-2 text-center">{t('opsExtra.accountant.portal.ledger.doubleEntryCols.direction')}</th>
+                          <th className="py-3 pl-2 pr-3 text-right">{t('opsExtra.accountant.portal.ledger.doubleEntryCols.amount')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
@@ -3065,7 +3688,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                                 className="cursor-pointer hover:bg-slate-50"
                               >
                                 <td className="py-3 pl-3 pr-2 text-slate-500">
-                                  {formatDateTimeVi(entry.occurredAt)}
+                                  {formatDateTimeLocale(entry.occurredAt, locale)}
                                 </td>
                                 <td className="py-3 px-2 font-mono font-bold text-slate-800">
                                   <span className="inline-flex items-center gap-1">
@@ -3085,7 +3708,9 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                                     {entry.accountCode}
                                   </span>
                                   <div className="text-[11px] text-slate-500">
-                                    {ACCOUNT_CODE_LABELS[entry.accountCode]?.label ?? entry.entryType}
+                                    {ACCOUNT_CODE_LABEL_KEYS[entry.accountCode]
+                                      ? t(ACCOUNT_CODE_LABEL_KEYS[entry.accountCode].labelKey)
+                                      : entry.entryType}
                                   </div>
                                 </td>
                                 <td className="py-3 px-2 text-center">
@@ -3096,7 +3721,9 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                                         : 'bg-emerald-100 text-emerald-800'
                                     }`}
                                   >
-                                    {entry.direction === 'DEBIT' ? 'NỢ (DEBIT)' : 'CÓ (CREDIT)'}
+                                    {entry.direction === 'DEBIT'
+                                      ? t('opsExtra.accountant.portal.ledger.debitBadge')
+                                      : t('opsExtra.accountant.portal.ledger.creditBadge')}
                                   </span>
                                 </td>
                                 <td className="py-3 pl-2 pr-3 text-right font-extrabold text-slate-900">
@@ -3107,7 +3734,9 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                                 <tr className="bg-[#F4F8F4]">
                                   <td colSpan={6} className="px-6 py-3">
                                     <div className="text-[11px] font-bold text-[#16422C] mb-1.5">
-                                      Chi tiết Cặp Định khoản Đối ứng của Bút toán #{entry.journalId}:
+                                      {t('opsExtra.accountant.portal.ledger.journalPairTitle', {
+                                        journalId: entry.journalId,
+                                      })}
                                     </div>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                       {siblings.map((leg) => (
@@ -3137,11 +3766,12 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                     </table>
                   </div>
                 </div>
+                )}
               </motion.div>
             )}
 
             {/* ========================================================================
-                TAB 6: GATEWAY_RECON — ĐỐI SOÁT VIETQR, VNPAY, HỒ SƠ THUẾ KYC & AUDIT
+                TAB 6: GATEWAY_RECON — PAYOS, PARTNER TAX KYC & AUDIT
                ======================================================================== */}
             {activeTab === 'GATEWAY_RECON' && (
               <motion.div
@@ -3156,14 +3786,14 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setGatewaySubTab('VIETQR_VNPAY')}
+                    onClick={() => setGatewaySubTab('PAYOS')}
                     className={`rounded-full px-4 py-2 text-xs font-bold transition ${
-                      gatewaySubTab === 'VIETQR_VNPAY'
+                      gatewaySubTab === 'PAYOS'
                         ? 'bg-[#16422C] text-white shadow-sm'
                         : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    Đối soát VietQR & Hoàn tiền VNPAY ({vietQrQueue.length})
+                    {t('opsExtra.accountant.portal.gateway.tabs.payOs', { count: payOsQueue.length })}
                   </button>
                   <button
                     type="button"
@@ -3174,7 +3804,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                         : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    Đối chiếu Mã số thuế & Ngân hàng Đối tác (KYC)
+                    {t('opsExtra.accountant.portal.gateway.tabs.partnerTaxKyc')}
                   </button>
                   <button
                     type="button"
@@ -3185,96 +3815,14 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                         : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    Nhật ký Chứng từ & Giải ngân ({auditLogs.length})
+                    {t('opsExtra.accountant.portal.gateway.tabs.auditTrail', { count: auditLogs.length })}
                   </button>
                 </div>
 
-                {gatewaySubTab === 'VIETQR_VNPAY' && (
+                {gatewaySubTab === 'PAYOS' && (
                   <div className="space-y-6">
-                    <VietQrReviewPanel />
+                    <PayOsReviewPanel />
 
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                      {/* VNPAY QueryDR */}
-                      <form
-                        onSubmit={handleRunVnPayQueryDr}
-                        className="rounded-3xl border border-neutral-200/90 bg-white p-6 shadow-sm space-y-4"
-                      >
-                        <h3 className="text-base font-extrabold text-slate-900">
-                          Truy vấn Trạng thái Giao dịch Gốc VNPAY (QueryDR)
-                        </h3>
-                        <p className="text-xs text-slate-500">
-                          Đối chiếu trực tiếp trạng thái thanh toán thực tế trên cổng VNPAY khi nghi ngờ trễ IPN webhook.
-                        </p>
-                        <input
-                          type="text"
-                          value={queryTxnRef}
-                          onChange={(e) => setQueryTxnRef(e.target.value)}
-                          placeholder="Nhập mã vnp_TxnRef..."
-                          className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs"
-                        />
-                        <ActionButton type="submit" disabled={queryLoading}>
-                          <Search className="h-4 w-4" />
-                          {queryLoading ? 'Đang truy vấn...' : 'Truy vấn VNPAY QueryDR'}
-                        </ActionButton>
-                        {queryResult && (
-                          <pre className="rounded-2xl bg-slate-900 p-3.5 text-[11px] text-emerald-300 overflow-x-auto">
-                            {JSON.stringify(queryResult, null, 2)}
-                          </pre>
-                        )}
-                      </form>
-
-                      {/* VNPAY Refund */}
-                      <form
-                        onSubmit={handleRunVnPayRefund}
-                        className="rounded-3xl border border-neutral-200/90 bg-white p-6 shadow-sm space-y-4"
-                      >
-                        <h3 className="text-base font-extrabold text-slate-900">
-                          Thực thi Lệnh Hoàn tiền Khách hàng qua VNPAY
-                        </h3>
-                        <div className="grid grid-cols-2 gap-3">
-                          <input
-                            type="text"
-                            value={refundTxnRef}
-                            onChange={(e) => setRefundTxnRef(e.target.value)}
-                            placeholder="Mã giao dịch vnp_TxnRef"
-                            className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
-                          />
-                          <input
-                            type="number"
-                            value={refundAmount}
-                            onChange={(e) => setRefundAmount(e.target.value)}
-                            placeholder="Số tiền hoàn (VND)"
-                            className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
-                          />
-                        </div>
-                        <div className="grid grid-cols-2 gap-3">
-                          <select
-                            value={refundType}
-                            onChange={(e) => setRefundType(e.target.value as '02' | '03')}
-                            className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold"
-                          >
-                            <option value="02">02 — Hoàn tiền toàn phần</option>
-                            <option value="03">03 — Hoàn tiền một phần</option>
-                          </select>
-                          <input
-                            type="text"
-                            value={refundReason}
-                            onChange={(e) => setRefundReason(e.target.value)}
-                            placeholder="Lý do hoàn tiền trên chứng từ..."
-                            className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
-                          />
-                        </div>
-                        <ActionButton type="submit" disabled={refundLoading}>
-                          <RotateCcw className="h-4 w-4" />
-                          {refundLoading ? 'Đang gửi lệnh hoàn...' : 'Thực thi Hoàn tiền & Ghi Sổ cái'}
-                        </ActionButton>
-                        {refundResult && (
-                          <pre className="rounded-2xl bg-slate-900 p-3.5 text-[11px] text-emerald-300 overflow-x-auto">
-                            {JSON.stringify(refundResult, null, 2)}
-                          </pre>
-                        )}
-                      </form>
-                    </div>
                   </div>
                 )}
 
@@ -3283,10 +3831,10 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                       <div>
                         <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase text-[#16422C]">
-                          <ShieldCheck className="h-3.5 w-3.5" /> Phân tách Quyền hạn Kiểm soát Nội bộ (Chỉ Đọc Thuế & STK Thụ hưởng)
+                          <ShieldCheck className="h-3.5 w-3.5" /> {t('opsExtra.accountant.portal.gateway.kyc.eyebrow')}
                         </span>
                         <h3 className="text-lg font-extrabold text-slate-900">
-                          Hồ sơ Pháp nhân, Mã số thuế & Tài khoản Ngân hàng Nhận Quyết toán
+                          {t('opsExtra.accountant.portal.gateway.kyc.title')}
                         </h3>
                       </div>
                       <select
@@ -3294,10 +3842,12 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                         onChange={(e) => setKycStatusFilter(e.target.value as typeof kycStatusFilter)}
                         className="rounded-full border border-slate-200 px-3.5 py-2 text-xs font-semibold"
                       >
-                        <option value="ALL">Tất cả hồ sơ ({kycRecords.length})</option>
-                        <option value="APPROVED">Đã duyệt hoạt động</option>
-                        <option value="PENDING_REVIEW">Đang chờ Admin duyệt</option>
-                        <option value="REJECTED">Từ chối</option>
+                        <option value="ALL">
+                          {t('opsExtra.accountant.portal.gateway.kyc.filters.all', { count: kycRecords.length })}
+                        </option>
+                        <option value="APPROVED">{t('opsExtra.accountant.portal.gateway.kyc.filters.approved')}</option>
+                        <option value="PENDING_REVIEW">{t('opsExtra.accountant.portal.gateway.kyc.filters.pending')}</option>
+                        <option value="REJECTED">{t('opsExtra.accountant.portal.gateway.kyc.filters.rejected')}</option>
                       </select>
                     </div>
 
@@ -3305,12 +3855,12 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                       <table className="w-full text-left text-xs">
                         <thead>
                           <tr className="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
-                            <th className="py-2.5 pr-2">Mã HS</th>
-                            <th className="py-2.5 px-2">Pháp nhân / Hộ KD</th>
-                            <th className="py-2.5 px-2">Mã số thuế</th>
-                            <th className="py-2.5 px-2">Tài khoản Thụ hưởng</th>
-                            <th className="py-2.5 px-2 text-center">HH Cam kết</th>
-                            <th className="py-2.5 pl-2 text-right">Trạng thái</th>
+                            <th className="py-2.5 pr-2">{t('opsExtra.accountant.portal.gateway.kyc.cols.refCode')}</th>
+                            <th className="py-2.5 px-2">{t('opsExtra.accountant.portal.gateway.kyc.cols.legalEntity')}</th>
+                            <th className="py-2.5 px-2">{t('opsExtra.accountant.portal.gateway.kyc.cols.taxCode')}</th>
+                            <th className="py-2.5 px-2">{t('opsExtra.accountant.portal.gateway.kyc.cols.beneficiaryBank')}</th>
+                            <th className="py-2.5 px-2 text-center">{t('opsExtra.accountant.portal.gateway.kyc.cols.committedRate')}</th>
+                            <th className="py-2.5 pl-2 text-right">{t('opsExtra.accountant.portal.gateway.kyc.cols.status')}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
@@ -3351,17 +3901,17 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                       <div>
                         <h3 className="text-lg font-extrabold text-slate-900">
-                          Nhật ký Chứng từ Giải ngân, Phát hành Hóa đơn VAT & Kiểm toán Hệ thống
+                          {t('opsExtra.accountant.portal.gateway.auditTrail.title')}
                         </h3>
                         <p className="text-xs text-slate-500">
-                          Lưu vết bất biến toàn bộ thao tác tài chính, thay đổi biểu phí hoa hồng và quyết toán đối tác
+                          {t('opsExtra.accountant.portal.gateway.auditTrail.subtitle')}
                         </p>
                       </div>
                       <input
                         type="text"
                         value={auditSearch}
                         onChange={(e) => setAuditSearch(e.target.value)}
-                        placeholder="Lọc hành động (VD: PARTNER_SETTLEMENT, VAT_INVOICE)..."
+                        placeholder={t('opsExtra.accountant.portal.gateway.auditTrail.searchPlaceholder')}
                         className="rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-xs min-w-[260px]"
                       />
                     </div>
@@ -3393,7 +3943,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                                   <span className="font-bold text-slate-800">@{log.actorUsername}</span>
                                   <span className="text-slate-500">• {log.tenantName}</span>
                                 </div>
-                                <span className="text-slate-400">{formatDateTimeVi(log.createdAt)}</span>
+                                <span className="text-slate-400">{formatDateTimeLocale(log.createdAt, locale)}</span>
                               </div>
                               {open && (
                                 <pre className="mt-2.5 rounded-xl bg-slate-900 p-3 text-[11px] text-emerald-300 overflow-x-auto">
@@ -3415,7 +3965,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
       </div>
 
       {/* ========================================================================
-          MODAL 1: LẬP LỆNH CHỐT KỲ & GIẢI NGÂN ĐỐI TÁC CHỦ SÂN
+          MODAL 1: CREATE PARTNER SETTLEMENT & PAYOUT ORDER
          ======================================================================== */}
       <AnimatePresence>
         {payoutModalPartner && (
@@ -3435,13 +3985,15 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <span className="text-[11px] font-bold uppercase text-[#16422C]">
-                    Chứng từ Giải ngân Công nợ Chủ sân (Double-Entry Payout)
+                    {t('opsExtra.accountant.portal.payoutModal.eyebrow')}
                   </span>
                   <h3 className="text-lg font-extrabold text-slate-900">
                     {payoutModalPartner.tenantName}
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Ngân hàng: <strong>{payoutModalPartner.bankCode}</strong> • STK:{' '}
+                    {t('opsExtra.accountant.portal.payoutModal.bankLabel')}{' '}
+                    <strong>{payoutModalPartner.bankCode}</strong> •{' '}
+                    {t('opsExtra.accountant.portal.payoutModal.accountLabel')}{' '}
                     <strong>{payoutModalPartner.bankAccountNumber}</strong> ({payoutModalPartner.bankAccountHolder})
                   </p>
                 </div>
@@ -3456,15 +4008,19 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
 
               <div className="rounded-2xl bg-[#F4F8F4] border border-[#16422C]/15 p-3.5 text-xs space-y-1">
                 <div className="flex justify-between">
-                  <span>Tổng phải trả đối tác (Sau trừ hoa hồng {payoutModalPartner.commissionRatePct}%):</span>
+                  <span>
+                    {t('opsExtra.accountant.portal.payoutModal.grossPayable', {
+                      rate: payoutModalPartner.commissionRatePct,
+                    })}
+                  </span>
                   <strong>{formatVnd(payoutModalPartner.grossPartnerPayable)}</strong>
                 </div>
                 <div className="flex justify-between">
-                  <span>Đã giải ngân các đợt trước:</span>
+                  <span>{t('opsExtra.accountant.portal.payoutModal.alreadyDisbursed')}</span>
                   <strong>{formatVnd(payoutModalPartner.alreadyDisbursed)}</strong>
                 </div>
                 <div className="flex justify-between text-sm pt-1 border-t border-[#16422C]/15 text-[#16422C]">
-                  <span className="font-bold">Số dư tối đa có thể giải ngân kỳ này:</span>
+                  <span className="font-bold">{t('opsExtra.accountant.portal.payoutModal.maxRemaining')}</span>
                   <span className="font-extrabold">{formatVnd(payoutModalPartner.remainingPayable)}</span>
                 </div>
               </div>
@@ -3472,7 +4028,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Số tiền giải ngân (VND)
+                    {t('opsExtra.accountant.portal.payoutModal.amountInputLabel')}
                   </label>
                   <input
                     type="number"
@@ -3485,7 +4041,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Mã Ủy nhiệm chi (UNC Ngân hàng)
+                    {t('opsExtra.accountant.portal.payoutModal.bankRefInputLabel')}
                   </label>
                   <input
                     type="text"
@@ -3498,7 +4054,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Nhãn Kỳ quyết toán
+                  {t('opsExtra.accountant.portal.payoutModal.periodLabelInput')}
                 </label>
                 <input
                   type="text"
@@ -3510,7 +4066,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Diễn giải bút toán Sổ cái (Nợ VENUE_PAYABLE / Có GATEWAY_CLEARING)
+                  {t('opsExtra.accountant.portal.payoutModal.journalNoteInput')}
                 </label>
                 <input
                   type="text"
@@ -3526,11 +4082,13 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                   onClick={() => setPayoutModalPartner(null)}
                   className="rounded-full border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
                 >
-                  Hủy bỏ
+                  {t('opsExtra.accountant.portal.common.cancel')}
                 </button>
                 <ActionButton type="submit" disabled={payoutSubmitting}>
                   <Send className="h-4 w-4" />
-                  {payoutSubmitting ? 'Đang hạch toán Sổ cái...' : 'Ghi sổ khoản ngân hàng đã chi'}
+                  {payoutSubmitting
+                    ? t('opsExtra.accountant.portal.payoutModal.submittingBtn')
+                    : t('opsExtra.accountant.portal.payoutModal.submitBtn')}
                 </ActionButton>
               </div>
             </motion.form>
@@ -3539,7 +4097,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
       </AnimatePresence>
 
       {/* ========================================================================
-          MODAL 2: PHÁT HÀNH HÓA ĐƠN ĐỎ ĐIỆN TỬ GTGT (VAT E-INVOICE)
+          MODAL 2: ISSUE VAT E-INVOICE
          ======================================================================== */}
       <AnimatePresence>
         {vatModalOrder && (
@@ -3559,10 +4117,10 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
               <div className="flex items-start justify-between">
                 <div>
                   <span className="text-[11px] font-bold uppercase text-purple-700">
-                    Quản lý Hóa đơn Điện tử GTGT (VAT E-Invoice)
+                    {t('opsExtra.accountant.portal.vatModal.eyebrow')}
                   </span>
                   <h3 className="text-lg font-extrabold text-slate-900">
-                    Cấp Hóa đơn VAT cho Đơn {vatModalOrder.orderCode}
+                    {t('opsExtra.accountant.portal.vatModal.title', { orderCode: vatModalOrder.orderCode })}
                   </h3>
                 </div>
                 <button
@@ -3576,22 +4134,26 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
 
               <div className="rounded-2xl bg-purple-50/70 border border-purple-200 p-3 text-xs space-y-1">
                 <div className="flex justify-between">
-                  <span>Giá trị đơn đặt sân (GMV):</span>
+                  <span>{t('opsExtra.accountant.portal.vatModal.orderGmvLabel')}</span>
                   <strong>{formatVnd(vatModalOrder.grossOrderAmount)}</strong>
                 </div>
                 <div className="flex justify-between">
-                  <span>Phí dịch vụ Sàn ({vatModalOrder.commissionRatePct}%):</span>
+                  <span>
+                    {t('opsExtra.accountant.portal.vatModal.platformFeeLabel', {
+                      rate: vatModalOrder.commissionRatePct,
+                    })}
+                  </span>
                   <strong>{formatVnd(vatModalOrder.platformCommissionAmount)}</strong>
                 </div>
                 <div className="flex justify-between text-purple-900">
-                  <span>Thuế GTGT 10% cấu thành:</span>
+                  <span>{t('opsExtra.accountant.portal.vatModal.vat10Label')}</span>
                   <strong>{formatVnd(vatModalOrder.vatComponentAmount)}</strong>
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Ký hiệu & Số Hóa đơn Điện tử
+                  {t('opsExtra.accountant.portal.vatModal.invoiceNumberLabel')}
                 </label>
                 <input
                   type="text"
@@ -3604,7 +4166,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Tên Đơn vị / Công ty nhận hóa đơn
+                  {t('opsExtra.accountant.portal.vatModal.companyNameLabel')}
                 </label>
                 <input
                   type="text"
@@ -3616,7 +4178,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Mã số thuế Doanh nghiệp
+                  {t('opsExtra.accountant.portal.vatModal.taxCodeLabel')}
                 </label>
                 <input
                   type="text"
@@ -3633,11 +4195,15 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                   onClick={() => setVatModalOrder(null)}
                   className="rounded-full border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600"
                 >
-                  Đóng
+                  {t('opsExtra.accountant.portal.common.close')}
                 </button>
-                <ActionButton type="submit" disabled={vatSubmitting}>
+                <ActionButton type="submit" disabled={vatSubmitting || isTaxUnconfigured}>
                   <FileCheck2 className="h-4 w-4" />
-                  {vatSubmitting ? 'Đang phát hành...' : 'Lưu & Phát hành HĐĐT VAT'}
+                  {isTaxUnconfigured
+                    ? t('opsExtra.accountant.portal.vatModal.lockedUnconfiguredBtn')
+                    : vatSubmitting
+                      ? t('opsExtra.accountant.portal.vatModal.issuingBtn')
+                      : t('opsExtra.accountant.portal.vatModal.submitBtn')}
                 </ActionButton>
               </div>
             </motion.form>

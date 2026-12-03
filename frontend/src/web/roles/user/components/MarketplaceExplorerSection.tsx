@@ -1,4 +1,10 @@
+import { COURT_FORMATS } from '@shared/data/courtFormats';
+import { courtFormatLabel, matchesCourtDiscovery, matchesDeclaredFormatQuery } from '@shared/utils/courtDiscovery';
+import { CourtPlayBadges } from '@shared/components/court-discovery/CourtPlayBadges';
+import { HourlyRentalSample } from '@shared/components/court-discovery/HourlyRentalSample';
+import '@shared/i18n/courtDiscovery';
 import React, { useEffect, useLayoutEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import type {
   CourtSearchResponseData,
@@ -89,11 +95,26 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
   onSetCoverCourtPhoto,
   onDeleteCourtPhoto,
 }) => {
+  const { t, i18n } = useTranslation();
+  const { t: dc } = useTranslation('courtDiscovery');
+  const [formatFilter, setFormatFilter] = useState('ALL');
+  const [playersFilter, setPlayersFilter] = useState('ALL');
+  const [rentalFilter, setRentalFilter] = useState<'ALL' | 'FIXED_SLOT' | 'METERED'>('ALL');
+  const availableFormats = COURT_FORMATS.filter(f => selectedSport === 'ALL' || f.sportCode === selectedSport);
+  const availablePlayerCounts = Array.from(new Set(availableFormats.map(f => f.simultaneousPlayers))).sort((a,b)=>a-b);
+  const discoveryFilters = { formatCode: formatFilter === 'ALL' ? undefined : formatFilter, players: playersFilter === 'ALL' ? undefined : Number(playersFilter), rentalMode: rentalFilter === 'ALL' ? undefined : rentalFilter };
+  useEffect(() => { setFormatFilter('ALL'); setPlayersFilter('ALL'); }, [selectedSport]);
+  const currentLang = i18n.resolvedLanguage || i18n.language || 'vi';
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [availabilityFilter, setAvailabilityFilter] = useState<'ALL' | 'AVAILABLE' | 'PLENTY'>('ALL');
   const [timePeriodFilter, setTimePeriodFilter] = useState<'ALL' | 'MORNING' | 'AFTERNOON' | 'EVENING'>('ALL');
   const [durationFilter, setDurationFilter] = useState<'ALL' | '60' | '90'>('ALL');
   const [sortBy, setSortBy] = useState<'RECOMMENDED' | 'PRICE_ASC' | 'CAPACITY_DESC'>('RECOMMENDED');
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const activeAdvancedFilterCount = [
+    formatFilter, playersFilter, rentalFilter, selectedLocationId,
+    timePeriodFilter, durationFilter, checkinFilter,
+  ].filter((value) => value !== 'ALL').length + (sortBy !== 'RECOMMENDED' ? 1 : 0);
   const [catalogPage, setCatalogPage] = useState<number>(1);
   const [detailListingId, setDetailListingId] = useState<string | null>(null);
   const [esSearchInfo, setEsSearchInfo] = useState<CourtSearchResponseData | null>(null);
@@ -102,21 +123,24 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
 
   useEffect(() => {
     const q = searchQuery.trim();
-    if (!q && selectedSport === 'ALL') {
+    if (!q && selectedSport === 'ALL' && formatFilter === 'ALL' && playersFilter === 'ALL' && rentalFilter === 'ALL') {
       setEsSearchInfo(null);
       return;
     }
     let active = true;
+    setEsSearchInfo(null);
+    const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      marketplaceApi.searchCourtsFast(q, selectedSport).then((resp) => {
-        if (active && resp) setEsSearchInfo(resp);
+      marketplaceApi.searchCourtsFast(q, selectedSport, discoveryFilters, controller.signal).then((resp) => {
+        if (active) setEsSearchInfo(resp);
       });
     }, 220);
     return () => {
       active = false;
+      controller.abort();
       window.clearTimeout(timer);
     };
-  }, [searchQuery, selectedSport]);
+  }, [searchQuery, selectedSport, currentLang, formatFilter, playersFilter, rentalFilter]);
 
   const selectedLocationObj =
     locations.find((loc) => loc.locationId === selectedLocationId) ?? null;
@@ -148,7 +172,11 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
     return matchAvail && matchPeriod;
   };
 
-  const filteredListings = listings
+  const discoveryListings = listings.map(item => {
+    const hit = esSearchInfo?.hits.find(result => result.groupId === item.groupId);
+    return hit?.playProfile ? { ...item, playProfile: hit.playProfile } : item;
+  });
+  const filteredListings = discoveryListings
     .filter((item) => {
       const matchSport = selectedSport === 'ALL' || item.sportCode === selectedSport;
       const isPinMode = item.checkinMode === 'PIN_COUNTER' || item.checkinMode === 'MANUAL';
@@ -161,14 +189,18 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
       const matchLoc = !selectedLocationObj || item.venueName === selectedLocationObj.venueName;
       const matchDuration = durationFilter === 'ALL' || String(item.slotMinutes) === durationFilter;
       const q = searchQuery.trim().toLowerCase();
+      const authoritativeHit = esSearchInfo?.hits.find(hit => hit.groupId === item.groupId);
+      const metadataListing = authoritativeHit?.playProfile ? { ...item, playProfile: authoritativeHit.playProfile } : item;
+      const matchDiscovery = matchesCourtDiscovery(metadataListing, discoveryFilters);
       const matchQuery =
         !q ||
+        matchesDeclaredFormatQuery(metadataListing, q) ||
         item.groupName.toLowerCase().includes(q) ||
         item.venueName.toLowerCase().includes(q) ||
         item.venueAddress.toLowerCase().includes(q) ||
         (item.provider?.providerName.toLowerCase().includes(q) ?? false);
 
-      return matchSport && matchCheckin && matchLoc && matchDuration && matchQuery && matchesSummaryFilters(item);
+      return matchSport && matchCheckin && matchLoc && matchDuration && matchQuery && matchDiscovery && matchesSummaryFilters(item);
     })
     .sort((a, b) => {
       if (sortBy === 'PRICE_ASC') return a.minPrice - b.minPrice;
@@ -197,7 +229,7 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
 
   useEffect(() => {
     setCatalogPage(1);
-  }, [searchQuery, selectedSport, selectedLocationId, availabilityFilter, timePeriodFilter, durationFilter, checkinFilter, sortBy]);
+  }, [searchQuery, selectedSport, selectedLocationId, availabilityFilter, timePeriodFilter, durationFilter, checkinFilter, sortBy, formatFilter, playersFilter, rentalFilter]);
 
   const hasActiveFilters =
     searchQuery.trim() !== '' ||
@@ -206,10 +238,11 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
     availabilityFilter !== 'ALL' ||
     timePeriodFilter !== 'ALL' ||
     durationFilter !== 'ALL' ||
-    checkinFilter !== 'ALL';
+    checkinFilter !== 'ALL' || formatFilter !== 'ALL' || playersFilter !== 'ALL' || rentalFilter !== 'ALL';
 
   const resetAllFilters = () => {
     setSearchQuery('');
+    setFormatFilter('ALL'); setPlayersFilter('ALL'); setRentalFilter('ALL');
     onSelectLocationId('ALL');
     onSelectSport('ALL');
     setAvailabilityFilter('ALL');
@@ -220,7 +253,7 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
   };
 
   const detailListing = detailListingId
-    ? listings.find((l) => l.groupId === detailListingId) ?? null
+    ? discoveryListings.find((l) => l.groupId === detailListingId) ?? null
     : null;
 
   const snapViewportTop = () => {
@@ -273,9 +306,9 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
     <section
       id="marketplace"
       style={{ overflowAnchor: 'none' }}
-      className={detailListing ? 'bg-white pt-8 pb-16 sm:pt-10 sm:pb-24' : 'bg-white pt-8 pb-14 sm:pt-10 sm:pb-16'}
+      className={detailListing ? 'bg-white pt-3 pb-16 sm:pt-10 sm:pb-24' : 'bg-white pt-3 pb-16 sm:pt-10 sm:pb-16'}
     >
-      <div className="mx-auto max-w-[1400px] px-4 sm:px-8">
+      <div className="mx-auto max-w-[1400px] px-3.5 sm:px-8">
         {detailListing ? (
           <CourtDetailView
             listing={detailListing}
@@ -310,12 +343,11 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
           />
         ) : (
           <>
-            {/* Contextual Location Announcement Banner */}
             {contextualNotice && (
-              <div className="mb-6 flex flex-col justify-between gap-3 rounded-2xl border border-amber-200/90 bg-amber-50/75 px-4 py-3.5 sm:flex-row sm:items-center text-xs">
+              <div className="mb-4 flex flex-col justify-between gap-2 sm:mb-6 sm:gap-3 rounded-2xl border border-amber-200/90 bg-amber-50/75 px-4 py-3.5 sm:flex-row sm:items-center text-xs">
                 <div className="min-w-0">
                   <span className="mr-2 inline-block rounded-full bg-amber-200/80 px-2.5 py-0.5 text-[10px] font-bold text-amber-950">
-                    Thông báo tại {contextualNotice.venueName}
+                    {t('marketplace.noticePrefix', { venue: contextualNotice.venueName })}
                   </span>
                   <strong className="text-[#0F172A]">{contextualNotice.title}</strong>
                   <span className="hidden xl:inline text-neutral-600">
@@ -326,46 +358,39 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                 <button
                   type="button"
                   onClick={onOpenAnnouncementsPage}
-                  className="shrink-0 font-semibold text-[#16422C] hover:underline text-left"
+                  className="inline-flex min-h-11 shrink-0 items-center font-semibold text-[#16422C] hover:underline text-left sm:min-h-0"
                 >
-                  Xem chi tiết bảng tin cơ sở →
+                  {t('marketplace.noticeViewBtn')}
                 </button>
               </div>
             )}
 
-            {/* Structured Section Header */}
-            <ScrollReveal className="flex flex-col gap-4 border-b border-neutral-200/80 pb-7 lg:flex-row lg:items-end lg:justify-between">
+            <ScrollReveal className="flex flex-col gap-2.5 border-b border-neutral-200/80 pb-3 sm:gap-4 sm:pb-7 lg:flex-row lg:items-end lg:justify-between">
               <div className="max-w-2xl">
-                <div className="text-xs font-semibold uppercase tracking-[0.12em] text-[#16422C]">
-                  Sàn Trung Gian Đa Địa Điểm • Kết Nối Đối Tác Cho Thuê Sân
+                <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#16422C] sm:text-xs sm:tracking-[0.12em]">
+                  {t('marketplace.eyebrow')}
                 </div>
-                <h2 className="mt-2 text-3xl sm:text-[40px] font-semibold leading-[1.12] tracking-[-0.03em] text-[#0F172A]">
-                  Tìm kiếm &amp; chọn sân từ nhiều đối tác trên toàn quốc
+                <h2 className="mt-1 text-pretty text-[22px] font-semibold leading-[1.18] tracking-[-0.028em] text-[#0F172A] sm:mt-2 sm:text-[40px] sm:leading-[1.12]">
+                  {t('marketplace.heading')}
                 </h2>
-                <p className="mt-2.5 text-sm sm:text-[15px] leading-relaxed text-neutral-500">
-                  Bấm vào từng cụm sân để xem bộ ảnh thực tế, hồ sơ bên cho thuê, tỷ lệ chiết khấu
-                  sàn minh bạch và khóa giá đặt cọc ký quỹ ngay.
+                <p className="mt-2 hidden text-[13px] leading-relaxed text-neutral-500 sm:block sm:mt-2.5 sm:text-[15px]">
+                  {t('marketplace.subheading')}
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-[#16422C]/20 bg-[#F4F8F4] px-4 py-3 text-xs shrink-0">
-                <div className="font-semibold text-[#16422C]">Bảo lãnh bởi ArenaPulse</div>
-                <div className="mt-0.5 text-neutral-600">
-                  Giữ hộ cọc ký quỹ • Hoàn 100% nếu đối tác hủy
-                </div>
+              <div className="shrink-0 rounded-xl border border-[#16422C]/20 bg-[#F4F8F4] px-3 py-2 text-[11px] sm:rounded-2xl sm:px-4 sm:py-3 sm:text-xs">
+                <span className="font-semibold text-[#16422C]">{t('marketplace.guaranteeTitle')}</span>
+                <span className="mt-0.5 hidden text-neutral-600 sm:block">{t('marketplace.guaranteeSub')}</span>
+                <span className="text-neutral-600 sm:hidden"> · {t('marketplace.guaranteeSub')}</span>
               </div>
             </ScrollReveal>
 
-            {/* =============================================================== */}
-            {/* PROFESSIONAL MULTI-FACET FILTER WORKSPACE                       */}
-            {/* =============================================================== */}
             <ScrollReveal
               delay={0.04}
-              className="mt-7 rounded-[28px] border border-neutral-200/90 bg-[#F7F8F7] p-4 sm:p-6 space-y-4"
+              className="mt-3 min-w-0 space-y-2.5 rounded-[22px] sm:space-y-4 border border-neutral-200/90 bg-[#F7F8F7] p-2.5 sm:mt-7 sm:rounded-[28px] sm:p-6"
             >
-              {/* Row 1: Search + Availability Status + Sport Tabs */}
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-center">
-                <div className="lg:col-span-5 relative">
+                <div className="relative min-w-0 lg:col-span-5">
                   <svg
                     viewBox="0 0 20 20"
                     className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
@@ -379,18 +404,18 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                   </svg>
                   <input
                     type="search"
-                    aria-label="Tìm theo tên sân, khu vực hoặc đối tác cho thuê"
-                    placeholder="Tìm tên sân, quận/huyện hoặc bên cho thuê…"
+                    aria-label={t('marketplace.searchAria')}
+                    placeholder={t('marketplace.searchPlaceholder')}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full rounded-full border border-neutral-200/90 bg-white py-2.5 pl-10 pr-4 text-xs sm:text-[13px] text-[#0F172A] placeholder:text-neutral-400 focus:border-[#16422C] focus:outline-none"
+                    className="min-h-11 w-full rounded-full border border-neutral-200/90 bg-white py-2.5 pl-10 pr-4 text-sm sm:text-[13px] text-[#0F172A] placeholder:text-neutral-400 focus:border-[#16422C] focus:outline-none"
                   />
                   {esSearchInfo && (
                     <div className="mt-1.5 flex items-center gap-1.5 px-2 text-[10.5px] font-semibold text-[#16422C]">
                       <span>
                         {esSearchInfo.dataSource === 'ELASTICSEARCH_CQRS'
-                          ? 'Tìm kiếm Nhanh'
-                          : 'Dữ liệu Trực tiếp'}
+                          ? t('marketplace.fastSearch')
+                          : t('marketplace.liveData')}
                       </span>
                       <span className="text-neutral-400">•</span>
                       <span className="tabular-nums">{esSearchInfo.queryLatencyMs}ms</span>
@@ -398,16 +423,15 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                   )}
                 </div>
 
-                {/* Availability Filter (Còn sân hay không) */}
-                <div className="lg:col-span-7 flex flex-wrap items-center gap-2 lg:justify-end">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 mr-1">
-                    Tình trạng sân:
+                <div className="lg:col-span-7 flex flex-wrap items-center gap-1.5 sm:gap-2 lg:justify-end">
+                  <span className="hidden sm:inline text-[11px] font-semibold uppercase tracking-wider text-neutral-500 mr-1">
+                    {t('marketplace.availLabel')}
                   </span>
-                  <div className="inline-flex flex-wrap items-center gap-1 rounded-full bg-white p-1 border border-neutral-200/90">
+                  <div className="grid w-full grid-cols-3 gap-1 rounded-full border border-neutral-200/90 bg-white p-1 sm:inline-flex sm:w-auto sm:flex-wrap sm:items-center">
                     {[
-                      { id: 'ALL' as const, label: 'Tất cả' },
-                      { id: 'AVAILABLE' as const, label: 'Chỉ hiện còn sân' },
-                      { id: 'PLENTY' as const, label: 'Còn nhiều sân (≥ 3)' },
+                      { id: 'ALL' as const, label: t('marketplace.availAll') },
+                      { id: 'AVAILABLE' as const, label: t('marketplace.availOpen') },
+                      { id: 'PLENTY' as const, label: t('marketplace.availPlenty') },
                     ].map((opt) => {
                       const active = availabilityFilter === opt.id;
                       return (
@@ -415,7 +439,8 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                           key={opt.id}
                           type="button"
                           onClick={() => setAvailabilityFilter(opt.id)}
-                          className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                          aria-pressed={active}
+                          className={`min-h-9 rounded-full px-2 py-1.5 text-[11px] font-semibold leading-tight transition-colors sm:min-h-0 sm:px-3.5 sm:py-1.5 sm:text-xs ${
                             active
                               ? 'bg-[#16422C] text-white shadow-xs'
                               : 'text-neutral-600 hover:text-[#0F172A]'
@@ -429,19 +454,20 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                 </div>
               </div>
 
-              {/* Row 2: Sport Discipline Pills */}
-              <div className="flex flex-wrap items-center gap-2 border-t border-neutral-200/70 pt-4">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 mr-1">
-                  Lĩnh vực:
+              <div className="no-scrollbar flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto border-t border-neutral-200/70 pt-2.5 pb-0.5 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pt-4 sm:pb-0">
+                <span className="mr-1 hidden text-[11px] font-semibold uppercase tracking-wider text-neutral-500 sm:inline">
+                  {t('marketplace.sportLabel')}
                 </span>
-                {[{ code: 'ALL', name: `Tất cả (${listings.length})` }, ...sports].map((sp) => {
+                {[{ code: 'ALL', name: t('marketplace.sportAll', { count: listings.length }) }, ...sports].map((sp) => {
                   const active = selectedSport === sp.code;
                   return (
                     <button
                       key={sp.code}
                       type="button"
                       onClick={() => onSelectSport(sp.code)}
-                      className={`relative rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                      data-sport-filter={sp.code}
+                      aria-pressed={active}
+                      className={`relative min-h-9 shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-0 sm:px-3.5 ${
                         active
                           ? 'text-white font-semibold'
                           : 'border border-neutral-200 bg-white text-neutral-700 hover:border-[#16422C]'
@@ -460,354 +486,405 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                 })}
               </div>
 
-              {/* Row 3: Location, Time Slot Window, Rental Duration, Check-in & Sort */}
-              <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-neutral-200/70 pt-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <PillSelect
-                    prefix="Địa điểm:"
-                    ariaLabel="Lọc theo địa điểm cơ sở"
-                    value={selectedLocationId}
-                    onChange={onSelectLocationId}
-                    options={[
-                      { value: 'ALL', label: `Tất cả (${locations.length} cơ sở)` },
-                      ...locations.map((loc) => ({
-                        value: loc.locationId,
-                        label: `${loc.city} — ${loc.district}`,
-                      })),
-                    ]}
-                  />
+              <button
+                type="button"
+                aria-expanded={showAdvancedFilters}
+                aria-controls="court-advanced-filters"
+                onClick={() => setShowAdvancedFilters((visible) => !visible)}
+                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white px-3.5 text-sm font-semibold text-[#16422C] lg:hidden"
+              >
+                <span className="flex items-center gap-2">
+                  {t('marketplace.moreFilters', { defaultValue: currentLang.toLowerCase().startsWith('en') ? 'More filters' : 'Bộ lọc chi tiết' })}
+                  {activeAdvancedFilterCount > 0 && <span className="rounded-full bg-[#E7F7D4] px-2 py-0.5 text-xs tabular-nums">{activeAdvancedFilterCount}</span>}
+                </span>
+                <span aria-hidden="true" className="text-lg leading-none">{showAdvancedFilters ? '−' : '+'}</span>
+              </button>
+
+              <div id="court-advanced-filters" className={`${showAdvancedFilters ? 'block' : 'hidden'} min-w-0 space-y-4 lg:block`}>
+                <div className="grid min-w-0 gap-3 border-t border-neutral-200/70 pt-4 sm:grid-cols-3">
+                  <label className="min-w-0 text-[11px] font-semibold text-[#16422C]">{dc('formatFilter')}
+                    <select aria-label={dc('formatFilter')} value={formatFilter} onChange={e => { const code=e.target.value; setFormatFilter(code); if(code!=='ALL'){ const f=COURT_FORMATS.find(f=>f.code===code);if(f)setPlayersFilter(String(f.simultaneousPlayers)); } }} className="mt-1.5 min-h-11 w-full min-w-0 max-w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm sm:text-xs font-normal text-[#0F172A]">
+                      <option value="ALL">{dc('allFormats')}</option>{availableFormats.map(f=><option key={f.code} value={f.code}>{courtFormatLabel(f,currentLang)} · {dc('playersOption',{count:f.simultaneousPlayers})}</option>)}
+                    </select>
+                  </label>
+                  <label className="min-w-0 text-[11px] font-semibold text-[#16422C]">{dc('playersFilter')}
+                    <select aria-label={dc('playersFilter')} value={playersFilter} onChange={e=>{setPlayersFilter(e.target.value);setFormatFilter('ALL');}} className="mt-1.5 min-h-11 w-full min-w-0 max-w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm sm:text-xs font-normal text-[#0F172A]"><option value="ALL">{dc('allPlayers')}</option>{availablePlayerCounts.map(n=><option key={n} value={n}>{dc('playersOption',{count:n})}</option>)}</select>
+                  </label>
+                  <label className="min-w-0 text-[11px] font-semibold text-[#16422C]">{dc('rentalFilter')}
+                    <select aria-label={dc('rentalFilter')} value={rentalFilter} onChange={e=>setRentalFilter(e.target.value as typeof rentalFilter)} className="mt-1.5 min-h-11 w-full min-w-0 max-w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm sm:text-xs font-normal text-[#0F172A]"><option value="ALL">{dc('allRentals')}</option><option value="FIXED_SLOT">{dc('fixedSlot')}</option><option value="METERED">{dc('metered')}</option></select>
+                  </label>
+                  <p className="text-[11px] font-normal leading-relaxed text-neutral-500 sm:col-span-3">{dc('filterHint')} {dc('playersHelp')}</p>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-neutral-200/70 pt-4">
+                  <div className="grid w-full min-w-0 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+                    <PillSelect
+                      prefix={t('marketplace.locPrefix')}
+                      menuAlign="full"
+                      className="w-full min-w-0 [&>button]:min-h-11 [&>button]:w-full sm:w-auto sm:[&>button]:min-h-0"
+                      ariaLabel={t('marketplace.locAria')}
+                      value={selectedLocationId}
+                      onChange={onSelectLocationId}
+                      options={[
+                        { value: 'ALL', label: t('marketplace.locAll', { count: locations.length }) },
+                        ...locations.map((loc) => ({
+                          value: loc.locationId,
+                          label: `${loc.city} — ${loc.district}`,
+                        })),
+                      ]}
+                    />
+
+                    <PillSelect
+                      prefix={t('marketplace.periodPrefix')}
+                      menuAlign="full"
+                      className="w-full min-w-0 [&>button]:min-h-11 [&>button]:w-full sm:w-auto sm:[&>button]:min-h-0"
+                      ariaLabel={t('marketplace.periodAria')}
+                      value={timePeriodFilter}
+                      onChange={(v) => setTimePeriodFilter(v as typeof timePeriodFilter)}
+                      options={[
+                        { value: 'ALL', label: t('marketplace.periodAll') },
+                        { value: 'MORNING', label: t('marketplace.periodMorning') },
+                        { value: 'AFTERNOON', label: t('marketplace.periodAfternoon') },
+                        { value: 'EVENING', label: t('marketplace.periodEvening') },
+                      ]}
+                    />
+
+                    <PillSelect
+                      prefix={t('marketplace.durationPrefix')}
+                      menuAlign="full"
+                      className="w-full min-w-0 [&>button]:min-h-11 [&>button]:w-full sm:w-auto sm:[&>button]:min-h-0"
+                      ariaLabel={t('marketplace.durationAria')}
+                      value={durationFilter}
+                      onChange={(v) => setDurationFilter(v as typeof durationFilter)}
+                      options={[
+                        { value: 'ALL', label: t('marketplace.durationAll') },
+                        { value: '60', label: t('marketplace.duration60') },
+                        { value: '90', label: t('marketplace.duration90') },
+                      ]}
+                    />
+
+                    <PillSelect
+                      prefix={t('marketplace.checkinPrefix')}
+                      menuAlign="full"
+                      className="w-full min-w-0 [&>button]:min-h-11 [&>button]:w-full sm:w-auto sm:[&>button]:min-h-0"
+                      ariaLabel={t('marketplace.checkinAria')}
+                      value={checkinFilter}
+                      onChange={(v) => onChangeCheckinFilter(v as typeof checkinFilter)}
+                      options={[
+                        { value: 'ALL', label: t('marketplace.checkinAll') },
+                        { value: 'QR_STAFF', label: t('marketplace.checkinQr') },
+                        { value: 'PIN_COUNTER', label: t('marketplace.checkinPin') },
+                      ]}
+                    />
+                  </div>
 
                   <PillSelect
-                    prefix="Khung giờ:"
-                    ariaLabel="Lọc theo khung giờ thuê"
-                    value={timePeriodFilter}
-                    onChange={(v) => setTimePeriodFilter(v as typeof timePeriodFilter)}
+                    id="listing-sort"
+                    prefix={t('marketplace.sortPrefix')}
+                    menuAlign="full"
+                    className="w-full min-w-0 [&>button]:min-h-11 [&>button]:w-full sm:w-auto sm:[&>button]:min-h-0"
+                    ariaLabel={t('marketplace.sortAria')}
+                    value={sortBy}
+                    onChange={(val) => setSortBy(val as typeof sortBy)}
                     options={[
-                      { value: 'ALL', label: 'Mọi khung giờ' },
-                      { value: 'MORNING', label: 'Sáng (06:00–12:00)' },
-                      { value: 'AFTERNOON', label: 'Chiều (12:00–17:00)' },
-                      { value: 'EVENING', label: 'Tối cao điểm (17:00–22:00)' },
-                    ]}
-                  />
-
-                  <PillSelect
-                    prefix="Thời lượng:"
-                    ariaLabel="Lọc theo thời lượng ca thuê"
-                    value={durationFilter}
-                    onChange={(v) => setDurationFilter(v as typeof durationFilter)}
-                    options={[
-                      { value: 'ALL', label: 'Mọi thời lượng' },
-                      { value: '60', label: '60 phút / ca' },
-                      { value: '90', label: '90 phút / ca (Bóng đá)' },
-                    ]}
-                  />
-
-                  <PillSelect
-                    prefix="Nhận sân:"
-                    ariaLabel="Lọc theo hình thức check-in"
-                    value={checkinFilter}
-                    onChange={(v) => onChangeCheckinFilter(v as typeof checkinFilter)}
-                    options={[
-                      { value: 'ALL', label: 'Mọi hình thức' },
-                      { value: 'QR_STAFF', label: 'Có máy quét QR' },
-                      { value: 'PIN_COUNTER', label: 'Xác thực PIN 6 số' },
+                      { value: 'RECOMMENDED', label: t('marketplace.sortRecommended') },
+                      { value: 'PRICE_ASC', label: t('marketplace.sortPriceAsc') },
+                      { value: 'CAPACITY_DESC', label: t('marketplace.sortCapacityDesc') },
                     ]}
                   />
                 </div>
 
-                <PillSelect
-                  id="listing-sort"
-                  prefix="Sắp xếp:"
-                  ariaLabel="Sắp xếp danh sách cụm sân"
-                  value={sortBy}
-                  onChange={(val) => setSortBy(val as typeof sortBy)}
-                  options={[
-                    { value: 'RECOMMENDED', label: 'Đề xuất nổi bật' },
-                    { value: 'PRICE_ASC', label: 'Giá thấp → cao' },
-                    { value: 'CAPACITY_DESC', label: 'Còn nhiều sân trống nhất' },
-                  ]}
-                />
               </div>
 
-              {/* Filter Summary & Reset */}
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
                 <div className="text-neutral-600">
-                  Hiển thị <strong className="tabular-nums text-[#0F172A]">{filteredListings.length}</strong>{' '}
-                  cụm sân từ các đối tác • Tối đa{' '}
-                  <strong className="tabular-nums text-[#16422C]">{totalOpenCourts}</strong> sân trống
-                  phù hợp
+                  {t('marketplace.summaryShowing')}{' '}
+                  <strong className="tabular-nums text-[#0F172A]">{filteredListings.length}</strong>{' '}
+                  {t('marketplace.summaryGroups')}{' '}
+                  <strong className="tabular-nums text-[#16422C]">{totalOpenCourts}</strong>{' '}
+                  {t('marketplace.summaryCourts')}
                 </div>
 
                 {hasActiveFilters && (
                   <button
                     type="button"
                     onClick={resetAllFilters}
-                    className="font-semibold text-[#0E4F7E] hover:underline"
+                    className="inline-flex min-h-11 items-center font-semibold text-[#0E4F7E] hover:underline sm:min-h-0"
                   >
-                    Đặt lại tất cả bộ lọc ↺
+                    {t('marketplace.resetFilters')}
                   </button>
                 )}
               </div>
             </ScrollReveal>
 
-            {/* =============================================================== */}
-            {/* MULTI-VENDOR 3-COLUMN COURT CARDS GRID                          */}
-            {/* =============================================================== */}
+            <HourlyRentalSample />
+            {rentalFilter === 'METERED' && filteredListings.length === 0 && <p className="mt-4 text-xs text-neutral-600" role="status">{dc('noMetered')}</p>}
+
             {filteredListings.length === 0 ? (
-              <div className="mt-8 rounded-[28px] border border-neutral-200 bg-[#F8F9FA] p-12 text-center">
+              <div className="mt-6 rounded-[24px] border border-neutral-200 bg-[#F8F9FA] px-5 py-8 text-center sm:mt-8 sm:rounded-[28px] sm:p-12">
                 <div className="text-base font-semibold text-[#0F172A]">
-                  Không tìm thấy cụm sân phù hợp với bộ lọc hiện tại
+                  {t('marketplace.emptyTitle')}
                 </div>
-                <p className="mt-1.5 text-xs text-neutral-500">
-                  Hãy thử bỏ bớt điều kiện giờ hoặc chọn lại "Tất cả" để xem thêm địa điểm còn trống.
-                </p>
+                <p className="mt-1.5 text-xs text-neutral-500">{t('marketplace.emptySub')}</p>
                 <ActionButton variant="ink" size="md" onClick={resetAllFilters} className="mt-5">
-                  Xem lại toàn bộ cụm sân
+                  {t('marketplace.emptyCta')}
                 </ActionButton>
               </div>
             ) : (
               <>
-              <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {pagedListings.map((listing, idx) => {
-                  const summary = listing.slotSummary;
-                  const maxAvailable =
-                    summary?.maxAvailableCourts ??
-                    Math.max(0, ...listing.upcomingSlots.map((s) => s.availableCourts));
-                  const isAllSoldOut = maxAvailable === 0;
-                  const galleryCount = listing.galleryImages?.length ?? 1;
-                  const ratingVal = listing.avgRating ?? listing.rating ?? 0;
-                  const reviewsCnt = listing.reviewCount ?? 0;
-                  const nextOpen =
-                    summary?.nextSlotStart && summary?.nextSlotEnd
-                      ? {
-                          slotStart: summary.nextSlotStart,
-                          slotEnd: summary.nextSlotEnd,
-                          availableCourts: summary.nextSlotAvailable,
-                          totalCapacity: listing.totalUnits ?? summary.maxAvailableCourts,
-                          currentDynamicPrice: summary.nextSlotPrice ?? listing.basePrice,
-                        }
-                      : listing.upcomingSlots.find((s) => s.availableCourts > 0) ??
-                        listing.upcomingSlots[0] ??
-                        null;
+                <div className="mt-6 grid min-w-0 grid-cols-1 gap-4 sm:mt-8 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
+                  {pagedListings.map((listing, idx) => {
+                    const summary = listing.slotSummary;
+                    const maxAvailable =
+                      summary?.maxAvailableCourts ??
+                      Math.max(0, ...listing.upcomingSlots.map((s) => s.availableCourts));
+                    const isAllSoldOut = maxAvailable === 0;
+                    const galleryCount = listing.galleryImages?.length ?? 1;
+                    const ratingVal = listing.avgRating ?? listing.rating ?? 0;
+                    const reviewsCnt = listing.reviewCount ?? 0;
+                    const nextOpen =
+                      summary?.nextSlotStart && summary?.nextSlotEnd
+                        ? {
+                            slotStart: summary.nextSlotStart,
+                            slotEnd: summary.nextSlotEnd,
+                            availableCourts: summary.nextSlotAvailable,
+                            totalCapacity: listing.totalUnits ?? summary.maxAvailableCourts,
+                            currentDynamicPrice: summary.nextSlotPrice ?? listing.basePrice,
+                          }
+                        : listing.upcomingSlots.find((s) => s.availableCourts > 0) ??
+                          listing.upcomingSlots[0] ??
+                          null;
 
-                  return (
-                    <ScrollReveal
-                      key={listing.groupId}
-                      delay={Math.min(idx * 0.03, 0.16)}
-                      className="group flex flex-col justify-between rounded-[26px] border border-neutral-200/80 bg-[#F7F8F7] p-3.5 transition-all duration-300 hover:bg-white hover:border-transparent hover:ring-2 hover:ring-[#16422C] hover:shadow-[0_22px_54px_rgba(22,66,44,0.12)]"
-                    >
-                      <div>
-                        {/* Clickable Image Opening Studio Detail View */}
-                        <div
-                          onClick={() => openDetail(listing, nextOpen?.slotStart)}
-                          role="button"
-                          tabIndex={0}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') openDetail(listing, nextOpen?.slotStart);
-                          }}
-                          className="relative h-52 w-full cursor-pointer overflow-hidden rounded-[20px] bg-neutral-200"
-                        >
-                          <img
-                            src={listing.imageUrl || '/images/sport-tennis-sunny.jpg'}
-                            alt={listing.groupName}
-                            loading="lazy"
-                            decoding="async"
-                            className={`h-full w-full object-cover transition-transform duration-700 group-hover:scale-105 ${
-                              isAllSoldOut ? 'grayscale-[30%] opacity-85' : ''
-                            }`}
-                          />
-                          <div className="absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
-                            <span className="rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold text-[#0F172A] shadow-xs">
-                              {listing.sportName}
-                            </span>
-                            <span
-                              className={`rounded-full px-2.5 py-1 tabular-nums text-[11px] font-semibold ${
-                                isAllSoldOut
-                                  ? 'bg-rose-600 text-white'
-                                  : 'bg-[#16422C] text-[#E7F7D4]'
+                    return (
+                      <ScrollReveal
+                        key={listing.groupId}
+                        delay={Math.min(idx * 0.03, 0.16)}
+                        className="group flex min-w-0 flex-col justify-between rounded-[26px] border border-neutral-200/80 bg-[#F7F8F7] p-3.5 transition-all duration-300 hover:bg-white hover:border-transparent hover:ring-2 hover:ring-[#16422C] hover:shadow-[0_22px_54px_rgba(22,66,44,0.12)]"
+                      >
+                        <div>
+                          <div
+                            onClick={() => openDetail(listing, nextOpen?.slotStart)}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') openDetail(listing, nextOpen?.slotStart);
+                            }}
+                            className="relative h-52 w-full cursor-pointer overflow-hidden rounded-[20px] bg-neutral-200"
+                          >
+                            <img
+                              src={listing.imageUrl || '/images/sport-tennis-sunny.jpg'}
+                              alt={listing.groupName}
+                              loading="lazy"
+                              decoding="async"
+                              className={`h-full w-full object-cover transition-transform duration-700 group-hover:scale-105 ${
+                                isAllSoldOut ? 'grayscale-[30%] opacity-85' : ''
                               }`}
-                            >
-                              {isAllSoldOut ? 'Tạm kín hôm nay' : `Tối đa ${maxAvailable} sân trống`}
+                            />
+                            <div className="absolute left-3 right-3 top-3 flex flex-wrap items-start gap-1.5 pr-14">
+                              <span className="rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold text-[#0F172A] shadow-xs">
+                                {listing.sportName}
+                              </span>
+                              <span
+                                className={`rounded-full px-2.5 py-1 tabular-nums text-[11px] font-semibold ${
+                                  isAllSoldOut
+                                    ? 'bg-rose-600 text-white'
+                                    : 'bg-[#16422C] text-[#E7F7D4]'
+                                }`}
+                              >
+                                {isAllSoldOut
+                                  ? t('marketplace.soldOutToday')
+                                  : t('marketplace.maxOpenCourts', { count: maxAvailable })}
+                              </span>
+                            </div>
+
+                            <span className="absolute right-3 top-3 rounded-full bg-black/60 px-2.5 py-1 tabular-nums text-[10px] font-medium text-white backdrop-blur-xs">
+                              {t('marketplace.photoCount', { count: galleryCount })}
                             </span>
+
+                            <div className="absolute bottom-0 right-0 rounded-tl-[16px] bg-white px-3.5 py-1.5 tabular-nums text-xs font-semibold text-[#16422C]">
+                              {t('marketplace.depositPct', { pct: listing.depositPercent })}
+                            </div>
                           </div>
 
-                          <span className="absolute right-3 top-3 rounded-full bg-black/60 px-2.5 py-1 tabular-nums text-[10px] font-medium text-white backdrop-blur-xs">
-                            {galleryCount} ảnh
-                          </span>
+                          <div className="px-2 pt-4">
+                            <div className="flex items-center justify-between gap-2 text-[11px]">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  listing.provider &&
+                                  onOpenLessorShop?.(listing.provider.providerId)
+                                }
+                                className="truncate text-left font-semibold text-[#0E4F7E] hover:text-[#16422C] hover:underline"
+                              >
+                                {listing.provider?.providerName ?? listing.venueName}
+                              </button>
+                              <span
+                                title={
+                                  reviewsCnt > 0
+                                    ? t('marketplace.ratingTitle', {
+                                        rating: ratingVal.toFixed(1),
+                                        count: reviewsCnt,
+                                      })
+                                    : t('marketplace.noRatingsTitle')
+                                }
+                                className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2 py-0.5 tabular-nums font-bold ${
+                                  reviewsCnt > 0
+                                    ? 'bg-amber-50 text-amber-700 border border-amber-200/70'
+                                    : 'bg-neutral-100 text-neutral-500 border border-neutral-200/70'
+                                }`}
+                              >
+                                <span className={reviewsCnt > 0 ? 'text-amber-500' : 'text-neutral-400'}>★</span>
+                                {ratingVal.toFixed(1)}
+                                <span className="font-medium opacity-80">({reviewsCnt})</span>
+                              </span>
+                            </div>
 
-                          <div className="absolute bottom-0 right-0 rounded-tl-[16px] bg-white px-3.5 py-1.5 tabular-nums text-xs font-semibold text-[#16422C]">
-                            Cọc {listing.depositPercent}%
+                            <button
+                              type="button"
+                              onClick={() => openDetail(listing, nextOpen?.slotStart)}
+                              className="mt-1.5 min-h-11 w-full text-left sm:min-h-0 sm:line-clamp-1 text-[16.5px] font-semibold leading-snug tracking-[-0.015em] text-[#0F172A] hover:text-[#16422C]"
+                            >
+                              {listing.groupName}
+                            </button>
+
+                            <p className="mt-1 truncate text-xs text-neutral-500">
+                              {[listing.district, listing.city].filter(Boolean).join(', ') ||
+                                t('marketplace.defaultCountry')}{' '}
+                              • {listing.venueAddress}
+                            </p>
+
+                            <CourtPlayBadges listing={listing} />
+
+                            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-xs border border-neutral-200/70">
+                              <span className="text-neutral-500">
+                                {t('marketplace.from')}{' '}
+                                <strong className="tabular-nums text-[#0F172A]">
+                                  {formatVnd(listing.rentalMode === 'METERED' && listing.meteredHourlyRateVnd ? listing.meteredHourlyRateVnd : summary?.lowestUpcomingPrice ?? listing.minPrice)}
+                                </strong>
+                                {listing.rentalMode === 'METERED' ? dc('rateHour') : `/${listing.slotMinutes}${t('marketplace.minuteUnit')}`}
+                              </span>
+                              <span className="tabular-nums text-[10.5px] font-semibold text-[#16422C]">
+                                {t('marketplace.maxDuration', { hours: listing.maxDurationHours ?? 5 })} ·{' '}
+                                {listing.allowNextMonthBooking
+                                  ? t('marketplace.allowNextMonth')
+                                  : t('marketplace.maxAdvance', { days: listing.maxAdvanceDays ?? 3 })}
+                              </span>
+                            </div>
+
+                            <div className="mt-2.5 rounded-2xl border border-neutral-200/80 bg-white p-3 space-y-2">
+                              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 text-[11px]">
+                                <span className="font-bold text-[#0F172A]">
+                                  {t('marketplace.open48h', {
+                                    count:
+                                      summary?.openSlotCount ??
+                                      listing.upcomingSlots.filter((s) => s.availableCourts > 0).length,
+                                  })}
+                                </span>
+                                <div className="flex items-center gap-1 tabular-nums text-[10px]">
+                                  {(
+                                    [
+                                      { label: t('marketplace.morningShort'), cnt: summary?.morningOpenCount ?? 0 },
+                                      { label: t('marketplace.afternoonShort'), cnt: summary?.afternoonOpenCount ?? 0 },
+                                      { label: t('marketplace.eveningShort'), cnt: summary?.eveningOpenCount ?? 0 },
+                                    ] as const
+                                  ).map((p) => (
+                                    <span
+                                      key={p.label}
+                                      className={`rounded-md px-1.5 py-0.5 font-semibold ${
+                                        p.cnt > 0
+                                          ? 'bg-[#E7F7D4] text-[#16422C]'
+                                          : 'bg-neutral-100 text-neutral-400'
+                                      }`}
+                                    >
+                                      {p.label} {p.cnt}
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+
+                              {nextOpen ? (
+                                <button
+                                  type="button"
+                                  onClick={() => openDetail(listing, nextOpen.slotStart)}
+                                  className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-[#16422C]/20 bg-[#F4F8F4] px-3 py-2 text-left transition hover:bg-[#16422C] hover:text-white group/next"
+                                >
+                                  <div className="min-w-0">
+                                    <div className="text-[10px] font-medium text-neutral-500 group-hover/next:text-white/80">
+                                      {t('marketplace.nextOpenSlot')}
+                                    </div>
+                                    <div className="truncate tabular-nums text-xs font-bold text-[#0F172A] group-hover/next:text-white">
+                                      {formatSlotWindow(nextOpen.slotStart, nextOpen.slotEnd)}
+                                    </div>
+                                  </div>
+                                  <div className="text-right shrink-0">
+                                    <div className="tabular-nums text-xs font-bold text-[#16422C] group-hover/next:text-[#E7F7D4]">
+                                      {formatVnd(nextOpen.currentDynamicPrice)}
+                                    </div>
+                                    <div className="text-[10px] font-medium text-[#0E4F7E] group-hover/next:text-white/90">
+                                      {t('marketplace.courtsLeftArrow', { count: nextOpen.availableCourts })}
+                                    </div>
+                                  </div>
+                                </button>
+                              ) : (
+                                <div className="rounded-xl bg-neutral-50 px-3 py-2 text-center text-[11px] text-neutral-500">
+                                  {t('marketplace.noSlotsToday')}
+                                </div>
+                              )}
+                            </div>
                           </div>
                         </div>
 
-                        <div className="px-2 pt-4">
-                          {/* Provider Badge & Real DB Star Rating (always shown, 0.0 when unrated) */}
-                          <div className="flex items-center justify-between gap-2 text-[11px]">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                listing.provider &&
-                                onOpenLessorShop?.(listing.provider.providerId)
-                              }
-                              className="truncate text-left font-semibold text-[#0E4F7E] hover:text-[#16422C] hover:underline"
-                            >
-                              {listing.provider?.providerName ?? listing.venueName}
-                            </button>
-                            <span
-                              title={reviewsCnt > 0 ? `${ratingVal.toFixed(1)}/5 sao từ ${reviewsCnt} đánh giá thực tế` : 'Chưa có lượt đánh giá nào'}
-                              className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2 py-0.5 tabular-nums font-bold ${
-                                reviewsCnt > 0
-                                  ? 'bg-amber-50 text-amber-700 border border-amber-200/70'
-                                  : 'bg-neutral-100 text-neutral-500 border border-neutral-200/70'
-                              }`}
-                            >
-                              <span className={reviewsCnt > 0 ? 'text-amber-500' : 'text-neutral-400'}>★</span>
-                              {ratingVal.toFixed(1)}
-                              <span className="font-medium opacity-80">({reviewsCnt})</span>
-                            </span>
-                          </div>
-
+                        <div className="mt-3 flex items-center justify-between gap-2 border-t border-neutral-200/70 px-2 pt-3">
+                          <button
+                            type="button"
+                            onClick={() => onOpenVenueChat(listing)}
+                            className="cursor-pointer text-[11.5px] font-medium text-neutral-500 hover:text-[#16422C]"
+                          >
+                            {t('marketplace.chatLessor')}
+                          </button>
                           <button
                             type="button"
                             onClick={() => openDetail(listing, nextOpen?.slotStart)}
-                            className="mt-1.5 line-clamp-1 text-left text-[16.5px] font-semibold leading-snug tracking-[-0.015em] text-[#0F172A] hover:text-[#16422C]"
+                            className="cursor-pointer rounded-full bg-[#16422C] px-3.5 py-1.5 text-[11.5px] font-bold text-white transition hover:bg-[#0F172A]"
                           >
-                            {listing.groupName}
+                            {t('marketplace.pickSlotCourt')}
                           </button>
-
-                          <p className="mt-1 truncate text-xs text-neutral-500">
-                            {[listing.district, listing.city].filter(Boolean).join(', ') || 'Việt Nam'} • {listing.venueAddress}
-                          </p>
-
-                          {/* Price & Venue Rule Strip */}
-                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-xs border border-neutral-200/70">
-                            <span className="text-neutral-500">
-                              Từ{' '}
-                              <strong className="tabular-nums text-[#0F172A]">
-                                {formatVnd(summary?.lowestUpcomingPrice ?? listing.minPrice)}
-                              </strong>
-                              /{listing.slotMinutes}p
-                            </span>
-                            <span className="tabular-nums text-[10.5px] font-semibold text-[#16422C]">
-                              Thuê đến {listing.maxDurationHours ?? 5}h ·{' '}
-                              {listing.allowNextMonthBooking
-                                ? 'Đặt tháng sau'
-                                : `Trước ${listing.maxAdvanceDays ?? 3} ngày`}
-                            </span>
-                          </div>
-
-                          {/* COMPACT SCANNABLE AVAILABILITY SUMMARY (Built for 1,000+ Courts — No Tall Slot Stacking) */}
-                          <div className="mt-2.5 rounded-2xl border border-neutral-200/80 bg-white p-3 space-y-2">
-                            <div className="flex items-center justify-between gap-2 text-[11px]">
-                              <span className="font-bold text-[#0F172A]">
-                                Lịch trống 48h tới: {summary?.openSlotCount ?? listing.upcomingSlots.filter((s) => s.availableCourts > 0).length} ca
-                              </span>
-                              <div className="flex items-center gap-1 tabular-nums text-[10px]">
-                                {(
-                                  [
-                                    { label: 'Sáng', cnt: summary?.morningOpenCount ?? 0 },
-                                    { label: 'Chiều', cnt: summary?.afternoonOpenCount ?? 0 },
-                                    { label: 'Tối', cnt: summary?.eveningOpenCount ?? 0 },
-                                  ] as const
-                                ).map((p) => (
-                                  <span
-                                    key={p.label}
-                                    className={`rounded-md px-1.5 py-0.5 font-semibold ${
-                                      p.cnt > 0
-                                        ? 'bg-[#E7F7D4] text-[#16422C]'
-                                        : 'bg-neutral-100 text-neutral-400'
-                                    }`}
-                                  >
-                                    {p.label} {p.cnt}
-                                  </span>
-                                ))}
-                              </div>
-                            </div>
-
-                            {nextOpen ? (
-                              <button
-                                type="button"
-                                onClick={() => openDetail(listing, nextOpen.slotStart)}
-                                className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-[#16422C]/20 bg-[#F4F8F4] px-3 py-2 text-left transition hover:bg-[#16422C] hover:text-white group/next"
-                              >
-                                <div className="min-w-0">
-                                  <div className="text-[10px] font-medium text-neutral-500 group-hover/next:text-white/80">
-                                    Ca trống gần nhất
-                                  </div>
-                                  <div className="truncate tabular-nums text-xs font-bold text-[#0F172A] group-hover/next:text-white">
-                                    {formatSlotWindow(nextOpen.slotStart, nextOpen.slotEnd)}
-                                  </div>
-                                </div>
-                                <div className="text-right shrink-0">
-                                  <div className="tabular-nums text-xs font-bold text-[#16422C] group-hover/next:text-[#E7F7D4]">
-                                    {formatVnd(nextOpen.currentDynamicPrice)}
-                                  </div>
-                                  <div className="text-[10px] font-medium text-[#0E4F7E] group-hover/next:text-white/90">
-                                    Còn {nextOpen.availableCourts} sân →
-                                  </div>
-                                </div>
-                              </button>
-                            ) : (
-                              <div className="rounded-xl bg-neutral-50 px-3 py-2 text-center text-[11px] text-neutral-500">
-                                Hết ca hôm nay · Xem lịch Ngày mai / Tháng sau bên trong →
-                              </div>
-                            )}
-                          </div>
                         </div>
-                      </div>
-
-                      {/* Bottom Card Footer: Detail View + Chat */}
-                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-neutral-200/70 px-2 pt-3">
-                        <button
-                          type="button"
-                          onClick={() => onOpenVenueChat(listing)}
-                          className="cursor-pointer text-[11.5px] font-medium text-neutral-500 hover:text-[#16422C]"
-                        >
-                          Chat bên cho thuê
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openDetail(listing, nextOpen?.slotStart)}
-                          className="cursor-pointer rounded-full bg-[#16422C] px-3.5 py-1.5 text-[11.5px] font-bold text-white transition hover:bg-[#0F172A]"
-                        >
-                          Chọn giờ &amp; Vị trí sân →
-                        </button>
-                      </div>
-                    </ScrollReveal>
-                  );
-                })}
-              </div>
-
-              {totalPages > 1 && (
-                <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-neutral-200/80 bg-[#F8FAFC] px-4 py-3 text-xs">
-                  <span className="text-neutral-600 tabular-nums">
-                    Trang <strong>{safeCatalogPage}</strong> / {totalPages} • Hiển thị{' '}
-                    <strong>{pagedListings.length}</strong> / {filteredListings.length} cụm sân
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={safeCatalogPage <= 1}
-                      onClick={() => setCatalogPage((p) => Math.max(1, p - 1))}
-                      className="cursor-pointer rounded-full border border-neutral-300 bg-white px-3.5 py-1.5 font-semibold text-[#0F172A] disabled:opacity-40"
-                    >
-                      ← Trang trước
-                    </button>
-                    <button
-                      type="button"
-                      disabled={safeCatalogPage >= totalPages}
-                      onClick={() => setCatalogPage((p) => Math.min(totalPages, p + 1))}
-                      className="cursor-pointer rounded-full border border-[#16422C] bg-[#16422C] px-3.5 py-1.5 font-semibold text-white disabled:opacity-40"
-                    >
-                      Trang sau →
-                    </button>
-                  </div>
+                      </ScrollReveal>
+                    );
+                  })}
                 </div>
-              )}
+
+                {totalPages > 1 && (
+                  <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-neutral-200/80 bg-[#F8FAFC] px-4 py-3 text-xs">
+                    <span className="text-neutral-600 tabular-nums">
+                      {t('marketplace.pagePrefix')} <strong>{safeCatalogPage}</strong> / {totalPages} •{' '}
+                      {t('marketplace.showingPrefix')} <strong>{pagedListings.length}</strong> /{' '}
+                      {filteredListings.length} {t('marketplace.groupsUnit')}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={safeCatalogPage <= 1}
+                        onClick={() => setCatalogPage((p) => Math.max(1, p - 1))}
+                        className="cursor-pointer rounded-full border border-neutral-300 bg-white px-3.5 py-1.5 font-semibold text-[#0F172A] disabled:opacity-40"
+                      >
+                        {t('marketplace.prevPage')}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={safeCatalogPage >= totalPages}
+                        onClick={() => setCatalogPage((p) => Math.min(totalPages, p + 1))}
+                        className="cursor-pointer rounded-full border border-[#16422C] bg-[#16422C] px-3.5 py-1.5 font-semibold text-white disabled:opacity-40"
+                      >
+                        {t('marketplace.nextPage')}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </>
             )}
 
-            {/* Selected Slot Summary Strip -> Leads Directly into Checkout */}
             {activeQuote && activeListing && (
               <motion.div
                 initial={{ opacity: 0, y: 12 }}
@@ -826,18 +903,18 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-semibold text-[#16422C]">
-                        {quoteLoading ? 'Đang cập nhật khóa giá…' : 'Ca thuê đã khóa giá thành công'}
+                        {quoteLoading ? t('marketplace.updatingLock') : t('marketplace.lockSuccess')}
                       </span>
                       <span className="rounded-full bg-[#E7F7D4] px-2.5 py-0.5 tabular-nums text-[11px] font-semibold text-[#204E18]">
-                        Giữ giá trong {countdownLabel}
+                        {t('marketplace.holdCountdown', { time: countdownLabel })}
                       </span>
                     </div>
                     <p className="mt-0.5 text-sm text-[#0F172A]">
-                      <strong>{activeListing.groupName}</strong> • Tổng giá ca:{' '}
+                      <strong>{activeListing.groupName}</strong> • {t('marketplace.totalSlotPrice')}{' '}
                       <strong className="tabular-nums text-[#16422C]">
                         {formatVnd(activeQuote.currentPrice)}
                       </strong>{' '}
-                      • Đặt cọc {activeListing.depositPercent}%:{' '}
+                      • {t('marketplace.depositLabel', { pct: activeListing.depositPercent })}{' '}
                       <strong className="tabular-nums">
                         {formatVnd(
                           Math.floor((activeQuote.currentPrice * activeListing.depositPercent) / 100)
@@ -853,7 +930,7 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                     size="md"
                     onClick={() => openDetail(activeListing)}
                   >
-                    Xem chi tiết sân
+                    {t('marketplace.viewCourtDetail')}
                   </ActionButton>
                   <ActionButton
                     variant="ink"
@@ -861,9 +938,7 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                     arrow="right"
                     onClick={onProceedToHold}
                   >
-                    {isAuthenticated
-                      ? 'Tiếp tục thanh toán & Nhận vé QR'
-                      : 'Đăng nhập để Đặt sân & Nhận vé QR'}
+                    {isAuthenticated ? t('marketplace.continueCheckout') : t('marketplace.loginToBook')}
                   </ActionButton>
                 </div>
               </motion.div>

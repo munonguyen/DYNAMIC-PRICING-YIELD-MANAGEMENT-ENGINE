@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion } from 'framer-motion';
 import jsQR from 'jsqr';
 import {
@@ -46,6 +47,7 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
   onConfirmCheckIn,
   onPinFailedAttempt,
 }) => {
+  const { t } = useTranslation();
   const effectiveAllowed: QrModalTabId[] =
     allowedModes.length > 0 ? allowedModes : ['SCANNER', 'PIN_VERIFY'];
   const supportsQr = effectiveAllowed.includes('SCANNER');
@@ -140,7 +142,7 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
       const res = await marketplaceApi.inspectQrTicket(clean, providerOrders);
       setInspectResult(res);
     } catch (error) {
-      setStatusNotice(error instanceof Error ? error.message : 'Chưa thể kiểm tra mã QR.');
+      setStatusNotice(error instanceof Error ? error.message : t('opsExtra.staff.qrModal.inspectErrorFallback'));
     } finally {
       setInspecting(false);
     }
@@ -167,7 +169,7 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
           const decoded = jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
           if (decoded?.data) {
             stopCamera();
-            setStatusNotice('Đã đọc được mã QR từ thiết bị của khách hàng.');
+            setStatusNotice(t('opsExtra.staff.qrModal.cameraDecodedNotice'));
             void runInspect(decoded.data);
             return;
           }
@@ -188,9 +190,7 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
     setCameraError(null);
     setStatusNotice(null);
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError(
-        'Trình duyệt hiện chưa hỗ trợ truy cập Camera. Vui lòng chọn ảnh vé QR hoặc nhập mã vé trực tiếp.'
-      );
+      setCameraError(t('opsExtra.staff.qrModal.cameraUnsupported'));
       return;
     }
     try {
@@ -207,9 +207,7 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
         }
       }, 60);
     } catch {
-      setCameraError(
-        'Không thể kích hoạt Camera trên thiết bị này. Bạn có thể tải ảnh chụp vé QR từ khách hàng để kiểm tra.'
-      );
+      setCameraError(t('opsExtra.staff.qrModal.cameraDenied'));
     }
   };
 
@@ -234,10 +232,10 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
         const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const decoded = jsQR(imageData.data, imageData.width, imageData.height);
         if (!decoded?.data) {
-          setCameraError('Không tìm thấy mã QR hợp lệ trong hình ảnh tải lên.');
+          setCameraError(t('opsExtra.staff.qrModal.uploadDecodeFailed'));
           return;
         }
-        setStatusNotice(`Đã đọc thành công mã QR từ tệp "${file.name}".`);
+        setStatusNotice(t('opsExtra.staff.qrModal.uploadDecodeSuccess', { filename: file.name }));
         void runInspect(decoded.data);
       };
       if (typeof reader.result === 'string') {
@@ -276,7 +274,7 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
         valid: false,
         verdictCode: 'ALREADY_USED',
         unusedAntiReplay: false,
-        verdictMessage: 'Đã ghi nhận thanh toán đủ tiền sân và khóa hiệu lực vé dùng 1 lần.',
+        verdictMessage: t('opsExtra.staff.qrModal.confirmedVerdictMessage'),
         remainingAtVenue: 0,
         status: 'COMPLETED',
       });
@@ -311,7 +309,7 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
 
   const maskPhoneSafe = (raw: string) => {
     const clean = raw.replace(/\s+/g, '');
-    return clean.length >= 4 ? `${clean.slice(0, 4)} ••• •••` : 'Đã bảo mật';
+    return clean.length >= 4 ? `${clean.slice(0, 4)} ••• •••` : t('opsExtra.staff.qrModal.protectedPhone');
   };
 
   if (!open) return null;
@@ -332,18 +330,18 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
               <div className="inline-flex items-center gap-1.5 rounded-full bg-[#E7F7D4] px-3 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-[#16422C]">
                 {tab === 'SCANNER' ? (
                   <>
-                    <QrCode className="h-3.5 w-3.5" /> Quầy Quét Mã QR
+                    <QrCode className="h-3.5 w-3.5" /> {t('opsExtra.staff.qrModal.badgeScanner')}
                   </>
                 ) : (
                   <>
-                    <KeyRound className="h-3.5 w-3.5" /> Quầy Xác Thực Mã PIN (Không Máy Quét)
+                    <KeyRound className="h-3.5 w-3.5" /> {t('opsExtra.staff.qrModal.badgePin')}
                   </>
                 )}
               </div>
               <h3 className="text-lg sm:text-xl font-bold tracking-tight text-[#0F172A]">
                 {tab === 'SCANNER'
-                  ? 'Kiểm tra Vé QR & Đối chiếu Khách nhận sân'
-                  : 'Xác thực Mã Số 6 Chữ Số Nhận Sân'}
+                  ? t('opsExtra.staff.qrModal.titleScanner')
+                  : t('opsExtra.staff.qrModal.titlePin')}
               </h3>
               <p className="inline-flex items-center gap-1.5 text-xs text-neutral-500">
                 <MapPin className="h-3.5 w-3.5 text-[#16422C]" />
@@ -364,7 +362,7 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
                     }`}
                   >
                     <QrCode className="h-3.5 w-3.5" />
-                    Máy quét QR
+                    {t('opsExtra.staff.qrModal.tabScanner')}
                   </button>
                   <button
                     type="button"
@@ -379,14 +377,14 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
                     }`}
                   >
                     <KeyRound className="h-3.5 w-3.5" />
-                    Mã PIN 6 số
+                    {t('opsExtra.staff.qrModal.tabPin')}
                   </button>
                 </div>
               )}
 
               <button
                 type="button"
-                aria-label="Đóng hộp thoại"
+                aria-label={t('opsExtra.staff.qrModal.closeAria')}
                 onClick={() => {
                   stopCamera();
                   onClose();
@@ -421,10 +419,10 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
                             <Camera className="h-6 w-6" />
                           </div>
                           <p className="font-semibold text-[#0F172A]">
-                            Khung quét mã QR khách hàng
+                            {t('opsExtra.staff.qrModal.cameraFrameTitle')}
                           </p>
                           <p className="text-[11px] leading-relaxed text-neutral-500">
-                            Đưa mã QR từ màn hình của khách vào trước camera hoặc chọn tệp ảnh vé QR để kiểm tra.
+                            {t('opsExtra.staff.qrModal.cameraFrameHint')}
                           </p>
                         </div>
                       )}
@@ -442,7 +440,7 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
                         }`}
                       >
                         <Camera className="h-3.5 w-3.5" />
-                        {cameraActive ? 'Tắt Camera' : 'Bật Camera'}
+                        {cameraActive ? t('opsExtra.staff.qrModal.stopCameraBtn') : t('opsExtra.staff.qrModal.startCameraBtn')}
                       </button>
                       <button
                         type="button"
@@ -450,7 +448,7 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
                         className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-xs font-semibold text-[#0F172A] hover:bg-neutral-50 cursor-pointer"
                       >
                         <Upload className="h-3.5 w-3.5" />
-                        Tải ảnh QR
+                        {t('opsExtra.staff.qrModal.uploadQrBtn')}
                       </button>
                       <input
                         ref={fileInputRef}
@@ -473,18 +471,18 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
                         className="space-y-2"
                       >
                         <label className="block text-xs font-semibold text-[#0F172A]">
-                          Mã vé điện tử hoặc mã đơn đặt sân
+                          {t('opsExtra.staff.qrModal.ticketCodeLabel')}
                         </label>
                         <div className="flex gap-2">
                           <input
                             type="text"
                             value={tokenInput}
                             onChange={(e) => setTokenInput(e.target.value)}
-                            placeholder="VD: APQR-HN01-001 hoặc #AP-HN01-001…"
+                            placeholder={t('opsExtra.staff.qrModal.ticketCodePlaceholder')}
                             className="flex-1 rounded-xl border border-neutral-300 px-3.5 py-2.5 text-xs text-[#0F172A] focus:border-[#16422C] focus:outline-none"
                           />
                           <ActionButton type="submit" variant="forest" size="sm" disabled={inspecting}>
-                            {inspecting ? 'Đang kiểm tra…' : 'Kiểm tra'}
+                            {inspecting ? t('opsExtra.staff.qrModal.checkingBtn') : t('opsExtra.staff.qrModal.checkBtn')}
                           </ActionButton>
                         </div>
                       </form>
@@ -492,12 +490,12 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
                       <div className="rounded-2xl border border-neutral-200/80 bg-[#F8FAFC] p-4 space-y-2 text-xs">
                         <div className="flex items-center gap-2 font-semibold text-[#0F172A]">
                           <ShieldCheck className="h-4 w-4 text-[#16422C]" />
-                          Quy chuẩn kiểm duyệt tại quầy
+                          {t('opsExtra.staff.qrModal.counterRulesTitle')}
                         </div>
                         <ul className="space-y-1 text-[11px] text-neutral-600 list-disc pl-4">
-                          <li>Xác nhận tính hợp lệ của vé phát hành và đúng cụm sân quản lý.</li>
-                          <li>Mỗi vé QR chỉ kích hoạt nhận sân một lần duy nhất.</li>
-                          <li>Nhân viên đối chiếu 4 số cuối SĐT khách đọc trước khi bấm Mở sân.</li>
+                          <li>{t('opsExtra.staff.qrModal.counterRule1')}</li>
+                          <li>{t('opsExtra.staff.qrModal.counterRule2')}</li>
+                          <li>{t('opsExtra.staff.qrModal.counterRule3')}</li>
                         </ul>
                       </div>
                     </div>
@@ -543,9 +541,11 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
                         </span>
                         <div>
                           <div className="text-sm font-bold text-[#0F172A]">
-                            {confirmedQrHere ? 'Đã xác nhận nhận sân và thanh toán' : inspectResult.valid
-                              ? 'Vé hợp lệ — Chờ xác nhận thông tin khách'
-                              : 'Không đủ điều kiện mở sân'}
+                            {confirmedQrHere
+                              ? t('opsExtra.staff.qrModal.verdictConfirmed')
+                              : inspectResult.valid
+                                ? t('opsExtra.staff.qrModal.verdictValid')
+                                : t('opsExtra.staff.qrModal.verdictInvalid')}
                           </div>
                           <p className="text-xs text-neutral-600">{inspectResult.verdictMessage}</p>
                         </div>
@@ -560,34 +560,38 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-[11px]">
                       {[
                         {
-                          label: 'Chứng thực vé',
+                          id: 'SIGNATURE' as const,
+                          label: t('opsExtra.staff.qrModal.gateSignature'),
                           ok: inspectResult.signatureValid,
-                          yes: 'Hợp lệ',
-                          no: 'Không hợp lệ',
+                          yes: t('opsExtra.staff.qrModal.gateValid'),
+                          no: t('opsExtra.staff.qrModal.gateInvalid'),
                         },
                         {
-                          label: 'Phạm vi cơ sở',
+                          id: 'VENUE' as const,
+                          label: t('opsExtra.staff.qrModal.gateVenue'),
                           ok: inspectResult.venueMatched,
-                          yes: 'Đúng cơ sở',
-                          no: 'Sai cơ sở',
+                          yes: t('opsExtra.staff.qrModal.gateVenueMatch'),
+                          no: t('opsExtra.staff.qrModal.gateVenueMismatch'),
                         },
                         {
-                          label: 'Hiệu lực dùng 1 lần',
+                          id: 'ANTI_REPLAY' as const,
+                          label: t('opsExtra.staff.qrModal.gateAntiReplay'),
                           ok: inspectResult.unusedAntiReplay,
-                          yes: 'Chưa sử dụng',
-                          no: 'Đã sử dụng',
+                          yes: t('opsExtra.staff.qrModal.gateUnused'),
+                          no: t('opsExtra.staff.qrModal.gateUsed'),
                         },
                         {
-                          label: 'Khung giờ chơi',
+                          id: 'TIME_WINDOW' as const,
+                          label: t('opsExtra.staff.qrModal.gateTimeWindow'),
                           ok: inspectResult.notExpired,
-                          yes: 'Đúng hạn',
-                          no: 'Hết hiệu lực',
+                          yes: t('opsExtra.staff.qrModal.gateOnTime'),
+                          no: t('opsExtra.staff.qrModal.gateExpired'),
                         },
                       ].map((gate) => (
                         <div
-                          key={gate.label}
+                          key={gate.id}
                           className={`rounded-xl border px-3 py-2 bg-white ${
-                            gate.ok || (confirmedQrHere && gate.label === 'Hiệu lực dùng 1 lần') ? 'border-emerald-200 text-emerald-900' : 'border-rose-200 text-rose-800'
+                            gate.ok || (confirmedQrHere && gate.id === 'ANTI_REPLAY') ? 'border-emerald-200 text-emerald-900' : 'border-rose-200 text-rose-800'
                           }`}
                         >
                           <div className="font-medium text-neutral-500">{gate.label}</div>
@@ -600,14 +604,14 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
                       <div className="grid grid-cols-1 gap-4 rounded-2xl border border-neutral-200/80 bg-white p-4 sm:grid-cols-2 text-xs">
                         <div className="space-y-1.5">
                           <div className="text-[10.5px] font-bold uppercase tracking-wider text-neutral-400">
-                            Thông tin khách đặt sân
+                            {t('opsExtra.staff.qrModal.customerInfoTitle')}
                           </div>
                           <div className="text-sm font-bold text-[#0F172A]">
                             {inspectResult.customerName}
                           </div>
                           <div className="flex items-center gap-1.5 text-neutral-600">
                             <Phone className="h-3.5 w-3.5 text-neutral-400" />
-                            SĐT: <strong>{inspectResult.customerPhoneMasked}</strong>
+                            {t('opsExtra.staff.qrModal.phoneShort')}: <strong>{inspectResult.customerPhoneMasked}</strong>
                           </div>
                           <div className="flex items-center gap-1.5 text-neutral-600">
                             <Mail className="h-3.5 w-3.5 text-neutral-400" />
@@ -620,16 +624,16 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
 
                         <div className="space-y-2.5 border-t pt-3 sm:border-t-0 sm:border-l sm:pl-4 sm:pt-0 border-neutral-100">
                           <div className="text-[10.5px] font-bold uppercase tracking-wider text-neutral-400">
-                            Thanh toán &amp; Đối chiếu chính chủ
+                            {t('opsExtra.staff.qrModal.paymentAndVerifyTitle')}
                           </div>
                           <div className="flex justify-between">
-                            <span className="text-neutral-500">Đã thanh toán online</span>
+                            <span className="text-neutral-500">{t('opsExtra.staff.qrModal.paidOnlineLabel')}</span>
                             <strong className="text-[#0E4F7E] tabular-nums">
                               {formatVnd(inspectResult.paidAmount ?? 0)}
                             </strong>
                           </div>
                           <div className="flex justify-between">
-                            <span className="text-neutral-500">Tiền sân còn lại</span>
+                            <span className="text-neutral-500">{t('opsExtra.staff.qrModal.remainingAtVenueLabel')}</span>
                             <strong
                               className={`tabular-nums ${
                                 (inspectResult.remainingAtVenue ?? 0) > 0
@@ -643,7 +647,7 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
 
                           {confirmedQrHere && confirmedCounterAmount > 0 && (
                             <div className="flex justify-between text-emerald-800">
-                              <span>Vừa xác nhận thu tại sân</span>
+                              <span>{t('opsExtra.staff.qrModal.justCollectedAtVenue')}</span>
                               <strong className="tabular-nums">{formatVnd(confirmedCounterAmount)}</strong>
                             </div>
                           )}
@@ -658,11 +662,11 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
                                   setQrChallengeError(null);
                                   setPhoneLast4Check(e.target.value.replace(/\D/g, ''));
                                 }}
-                                placeholder="Nhập 4 số cuối SĐT khách đọc…"
+                                placeholder={t('opsExtra.staff.qrModal.phoneLast4Placeholder')}
                                 className="w-full rounded-xl border border-neutral-300 px-3 py-2 text-xs font-semibold tracking-wider text-[#0F172A] focus:border-[#16422C] focus:outline-none"
                               />
                               <p className="text-[10.5px] text-neutral-400">
-                                Nhập 4 số cuối SĐT do khách cung cấp để xác nhận đúng người đặt.
+                                {t('opsExtra.staff.qrModal.phoneLast4Hint')}
                               </p>
                             </div>
                           )}
@@ -686,8 +690,8 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
                           onClick={() => void handleConfirmQrWithChallenge()}
                         >
                           {confirmingQr
-                            ? 'Đang xác thực…'
-                            : `Xác nhận thu ${formatVnd(inspectResult.remainingAtVenue ?? 0)} và mở sân`}
+                            ? t('opsExtra.staff.qrModal.verifyingBtn')
+                            : t('opsExtra.staff.qrModal.confirmCollectAndOpenBtn', { amount: formatVnd(inspectResult.remainingAtVenue ?? 0) })}
                         </ActionButton>
                       </div>
                     )}
@@ -701,10 +705,10 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
                   <ShieldCheck className="h-5 w-5 text-[#16422C] shrink-0 mt-0.5" />
                   <div className="space-y-0.5">
                     <div className="font-bold text-[#0F172A]">
-                      Quy trình nhận sân không cần máy quét QR
+                      {t('opsExtra.staff.qrModal.pinFlowTitle')}
                     </div>
                     <p className="leading-relaxed text-neutral-600">
-                      Khách hàng cung cấp <strong>Mã PIN 6 chữ số</strong> từ Email xác nhận cùng <strong>4 số cuối SĐT</strong>. Mã PIN chỉ dùng được 1 lần và sẽ tự tạm khóa 5 phút nếu nhập sai quá 5 lần.
+                      {t('opsExtra.staff.qrModal.pinFlowDesc')}
                     </p>
                   </div>
                 </div>
@@ -714,11 +718,11 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
                     <div className="md:col-span-6 space-y-3 rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5 text-xs">
                       <div>
                         <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-neutral-500">
-                          Đơn đặt sân cần đối chiếu
+                          {t('opsExtra.staff.qrModal.pinOrderSelectLabel')}
                         </label>
                         <PillSelect
                           variant="soft"
-                          ariaLabel="Chọn đơn đặt sân cần đối chiếu"
+                          ariaLabel={t('opsExtra.staff.qrModal.pinOrderSelectAria')}
                           value={selectedPinOrder.orderId}
                           onChange={(v) => {
                             setPinTargetOrderId(v);
@@ -729,7 +733,7 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
                           options={providerOrders.slice(0, 25).map((o) => ({
                             value: o.orderId,
                             label: `${o.orderId} • ${o.customerName} (${o.unitNumber}) — ${
-                              o.status === 'CONFIRMED' ? 'Chờ nhận sân' : o.status
+                              o.status === 'CONFIRMED' ? t('opsExtra.staff.qrModal.awaitingCheckinStatus') : o.status
                             }`,
                           }))}
                         />
@@ -737,31 +741,31 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
 
                       <div className="rounded-xl bg-[#F8FAFC] p-4 space-y-2 border border-neutral-200/70">
                         <div className="flex justify-between gap-2">
-                          <span className="text-neutral-500">Khách đặt:</span>
+                          <span className="text-neutral-500">{t('opsExtra.staff.qrModal.pinGuestLabel')}:</span>
                           <strong className="text-[#0F172A] text-right">
                             {selectedPinOrder.customerName}
                           </strong>
                         </div>
                         <div className="flex justify-between gap-2">
-                          <span className="text-neutral-500">SĐT đăng ký:</span>
+                          <span className="text-neutral-500">{t('opsExtra.staff.qrModal.pinPhoneLabel')}:</span>
                           <strong className="text-[#0F172A]">
                             {maskPhoneSafe(selectedPinOrder.customerPhone)}
                           </strong>
                         </div>
                         <div className="flex justify-between gap-2">
-                          <span className="text-neutral-500">Sân &amp; Khung giờ:</span>
+                          <span className="text-neutral-500">{t('opsExtra.staff.qrModal.pinCourtSlotLabel')}:</span>
                           <strong className="text-[#16422C] text-right">
                             {selectedPinOrder.unitNumber} • {selectedPinOrder.slotLabel}
                           </strong>
                         </div>
                         <div className="flex justify-between gap-2 border-t border-neutral-200/70 pt-2">
-                          <span className="text-neutral-500">Đã thanh toán online</span>
+                          <span className="text-neutral-500">{t('opsExtra.staff.qrModal.paidOnlineLabel')}</span>
                           <strong className="text-[#0E4F7E] tabular-nums">
                             {formatVnd(selectedPinOrder.paidEscrow)}
                           </strong>
                         </div>
                         <div className="flex justify-between gap-2">
-                          <span className="text-neutral-500">Tiền sân còn lại</span>
+                          <span className="text-neutral-500">{t('opsExtra.staff.qrModal.remainingAtVenueLabel')}</span>
                           <strong className="text-amber-700 tabular-nums">
                             {formatVnd(selectedPinOrder.remainingAtVenue)}
                           </strong>
@@ -779,7 +783,7 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
                       >
                         <div>
                           <label className="mb-1.5 block font-semibold text-[#0F172A]">
-                            1. Mã PIN 6 chữ số từ Email khách *
+                            {t('opsExtra.staff.qrModal.pinStep1Label')}
                           </label>
                           <input
                             type="text"
@@ -794,7 +798,7 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
 
                         <div>
                           <label className="mb-1.5 block font-semibold text-[#0F172A]">
-                            2. 4 số cuối SĐT khách cung cấp *
+                            {t('opsExtra.staff.qrModal.pinStep2Label')}
                           </label>
                           <input
                             type="text"
@@ -804,7 +808,7 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
                             onChange={(e) =>
                               setPinPhoneLast4Input(e.target.value.replace(/\D/g, ''))
                             }
-                            placeholder="Nhập 4 số cuối SĐT…"
+                            placeholder={t('opsExtra.staff.qrModal.pinStep2Placeholder')}
                             className="w-full rounded-xl border border-neutral-300 px-3.5 py-2.5 text-center font-mono text-sm font-bold tracking-[0.25em] text-[#0F172A] focus:border-[#16422C] focus:outline-none"
                           />
                         </div>
@@ -821,7 +825,7 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
                             pinPhoneLast4Input.length !== 4
                           }
                         >
-                          {pinVerifying ? 'Đang kiểm tra…' : `Xác nhận thu ${formatVnd(selectedPinOrder.remainingAtVenue)} và mở sân`}
+                          {pinVerifying ? t('opsExtra.staff.qrModal.checkingBtn') : t('opsExtra.staff.qrModal.confirmCollectAndOpenBtn', { amount: formatVnd(selectedPinOrder.remainingAtVenue) })}
                         </ActionButton>
                       </form>
 
@@ -845,7 +849,7 @@ export const QrCheckInScannerModal: React.FC<QrCheckInScannerModalProps> = ({
                   </div>
                 ) : (
                   <div className="py-10 text-center text-xs text-neutral-500">
-                    Chưa có đơn đặt sân nào cần xác thực mã số.
+                    {t('opsExtra.staff.qrModal.noPinOrders')}
                   </div>
                 )}
               </div>

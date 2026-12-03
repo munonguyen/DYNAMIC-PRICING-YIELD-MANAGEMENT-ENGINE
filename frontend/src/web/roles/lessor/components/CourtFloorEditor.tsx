@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import {
   AlertTriangle,
   ArrowDown,
@@ -74,42 +76,42 @@ const fieldStyle =
 const actionStyle =
   'inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#D4E2D9] bg-white px-3 text-xs font-semibold text-[#16422C] transition hover:border-[#A7C4B3] hover:bg-[#EDF5EF] disabled:cursor-not-allowed disabled:opacity-50';
 
-const ENVIRONMENT_OPTIONS: { id: VenueEnvironmentType; label: string }[] = [
-  { id: 'INDOOR', label: 'Trong nhà (Kín)' },
-  { id: 'COVERED_DOME', label: 'Mái che / Nhà vòm' },
-  { id: 'OUTDOOR', label: 'Ngoài trời' },
+const ENVIRONMENT_OPTIONS: { id: VenueEnvironmentType; labelKey: string }[] = [
+  { id: 'INDOOR', labelKey: 'lessorExtra.courtFloor.env.indoor' },
+  { id: 'COVERED_DOME', labelKey: 'lessorExtra.courtFloor.env.coveredDome' },
+  { id: 'OUTDOOR', labelKey: 'lessorExtra.courtFloor.env.outdoor' },
 ];
 
-const VENUE_AMENITY_PRESETS = [
-  'Mái che toàn khu',
-  'Đèn LED chống chói',
-  'Phòng thay đồ & Tắm nóng lạnh',
-  'Căng-tin & Nước mát',
-  'Bãi đỗ ô tô miễn phí',
-  'Tủ giữ đồ cá nhân',
-  'Khu khán giả & Ghế chờ',
-];
+const VENUE_AMENITY_KEYS = [
+  'lessorExtra.courtFloor.venueAmenities.roof',
+  'lessorExtra.courtFloor.venueAmenities.led',
+  'lessorExtra.courtFloor.venueAmenities.locker',
+  'lessorExtra.courtFloor.venueAmenities.canteen',
+  'lessorExtra.courtFloor.venueAmenities.parking',
+  'lessorExtra.courtFloor.venueAmenities.personalLocker',
+  'lessorExtra.courtFloor.venueAmenities.spectators',
+] as const;
 
-const COURT_FEATURE_PRESETS = [
-  'Sân VIP',
-  'Có mái che',
-  'Điều hòa mát',
-  'Đèn thi đấu',
-  'Gần lễ tân',
-  'Ít nắng chiều',
-  'Gió tự nhiên',
-  'Góc yên tĩnh',
-];
+const COURT_FEATURE_KEYS = [
+  'lessorExtra.courtFloor.courtFeatures.vip',
+  'lessorExtra.courtFloor.courtFeatures.covered',
+  'lessorExtra.courtFloor.courtFeatures.ac',
+  'lessorExtra.courtFloor.courtFeatures.compLights',
+  'lessorExtra.courtFloor.courtFeatures.nearReception',
+  'lessorExtra.courtFloor.courtFeatures.lowSun',
+  'lessorExtra.courtFloor.courtFeatures.breeze',
+  'lessorExtra.courtFloor.courtFeatures.quiet',
+] as const;
 
-const LANDMARK_PRESETS: { type: FloorLandmarkType; label: string; w: number; l: number }[] = [
-  { type: 'OBSTACLE', label: 'Cột / Vùng đất khuyết', w: 400, l: 400 },
-  { type: 'ENTRANCE', label: 'Lối vào chính', w: 420, l: 160 },
-  { type: 'RECEPTION', label: 'Quầy Lễ Tân & Soát QR', w: 480, l: 180 },
-  { type: 'CORRIDOR', label: 'Hành lang / Lối đi', w: 240, l: 900 },
-  { type: 'CANTEEN', label: 'Căng-tin & Quầy Nước', w: 450, l: 240 },
-  { type: 'LOCKER', label: 'Phòng Thay Đồ & WC', w: 460, l: 240 },
-  { type: 'PARKING', label: 'Bãi Đỗ Xe', w: 600, l: 260 },
-  { type: 'VIP_LOUNGE', label: 'Khu Ghế Chờ VIP', w: 460, l: 200 },
+const LANDMARK_PRESETS: { type: FloorLandmarkType; labelKey: string; w: number; l: number }[] = [
+  { type: 'OBSTACLE', labelKey: 'lessorExtra.courtFloor.landmarks.obstacle', w: 400, l: 400 },
+  { type: 'ENTRANCE', labelKey: 'lessorExtra.courtFloor.landmarks.entrance', w: 420, l: 160 },
+  { type: 'RECEPTION', labelKey: 'lessorExtra.courtFloor.landmarks.reception', w: 480, l: 180 },
+  { type: 'CORRIDOR', labelKey: 'lessorExtra.courtFloor.landmarks.corridor', w: 240, l: 900 },
+  { type: 'CANTEEN', labelKey: 'lessorExtra.courtFloor.landmarks.canteen', w: 450, l: 240 },
+  { type: 'LOCKER', labelKey: 'lessorExtra.courtFloor.landmarks.locker', w: 460, l: 240 },
+  { type: 'PARKING', labelKey: 'lessorExtra.courtFloor.landmarks.parking', w: 600, l: 260 },
+  { type: 'VIP_LOUNGE', labelKey: 'lessorExtra.courtFloor.landmarks.vipLounge', w: 460, l: 200 },
 ];
 
 type UnitLiveStatus = 'ACTIVE' | 'MAINTENANCE';
@@ -147,15 +149,15 @@ function MeterField({
   );
 }
 
-function analyzeLayout(draft: CourtFloorDraft, unitCount: number) {
+function analyzeLayout(draft: CourtFloorDraft, unitCount: number, t: TFunction) {
   const invalidIds = new Set<string>();
   let blockingProblem: string | null = null;
   let obstacleWarning: string | null = null;
 
   if ([draft.widthCm, draft.lengthCm].some((value) => value < 100 || value > 50_000)) {
-    blockingProblem = 'Chiều rộng và chiều dài khu đất phải nằm trong khoảng 1–500 m.';
+    blockingProblem = t('lessorExtra.courtFloor.analysis.plotRange');
   } else if (draft.placements.length !== unitCount) {
-    blockingProblem = `Hãy bố trí đủ tất cả ${unitCount} sân vật lý lên khu đất trước khi lưu.`;
+    blockingProblem = t('lessorExtra.courtFloor.analysis.missingPlacements', { count: unitCount });
   }
 
   const obstacles = (draft.landmarks ?? []).filter((lm) => lm.type === 'OBSTACLE');
@@ -165,19 +167,21 @@ function analyzeLayout(draft: CourtFloorDraft, unitCount: number) {
     const label = court.label.trim();
     if (!label) {
       invalidIds.add(court.unitId);
-      blockingProblem ??= 'Mỗi sân cần có tên hiển thị rõ ràng.';
+      blockingProblem ??= t('lessorExtra.courtFloor.analysis.emptyLabel');
     } else {
       const lower = label.toLocaleLowerCase('vi');
       if (names.has(lower)) {
         invalidIds.add(court.unitId);
-        blockingProblem ??= `Tên hiển thị "${label}" đang bị trùng lặp trong cùng cụm sân.`;
+        blockingProblem ??= t('lessorExtra.courtFloor.analysis.duplicateLabel', { label });
       }
       names.add(lower);
     }
 
     if (court.widthCm < 25 || court.lengthCm < 25) {
       invalidIds.add(court.unitId);
-      blockingProblem ??= `${label || 'Sân'} cần rộng và dài tối thiểu 0,25 m.`;
+      blockingProblem ??= t('lessorExtra.courtFloor.analysis.minCourtSize', {
+        label: label || t('lessorExtra.courtFloor.analysis.defaultCourtName'),
+      });
     }
     const courtRect = {
       xCm: court.xCm,
@@ -188,7 +192,9 @@ function analyzeLayout(draft: CourtFloorDraft, unitCount: number) {
     };
     if (!isRotatedRectInside(courtRect, draft.widthCm, draft.lengthCm)) {
       invalidIds.add(court.unitId);
-      blockingProblem ??= `${label || 'Một sân'} đang vượt ra ngoài ranh giới khu đất.`;
+      blockingProblem ??= t('lessorExtra.courtFloor.analysis.outsidePlot', {
+        label: label || t('lessorExtra.courtFloor.analysis.aCourtName'),
+      });
     }
 
     for (const other of draft.placements.slice(0, index)) {
@@ -202,7 +208,7 @@ function analyzeLayout(draft: CourtFloorDraft, unitCount: number) {
       if (rotatedRectsOverlap(courtRect, otherRect)) {
         invalidIds.add(court.unitId);
         invalidIds.add(other.unitId);
-        blockingProblem ??= `${label} đang chồng lấn lên ${other.label}. Hãy kéo tách hoặc bấm Tự xếp thông minh.`;
+        blockingProblem ??= t('lessorExtra.courtFloor.analysis.overlap', { label, other: other.label });
       }
     }
 
@@ -217,14 +223,14 @@ function analyzeLayout(draft: CourtFloorDraft, unitCount: number) {
         })
       ) {
         invalidIds.add(court.unitId);
-        obstacleWarning ??= `${label} đang chạm vùng không đặt sân "${obs.label}". Hãy dời sân sang chỗ trống.`;
+        obstacleWarning ??= t('lessorExtra.courtFloor.analysis.obstacleHit', { label, obstacle: obs.label });
       }
     }
   }
 
   for (const lm of draft.landmarks ?? []) {
     if (!lm.label.trim()) {
-      blockingProblem ??= 'Hãy nhập tên cho khu vực hoặc vùng đất khuyết.';
+      blockingProblem ??= t('lessorExtra.courtFloor.analysis.emptyLandmarkLabel');
     }
     if (
       lm.xCm < 0 ||
@@ -232,7 +238,7 @@ function analyzeLayout(draft: CourtFloorDraft, unitCount: number) {
       lm.xCm + lm.widthCm > draft.widthCm ||
       lm.yCm + lm.lengthCm > draft.lengthCm
     ) {
-      blockingProblem ??= `Khu vực "${lm.label}" đang vượt quá ranh giới khu đất.`;
+      blockingProblem ??= t('lessorExtra.courtFloor.analysis.landmarkOutside', { label: lm.label });
     }
   }
 
@@ -261,6 +267,10 @@ export function CourtFloorEditor({
   onSaved,
   onUnitsChanged,
 }: CourtFloorEditorProps) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage?.startsWith('en') ? 'en-US' : 'vi-VN';
+  const venueAmenities = useMemo(() => VENUE_AMENITY_KEYS.map((k) => t(k)), [t]);
+  const courtFeatures = useMemo(() => COURT_FEATURE_KEYS.map((k) => t(k)), [t]);
   const dialog = useRef<HTMLDialogElement>(null);
   const courtEditPanelRef = useRef<HTMLDivElement>(null);
 
@@ -357,7 +367,7 @@ export function CourtFloorEditor({
             {
               id: 'lm-entrance',
               type: 'RECEPTION',
-              label: 'Lối vào · Quầy Lễ Tân',
+              label: t('lessorExtra.courtFloor.defaultReceptionLabel'),
               xCm: 60,
               yCm: 20,
               widthCm: Math.min(520, plot.widthCm - 120),
@@ -395,9 +405,12 @@ export function CourtFloorEditor({
             venueModel: {
               environmentType: 'COVERED_DOME',
               surfaceType: defaultSpec.recommendedSurface,
-              lightingType: 'LED chống chói tiêu chuẩn',
+              lightingType: t('lessorExtra.courtFloor.defaultLightingType'),
               ceilingHeightM: '9.5',
-              amenities: ['Mái che toàn khu', 'Đèn LED chống chói'],
+              amenities: [
+                t('lessorExtra.courtFloor.venueAmenities.roof'),
+                t('lessorExtra.courtFloor.venueAmenities.led'),
+              ],
               overviewNote: '',
             },
             landmarks: initialLandmarks,
@@ -458,11 +471,11 @@ export function CourtFloorEditor({
       })
       .catch((cause) => {
         if (!controller.signal.aborted) {
-          setError(describeSystemError(cause, 'Chưa tải được sơ đồ mặt bằng.').message);
+          setError(describeSystemError(cause, t('lessorExtra.courtFloor.loadError')).message);
         }
       });
     return () => controller.abort();
-  }, [tenantId, groupId, request, listing?.sportCode]);
+  }, [tenantId, groupId, request, listing?.sportCode, t]);
 
   const selected = draft?.placements.find((item) => item.unitId === selectedId);
   const selectedUnit = units.find((unit) => unit.id === selectedId);
@@ -473,8 +486,8 @@ export function CourtFloorEditor({
   }, [selectedUnit?.id, selectedUnit?.unitNumber]);
 
   const analysis = useMemo(
-    () => (draft ? analyzeLayout(draft, units.length) : { invalidIds: new Set<string>(), blockingProblem: null, obstacleWarning: null }),
-    [draft, units.length]
+    () => (draft ? analyzeLayout(draft, units.length, t) : { invalidIds: new Set<string>(), blockingProblem: null, obstacleWarning: null }),
+    [draft, units.length, t]
   );
 
   const maintenanceIds = useMemo(() => {
@@ -565,7 +578,7 @@ export function CourtFloorEditor({
       widthCm: Math.min(50_000, packed.reduce((m, c) => Math.max(m, c.xCm + c.widthCm + 140), Math.max(draft.widthCm, recPlot.widthCm))),
       lengthCm: Math.min(50_000, packed.reduce((m, c) => Math.max(m, c.yCm + c.lengthCm + 140), draft.lengthCm)),
     });
-    setStatusNotice(`Đã áp dụng chuẩn "${spec.name}" cho cả ${units.length} sân và tự căn lại không chồng lấn.`);
+    setStatusNotice(t('lessorExtra.courtFloor.appliedSubtypeAllNotice', { name: spec.name, count: units.length }));
   };
 
   const fitPlotToCourts = () => {
@@ -596,7 +609,7 @@ export function CourtFloorEditor({
       lengthCm: Math.min(50_000, neededL),
       placements: packed,
     });
-    setStatusNotice(`Đã tự chỉnh kích thước lô đất (${asMetres(neededW)}×${asMetres(neededL)}m) vừa đẹp cho ${units.length} sân.`);
+    setStatusNotice(t('lessorExtra.courtFloor.fitPlotNotice', { width: asMetres(neededW), length: asMetres(neededL), count: units.length }));
   };
 
   const setCourtRotation = (unitId: string, nextDeg: number) => {
@@ -668,14 +681,14 @@ export function CourtFloorEditor({
     );
   };
 
-  const addLandmark = (preset: { type: FloorLandmarkType; label: string; w: number; l: number }) => {
+  const addLandmark = (preset: { type: FloorLandmarkType; labelKey: string; w: number; l: number }) => {
     if (!draft || saving) return;
     const widthCm = Math.min(preset.w, draft.widthCm);
     const lengthCm = Math.min(preset.l, draft.lengthCm);
     const created: FloorLandmark = {
       id: `lm-${Date.now().toString(36)}`,
       type: preset.type,
-      label: preset.label,
+      label: t(preset.labelKey),
       xCm: 40,
       yCm: Math.min(Math.max(0, draft.lengthCm - lengthCm), preset.type === 'OBSTACLE' ? 220 : 20),
       widthCm,
@@ -763,11 +776,14 @@ export function CourtFloorEditor({
         });
         onUnitsChanged?.();
         setStatusNotice(
-          `Đã thêm ${newFloorUnits.length} sân mới (${newFloorUnits.map((u) => u.unitNumber).join(', ')}) và xếp vào vùng trống trên bản đồ.`
+          t('lessorExtra.courtFloor.addedUnitsNotice', {
+            count: newFloorUnits.length,
+            codes: newFloorUnits.map((u) => u.unitNumber).join(', '),
+          })
         );
       }
     } catch (cause) {
-      setError(describeSystemError(cause, 'Không thêm được sân mới vào cụm.').message);
+      setError(describeSystemError(cause, t('lessorExtra.courtFloor.addUnitsError')).message);
     } finally {
       setAddingUnits(false);
     }
@@ -800,9 +816,9 @@ export function CourtFloorEditor({
       );
       setEditingCodeValue(updated.unitNumber);
       onUnitsChanged?.();
-      setStatusNotice(`Đã đổi mã sân ${targetUnit.unitNumber} thành ${updated.unitNumber}.`);
+      setStatusNotice(t('lessorExtra.courtFloor.renamedUnitNotice', { from: targetUnit.unitNumber, to: updated.unitNumber }));
     } catch (cause) {
-      setError(describeSystemError(cause, 'Không đổi được mã sân vật lý.').message);
+      setError(describeSystemError(cause, t('lessorExtra.courtFloor.renameUnitError')).message);
     } finally {
       setBusyUnitId(null);
     }
@@ -832,11 +848,11 @@ export function CourtFloorEditor({
       onUnitsChanged?.();
       setStatusNotice(
         resolvedStatus === 'MAINTENANCE'
-          ? `Đã tạm khóa bảo trì sân ${updated.unitNumber} (các lịch đặt còn trống đã tự động chuyển sang sân khác).`
-          : `Đã mở lại hoạt động cho sân ${updated.unitNumber}.`
+          ? t('lessorExtra.courtFloor.maintenanceOnNotice', { unitNumber: updated.unitNumber })
+          : t('lessorExtra.courtFloor.maintenanceOffNotice', { unitNumber: updated.unitNumber })
       );
     } catch (cause) {
-      setError(describeSystemError(cause, 'Không cập nhật được trạng thái sân.').message);
+      setError(describeSystemError(cause, t('lessorExtra.courtFloor.toggleStatusError')).message);
     } finally {
       setBusyUnitId(null);
     }
@@ -890,11 +906,17 @@ export function CourtFloorEditor({
       onUnitsChanged?.();
       setStatusNotice(
         result.reassignedOrderCount > 0
-          ? `Đã xóa sân ${targetUnit.unitNumber} và tự động chuyển ${result.reassignedOrderCount} lịch đặt sang sân trống (${result.reassignedToUnits.join(', ')}).`
-          : `Đã ${result.hardDeleted ? 'xóa vĩnh viễn' : 'ngừng cho thuê'} sân ${targetUnit.unitNumber} khỏi sơ đồ và lịch mở mới.`
+          ? t('lessorExtra.courtFloor.retiredReassignedNotice', {
+              unitNumber: targetUnit.unitNumber,
+              count: result.reassignedOrderCount,
+              targets: result.reassignedToUnits.join(', '),
+            })
+          : result.hardDeleted
+            ? t('lessorExtra.courtFloor.hardDeletedNotice', { unitNumber: targetUnit.unitNumber })
+            : t('lessorExtra.courtFloor.retiredNotice', { unitNumber: targetUnit.unitNumber })
       );
     } catch (cause) {
-      setError(describeSystemError(cause, 'Không thể ngừng cho thuê sân này.').message);
+      setError(describeSystemError(cause, t('lessorExtra.courtFloor.retireError')).message);
     } finally {
       setBusyUnitId(null);
     }
@@ -938,7 +960,7 @@ export function CourtFloorEditor({
       lengthCm: Math.min(50_000, neededL),
       placements: packed,
     });
-    setStatusNotice('Đã tự xếp gọn tất cả sân theo kích thước chuẩn, không chồng lấn & tránh vùng khuyết.');
+    setStatusNotice(t('lessorExtra.courtFloor.smartArrangeNotice'));
   };
 
   const addMissingPlacement = () => {
@@ -993,7 +1015,7 @@ export function CourtFloorEditor({
       });
       onSaved();
     } catch (cause) {
-      setError(describeSystemError(cause, 'Chưa lưu được sơ đồ mặt bằng.').message);
+      setError(describeSystemError(cause, t('lessorExtra.courtFloor.saveError')).message);
       setSaving(false);
     }
   };
@@ -1025,7 +1047,7 @@ export function CourtFloorEditor({
             </span>
             <div className="min-w-0">
               <h2 id="court-floor-editor-title" className="truncate text-base font-bold tracking-tight sm:text-lg">
-                Thiết kế Đất Đai, Số Sân &amp; Vị Trí Cụm Sân
+                {t('lessorExtra.courtFloor.title')}
               </h2>
               <p className="truncate text-xs font-medium text-[#537064]">
                 {groupName}
@@ -1038,23 +1060,23 @@ export function CourtFloorEditor({
             {draft && (
               <div className="hidden items-center gap-1.5 md:flex">
                 <span className="rounded-full bg-[#EEF7F0] px-2.5 py-1 text-[11px] font-bold text-[#16422C] tabular-nums">
-                  {activeUnitCount} đang mở
+                  {t('lessorExtra.courtFloor.headerActiveCount', { count: activeUnitCount })}
                 </span>
                 {maintenanceUnitCount > 0 && (
                   <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900 tabular-nums">
-                    {maintenanceUnitCount} bảo trì
+                    {t('lessorExtra.courtFloor.headerMaintenanceCount', { count: maintenanceUnitCount })}
                   </span>
                 )}
                 <span className="rounded-full border border-[#DCE8E0] bg-[#FAFDFB] px-2.5 py-1 text-[11px] font-semibold text-[#476153] tabular-nums">
-                  {landAreaSqm.toLocaleString('vi-VN')} m²
+                  {landAreaSqm.toLocaleString(locale)} m²
                 </span>
                 {analysis.invalidIds.size > 0 ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-1 text-[11px] font-bold text-rose-800">
-                    <AlertTriangle size={12} /> {analysis.invalidIds.size} sân cần chỉnh
+                    <AlertTriangle size={12} /> {t('lessorExtra.courtFloor.headerInvalidCount', { count: analysis.invalidIds.size })}
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#E7F7D4] px-2.5 py-1 text-[11px] font-bold text-[#163D2D]">
-                    <CheckCircle2 size={12} /> Hợp lệ
+                    <CheckCircle2 size={12} /> {t('lessorExtra.courtFloor.headerValidBadge')}
                   </span>
                 )}
               </div>
@@ -1062,7 +1084,7 @@ export function CourtFloorEditor({
 
             <button
               type="button"
-              aria-label="Đóng thiết lập"
+              aria-label={t('lessorExtra.courtFloor.closeAria')}
               onClick={onClose}
               disabled={saving}
               className={`${actionStyle} px-2.5`}
@@ -1082,13 +1104,13 @@ export function CourtFloorEditor({
             <div className="shrink-0">
               <InlineAlertBanner
                 kind="info"
-                message={`Hệ thống đã tự động xếp bổ sung ${autoPlacedCount} sân vật lý mới vào vùng trống trên khu đất. Hãy kiểm tra và bấm Lưu cấu hình.`}
+                message={t('lessorExtra.courtFloor.autoPlacedInfo', { count: autoPlacedCount })}
               />
             </div>
           )}
           {!draft && !error && (
             <p role="status" className="rounded-2xl border border-[#DCE8E0] bg-white px-5 py-6 text-sm font-medium text-[#537064]">
-              Đang tải khu đất, danh sách sân và bản đồ mặt bằng…
+              {t('lessorExtra.courtFloor.loading')}
             </p>
           )}
 
@@ -1121,7 +1143,7 @@ export function CourtFloorEditor({
                   />
                 ) : (
                   <p className="rounded-2xl border border-[#DCE8E0] bg-white p-5 text-sm">
-                    Nhập kích thước khu đất hợp lệ (1–500 m) để hiển thị mặt bằng.
+                    {t('lessorExtra.courtFloor.invalidPlotPrompt')}
                   </p>
                 )}
 
@@ -1129,11 +1151,13 @@ export function CourtFloorEditor({
                 <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#DCE8E0] bg-white px-4 py-2.5 text-xs text-[#476153] shadow-2xs">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
                     <span>
-                      Đất: <strong className="text-[#163D2D]">{asMetres(draft.widthCm)}×{asMetres(draft.lengthCm)}m</strong> ({landAreaSqm.toLocaleString('vi-VN')} m²)
+                      {t('lessorExtra.courtFloor.landMetricPrefix')}{' '}
+                      <strong className="text-[#163D2D]">{asMetres(draft.widthCm)}×{asMetres(draft.lengthCm)}m</strong> ({landAreaSqm.toLocaleString(locale)} m²)
                     </span>
                     <span className="text-[#B6C8BD]">•</span>
                     <span>
-                      Sân chiếm: <strong className="text-[#163D2D]">{courtsAreaSqm.toLocaleString('vi-VN')} m²</strong> ({utilizationPct}%)
+                      {t('lessorExtra.courtFloor.courtsMetricPrefix')}{' '}
+                      <strong className="text-[#163D2D]">{courtsAreaSqm.toLocaleString(locale)} m²</strong> ({utilizationPct}%)
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -1144,7 +1168,7 @@ export function CourtFloorEditor({
                         style={{ backgroundColor: '#be123c', color: '#ffffff' }}
                         className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold shadow-xs transition hover:opacity-90"
                       >
-                        <Sparkles size={12} /> Tự tách không chồng lấn
+                        <Sparkles size={12} /> {t('lessorExtra.courtFloor.autoResolveOverlapBtn')}
                       </button>
                     )}
                     <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#F4F8F5] px-2.5 py-1 text-[11px] font-semibold text-[#16422C]">
@@ -1155,7 +1179,7 @@ export function CourtFloorEditor({
                         onChange={(e) => setSnapGridCm(e.target.checked ? 50 : 10)}
                         className="accent-[#16422C]"
                       />
-                      Hít lưới 0,5 m
+                      {t('lessorExtra.courtFloor.snapGridLabel')}
                     </label>
                   </div>
                 </div>
@@ -1165,13 +1189,13 @@ export function CourtFloorEditor({
               <div className="min-h-0 min-w-0 space-y-3 lg:h-full lg:overflow-y-auto lg:pr-1">
                 {/* Crisp Segmented Tabs */}
                 <nav
-                  aria-label="Quy trình thiết lập mặt bằng"
+                  aria-label={t('lessorExtra.courtFloor.stepsNavAria')}
                   className="sticky top-0 z-10 grid grid-cols-3 gap-1.5 rounded-2xl border border-[#D4E2D9] bg-white p-1.5 text-xs font-bold shadow-2xs"
                 >
                   {([
-                    { id: 'LAND', num: '1', label: 'Khu đất tổng', Icon: Layers },
-                    { id: 'COURTS', num: '2', label: `Sân con (${units.length})`, Icon: Grid2X2 },
-                    { id: 'ARRANGE', num: '3', label: 'Xếp vị trí', Icon: Compass },
+                    { id: 'LAND', num: '1', label: t('lessorExtra.courtFloor.stepLandTab'), Icon: Layers },
+                    { id: 'COURTS', num: '2', label: t('lessorExtra.courtFloor.stepCourtsTab', { count: units.length }), Icon: Grid2X2 },
+                    { id: 'ARRANGE', num: '3', label: t('lessorExtra.courtFloor.stepArrangeTab'), Icon: Compass },
                   ] as const).map(({ id, num, label, Icon }) => {
                     const active = step === id;
                     return (
@@ -1202,27 +1226,27 @@ export function CourtFloorEditor({
                 {/* ================= STEP 1: LAND & TOTAL INFRASTRUCTURE ================= */}
                 {step === 'LAND' && (
                   <div className="space-y-3">
-                    <section aria-label="Cài đặt kích thước khu đất" className="space-y-3 rounded-2xl border border-[#D4E2D9] bg-white p-4 shadow-2xs">
+                    <section aria-label={t('lessorExtra.courtFloor.landSizeSectionAria')} className="space-y-3 rounded-2xl border border-[#D4E2D9] bg-white p-4 shadow-2xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="text-sm font-bold">1. Kích thước lô đất &amp; hạ tầng</h3>
+                        <h3 className="text-sm font-bold">{t('lessorExtra.courtFloor.step1Heading')}</h3>
                         <button
                           type="button"
                           onClick={fitPlotToCourts}
                           className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#EEF7F0] px-2.5 py-1 text-[11px] font-bold text-[#16422C] transition hover:bg-[#DFEFE4]"
                         >
-                          <Sparkles size={12} /> Tự khớp vừa {units.length} sân
+                          <Sparkles size={12} /> {t('lessorExtra.courtFloor.fitPlotBtn', { count: units.length })}
                         </button>
                       </div>
 
                       <div className="grid grid-cols-2 gap-2.5">
                         <MeterField
-                          label="Chiều rộng khu đất"
+                          label={t('lessorExtra.courtFloor.landWidthLabel')}
                           cm={draft.widthCm}
                           min={1}
                           onChange={(widthCm) => setDraft({ ...draft, widthCm })}
                         />
                         <MeterField
-                          label="Chiều dài khu đất"
+                          label={t('lessorExtra.courtFloor.landLengthLabel')}
                           cm={draft.lengthCm}
                           min={1}
                           onChange={(lengthCm) => setDraft({ ...draft, lengthCm })}
@@ -1230,7 +1254,7 @@ export function CourtFloorEditor({
                       </div>
 
                       <div className="space-y-1.5">
-                        <span className="block text-[11px] font-semibold text-[#537064]">Mẫu kích thước đất nhanh</span>
+                        <span className="block text-[11px] font-semibold text-[#537064]">{t('lessorExtra.courtFloor.landPresetsLabel')}</span>
                         <div className="flex flex-wrap gap-1.5">
                           {landPresets.map((preset) => (
                             <button
@@ -1249,12 +1273,12 @@ export function CourtFloorEditor({
 
                       {utilizationPct > 92 && (
                         <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-950">
-                          Diện tích các sân chiếm {utilizationPct}% khu đất — nên mở rộng thêm vài mét cho lối đi an toàn.
+                          {t('lessorExtra.courtFloor.highUtilizationWarn', { pct: utilizationPct })}
                         </p>
                       )}
 
                       <div className="space-y-2.5 border-t border-[#E6EEE8] pt-3">
-                        <span className="block text-xs font-semibold text-[#476153]">Kết cấu không gian cơ sở</span>
+                        <span className="block text-xs font-semibold text-[#476153]">{t('lessorExtra.courtFloor.envLabel')}</span>
                         <div className="flex flex-wrap gap-1.5">
                           {ENVIRONMENT_OPTIONS.map((opt) => {
                             const active = (draft.venueModel?.environmentType ?? 'COVERED_DOME') === opt.id;
@@ -1269,24 +1293,24 @@ export function CourtFloorEditor({
                                     : 'border-[#D4E4DA] bg-[#F6FAF7] text-[#476153] hover:bg-[#EDF5EF]'
                                 }`}
                               >
-                                {opt.label}
+                                {t(opt.labelKey)}
                               </button>
                             );
                           })}
                         </div>
                         <div className="grid grid-cols-2 gap-2.5">
                           <label className="block space-y-1">
-                            <span className="block text-[11px] font-semibold text-[#476153]">Hệ thống đèn</span>
+                            <span className="block text-[11px] font-semibold text-[#476153]">{t('lessorExtra.courtFloor.lightingLabel')}</span>
                             <input
                               value={draft.venueModel?.lightingType ?? ''}
                               maxLength={120}
-                              placeholder="LED 400W chống chói"
+                              placeholder={t('lessorExtra.courtFloor.lightingPlaceholder')}
                               className={fieldStyle}
                               onChange={(e) => updateVenueModel({ lightingType: e.target.value })}
                             />
                           </label>
                           <label className="block space-y-1">
-                            <span className="block text-[11px] font-semibold text-[#476153]">Chiều cao trần (m)</span>
+                            <span className="block text-[11px] font-semibold text-[#476153]">{t('lessorExtra.courtFloor.ceilingHeightLabel')}</span>
                             <input
                               value={draft.venueModel?.ceilingHeightM ?? ''}
                               maxLength={32}
@@ -1297,9 +1321,9 @@ export function CourtFloorEditor({
                           </label>
                         </div>
                         <div className="space-y-1.5">
-                          <span className="block text-[11px] font-semibold text-[#476153]">Tiện ích tổng thể</span>
+                          <span className="block text-[11px] font-semibold text-[#476153]">{t('lessorExtra.courtFloor.amenitiesLabel')}</span>
                           <div className="flex flex-wrap gap-1">
-                            {VENUE_AMENITY_PRESETS.map((am) => {
+                            {venueAmenities.map((am) => {
                               const active = (draft.venueModel?.amenities ?? []).includes(am);
                               return (
                                 <button
@@ -1321,13 +1345,13 @@ export function CourtFloorEditor({
                       </div>
                     </section>
 
-                    <section aria-label="Vùng đất khuyết và khu vực tiện ích" className="space-y-2.5 rounded-2xl border border-[#D4E2D9] bg-white p-4 shadow-2xs">
+                    <section aria-label={t('lessorExtra.courtFloor.landmarksSectionAria')} className="space-y-2.5 rounded-2xl border border-[#D4E2D9] bg-white p-4 shadow-2xs">
                       <h3 className="flex items-center gap-1.5 text-sm font-bold">
                         <MapPin size={14} className="text-[#16422C]" />
-                        Vùng khuyết đất, cột trụ &amp; khu vực ({draft.landmarks?.length ?? 0})
+                        {t('lessorExtra.courtFloor.landmarksHeading', { count: draft.landmarks?.length ?? 0 })}
                       </h3>
                       <p className="text-[11px] text-[#537064]">
-                        Gắn cột kèo, lối vào, lễ tân, căng-tin… rồi kéo trực tiếp trên mặt bằng bên trái.
+                        {t('lessorExtra.courtFloor.landmarksHint')}
                       </p>
                       <div className="flex flex-wrap gap-1.5">
                         {LANDMARK_PRESETS.map((preset) => (
@@ -1342,7 +1366,7 @@ export function CourtFloorEditor({
                             }`}
                           >
                             {preset.type === 'OBSTACLE' ? <Ban size={11} /> : <Plus size={11} />}
-                            {preset.label}
+                            {t(preset.labelKey)}
                           </button>
                         ))}
                       </div>
@@ -1356,7 +1380,7 @@ export function CourtFloorEditor({
                           >
                             {(draft.landmarks ?? []).map((lm) => (
                               <option key={lm.id} value={lm.id}>
-                                {lm.label} ({lm.type === 'OBSTACLE' ? 'Không đặt sân' : lm.type})
+                                {lm.label} ({lm.type === 'OBSTACLE' ? t('lessorExtra.courtFloor.obstacleTag') : lm.type})
                               </option>
                             ))}
                           </select>
@@ -1373,7 +1397,7 @@ export function CourtFloorEditor({
                                 />
                                 <button
                                   type="button"
-                                  aria-label="Xóa khu vực"
+                                  aria-label={t('lessorExtra.courtFloor.deleteLandmarkAria')}
                                   onClick={() => removeLandmark(selectedLandmark.id)}
                                   className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50"
                                 >
@@ -1382,23 +1406,23 @@ export function CourtFloorEditor({
                               </div>
                               <div className="grid grid-cols-2 gap-2">
                                 <MeterField
-                                  label="Cách mép trái"
+                                  label={t('lessorExtra.courtFloor.offsetLeftLabel')}
                                   cm={selectedLandmark.xCm}
                                   onChange={(xCm) => editLandmark(selectedLandmark.id, { xCm })}
                                 />
                                 <MeterField
-                                  label="Cách mép trên"
+                                  label={t('lessorExtra.courtFloor.offsetTopLabel')}
                                   cm={selectedLandmark.yCm}
                                   onChange={(yCm) => editLandmark(selectedLandmark.id, { yCm })}
                                 />
                                 <MeterField
-                                  label="Rộng"
+                                  label={t('lessorExtra.courtFloor.dimWidthShort')}
                                   cm={selectedLandmark.widthCm}
                                   min={0.25}
                                   onChange={(widthCm) => editLandmark(selectedLandmark.id, { widthCm })}
                                 />
                                 <MeterField
-                                  label="Dài"
+                                  label={t('lessorExtra.courtFloor.dimLengthShort')}
                                   cm={selectedLandmark.lengthCm}
                                   min={0.25}
                                   onChange={(lengthCm) =>
@@ -1417,7 +1441,7 @@ export function CourtFloorEditor({
                       onClick={() => setStep('COURTS')}
                       className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-2.5 text-xs font-bold text-white transition hover:bg-[#16422C]"
                     >
-                      <span>Tiếp theo: Bước 2 — Quản lý &amp; Phân loại sân con</span>
+                      <span>{t('lessorExtra.courtFloor.nextStep2Btn')}</span>
                       <ArrowRight size={14} />
                     </button>
                   </div>
@@ -1427,14 +1451,14 @@ export function CourtFloorEditor({
                 {step === 'COURTS' && (
                   <div className="space-y-3">
                     {/* 2A: LIST + ADD NEW COURT */}
-                    <section aria-label="Quản lý danh sách sân con" className="space-y-3 rounded-2xl border border-[#D4E2D9] bg-white p-4 shadow-2xs">
+                    <section aria-label={t('lessorExtra.courtFloor.courtsListSectionAria')} className="space-y-3 rounded-2xl border border-[#D4E2D9] bg-white p-4 shadow-2xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <h3 className="text-sm font-bold text-[#163D2D]">
-                            Danh sách sân con ({units.length})
+                            {t('lessorExtra.courtFloor.courtsListHeading', { count: units.length })}
                           </h3>
                           <p className="text-[11px] text-[#537064]">
-                            Thêm mới, đổi mã sân, tạm khóa bảo trì hoặc xóa từng sân con.
+                            {t('lessorExtra.courtFloor.courtsListHint')}
                           </p>
                         </div>
                         <div className="flex items-center gap-1.5">
@@ -1445,14 +1469,14 @@ export function CourtFloorEditor({
                             className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl bg-[#16422C] px-3 text-xs font-bold text-white shadow-xs transition hover:bg-[#0F172A] disabled:opacity-50"
                           >
                             <Plus size={14} />
-                            {addingUnits ? 'Đang thêm…' : 'Thêm 1 sân'}
+                            {addingUnits ? t('lessorExtra.courtFloor.addingUnitBtn') : t('lessorExtra.courtFloor.addOneUnitBtn')}
                           </button>
                           <button
                             type="button"
                             onClick={() => setAddPanelOpen((v) => !v)}
                             className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-[#D4E2D9] bg-[#F7FAF8] px-2.5 text-[11px] font-bold text-[#16422C] transition hover:bg-[#E7F3EC]"
                           >
-                            {addPanelOpen ? 'Ẩn tùy chọn' : '+ Thêm nhiều'}
+                            {addPanelOpen ? t('lessorExtra.courtFloor.hideBatchBtn') : t('lessorExtra.courtFloor.showBatchBtn')}
                           </button>
                         </div>
                       </div>
@@ -1462,7 +1486,7 @@ export function CourtFloorEditor({
                         <div className="space-y-2.5 rounded-xl border border-[#CDE0D4] bg-[#F4FAF6] p-3">
                           <div className="grid grid-cols-2 gap-2">
                             <label className="space-y-1">
-                              <span className="block text-[10.5px] font-semibold text-[#476153]">Số lượng (1–20)</span>
+                              <span className="block text-[10.5px] font-semibold text-[#476153]">{t('lessorExtra.courtFloor.batchCountLabel')}</span>
                               <input
                                 type="number"
                                 min={1}
@@ -1473,7 +1497,7 @@ export function CourtFloorEditor({
                               />
                             </label>
                             <label className="space-y-1">
-                              <span className="block text-[10.5px] font-semibold text-[#476153]">Tiền tố mã sân</span>
+                              <span className="block text-[10.5px] font-semibold text-[#476153]">{t('lessorExtra.courtFloor.batchPrefixLabel')}</span>
                               <input
                                 value={addUnitsPrefix}
                                 maxLength={12}
@@ -1485,7 +1509,7 @@ export function CourtFloorEditor({
                           </div>
                           <div className="grid grid-cols-2 gap-2">
                             <label className="space-y-1">
-                              <span className="block text-[10.5px] font-semibold text-[#476153]">Loại sân áp dụng</span>
+                              <span className="block text-[10.5px] font-semibold text-[#476153]">{t('lessorExtra.courtFloor.batchSubtypeLabel')}</span>
                               <select
                                 value={addDefaultSubtype}
                                 onChange={(e) => setAddDefaultSubtype(e.target.value)}
@@ -1499,15 +1523,15 @@ export function CourtFloorEditor({
                               </select>
                             </label>
                             <label className="space-y-1">
-                              <span className="block text-[10.5px] font-semibold text-[#476153]">Hạng vị trí</span>
+                              <span className="block text-[10.5px] font-semibold text-[#476153]">{t('lessorExtra.courtFloor.batchTierLabel')}</span>
                               <select
                                 value={addDefaultTier}
                                 onChange={(e) => setAddDefaultTier(e.target.value)}
                                 className={fieldStyle}
                               >
-                                {COURT_TIER_OPTIONS.map((t) => (
-                                  <option key={t.code} value={t.code}>
-                                    {t.label}
+                                {COURT_TIER_OPTIONS.map((opt) => (
+                                  <option key={opt.code} value={opt.code}>
+                                    {t(`lessorExtra.courtFloor.tiers.${opt.code}`, { defaultValue: opt.label })}
                                   </option>
                                 ))}
                               </select>
@@ -1519,7 +1543,7 @@ export function CourtFloorEditor({
                               onClick={() => setAddPanelOpen(false)}
                               className={actionStyle}
                             >
-                              Đóng
+                              {t('lessorExtra.courtFloor.closeBtn')}
                             </button>
                             <button
                               type="button"
@@ -1528,7 +1552,7 @@ export function CourtFloorEditor({
                               className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-[#16422C] px-3.5 text-xs font-bold text-white hover:bg-[#0F172A] disabled:opacity-50"
                             >
                               <Plus size={14} />
-                              {addingUnits ? 'Đang tạo…' : `Tạo ${addUnitsCount} sân & xếp chỗ`}
+                              {addingUnits ? t('lessorExtra.courtFloor.creatingBatchBtn') : t('lessorExtra.courtFloor.createBatchBtn', { count: addUnitsCount })}
                             </button>
                           </div>
                         </div>
@@ -1542,20 +1566,20 @@ export function CourtFloorEditor({
                             <input
                               value={courtQuery}
                               onChange={(e) => setCourtQuery(e.target.value)}
-                              placeholder="Tìm mã hoặc tên sân…"
+                              placeholder={t('lessorExtra.courtFloor.searchPlaceholder')}
                               className="h-8 w-full rounded-lg border border-[#DCE8E0] bg-[#FAFDFB] pl-8 pr-2 text-xs font-medium text-[#163D2D] focus:border-[#16422C] focus:outline-none"
                             />
                           </div>
                           <div className="flex flex-wrap gap-1 text-[10.5px] font-bold">
                             {(
                               [
-                                { id: 'ALL', label: `Tất cả (${units.length})` },
-                                { id: 'ACTIVE', label: `Mở (${activeUnitCount})` },
+                                { id: 'ALL', label: t('lessorExtra.courtFloor.filterAll', { count: units.length }) },
+                                { id: 'ACTIVE', label: t('lessorExtra.courtFloor.filterActive', { count: activeUnitCount }) },
                                 ...(maintenanceUnitCount > 0
-                                  ? [{ id: 'MAINTENANCE', label: `Bảo trì (${maintenanceUnitCount})` }]
+                                  ? [{ id: 'MAINTENANCE', label: t('lessorExtra.courtFloor.filterMaintenance', { count: maintenanceUnitCount }) }]
                                   : []),
                                 ...(analysis.invalidIds.size > 0
-                                  ? [{ id: 'ISSUES', label: `Lỗi (${analysis.invalidIds.size})` }]
+                                  ? [{ id: 'ISSUES', label: t('lessorExtra.courtFloor.filterIssues', { count: analysis.invalidIds.size }) }]
                                   : []),
                               ] as { id: CourtFilterMode; label: string }[]
                             ).map((tab) => (
@@ -1635,13 +1659,13 @@ export function CourtFloorEditor({
                                       )}
                                       {isMaint && (
                                         <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-900">
-                                          Bảo trì
+                                          {t('lessorExtra.courtFloor.maintenanceBadge')}
                                         </span>
                                       )}
                                     </div>
                                     <div className="truncate text-[10.5px] text-[#537064] tabular-nums">
-                                      {subtype ? subtype.shortTag : 'Chuẩn'} ·{' '}
-                                      {p ? `${asMetres(p.widthCm)}×${asMetres(p.lengthCm)}m` : 'Chưa lên bản đồ'}
+                                      {subtype ? subtype.shortTag : t('lessorExtra.courtFloor.standardSubtypeFallback')} ·{' '}
+                                      {p ? `${asMetres(p.widthCm)}×${asMetres(p.lengthCm)}m` : t('lessorExtra.courtFloor.notPlacedOnMap')}
                                       {p?.zoneName ? ` · ${p.zoneName}` : ''}
                                     </div>
                                   </div>
@@ -1651,19 +1675,19 @@ export function CourtFloorEditor({
                                 <div className="flex flex-wrap shrink-0 items-center gap-1.5">
                                   <button
                                     type="button"
-                                    title={`Chỉnh sửa ${u.unitNumber}`}
-                                    aria-label={`Sửa ${u.unitNumber}`}
+                                    title={t('lessorExtra.courtFloor.editUnitTitle', { unitNumber: u.unitNumber })}
+                                    aria-label={t('lessorExtra.courtFloor.editUnitAria', { unitNumber: u.unitNumber })}
                                     onClick={() => focusCourtEditor(u.id)}
                                     className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-[#D4E2D9] bg-white px-2.5 text-[11px] font-bold text-[#16422C] transition hover:bg-[#E7F3EC]"
                                   >
                                     <Pencil size={12} />
-                                    <span>Sửa</span>
+                                    <span>{t('lessorExtra.courtFloor.editBtn')}</span>
                                   </button>
                                   <button
                                     type="button"
                                     disabled={isBusy}
-                                    title={isMaint ? `Mở lại ${u.unitNumber}` : `Tạm khóa bảo trì ${u.unitNumber}`}
-                                    aria-label={isMaint ? `Mở lại ${u.unitNumber}` : `Tạm khóa ${u.unitNumber}`}
+                                    title={isMaint ? t('lessorExtra.courtFloor.resumeUnitTitle', { unitNumber: u.unitNumber }) : t('lessorExtra.courtFloor.pauseUnitTitle', { unitNumber: u.unitNumber })}
+                                    aria-label={isMaint ? t('lessorExtra.courtFloor.resumeUnitAria', { unitNumber: u.unitNumber }) : t('lessorExtra.courtFloor.pauseUnitAria', { unitNumber: u.unitNumber })}
                                     onClick={() => void handleToggleUnitStatus(u.id)}
                                     className={`inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border px-2.5 text-[11px] font-bold transition disabled:opacity-45 ${
                                       isMaint
@@ -1672,22 +1696,22 @@ export function CourtFloorEditor({
                                     }`}
                                   >
                                     {isMaint ? <PlayCircle size={12} /> : <PauseCircle size={12} />}
-                                    <span>{isMaint ? 'Mở bán' : 'Tạm khóa'}</span>
+                                    <span>{isMaint ? t('lessorExtra.courtFloor.resumeBtn') : t('lessorExtra.courtFloor.pauseBtn')}</span>
                                   </button>
                                   <button
                                     type="button"
                                     disabled={isBusy || units.length <= 1}
                                     title={
                                       units.length <= 1
-                                        ? 'Cụm phải có ít nhất 1 sân'
-                                        : `Xóa / Ngừng cho thuê ${u.unitNumber}`
+                                        ? t('lessorExtra.courtFloor.minOneCourtHint')
+                                        : t('lessorExtra.courtFloor.deleteUnitTitle', { unitNumber: u.unitNumber })
                                     }
-                                    aria-label={`Xóa ${u.unitNumber}`}
+                                    aria-label={t('lessorExtra.courtFloor.deleteUnitAria', { unitNumber: u.unitNumber })}
                                     onClick={() => setDeleteTargetId(isConfirmDelete ? null : u.id)}
                                     className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-rose-300 bg-rose-50 px-2.5 text-[11px] font-bold text-[#BE123C] transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-35"
                                   >
                                     <Trash2 size={12} />
-                                    <span>Xóa</span>
+                                    <span>{t('lessorExtra.courtFloor.deleteBtn')}</span>
                                   </button>
                                 </div>
                               </div>
@@ -1696,7 +1720,7 @@ export function CourtFloorEditor({
                               {isConfirmDelete && (
                                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rose-200 bg-rose-50 px-3 py-2.5">
                                   <p className="text-xs font-semibold text-rose-950">
-                                    Xóa sân <strong>{u.unitNumber}</strong>? Các lịch đặt còn hiệu lực sẽ tự động chuyển sang sân trống khác.
+                                    {t('lessorExtra.courtFloor.confirmDeleteInline', { unitNumber: u.unitNumber })}
                                   </p>
                                   <div className="flex items-center gap-2">
                                     <button
@@ -1705,7 +1729,7 @@ export function CourtFloorEditor({
                                       onClick={() => setDeleteTargetId(null)}
                                       className="inline-flex min-h-8 cursor-pointer items-center rounded-lg border border-rose-300 bg-white px-3 text-xs font-bold text-[#163D2D] hover:bg-rose-50"
                                     >
-                                      Hủy
+                                      {t('lessorExtra.courtFloor.cancelBtn')}
                                     </button>
                                     <button
                                       type="button"
@@ -1718,7 +1742,7 @@ export function CourtFloorEditor({
                                       }}
                                       className="inline-flex min-h-8 cursor-pointer items-center justify-center rounded-lg border px-3.5 text-xs font-bold shadow-xs transition hover:opacity-90 disabled:opacity-50"
                                     >
-                                      {isBusy ? 'Đang xóa…' : 'Xác nhận xóa'}
+                                      {isBusy ? t('lessorExtra.courtFloor.deletingBtn') : t('lessorExtra.courtFloor.confirmDeleteBtn')}
                                     </button>
                                   </div>
                                 </div>
@@ -1729,7 +1753,7 @@ export function CourtFloorEditor({
 
                         {filteredUnits.length === 0 && (
                           <p className="rounded-xl border border-dashed border-[#D4E2D9] py-4 text-center text-xs text-[#537064]">
-                            Không có sân nào khớp bộ lọc hiện tại.
+                            {t('lessorExtra.courtFloor.emptyFilter')}
                           </p>
                         )}
                       </div>
@@ -1739,17 +1763,21 @@ export function CourtFloorEditor({
                     {selected && selectedUnit ? (
                       <section
                         ref={courtEditPanelRef}
-                        aria-label="Chỉnh sửa thông tin sân con"
+                        aria-label={t('lessorExtra.courtFloor.inspectorSectionAria')}
                         className="space-y-3 rounded-2xl border border-[#D4E2D9] bg-white p-4 shadow-2xs"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EDF3EF] pb-2.5">
                           <div>
                             <h3 className="text-sm font-bold text-[#163D2D]">
-                              Sửa thông số: <span className="text-[#16422C]">{selected.label}</span>
+                              {t('lessorExtra.courtFloor.editSpecsHeading')}{' '}
+                              <span className="text-[#16422C]">{selected.label}</span>
                             </h3>
                             <p className="text-[11px] text-[#537064]">
-                              Mã vật lý <strong className="font-mono">{selectedUnit.unitNumber}</strong> ·{' '}
-                              {unitStatuses.get(selectedUnit.id) === 'MAINTENANCE' ? 'Đang bảo trì' : 'Đang hoạt động'}
+                              {t('lessorExtra.courtFloor.physicalCodePrefix')}{' '}
+                              <strong className="font-mono">{selectedUnit.unitNumber}</strong> ·{' '}
+                              {unitStatuses.get(selectedUnit.id) === 'MAINTENANCE'
+                                ? t('lessorExtra.courtFloor.statusMaintenance')
+                                : t('lessorExtra.courtFloor.statusActive')}
                             </p>
                           </div>
                           <span className="rounded-full bg-[#EEF7F0] px-2.5 py-0.5 text-[11px] font-bold text-[#16422C] tabular-nums">
@@ -1761,7 +1789,7 @@ export function CourtFloorEditor({
                         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                           <div className="space-y-1">
                             <span className="block text-[11px] font-semibold text-[#476153]">
-                              Mã sân vật lý (hệ thống)
+                              {t('lessorExtra.courtFloor.unitCodeLabel')}
                             </span>
                             <div className="flex gap-1.5">
                               <input
@@ -1785,16 +1813,16 @@ export function CourtFloorEditor({
                                   editingCodeValue.trim().toUpperCase().replace(/\s+/g, '_') === selectedUnit.unitNumber
                                 }
                                 onClick={() => void handleRenameUnitCode(selectedUnit.id)}
-                                title="Lưu mã sân mới"
+                                title={t('lessorExtra.courtFloor.renameBtnTitle')}
                                 className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-xl bg-[#16422C] px-2.5 text-[11px] font-bold text-white transition hover:bg-[#0F172A] disabled:cursor-not-allowed disabled:bg-[#D5E1D9] disabled:text-[#537064]"
                               >
-                                <Check size={13} /> Đổi mã
+                                <Check size={13} /> {t('lessorExtra.courtFloor.renameBtn')}
                               </button>
                             </div>
                           </div>
 
                           <label className="block space-y-1">
-                            <span className="block text-[11px] font-semibold text-[#476153]">Tên hiển thị trên bản đồ</span>
+                            <span className="block text-[11px] font-semibold text-[#476153]">{t('lessorExtra.courtFloor.displayNameLabel')}</span>
                             <input
                               value={selected.label}
                               maxLength={48}
@@ -1807,7 +1835,7 @@ export function CourtFloorEditor({
                         {/* Standard Subtypes + Apply All */}
                         <div className="space-y-1.5">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-[#476153]">Mẫu loại sân chuẩn</span>
+                            <span className="text-xs font-semibold text-[#476153]">{t('lessorExtra.courtFloor.subtypeHeading')}</span>
                             <button
                               type="button"
                               onClick={() =>
@@ -1815,7 +1843,7 @@ export function CourtFloorEditor({
                               }
                               className="cursor-pointer text-[11px] font-bold text-[#0E4F7E] hover:underline"
                             >
-                              Áp loại này cho cả {units.length} sân
+                              {t('lessorExtra.courtFloor.applySubtypeAllBtn', { count: units.length })}
                             </button>
                           </div>
                           <div className="space-y-1.5">
@@ -1848,13 +1876,13 @@ export function CourtFloorEditor({
                         {/* Direct Dimension Edit + Tier */}
                         <div className="grid grid-cols-2 gap-2.5">
                           <MeterField
-                            label="Rộng sân này"
+                            label={t('lessorExtra.courtFloor.courtWidthLabel')}
                             cm={selected.widthCm}
                             min={0.25}
                             onChange={(widthCm) => editPlacement(selected.unitId, { widthCm })}
                           />
                           <MeterField
-                            label="Dài sân này"
+                            label={t('lessorExtra.courtFloor.courtLengthLabel')}
                             cm={selected.lengthCm}
                             min={0.25}
                             onChange={(lengthCm) => editPlacement(selected.unitId, { lengthCm })}
@@ -1862,7 +1890,7 @@ export function CourtFloorEditor({
                         </div>
 
                         <div className="space-y-1.5">
-                          <span className="block text-xs font-semibold text-[#476153]">Phân hạng vị trí</span>
+                          <span className="block text-xs font-semibold text-[#476153]">{t('lessorExtra.courtFloor.tierHeading')}</span>
                           <div className="flex flex-wrap gap-1.5">
                             {COURT_TIER_OPTIONS.map((opt) => {
                               const active = (selected.tier ?? 'STANDARD') === opt.code;
@@ -1882,7 +1910,7 @@ export function CourtFloorEditor({
                                       : 'border-[#D4E4DA] bg-[#F6FAF7] text-[#476153] hover:bg-[#EDF5EF]'
                                   }`}
                                 >
-                                  {opt.label}
+                                  {t(`lessorExtra.courtFloor.tiers.${opt.code}`, { defaultValue: opt.label })}
                                 </button>
                               );
                             })}
@@ -1891,21 +1919,21 @@ export function CourtFloorEditor({
 
                         <div className="grid grid-cols-2 gap-2.5">
                           <label className="block space-y-1">
-                            <span className="block text-[11px] font-semibold text-[#476153]">Khu vực / Dãy</span>
+                            <span className="block text-[11px] font-semibold text-[#476153]">{t('lessorExtra.courtFloor.zoneLabel')}</span>
                             <input
                               value={selected.zoneName ?? ''}
                               maxLength={64}
-                              placeholder="VD: Khu VIP Mặt tiền"
+                              placeholder={t('lessorExtra.courtFloor.zonePlaceholder')}
                               className={fieldStyle}
                               onChange={(e) => editPlacement(selected.unitId, { zoneName: e.target.value })}
                             />
                           </label>
                           <label className="block space-y-1">
-                            <span className="block text-[11px] font-semibold text-[#476153]">Mặt sân riêng</span>
+                            <span className="block text-[11px] font-semibold text-[#476153]">{t('lessorExtra.courtFloor.surfaceSpecLabel')}</span>
                             <input
                               value={selected.surfaceSpec ?? ''}
                               maxLength={96}
-                              placeholder="Acrylic 7 lớp / Thảm BWF"
+                              placeholder={t('lessorExtra.courtFloor.surfaceSpecPlaceholder')}
                               className={fieldStyle}
                               onChange={(e) => editPlacement(selected.unitId, { surfaceSpec: e.target.value })}
                             />
@@ -1913,9 +1941,9 @@ export function CourtFloorEditor({
                         </div>
 
                         <div className="space-y-1">
-                          <span className="block text-[11px] font-semibold text-[#476153]">Đặc điểm nổi bật</span>
+                          <span className="block text-[11px] font-semibold text-[#476153]">{t('lessorExtra.courtFloor.featuresHeading')}</span>
                           <div className="flex flex-wrap gap-1">
-                            {COURT_FEATURE_PRESETS.map((feat) => {
+                            {courtFeatures.map((feat) => {
                               const active = (selected.features ?? []).includes(feat);
                               return (
                                 <button
@@ -1936,11 +1964,11 @@ export function CourtFloorEditor({
                         </div>
 
                         <label className="block space-y-1">
-                          <span className="block text-[11px] font-semibold text-[#476153]">Ghi chú hướng dẫn cho khách</span>
+                          <span className="block text-[11px] font-semibold text-[#476153]">{t('lessorExtra.courtFloor.positionNoteLabel')}</span>
                           <input
                             value={selected.positionNote ?? ''}
                             maxLength={200}
-                            placeholder="VD: Gần quầy nước, ít chói nắng chiều, biên rộng…"
+                            placeholder={t('lessorExtra.courtFloor.positionNotePlaceholder')}
                             className={fieldStyle}
                             onChange={(e) => editPlacement(selected.unitId, { positionNote: e.target.value })}
                           />
@@ -1956,11 +1984,11 @@ export function CourtFloorEditor({
                           >
                             {unitStatuses.get(selectedUnit.id) === 'MAINTENANCE' ? (
                               <>
-                                <PlayCircle size={13} /> Mở bán lại {selectedUnit.unitNumber}
+                                <PlayCircle size={13} /> {t('lessorExtra.courtFloor.resumeUnitBtn', { unitNumber: selectedUnit.unitNumber })}
                               </>
                             ) : (
                               <>
-                                <PauseCircle size={13} /> Tạm khóa bảo trì {selectedUnit.unitNumber}
+                                <PauseCircle size={13} /> {t('lessorExtra.courtFloor.pauseUnitBtn', { unitNumber: selectedUnit.unitNumber })}
                               </>
                             )}
                           </button>
@@ -1977,13 +2005,13 @@ export function CourtFloorEditor({
                             }}
                             className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
                           >
-                            <Trash2 size={13} /> Xóa sân {selectedUnit.unitNumber}
+                            <Trash2 size={13} /> {t('lessorExtra.courtFloor.deleteCourtBtn', { unitNumber: selectedUnit.unitNumber })}
                           </button>
                         </div>
                         {deleteTargetId === selectedUnit.id && (
                           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5">
                             <p className="text-xs font-semibold text-rose-950">
-                              Xác nhận xóa sân <strong>{selectedUnit.unitNumber}</strong> khỏi cụm và sơ đồ?
+                              {t('lessorExtra.courtFloor.confirmDeleteInspector', { unitNumber: selectedUnit.unitNumber })}
                             </p>
                             <div className="flex items-center gap-2">
                               <button
@@ -1992,7 +2020,7 @@ export function CourtFloorEditor({
                                 onClick={() => setDeleteTargetId(null)}
                                 className="inline-flex min-h-8 cursor-pointer items-center rounded-lg border border-rose-300 bg-white px-3 text-xs font-bold text-[#163D2D]"
                               >
-                                Hủy
+                                {t('lessorExtra.courtFloor.cancelBtn')}
                               </button>
                               <button
                                 type="button"
@@ -2005,7 +2033,7 @@ export function CourtFloorEditor({
                                 }}
                                 className="inline-flex min-h-8 cursor-pointer items-center rounded-lg border px-3.5 text-xs font-bold shadow-xs"
                               >
-                                {busyUnitId === selectedUnit.id ? 'Đang xóa…' : 'Xác nhận xóa'}
+                                {busyUnitId === selectedUnit.id ? t('lessorExtra.courtFloor.deletingBtn') : t('lessorExtra.courtFloor.confirmDeleteBtn')}
                               </button>
                             </div>
                           </div>
@@ -2014,7 +2042,7 @@ export function CourtFloorEditor({
                     ) : (
                       selectedUnit && (
                         <button type="button" onClick={addMissingPlacement} className={`${actionStyle} w-full`}>
-                          <Plus size={14} /> Đặt {selectedUnit.unitNumber} lên bản đồ
+                          <Plus size={14} /> {t('lessorExtra.courtFloor.placeUnitOnMapBtn', { unitNumber: selectedUnit.unitNumber })}
                         </button>
                       )
                     )}
@@ -2025,14 +2053,14 @@ export function CourtFloorEditor({
                         onClick={() => setStep('LAND')}
                         className={`${actionStyle} flex-1`}
                       >
-                        ← Đất đai
+                        {t('lessorExtra.courtFloor.backStep1Btn')}
                       </button>
                       <button
                         type="button"
                         onClick={() => setStep('ARRANGE')}
                         className="flex flex-[2] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] py-2.5 text-xs font-bold text-white transition hover:bg-[#16422C]"
                       >
-                        <span>Tiếp theo: Xếp vị trí →</span>
+                        <span>{t('lessorExtra.courtFloor.nextStep3Btn')}</span>
                       </button>
                     </div>
                   </div>
@@ -2041,10 +2069,10 @@ export function CourtFloorEditor({
                 {/* ================= STEP 3: ARRANGE SMALL COURTS ON LAND ================= */}
                 {step === 'ARRANGE' && (
                   <div className="space-y-3">
-                    <section aria-label="Sắp xếp tự động và kiến trúc" className="space-y-3 rounded-2xl border border-[#D4E2D9] bg-white p-4 shadow-2xs">
-                      <h3 className="text-sm font-bold">3. Sắp xếp vị trí trên khu đất</h3>
+                    <section aria-label={t('lessorExtra.courtFloor.arrangeSectionAria')} className="space-y-3 rounded-2xl border border-[#D4E2D9] bg-white p-4 shadow-2xs">
+                      <h3 className="text-sm font-bold">{t('lessorExtra.courtFloor.step3Heading')}</h3>
                       <p className="text-[11px] text-[#537064]">
-                        Kéo thả từng sân trực tiếp trên bản đồ hoặc dùng bố cục gợi ý bên dưới.
+                        {t('lessorExtra.courtFloor.step3Hint')}
                       </p>
 
                       <button
@@ -2054,12 +2082,12 @@ export function CourtFloorEditor({
                         className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#16422C]/30 bg-[#EEF7F0] py-2.5 text-xs font-bold text-[#16422C] transition hover:bg-[#DFEFE4]"
                       >
                         <Sparkles size={14} />
-                        Tự xếp thông minh (không chồng lấn &amp; né cột/vùng khuyết)
+                        {t('lessorExtra.courtFloor.smartArrangeBtn')}
                       </button>
 
                       <div className="flex items-end gap-2">
                         <label className="min-w-0 flex-1 space-y-1">
-                          <span className="block text-[11px] font-semibold text-[#476153]">Chia đều theo cột</span>
+                          <span className="block text-[11px] font-semibold text-[#476153]">{t('lessorExtra.courtFloor.columnsLabel')}</span>
                           <select
                             value={columns}
                             onChange={(event) => setColumns(Number(event.target.value))}
@@ -2067,18 +2095,18 @@ export function CourtFloorEditor({
                           >
                             {Array.from({ length: Math.max(1, units.length) }, (_, i) => (
                               <option key={i + 1} value={i + 1}>
-                                {i + 1} cột
+                                {t('lessorExtra.courtFloor.columnsOption', { count: i + 1 })}
                               </option>
                             ))}
                           </select>
                         </label>
                         <button type="button" onClick={arrangeGrid} disabled={!validSurface} className={actionStyle}>
-                          <Grid2X2 aria-hidden="true" size={14} /> Chia lưới đều
+                          <Grid2X2 aria-hidden="true" size={14} /> {t('lessorExtra.courtFloor.arrangeGridBtn')}
                         </button>
                       </div>
 
                       <div className="space-y-1.5 border-t border-[#E6EEE8] pt-2.5">
-                        <span className="block text-[11px] font-semibold text-[#476153]">Kiến trúc sân mẫu</span>
+                        <span className="block text-[11px] font-semibold text-[#476153]">{t('lessorExtra.courtFloor.archetypesHeading')}</span>
                         <div className="flex flex-wrap gap-1.5">
                           {VENUE_FLOOR_ARCHETYPES.map((arch) => {
                             const isArch = draft.archetype === arch.id;
@@ -2114,7 +2142,7 @@ export function CourtFloorEditor({
                                     : 'border-[#D4E4DA] bg-[#F6FAF7] text-[#16422C] hover:bg-[#E7F3EC]'
                                 }`}
                               >
-                                {arch.label}
+                                {t(`lessorExtra.courtFloor.archetypes.${arch.id}`, { defaultValue: arch.label })}
                               </button>
                             );
                           })}
@@ -2122,9 +2150,9 @@ export function CourtFloorEditor({
                       </div>
                     </section>
 
-                    <section aria-label="Tinh chỉnh tọa độ sân đang chọn" className="space-y-3 rounded-2xl border border-[#D4E2D9] bg-white p-4 shadow-2xs">
+                    <section aria-label={t('lessorExtra.courtFloor.selectedPosSectionAria')} className="space-y-3 rounded-2xl border border-[#D4E2D9] bg-white p-4 shadow-2xs">
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-sm font-bold">Vị trí sân đang chọn</h3>
+                        <h3 className="text-sm font-bold">{t('lessorExtra.courtFloor.selectedPosHeading')}</h3>
                         <select
                           value={selectedId ?? ''}
                           onChange={(e) => setSelectedId(e.target.value)}
@@ -2144,7 +2172,7 @@ export function CourtFloorEditor({
                             <div>
                               <div className="font-bold text-[#163D2D]">{selected.label}</div>
                               <div className="text-[11px] text-[#537064] tabular-nums">
-                                {asMetres(selected.widthCm)} × {asMetres(selected.lengthCm)} m · Góc xoay{' '}
+                                {asMetres(selected.widthCm)} × {asMetres(selected.lengthCm)} m · {t('lessorExtra.courtFloor.rotationLabel')}{' '}
                                 <strong>{selected.rotationDeg ?? 0}°</strong>
                               </div>
                             </div>
@@ -2153,7 +2181,7 @@ export function CourtFloorEditor({
                                 type="button"
                                 onClick={() => rotateSelectedCourt(selected.unitId, -15)}
                                 className={`${actionStyle} min-h-8 px-2`}
-                                title="Xoay ngược 15°"
+                                title={t('lessorExtra.courtFloor.rotateCcwTitle')}
                               >
                                 <RotateCcw size={12} /> -15°
                               </button>
@@ -2161,7 +2189,7 @@ export function CourtFloorEditor({
                                 type="button"
                                 onClick={() => rotateSelectedCourt(selected.unitId, 15)}
                                 className={`${actionStyle} min-h-8 px-2`}
-                                title="Xoay xuôi 15°"
+                                title={t('lessorExtra.courtFloor.rotateCwTitle')}
                               >
                                 <RotateCw size={12} /> +15°
                               </button>
@@ -2169,7 +2197,7 @@ export function CourtFloorEditor({
                                 type="button"
                                 onClick={() => rotateSelectedCourt(selected.unitId, 90)}
                                 className={`${actionStyle} min-h-8 px-2`}
-                                title="Xoay 90°"
+                                title={t('lessorExtra.courtFloor.rotate90Title')}
                               >
                                 +90°
                               </button>
@@ -2180,7 +2208,7 @@ export function CourtFloorEditor({
                           <div className="space-y-2 rounded-xl border border-[#E4EFE8] bg-[#FAFDFB] p-3">
                             <div className="flex items-center justify-between gap-2">
                               <span className="text-[11px] font-semibold text-[#476153]">
-                                Xoay góc tự do (0° – 360°)
+                                {t('lessorExtra.courtFloor.freeRotateLabel')}
                               </span>
                               <div className="flex items-center gap-1">
                                 <input
@@ -2200,16 +2228,16 @@ export function CourtFloorEditor({
                               min={0}
                               max={360}
                               step={1}
-                              aria-label="Thanh trượt góc xoay sân 360 độ"
+                              aria-label={t('lessorExtra.courtFloor.rotateSliderAria')}
                               value={normalizeAngle360(selected.rotationDeg ?? 0)}
                               onChange={(e) => setCourtRotation(selected.unitId, Number(e.target.value))}
                               className="w-full cursor-pointer accent-[#16422C]"
                             />
                             <div className="flex flex-wrap gap-1">
                               {[
-                                { deg: 0, label: '0° Dọc' },
+                                { deg: 0, label: t('lessorExtra.courtFloor.angle0Label') },
                                 { deg: 45, label: '45°' },
-                                { deg: 90, label: '90° Ngang' },
+                                { deg: 90, label: t('lessorExtra.courtFloor.angle90Label') },
                                 { deg: 135, label: '135°' },
                                 { deg: 180, label: '180°' },
                                 { deg: 225, label: '225°' },
@@ -2236,18 +2264,18 @@ export function CourtFloorEditor({
                           </div>
 
                           <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#476153]">
-                            <span>Dịch chuyển 0,5 m:</span>
+                            <span>{t('lessorExtra.courtFloor.nudgeLabel')}</span>
                             <div className="flex items-center gap-1">
-                              <button type="button" aria-label="Dịch trái" onClick={() => nudgeSelectedCourt(-50, 0)} className={`${actionStyle} min-h-8 px-2`}>
+                              <button type="button" aria-label={t('lessorExtra.courtFloor.nudgeLeftAria')} onClick={() => nudgeSelectedCourt(-50, 0)} className={`${actionStyle} min-h-8 px-2`}>
                                 <ArrowLeft size={13} />
                               </button>
-                              <button type="button" aria-label="Dịch lên" onClick={() => nudgeSelectedCourt(0, -50)} className={`${actionStyle} min-h-8 px-2`}>
+                              <button type="button" aria-label={t('lessorExtra.courtFloor.nudgeUpAria')} onClick={() => nudgeSelectedCourt(0, -50)} className={`${actionStyle} min-h-8 px-2`}>
                                 <ArrowUp size={13} />
                               </button>
-                              <button type="button" aria-label="Dịch xuống" onClick={() => nudgeSelectedCourt(0, 50)} className={`${actionStyle} min-h-8 px-2`}>
+                              <button type="button" aria-label={t('lessorExtra.courtFloor.nudgeDownAria')} onClick={() => nudgeSelectedCourt(0, 50)} className={`${actionStyle} min-h-8 px-2`}>
                                 <ArrowDown size={13} />
                               </button>
-                              <button type="button" aria-label="Dịch phải" onClick={() => nudgeSelectedCourt(50, 0)} className={`${actionStyle} min-h-8 px-2`}>
+                              <button type="button" aria-label={t('lessorExtra.courtFloor.nudgeRightAria')} onClick={() => nudgeSelectedCourt(50, 0)} className={`${actionStyle} min-h-8 px-2`}>
                                 <ArrowRight size={13} />
                               </button>
                             </div>
@@ -2255,25 +2283,25 @@ export function CourtFloorEditor({
 
                           <div className="grid grid-cols-2 gap-2.5">
                             <MeterField
-                              label="Cách mép trái"
+                              label={t('lessorExtra.courtFloor.offsetLeftLabel')}
                               cm={selected.xCm}
                               min={-250}
                               onChange={(xCm) => editPlacement(selected.unitId, { xCm })}
                             />
                             <MeterField
-                              label="Cách mép trên"
+                              label={t('lessorExtra.courtFloor.offsetTopLabel')}
                               cm={selected.yCm}
                               min={-250}
                               onChange={(yCm) => editPlacement(selected.unitId, { yCm })}
                             />
                             <MeterField
-                              label="Rộng sân"
+                              label={t('lessorExtra.courtFloor.courtWidthShortLabel')}
                               cm={selected.widthCm}
                               min={0.25}
                               onChange={(widthCm) => editPlacement(selected.unitId, { widthCm })}
                             />
                             <MeterField
-                              label="Dài sân"
+                              label={t('lessorExtra.courtFloor.courtLengthShortLabel')}
                               cm={selected.lengthCm}
                               min={0.25}
                               onChange={(lengthCm) => editPlacement(selected.unitId, { lengthCm })}
@@ -2282,17 +2310,17 @@ export function CourtFloorEditor({
                         </>
                       ) : (
                         <button type="button" onClick={addMissingPlacement} className={actionStyle}>
-                          Đặt sân lên mặt bằng
+                          {t('lessorExtra.courtFloor.placeOnFloorBtn')}
                         </button>
                       )}
 
                       <label className="block space-y-1 border-t border-[#E6EEE8] pt-2.5">
-                        <span className="block text-[11px] font-semibold text-[#476153]">Mô tả tổng quan model sân</span>
+                        <span className="block text-[11px] font-semibold text-[#476153]">{t('lessorExtra.courtFloor.overviewNoteLabel')}</span>
                         <textarea
                           rows={2}
                           maxLength={400}
                           value={draft.venueModel?.overviewNote ?? ''}
-                          placeholder="VD: Khu sân gồm sân 01 VIP mặt tiền và các sân phụ thoáng mát phía sau…"
+                          placeholder={t('lessorExtra.courtFloor.overviewNotePlaceholder')}
                           className="w-full rounded-xl border border-[#D4E2D9] bg-white p-2.5 text-xs text-[#163D2D]"
                           onChange={(e) => updateVenueModel({ overviewNote: e.target.value })}
                         />
@@ -2304,7 +2332,7 @@ export function CourtFloorEditor({
                       onClick={() => setStep('COURTS')}
                       className={`${actionStyle} w-full`}
                     >
-                      ← Quay lại Bước 2 (Quản lý sân con)
+                      {t('lessorExtra.courtFloor.backStep2Btn')}
                     </button>
                   </div>
                 )}
@@ -2321,8 +2349,11 @@ export function CourtFloorEditor({
             ) : (
               <span className="inline-flex items-center gap-1.5 font-semibold text-[#16422C]">
                 <CheckCircle2 size={15} />
-                Hợp lệ: {units.length} sân trên lô đất {draft ? `${asMetres(draft.widthCm)}×${asMetres(draft.lengthCm)}m` : ''}
-                {draft?.version ? ` · Bản lưu #${draft.version}` : ''}
+                {t('lessorExtra.courtFloor.footerValidSummary', {
+                  count: units.length,
+                  dimensions: draft ? `${asMetres(draft.widthCm)}×${asMetres(draft.lengthCm)}m` : '',
+                })}
+                {draft?.version ? ` · ${t('lessorExtra.courtFloor.footerVersionTag', { version: draft.version })}` : ''}
               </span>
             )}
           </p>
@@ -2333,7 +2364,7 @@ export function CourtFloorEditor({
               disabled={saving || (!draft && !error)}
               className={actionStyle}
             >
-              <RotateCcw aria-hidden="true" size={14} /> Tải lại
+              <RotateCcw aria-hidden="true" size={14} /> {t('lessorExtra.courtFloor.reloadBtn')}
             </button>
             <button
               type="button"
@@ -2341,7 +2372,7 @@ export function CourtFloorEditor({
               disabled={saving || !draft || Boolean(analysis.blockingProblem) || !units.length}
               className="min-h-10 cursor-pointer rounded-xl bg-[#16422C] px-5 text-xs font-bold text-white shadow-xs transition hover:bg-[#0F172A] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {saving ? 'Đang lưu…' : 'Lưu cấu hình Đất & Sân'}
+              {saving ? t('lessorExtra.courtFloor.savingBtn') : t('lessorExtra.courtFloor.saveBtn')}
             </button>
           </div>
         </footer>

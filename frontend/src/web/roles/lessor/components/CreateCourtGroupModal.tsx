@@ -1,4 +1,7 @@
+import { CourtPlayProfileEditor } from './CourtPlayProfileEditor';
+import '@shared/i18n/courtDiscovery';
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, KeyRound, MapPin, QrCode, Upload, X } from 'lucide-react';
 import type {
@@ -28,7 +31,7 @@ interface CreateCourtGroupModalProps {
   defaultVenueName: string;
   defaultAddress: string;
   presetCovers: { label: string; url: string }[];
-  onCreateListing: (created: PublishedListing) => Promise<void>;
+  onCreateListing: (created: PublishedListing) => Promise<string | void>;
   onCreatedSuccess: (groupName: string) => void;
 }
 
@@ -43,6 +46,10 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
   onCreateListing,
   onCreatedSuccess,
 }) => {
+  const { t } = useTranslation();
+  const { t: dc } = useTranslation('courtDiscovery');
+  const [createdCourt, setCreatedCourt] = useState<{id:string; sportCode:string}|null>(null);
+  useEffect(()=>{if(!open)setCreatedCourt(null);},[open]);
   const [groupName, setGroupName] = useState('');
   const [sportCode, setSportCode] = useState(sports[0]?.code ?? 'PICKLEBALL');
   const [venueName, setVenueName] = useState(defaultVenueName);
@@ -123,8 +130,8 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
       balancePaymentMode,
       imageUrl: coverUrl,
       galleryImages: [coverUrl],
-      galleryCaptions: [`Ảnh thực tế cụm sân ${groupName.trim()} do Chủ sân đăng tải`],
-      architecturalBadge: 'Cụm sân mới mở • Đã xác thực',
+      galleryCaptions: [t('lessorExtra.createCourtGroup.galleryCaption', { groupName: groupName.trim() })],
+      architecturalBadge: t('lessorExtra.createCourtGroup.architecturalBadge'),
       rating: 0,
       reviewCount: 0,
       description: postSpecsDraft.description.trim() || undefined,
@@ -149,16 +156,19 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
     setSubmitting(true);
     setError('');
     try {
-      await onCreateListing(created);
+      const createdId = await onCreateListing(created);
       onCreatedSuccess(created.groupName);
       setGroupName('');
-      onClose();
+      if (typeof createdId === 'string' && /^[0-9a-f-]{36}$/i.test(createdId)) setCreatedCourt({id:createdId,sportCode:sportObj.code});
+      else onClose();
     } catch (err) {
-      setError(describeSystemError(err, 'Không thể tạo cụm sân.').message);
+      setError(describeSystemError(err, t('lessorExtra.createCourtGroup.createError')).message);
     } finally {
       setSubmitting(false);
     }
   };
+
+  if (open && createdCourt) return <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="created-court-profile-title"><div className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-5 sm:p-7"><h2 id="created-court-profile-title" className="text-xl font-bold text-[#16422C]">{dc('createStepTitle')}</h2><p className="mt-2 text-sm text-neutral-600">{dc('createStepHelp')}</p><div className="mt-5"><CourtPlayProfileEditor groupId={createdCourt.id} sportCode={createdCourt.sportCode}/></div><div className="mt-5 flex justify-end gap-2"><button type="button" onClick={onClose} className="rounded-xl border border-neutral-200 px-4 py-2 text-sm">{dc('later')}</button><button type="button" onClick={onClose} className="rounded-xl bg-[#16422C] px-4 py-2 text-sm font-semibold text-white">{dc('done')}</button></div></div></div>;
 
   return (
     <AnimatePresence>
@@ -187,19 +197,20 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
             <div className="flex items-start justify-between gap-4 border-b border-neutral-100 bg-white px-6 py-4">
               <div>
                 <span className="inline-flex items-center rounded-full bg-[#E7F7D4] px-2.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-[#16422C]">
-                  Tạo cụm sân mới
+                  {t('lessorExtra.createCourtGroup.badge')}
                 </span>
                 <h3 id="create-court-modal-title" className="mt-1 text-lg sm:text-xl font-bold text-[#0F172A]">
-                  Đăng Cụm Sân Cho Thuê Mới
+                  {t('lessorExtra.createCourtGroup.heading')}
                 </h3>
                 <p className="text-xs text-neutral-500">
-                  Cơ sở áp dụng: <span className="font-semibold text-[#0F172A]">{activeProvider.providerName}</span>
+                  {t('lessorExtra.createCourtGroup.venuePrefix')}{' '}
+                  <span className="font-semibold text-[#0F172A]">{activeProvider.providerName}</span>
                 </p>
               </div>
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Đóng hộp thoại tạo cụm sân"
+                aria-label={t('lessorExtra.createCourtGroup.closeAria')}
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-neutral-200 text-neutral-500 transition hover:bg-neutral-100 hover:text-[#0F172A]"
               >
                 <X className="h-4 w-4" />
@@ -221,13 +232,13 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
                   <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#16422C] text-[10px] text-white">
                     1
                   </span>
-                  Thông tin cơ bản &amp; Hình ảnh
+                  {t('lessorExtra.createCourtGroup.section1Title')}
                 </div>
 
                 <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
                   <div className="sm:col-span-2">
                     <label className="mb-1 block font-semibold text-neutral-700">
-                      Tên cụm sân *
+                      {t('lessorExtra.createCourtGroup.groupNameLabel')}
                     </label>
                     <input
                       type="text"
@@ -235,18 +246,18 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
                       autoFocus
                       value={groupName}
                       onChange={(e) => setGroupName(e.target.value)}
-                      placeholder="VD: Cụm 6 Sân Pickleball Mái Che Khu B"
+                      placeholder={t('lessorExtra.createCourtGroup.groupNamePlaceholder')}
                       className="w-full rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3.5 py-2.5 text-[#0F172A] focus:border-[#16422C] focus:bg-white focus:outline-none"
                     />
                   </div>
 
                   <div>
                     <label className="mb-1 block font-semibold text-neutral-700">
-                      Bộ môn *
+                      {t('lessorExtra.createCourtGroup.sportLabel')}
                     </label>
                     <PillSelect
                       variant="soft"
-                      ariaLabel="Chọn bộ môn"
+                      ariaLabel={t('lessorExtra.createCourtGroup.sportAria')}
                       value={sportCode}
                       onChange={setSportCode}
                       options={sports.map((sp) => ({ value: sp.code, label: sp.name }))}
@@ -255,7 +266,7 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
 
                   <div>
                     <label className="mb-1 block font-semibold text-neutral-700">
-                      Tên cơ sở
+                      {t('lessorExtra.createCourtGroup.venueNameLabel')}
                     </label>
                     <input
                       type="text"
@@ -267,7 +278,7 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
 
                   <div className="sm:col-span-2">
                     <label className="mb-1 block font-semibold text-neutral-700">
-                      Địa chỉ sân *
+                      {t('lessorExtra.createCourtGroup.addressLabel')}
                     </label>
                     <div className="relative">
                       <MapPin className="pointer-events-none absolute left-3 top-3 h-3.5 w-3.5 text-neutral-400" />
@@ -285,10 +296,10 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
                 {/* Compact Cover Photo Picker */}
                 <div className="rounded-2xl border border-neutral-200/80 bg-[#F8FAFC] p-3.5 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold text-[#0F172A]">Ảnh bìa hiển thị</span>
+                    <span className="font-semibold text-[#0F172A]">{t('lessorExtra.createCourtGroup.coverPhotoLabel')}</span>
                     <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#16422C]/30 bg-white px-3 py-1 text-[11px] font-bold text-[#16422C] hover:bg-[#E7F7D4]/50">
                       <Upload className="h-3 w-3" />
-                      Tải ảnh từ máy
+                      {t('lessorExtra.createCourtGroup.uploadCoverBtn')}
                       <input
                         type="file"
                         accept="image/*"
@@ -321,9 +332,9 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
                     })}
                     {!presetCovers.some((c) => c.url === coverUrl) && (
                       <div className="relative h-14 w-24 shrink-0 overflow-hidden rounded-xl border-2 border-[#16422C]">
-                        <img src={coverUrl} alt="Ảnh đã tải lên" className="h-full w-full object-cover" />
+                        <img src={coverUrl} alt={t('lessorExtra.createCourtGroup.uploadedCoverAlt')} className="h-full w-full object-cover" />
                         <span className="absolute bottom-0.5 left-1 rounded bg-black/70 px-1 text-[9px] text-white">
-                          Ảnh riêng
+                          {t('lessorExtra.createCourtGroup.customCoverTag')}
                         </span>
                       </div>
                     )}
@@ -337,13 +348,13 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
                   <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#16422C] text-[10px] text-white">
                     2
                   </span>
-                  Quy mô sân &amp; Biểu giá
+                  {t('lessorExtra.createCourtGroup.section2Title')}
                 </div>
 
                 <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3">
                   <div className="col-span-2 sm:col-span-1">
                     <label className="mb-1 block font-semibold text-neutral-700">
-                      Số sân con (vật lý)
+                      {t('lessorExtra.createCourtGroup.capacityLabel')}
                     </label>
                     <input
                       type="number"
@@ -353,6 +364,7 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
                       onChange={(e) => setCapacity(Math.min(60, Math.max(1, Number(e.target.value) || 1)))}
                       className="w-full rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3 py-2.5 tabular-nums font-semibold text-[#0F172A]"
                     />
+                    <p className="mt-1 text-[11px] text-neutral-500">{dc('physicalHint')}</p>
                     <div className="mt-1.5 flex flex-wrap gap-1">
                       {[1, 2, 4, 6, 10, 12].map((preset) => (
                         <button
@@ -365,7 +377,7 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
                               : 'border border-neutral-200 bg-[#F8FAFC] text-neutral-600 hover:bg-neutral-100'
                           }`}
                         >
-                          {preset} sân
+                          {t('lessorExtra.createCourtGroup.capacityPreset', { count: preset })}
                         </button>
                       ))}
                     </div>
@@ -373,24 +385,24 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
 
                   <div>
                     <label className="mb-1 block font-semibold text-neutral-700">
-                      Thời lượng 1 ca
+                      {t('lessorExtra.createCourtGroup.durationLabel')}
                     </label>
                     <PillSelect
                       variant="soft"
-                      ariaLabel="Chọn thời lượng ca"
+                      ariaLabel={t('lessorExtra.createCourtGroup.durationAria')}
                       value={String(durationMinutes)}
                       onChange={(v) => setDurationMinutes(Number(v))}
                       options={[
-                        { value: '60', label: '60 phút / ca' },
-                        { value: '90', label: '90 phút / ca' },
-                        { value: '120', label: '120 phút / ca' },
+                        { value: '60', label: t('lessorExtra.createCourtGroup.durationOption', { minutes: 60 }) },
+                        { value: '90', label: t('lessorExtra.createCourtGroup.durationOption', { minutes: 90 }) },
+                        { value: '120', label: t('lessorExtra.createCourtGroup.durationOption', { minutes: 120 }) },
                       ]}
                     />
                   </div>
 
                   <div>
                     <label className="mb-1 block font-semibold text-neutral-700">
-                      Đặt cọc giữ sân (%)
+                      {t('lessorExtra.createCourtGroup.depositPctLabel')}
                     </label>
                     <input
                       type="number"
@@ -404,7 +416,7 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
 
                   <div>
                     <label className="mb-1 block font-semibold text-neutral-700">
-                      Giá thấp điểm (₫)
+                      {t('lessorExtra.createCourtGroup.minPriceLabel')}
                     </label>
                     <input
                       type="number"
@@ -417,7 +429,7 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
 
                   <div>
                     <label className="mb-1 block font-semibold text-neutral-700">
-                      Giá cơ sở (₫) *
+                      {t('lessorExtra.createCourtGroup.basePriceLabel')}
                     </label>
                     <input
                       type="number"
@@ -430,7 +442,7 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
 
                   <div>
                     <label className="mb-1 block font-semibold text-neutral-700">
-                      Giá giờ vàng (₫)
+                      {t('lessorExtra.createCourtGroup.maxPriceLabel')}
                     </label>
                     <input
                       type="number"
@@ -446,18 +458,18 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
                 <div className="grid grid-cols-1 gap-3.5 rounded-2xl border border-[#16422C]/20 bg-[#F8FBF9] p-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <label className="block font-bold text-[#16422C]">
-                      Phạm vi mở đặt lịch trước *
+                      {t('lessorExtra.createCourtGroup.horizonLabel')}
                     </label>
                     <p className="text-[11px] text-neutral-500">
-                      Chủ sân quyết định khách được xem và đặt tới hôm nay/mai/kia hay sang tháng sau.
+                      {t('lessorExtra.createCourtGroup.horizonHint')}
                     </p>
                     <div className="grid grid-cols-2 gap-1.5 pt-1">
                       {(
                         [
-                          { id: '3D', label: '3 ngày (Nay/Mai/Kia)' },
-                          { id: '7D', label: '7 ngày tới' },
-                          { id: '14D', label: '14 ngày tới' },
-                          { id: 'NEXT_MONTH', label: 'Đặt sang tháng sau (45 ngày)' },
+                          { id: '3D', labelKey: 'lessorExtra.createCourtGroup.horizon3D' },
+                          { id: '7D', labelKey: 'lessorExtra.createCourtGroup.horizon7D' },
+                          { id: '14D', labelKey: 'lessorExtra.createCourtGroup.horizon14D' },
+                          { id: 'NEXT_MONTH', labelKey: 'lessorExtra.createCourtGroup.horizonNextMonth' },
                         ] as const
                       ).map((opt) => (
                         <button
@@ -470,7 +482,7 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
                               : 'border-neutral-200 bg-white text-neutral-700 hover:border-[#16422C]/40'
                           }`}
                         >
-                          {opt.label}
+                          {t(opt.labelKey)}
                         </button>
                       ))}
                     </div>
@@ -478,10 +490,10 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
 
                   <div className="space-y-1.5">
                     <label className="block font-bold text-[#16422C]">
-                      Thời lượng thuê liên tiếp tối đa / lượt
+                      {t('lessorExtra.createCourtGroup.maxDurationLabel')}
                     </label>
                     <p className="text-[11px] text-neutral-500">
-                      Cho phép khách gộp nhiều ca giờ liên tiếp trên cùng 1 sân vật lý (VD: 3 giờ hoặc 5 giờ).
+                      {t('lessorExtra.createCourtGroup.maxDurationHint')}
                     </p>
                     <div className="grid grid-cols-3 gap-1.5 pt-1">
                       {[3, 4, 5].map((hrs) => (
@@ -495,7 +507,7 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
                               : 'border-neutral-200 bg-white text-neutral-700 hover:border-[#16422C]/40'
                           }`}
                         >
-                          Tối đa {hrs} giờ
+                          {t('lessorExtra.createCourtGroup.maxDurationOption', { hours: hrs })}
                         </button>
                       ))}
                     </div>
@@ -505,27 +517,28 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
                 {/* Live calculation summary */}
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#16422C]/20 bg-[#F4F8F4]/70 px-4 py-2.5 text-[11.5px]">
                   <span className="text-neutral-600">
-                    Ví dụ ca tiêu chuẩn <strong className="text-[#0F172A]">{formatVnd(safeBase)}</strong>:
+                    {t('lessorExtra.createCourtGroup.sampleSlotPrefix')}{' '}
+                    <strong className="text-[#0F172A]">{formatVnd(safeBase)}</strong>:
                   </span>
                   <div className="flex flex-wrap items-center gap-3 font-semibold tabular-nums">
                     <span className="text-[#16422C]">
-                      Khách cọc online ({safeDeposit}%): {formatVnd(sampleDepositAmount)}
+                      {t('lessorExtra.createCourtGroup.sampleDeposit', { pct: safeDeposit, amount: formatVnd(sampleDepositAmount) })}
                     </span>
                     <span className="text-neutral-300">•</span>
                     <span className="text-[#0E4F7E]">
-                      Thu thêm tại sân: {formatVnd(sampleAtVenueAmount)}
+                      {t('lessorExtra.createCourtGroup.sampleAtVenue', { amount: formatVnd(sampleAtVenueAmount) })}
                     </span>
                   </div>
                 </div>
 
-                {/* Bài viết giới thiệu, Thông số mặt sân & Tiện ích đi kèm */}
+                {/* Post introduction, surface specs & amenities */}
                 <div className="space-y-3 rounded-2xl border border-[#16422C]/20 bg-[#F8FBF9] p-4">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-[#16422C]">
-                      Bài viết giới thiệu, Thông số mặt sân &amp; Tiện ích đi kèm
+                      {t('lessorExtra.createCourtGroup.postSpecsTitle')}
                     </span>
                     <span className="text-[10.5px] font-medium text-neutral-500">
-                      Lưu trực tiếp vào hồ sơ sân trên sàn
+                      {t('lessorExtra.createCourtGroup.postSpecsHint')}
                     </span>
                   </div>
                   <CourtPostSpecsEditor draft={postSpecsDraft} onChange={setPostSpecsDraft} />
@@ -538,20 +551,20 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
                   <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#16422C] text-[10px] text-white">
                     3
                   </span>
-                  Cách xác nhận vé khi khách đến sân
+                  {t('lessorExtra.createCourtGroup.section3Title')}
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {[
                     {
                       id: 'QR_STAFF' as const,
-                      title: 'Có máy quét QR / Camera quầy',
-                      desc: 'Khách đưa mã QR trong Email; nhân viên quét mã và đối chiếu 4 số cuối SĐT.',
+                      titleKey: 'lessorExtra.createCourtGroup.checkinQrTitle',
+                      descKey: 'lessorExtra.createCourtGroup.checkinQrDesc',
                     },
                     {
                       id: 'PIN_COUNTER' as const,
-                      title: 'Không có máy quét — Chỉ dùng Mã PIN 6 số',
-                      desc: 'Không phát hành hay quét QR. Khách chỉ cần đọc Mã PIN 6 số trong Email tại quầy.',
+                      titleKey: 'lessorExtra.createCourtGroup.checkinPinTitle',
+                      descKey: 'lessorExtra.createCourtGroup.checkinPinDesc',
                     },
                   ].map((opt) => {
                     const active = checkinMode === opt.id;
@@ -572,10 +585,10 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
                           ) : (
                             <KeyRound className="h-3.5 w-3.5 text-[#0E4F7E]" />
                           )}
-                          {opt.title}
+                          {t(opt.titleKey)}
                         </div>
                         <p className="mt-1 text-[11px] leading-relaxed text-neutral-600">
-                          {opt.desc}
+                          {t(opt.descKey)}
                         </p>
                       </button>
                     );
@@ -589,29 +602,29 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
                   <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#16422C] text-[10px] text-white">
                     4
                   </span>
-                  Chính sách thu phần tiền còn lại sau đặt cọc
+                  {t('lessorExtra.createCourtGroup.section4Title')}
                 </div>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                   {[
                     {
                       id: 'AT_VENUE' as const,
-                      title: 'Linh hoạt (Tại sân hoặc Online)',
-                      desc: 'Cọc qua Ký quỹ sàn; phần còn lại khách trả tại quầy hoặc chuyển thêm online trước giờ chơi.',
+                      titleKey: 'lessorExtra.createCourtGroup.balanceAtVenueTitle',
+                      descKey: 'lessorExtra.createCourtGroup.balanceAtVenueDesc',
                     },
                     {
                       id: 'ONLINE_REQUIRED' as const,
-                      title: 'Bắt buộc tất toán Online trước check-in',
-                      desc: 'Cọc qua sàn; khách bắt buộc trả đủ 100% qua Ký quỹ mới mở được check-in vào sân.',
+                      titleKey: 'lessorExtra.createCourtGroup.balanceOnlineTitle',
+                      descKey: 'lessorExtra.createCourtGroup.balanceOnlineDesc',
                     },
                     {
                       id: 'DIRECT_OPTIONAL' as const,
-                      title: 'Cho phép đặt không cọc',
-                      desc: 'Khách xác nhận trong thời gian giữ sân và trả trực tiếp khi nhận sân.',
+                      titleKey: 'lessorExtra.createCourtGroup.balanceDirectTitle',
+                      descKey: 'lessorExtra.createCourtGroup.balanceDirectDesc',
                     },
                     {
                       id: 'FULL_PREPAY' as const,
-                      title: 'Thanh toán 100% ngay khi đặt',
-                      desc: 'Không tách cọc; khách thanh toán toàn bộ giá sân vào Ký quỹ ngay lúc khóa chỗ.',
+                      titleKey: 'lessorExtra.createCourtGroup.balanceFullPrepayTitle',
+                      descKey: 'lessorExtra.createCourtGroup.balanceFullPrepayDesc',
                     },
                   ].map((opt) => {
                     const active = balancePaymentMode === opt.id;
@@ -626,8 +639,8 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
                             : 'border-neutral-200 bg-[#F8FAFC] hover:border-neutral-300'
                         }`}
                       >
-                        <div className="text-xs font-bold text-[#0F172A]">{opt.title}</div>
-                        <p className="mt-1 text-[11px] leading-relaxed text-neutral-600">{opt.desc}</p>
+                        <div className="text-xs font-bold text-[#0F172A]">{t(opt.titleKey)}</div>
+                        <p className="mt-1 text-[11px] leading-relaxed text-neutral-600">{t(opt.descKey)}</p>
                       </button>
                     );
                   })}
@@ -638,14 +651,14 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
             {/* STICKY FOOTER */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 bg-[#F8FAFC] px-6 py-4">
               <span className="text-[11px] text-neutral-500">
-                Cụm sân sẽ hiển thị và mở nhận lịch ngay trên sàn sau khi tạo.
+                {t('lessorExtra.createCourtGroup.footerHint')}
               </span>
               <div className="flex items-center gap-2.5">
                 <ActionButton type="button" variant="outline" size="sm" onClick={onClose}>
-                  Hủy bỏ
+                  {t('lessorExtra.createCourtGroup.cancelBtn')}
                 </ActionButton>
                 <ActionButton type="submit" disabled={submitting || !sports.length} variant="forest" size="md">
-                  ✓ Tạo &amp; Mở bán cụm sân
+                  {t('lessorExtra.createCourtGroup.submitBtn')}
                 </ActionButton>
               </div>
             </div>

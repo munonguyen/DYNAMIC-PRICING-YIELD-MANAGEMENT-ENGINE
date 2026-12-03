@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   CheckCircle2,
@@ -28,44 +29,44 @@ interface AdminAccountManagerProps {
   onFlashToast: (msg: string) => void;
 }
 
-const ROLE_BADGE_MAP: Record<RoleCode, { label: string; badge: string; avatar: string }> = {
+const ROLE_BADGE_MAP: Record<RoleCode, { labelKey: string; badge: string; avatar: string }> = {
   ADMIN: {
-    label: 'Super Admin',
+    labelKey: 'opsExtra.admin.accountMgr.role.ADMIN',
     badge: 'bg-amber-100 text-amber-900 border-amber-200',
     avatar: 'bg-amber-600 text-white',
   },
   ACCOUNTANT: {
-    label: 'Kế toán Sàn',
+    labelKey: 'opsExtra.admin.accountMgr.role.ACCOUNTANT',
     badge: 'bg-sky-100 text-sky-900 border-sky-200',
     avatar: 'bg-[#0E4F7E] text-white',
   },
   MANAGER: {
-    label: 'Chủ cụm sân',
+    labelKey: 'opsExtra.admin.accountMgr.role.MANAGER',
     badge: 'bg-teal-100 text-teal-900 border-teal-200',
     avatar: 'bg-[#0F766E] text-white',
   },
   STAFF: {
-    label: 'Nhân viên Sân',
+    labelKey: 'opsExtra.admin.accountMgr.role.STAFF',
     badge: 'bg-indigo-100 text-indigo-900 border-indigo-200',
     avatar: 'bg-indigo-600 text-white',
   },
   MODERATOR: {
-    label: 'Kiểm duyệt viên',
+    labelKey: 'opsExtra.admin.accountMgr.role.MODERATOR',
     badge: 'bg-violet-100 text-violet-900 border-violet-200',
     avatar: 'bg-violet-700 text-white',
   },
   USER: {
-    label: 'Người chơi',
+    labelKey: 'opsExtra.admin.accountMgr.role.USER',
     badge: 'bg-slate-100 text-slate-700 border-slate-200',
     avatar: 'bg-slate-700 text-white',
   },
 };
 
-function formatDateTimeShort(iso?: string | null): string {
-  if (!iso) return 'Chưa đăng nhập';
+function formatDateTimeShort(iso: string | null | undefined, locale: string, neverLabel: string): string {
+  if (!iso) return neverLabel;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString('vi-VN', {
+  return d.toLocaleString(locale, {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -83,6 +84,8 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
   onRefresh,
   onFlashToast,
 }) => {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage?.startsWith('en') ? 'en-US' : 'vi-VN';
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<'ALL' | RoleCode>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
@@ -151,12 +154,18 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
       const res = await marketplaceApi.toggleAdminAccountStatus(acc.id, nextStatus);
       await onRefresh();
       onFlashToast(
-        `${nextStatus === 'INACTIVE' ? 'Đã khóa' : 'Đã kích hoạt'} tài khoản @${acc.username} (${
-          res.live ? 'PostgreSQL DB' : 'Phiên cục bộ'
-        }).`
+        nextStatus === 'INACTIVE'
+          ? t('opsExtra.admin.accountMgr.toastLocked', {
+              username: acc.username,
+              storage: res.live ? 'PostgreSQL DB' : t('opsExtra.admin.accountMgr.localSession'),
+            })
+          : t('opsExtra.admin.accountMgr.toastActivated', {
+              username: acc.username,
+              storage: res.live ? 'PostgreSQL DB' : t('opsExtra.admin.accountMgr.localSession'),
+            })
       );
     } catch (error) {
-      onFlashToast(error instanceof Error ? error.message : 'Không thể cập nhật tài khoản.');
+      onFlashToast(error instanceof Error ? error.message : t('opsExtra.admin.accountMgr.toastUpdateError'));
     } finally {
       setMutatingId(null);
     }
@@ -180,9 +189,11 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
       });
       await onRefresh();
       onFlashToast(
-        `✓ Đã cấp tài khoản @${res.account.username} (${newRoleCode}) thành công (${
-          res.live ? 'PostgreSQL DB' : 'Lưu cục bộ'
-        }).`
+        t('opsExtra.admin.accountMgr.toastCreated', {
+          username: res.account.username,
+          role: newRoleCode,
+          storage: res.live ? 'PostgreSQL DB' : t('opsExtra.admin.accountMgr.localSaved'),
+        })
       );
       setCreateOpen(false);
       setFirstName('');
@@ -192,7 +203,7 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
       setPhone('');
       setPassword('');
     } catch (err) {
-      setCreateError(err instanceof Error ? err.message : 'Không thể tạo tài khoản.');
+      setCreateError(err instanceof Error ? err.message : t('opsExtra.admin.accountMgr.createError'));
     } finally {
       setCreating(false);
     }
@@ -210,13 +221,15 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
       );
       await onRefresh();
       onFlashToast(
-        `✓ Đã cấp thêm quyền ${grantRoleCode} cho @${roleModalUser.username} (${
-          res.live ? 'PostgreSQL DB' : 'Lưu cục bộ'
-        }).`
+        t('opsExtra.admin.accountMgr.toastRoleAssigned', {
+          role: grantRoleCode,
+          username: roleModalUser.username,
+          storage: res.live ? 'PostgreSQL DB' : t('opsExtra.admin.accountMgr.localSaved'),
+        })
       );
       setRoleModalUser(null);
     } catch (error) {
-      onFlashToast(error instanceof Error ? error.message : 'Không thể cập nhật tài khoản.');
+      onFlashToast(error instanceof Error ? error.message : t('opsExtra.admin.accountMgr.toastUpdateError'));
     } finally {
       setMutatingId(null);
     }
@@ -228,53 +241,53 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <div className="rounded-[24px] border border-neutral-200/90 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between text-[11px] font-semibold text-neutral-500">
-            <span>Tổng Tài khoản Toàn Hệ thống</span>
+            <span>{t('opsExtra.admin.accountMgr.kpiTotalTitle')}</span>
             <Users className="h-4 w-4 text-[#0E4F7E]" />
           </div>
           <div className="mt-1.5 text-2xl font-bold text-[#0F172A] tabular-nums">
-            {stats.total} tài khoản
+            {t('opsExtra.admin.accountMgr.accountsCount', { count: stats.total })}
           </div>
           <div className="mt-1 text-[11px] text-neutral-500">
-            Bao gồm toàn bộ 5 vai trò trên sàn
+            {t('opsExtra.admin.accountMgr.kpiTotalDesc')}
           </div>
         </div>
 
         <div className="rounded-[24px] border border-neutral-200/90 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between text-[11px] font-semibold text-neutral-500">
-            <span>Đang Hoạt động (ACTIVE)</span>
+            <span>{t('opsExtra.admin.accountMgr.kpiActiveTitle')}</span>
             <UserCheck className="h-4 w-4 text-[#0F766E]" />
           </div>
           <div className="mt-1.5 text-2xl font-bold text-[#0F766E] tabular-nums">
             {stats.active}
           </div>
           <div className="mt-1 text-[11px] text-neutral-500">
-            Được phép đăng nhập &amp; giao dịch
+            {t('opsExtra.admin.accountMgr.kpiActiveDesc')}
           </div>
         </div>
 
         <div className="rounded-[24px] border border-neutral-200/90 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between text-[11px] font-semibold text-neutral-500">
-            <span>Tài khoản Vận hành Nội bộ</span>
+            <span>{t('opsExtra.admin.accountMgr.kpiInternalTitle')}</span>
             <Shield className="h-4 w-4 text-amber-600" />
           </div>
           <div className="mt-1.5 text-2xl font-bold text-[#0E4F7E] tabular-nums">
             {stats.internalCount}
           </div>
           <div className="mt-1 text-[11px] text-neutral-500">
-            Admin, Kế toán, Chủ sân &amp; Nhân viên
+            {t('opsExtra.admin.accountMgr.kpiInternalDesc')}
           </div>
         </div>
 
         <div className="rounded-[24px] border border-neutral-200/90 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between text-[11px] font-semibold text-neutral-500">
-            <span>Đã Khóa / Tạm ngưng</span>
+            <span>{t('opsExtra.admin.accountMgr.kpiInactiveTitle')}</span>
             <Lock className="h-4 w-4 text-rose-600" />
           </div>
           <div className="mt-1.5 text-2xl font-bold text-rose-700 tabular-nums">
             {stats.inactive}
           </div>
           <div className="mt-1 text-[11px] text-neutral-500">
-            Tự động thu hồi toàn bộ phiên Redis
+            {t('opsExtra.admin.accountMgr.kpiInactiveDesc')}
           </div>
         </div>
       </div>
@@ -285,7 +298,7 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-[#0E4F7E]">
-                Quản Trị Danh Tính &amp; Truy Cập (IAM)
+                {t('opsExtra.admin.accountMgr.iamHeading')}
               </span>
               <span
                 className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
@@ -294,11 +307,11 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
                     : 'bg-[#E6F1F8] text-[#0E4F7E]'
                 }`}
               >
-                {liveFromDb ? '✓ PostgreSQL Live' : 'Đồng bộ Phiên Cục bộ'}
+                {liveFromDb ? '✓ PostgreSQL Live' : t('opsExtra.admin.accountMgr.localSyncBadge')}
               </span>
             </div>
             <h3 className="mt-1 text-xl font-bold text-[#0F172A]">
-              Danh sách Tài khoản Hệ thống ({filteredAccounts.length}/{accounts.length})
+              {t('opsExtra.admin.accountMgr.directoryTitle', { filtered: filteredAccounts.length, total: accounts.length })}
             </h3>
           </div>
 
@@ -310,7 +323,7 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
               className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-[#F8FAFC] px-3.5 py-2 text-xs font-semibold text-neutral-700 hover:border-[#0E4F7E] transition cursor-pointer"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-              Làm mới
+              {t('opsExtra.admin.accountMgr.refreshBtn')}
             </button>
 
             {isAdmin && (
@@ -324,7 +337,7 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
               >
                 <span className="inline-flex items-center gap-1.5">
                   <Plus className="h-3.5 w-3.5" />
-                  Cấp Tài khoản Mới
+                  {t('opsExtra.admin.accountMgr.createAccountBtn')}
                 </span>
               </ActionButton>
             )}
@@ -337,7 +350,7 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400" />
             <input
               type="text"
-              placeholder="Tìm họ tên, @username hoặc email..."
+              placeholder={t('opsExtra.admin.accountMgr.searchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full rounded-full border border-neutral-200 bg-white py-2 pl-9 pr-4 text-xs text-[#0F172A] focus:border-[#0E4F7E] focus:outline-none"
@@ -357,7 +370,7 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
                       : 'bg-white border border-neutral-200 text-neutral-600 hover:text-[#0F172A]'
                   }`}
                 >
-                  {r === 'ALL' ? 'Tất cả Role' : r}
+                  {r === 'ALL' ? t('opsExtra.admin.accountMgr.allRolesBtn') : r}
                 </button>
               ))}
             </div>
@@ -366,12 +379,12 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
               <PillSelect
                 value={statusFilter}
                 onChange={(v) => setStatusFilter(v as typeof statusFilter)}
-                ariaLabel="Lọc trạng thái tài khoản"
+                ariaLabel={t('opsExtra.admin.accountMgr.filterStatusAria')}
                 variant="compact"
                 options={[
-                  { value: 'ALL', label: 'Mọi trạng thái' },
-                  { value: 'ACTIVE', label: 'Đang mở (ACTIVE)' },
-                  { value: 'INACTIVE', label: 'Đã khóa (INACTIVE)' },
+                  { value: 'ALL', label: t('opsExtra.admin.accountMgr.statusFilterAll') },
+                  { value: 'ACTIVE', label: t('opsExtra.admin.accountMgr.statusFilterActive') },
+                  { value: 'INACTIVE', label: t('opsExtra.admin.accountMgr.statusFilterInactive') },
                 ]}
               />
             </div>
@@ -383,18 +396,18 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
           <table className="w-full text-left text-xs">
             <thead className="bg-[#F8FAFC] text-[11px] uppercase tracking-wider text-neutral-500 border-b border-neutral-100">
               <tr>
-                <th className="px-6 py-3.5 font-semibold">Người dùng &amp; Định danh</th>
-                <th className="px-4 py-3.5 font-semibold">Vai trò &amp; Phạm vi</th>
-                <th className="px-4 py-3.5 font-semibold">Hoạt động gần nhất</th>
-                <th className="px-4 py-3.5 text-center font-semibold">Trạng thái</th>
-                {isAdmin && <th className="px-6 py-3.5 text-right font-semibold">Điều phối</th>}
+                <th className="px-6 py-3.5 font-semibold">{t('opsExtra.admin.accountMgr.colUser')}</th>
+                <th className="px-4 py-3.5 font-semibold">{t('opsExtra.admin.accountMgr.colRoles')}</th>
+                <th className="px-4 py-3.5 font-semibold">{t('opsExtra.admin.accountMgr.colLastActive')}</th>
+                <th className="px-4 py-3.5 text-center font-semibold">{t('opsExtra.admin.accountMgr.colStatus')}</th>
+                {isAdmin && <th className="px-6 py-3.5 text-right font-semibold">{t('opsExtra.admin.accountMgr.colActions')}</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-100">
               {filteredAccounts.length === 0 ? (
                 <tr>
                   <td colSpan={isAdmin ? 5 : 4} className="px-6 py-10 text-center text-neutral-500">
-                    Không có tài khoản nào phù hợp với bộ lọc tìm kiếm hiện tại.
+                    {t('opsExtra.admin.accountMgr.emptyFiltered')}
                   </td>
                 </tr>
               ) : (
@@ -418,7 +431,7 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
                               </span>
                               {isSelf && (
                                 <span className="rounded-full bg-[#E6F1F8] px-2 py-0.5 text-[10px] font-bold text-[#0E4F7E]">
-                                  Phiên của bạn
+                                  {t('opsExtra.admin.accountMgr.yourSessionBadge')}
                                 </span>
                               )}
                             </div>
@@ -448,7 +461,7 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
                       </td>
 
                       <td className="px-4 py-4 text-[11px] text-neutral-500 tabular-nums">
-                        {formatDateTimeShort(acc.lastLoginAt)}
+                        {formatDateTimeShort(acc.lastLoginAt, locale, t('opsExtra.admin.accountMgr.neverLoggedIn'))}
                       </td>
 
                       <td className="px-4 py-4 text-center">
@@ -479,7 +492,7 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
                               }}
                               className="rounded-xl border border-neutral-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-neutral-700 hover:border-[#0E4F7E] hover:text-[#0E4F7E] transition cursor-pointer"
                             >
-                              + Cấp quyền
+                              {t('opsExtra.admin.accountMgr.assignRoleBtn')}
                             </button>
 
                             {!isSelf && (
@@ -495,11 +508,11 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
                               >
                                 {acc.status === 'ACTIVE' ? (
                                   <>
-                                    <Lock className="h-3 w-3" /> Khóa TK
+                                    <Lock className="h-3 w-3" /> {t('opsExtra.admin.accountMgr.lockAccountBtn')}
                                   </>
                                 ) : (
                                   <>
-                                    <Unlock className="h-3 w-3" /> Mở khóa
+                                    <Unlock className="h-3 w-3" /> {t('opsExtra.admin.accountMgr.unlockAccountBtn')}
                                   </>
                                 )}
                               </button>
@@ -541,15 +554,15 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
                 <div>
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#0E4F7E]">
                     <UserPlus className="h-3.5 w-3.5" />
-                    Cấp Tài khoản Mới
+                    {t('opsExtra.admin.accountMgr.createModalBadge')}
                   </span>
                   <h3 id="create-account-modal-title" className="mt-1 text-lg font-bold text-[#0F172A]">
-                    Tạo Tài khoản Đối tác, Nhân sự hoặc Khách hàng
+                    {t('opsExtra.admin.accountMgr.createModalTitle')}
                   </h3>
                 </div>
                 <button
                   type="button"
-                  aria-label="Đóng hộp thoại"
+                  aria-label={t('opsExtra.admin.accountMgr.closeDialogAria')}
                   onClick={() => setCreateOpen(false)}
                   className="rounded-full p-1.5 text-neutral-500 hover:bg-neutral-100 cursor-pointer"
                 >
@@ -566,22 +579,22 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
               <form onSubmit={handleCreateSubmit} className="space-y-4 text-xs">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 block font-semibold text-neutral-700">Họ</label>
+                    <label className="mb-1 block font-semibold text-neutral-700">{t('opsExtra.admin.accountMgr.firstNameLabel')}</label>
                     <input
                       type="text"
                       required
-                      placeholder="VD: Nguyễn"
+                      placeholder={t('opsExtra.admin.accountMgr.firstNamePlaceholder')}
                       value={firstName}
                       onChange={(e) => setFirstName(e.target.value)}
                       className="w-full rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3.5 py-2.5 text-xs"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block font-semibold text-neutral-700">Tên</label>
+                    <label className="mb-1 block font-semibold text-neutral-700">{t('opsExtra.admin.accountMgr.lastNameLabel')}</label>
                     <input
                       type="text"
                       required
-                      placeholder="VD: Minh Anh"
+                      placeholder={t('opsExtra.admin.accountMgr.lastNamePlaceholder')}
                       value={lastName}
                       onChange={(e) => setLastName(e.target.value)}
                       className="w-full rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3.5 py-2.5 text-xs"
@@ -592,13 +605,13 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="mb-1 block font-semibold text-neutral-700">
-                      Tên đăng nhập (Username)
+                      {t('opsExtra.admin.accountMgr.usernameLabel')}
                     </label>
                     <input
                       type="text"
                       required
                       minLength={3}
-                      placeholder="VD: chusan.danang"
+                      placeholder={t('opsExtra.admin.accountMgr.usernamePlaceholder')}
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
                       className="w-full rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3.5 py-2.5 text-xs font-mono"
@@ -619,7 +632,7 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 block font-semibold text-neutral-700">Số điện thoại</label>
+                    <label className="mb-1 block font-semibold text-neutral-700">{t('opsExtra.admin.accountMgr.phoneLabel')}</label>
                     <input
                       type="tel"
                       placeholder="090xxxxxxx"
@@ -629,7 +642,7 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block font-semibold text-neutral-700">Mật khẩu ban đầu</label>
+                    <label className="mb-1 block font-semibold text-neutral-700">{t('opsExtra.admin.accountMgr.initialPasswordLabel')}</label>
                     <input
                       type="password"
                       required
@@ -644,21 +657,21 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="mb-1 block font-semibold text-neutral-700">
-                      Vai trò (RBAC Role)
+                      {t('opsExtra.admin.accountMgr.roleFieldLabel')}
                     </label>
                     <PillSelect
                       value={newRoleCode}
                       onChange={(v) => setNewRoleCode(v as RoleCode)}
-                      ariaLabel="Chọn vai trò cho tài khoản mới"
+                      ariaLabel={t('opsExtra.admin.accountMgr.selectRoleAria')}
                       variant="field"
                       menuAlign="full"
                       options={[
-                        { value: 'MANAGER', label: 'MANAGER • Chủ cụm sân' },
-                        { value: 'STAFF', label: 'STAFF • Nhân viên Sân' },
-                        { value: 'ACCOUNTANT', label: 'ACCOUNTANT • Kế toán Sàn' },
-                        { value: 'MODERATOR', label: 'MODERATOR • Kiểm duyệt Cộng đồng' },
-                        { value: 'ADMIN', label: 'ADMIN • Super Admin' },
-                        { value: 'USER', label: 'USER • Khách đặt sân' },
+                        { value: 'MANAGER', label: t('opsExtra.admin.accountMgr.roleOption.MANAGER') },
+                        { value: 'STAFF', label: t('opsExtra.admin.accountMgr.roleOption.STAFF') },
+                        { value: 'ACCOUNTANT', label: t('opsExtra.admin.accountMgr.roleOption.ACCOUNTANT') },
+                        { value: 'MODERATOR', label: t('opsExtra.admin.accountMgr.roleOption.MODERATOR') },
+                        { value: 'ADMIN', label: t('opsExtra.admin.accountMgr.roleOption.ADMIN') },
+                        { value: 'USER', label: t('opsExtra.admin.accountMgr.roleOption.USER') },
                       ]}
                     />
                   </div>
@@ -666,12 +679,12 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
                   {(newRoleCode === 'MANAGER' || newRoleCode === 'STAFF') && (
                     <div>
                       <label className="mb-1 block font-semibold text-neutral-700">
-                        Gắn Cơ sở / Đối tác
+                        {t('opsExtra.admin.accountMgr.attachTenantLabel')}
                       </label>
                       <PillSelect
                         value={newProviderId}
                         onChange={setNewProviderId}
-                        ariaLabel="Chọn cơ sở cho thuê"
+                        ariaLabel={t('opsExtra.admin.accountMgr.selectTenantAria')}
                         variant="field"
                         menuAlign="full"
                         options={tenants.map((p) => ({
@@ -685,10 +698,10 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
 
                 <div className="flex items-center justify-end gap-2.5 border-t border-neutral-100 pt-4">
                   <ActionButton type="button" variant="outline" size="sm" onClick={() => setCreateOpen(false)}>
-                    Hủy
+                    {t('opsExtra.admin.accountMgr.cancelBtn')}
                   </ActionButton>
                   <ActionButton type="submit" variant="ink" size="sm" disabled={creating}>
-                    {creating ? 'Đang tạo tài khoản...' : '✓ Xác nhận Cấp Tài khoản'}
+                    {creating ? t('opsExtra.admin.accountMgr.creatingBtn') : t('opsExtra.admin.accountMgr.confirmCreateBtn')}
                   </ActionButton>
                 </div>
               </form>
@@ -720,10 +733,10 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
               <div className="flex items-center justify-between border-b border-neutral-100 pb-3">
                 <div>
                   <span className="font-bold uppercase tracking-wider text-[#0E4F7E]">
-                    Phân quyền RBAC
+                    {t('opsExtra.admin.accountMgr.rbacModalBadge')}
                   </span>
                   <h4 className="mt-0.5 text-base font-bold text-[#0F172A]">
-                    Cấp vai trò cho @{roleModalUser.username}
+                    {t('opsExtra.admin.accountMgr.rbacModalTitle', { username: roleModalUser.username })}
                   </h4>
                 </div>
                 <button
@@ -737,11 +750,11 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
 
               <form onSubmit={handleAssignRoleSubmit} className="space-y-4">
                 <div>
-                  <label className="mb-1 block font-semibold text-neutral-700">Chọn Vai trò</label>
+                  <label className="mb-1 block font-semibold text-neutral-700">{t('opsExtra.admin.accountMgr.chooseRoleLabel')}</label>
                   <PillSelect
                     value={grantRoleCode}
                     onChange={(v) => setGrantRoleCode(v as RoleCode)}
-                    ariaLabel="Chọn vai trò cấp thêm"
+                    ariaLabel={t('opsExtra.admin.accountMgr.chooseExtraRoleAria')}
                     variant="field"
                     menuAlign="full"
                     options={[
@@ -758,12 +771,12 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
                 {(grantRoleCode === 'MANAGER' || grantRoleCode === 'STAFF') && (
                   <div>
                     <label className="mb-1 block font-semibold text-neutral-700">
-                      Phạm vi Cơ sở (Tenant)
+                      {t('opsExtra.admin.accountMgr.tenantScopeLabel')}
                     </label>
                     <PillSelect
                       value={grantProviderId}
                       onChange={setGrantProviderId}
-                      ariaLabel="Chọn cơ sở áp dụng quyền"
+                      ariaLabel={t('opsExtra.admin.accountMgr.chooseTenantScopeAria')}
                       variant="field"
                       menuAlign="full"
                       options={tenants.map((p) => ({
@@ -776,10 +789,10 @@ export const AdminAccountManager: React.FC<AdminAccountManagerProps> = ({
 
                 <div className="flex items-center justify-end gap-2 pt-2">
                   <ActionButton type="button" variant="outline" size="sm" onClick={() => setRoleModalUser(null)}>
-                    Đóng
+                    {t('opsExtra.admin.accountMgr.closeBtn')}
                   </ActionButton>
                   <ActionButton type="submit" variant="ink" size="sm" disabled={mutatingId === roleModalUser.id}>
-                    Lưu Quyền hạn
+                    {t('opsExtra.admin.accountMgr.savePermissionsBtn')}
                   </ActionButton>
                 </div>
               </form>

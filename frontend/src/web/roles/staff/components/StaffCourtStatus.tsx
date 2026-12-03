@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Activity,
   CalendarDays,
@@ -31,30 +32,24 @@ import {
 } from '@shared/components/ui/motionPrimitives';
 
 const bookingStatuses = {
-  RENTED: { label: floorStatuses.RENTED.label, tone: floorStatuses.RENTED.tile },
-  CONFIRMED: { label: 'Chờ nhận sân', tone: floorStatuses.AWAITING_CHECK_IN.tile },
-  HELD: { label: 'Chờ thanh toán', tone: floorStatuses.PAYMENT_HOLD.tile },
-  CHECKED_IN: { label: 'Đã nhận sân', tone: 'border-[#B2D1C5] bg-[#DDEDE6] text-[#15473B]' },
-  ENDED: { label: 'Đã qua ca', tone: 'border-slate-200 bg-slate-50 text-slate-700' },
-  CANCELLED: { label: 'Đã hủy', tone: 'border-slate-200 bg-slate-50 text-slate-700' },
-  NO_SHOW: { label: 'Bỏ lịch', tone: 'border-rose-200 bg-rose-50 text-rose-900' },
+  RENTED: { labelKey: 'opsExtra.staff.courtFloorStatus.RENTED', tone: floorStatuses.RENTED.tile },
+  CONFIRMED: { labelKey: 'opsExtra.staff.staffCourtStatus.status.CONFIRMED', tone: floorStatuses.AWAITING_CHECK_IN.tile },
+  HELD: { labelKey: 'opsExtra.staff.staffCourtStatus.status.HELD', tone: floorStatuses.PAYMENT_HOLD.tile },
+  CHECKED_IN: { labelKey: 'opsExtra.staff.staffCourtStatus.status.CHECKED_IN', tone: 'border-[#B2D1C5] bg-[#DDEDE6] text-[#15473B]' },
+  ENDED: { labelKey: 'opsExtra.staff.staffCourtStatus.status.ENDED', tone: 'border-slate-200 bg-slate-50 text-slate-700' },
+  CANCELLED: { labelKey: 'opsExtra.staff.staffCourtStatus.status.CANCELLED', tone: 'border-slate-200 bg-slate-50 text-slate-700' },
+  NO_SHOW: { labelKey: 'opsExtra.staff.staffCourtStatus.status.NO_SHOW', tone: 'border-rose-200 bg-rose-50 text-rose-900' },
 };
 const venueTimeZone = 'Asia/Ho_Chi_Minh';
-const localClock = new Intl.DateTimeFormat('vi-VN', {
-  timeZone: venueTimeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-});
-const localRefreshClock = new Intl.DateTimeFormat('vi-VN', {
-  timeZone: venueTimeZone, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
-});
 const localDate = new Intl.DateTimeFormat('sv-SE', { timeZone: venueTimeZone, dateStyle: 'short' });
 const pageSize = 10;
 const guestColumns = 'md:grid-cols-[minmax(0,1.4fr)_minmax(0,0.85fr)_minmax(0,1.15fr)_minmax(0,0.9fr)_8.5rem]';
 
 type RosterStatusFilter = 'ALL' | 'ACTIVE_PLAY' | 'CONFIRMED' | 'HELD' | 'ENDED' | 'ISSUE';
 
-function customerInitials(name: string): string {
+function customerInitials(name: string, fallback: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'KH';
+  if (parts.length === 0) return fallback;
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
 }
@@ -68,7 +63,7 @@ function classifyRosterKey(order: LessorBookingOrder, updatedAt: number): Exclud
 }
 
 function normalizeSearch(value: string) {
-  return value.toLocaleLowerCase('vi').normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/đ/g, 'd');
+  return value.toLocaleLowerCase('vi').normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/\u0111/g, 'd');
 }
 
 function bookingBadge(order: LessorBookingOrder, updatedAt: number) {
@@ -77,18 +72,6 @@ function bookingBadge(order: LessorBookingOrder, updatedAt: number) {
   if (order.status === 'HELD') return bookingStatuses.HELD;
   if (order.status === 'CONFIRMED') return bookingStatuses.CONFIRMED;
   return order.slotStart && Date.parse(order.slotStart) <= updatedAt ? bookingStatuses.RENTED : bookingStatuses.CHECKED_IN;
-}
-
-function bookingTime(order: LessorBookingOrder, today: string) {
-  if (!order.slotStart) return order.slotLabel;
-  const label = (iso: string) => {
-    const date = new Date(iso);
-    const day = localDate.format(date);
-    const clock = localClock.format(date);
-    return day === today ? clock : `${clock} (${day.slice(8, 10)}/${day.slice(5, 7)})`;
-  };
-  const start = label(order.slotStart);
-  return order.slotEnd ? `${start} – ${label(order.slotEnd)}` : start;
 }
 
 interface StaffCourtStatusBase {
@@ -121,6 +104,27 @@ type StaffCourtStatusProps = StaffCourtStatusBase & ({
 const headerAction = 'inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[#DDE8E1] px-3 text-xs font-semibold text-[#16422C] hover:bg-[#EDF5EF]';
 
 export function StaffCourtStatus(props: StaffCourtStatusProps) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage?.startsWith('en') ? 'en-US' : 'vi-VN';
+  const { localClock, localRefreshClock } = useMemo(() => ({
+    localClock: new Intl.DateTimeFormat(locale, {
+      timeZone: venueTimeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }),
+    localRefreshClock: new Intl.DateTimeFormat(locale, {
+      timeZone: venueTimeZone, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+    }),
+  }), [locale]);
+  const bookingTime = (order: LessorBookingOrder, today: string) => {
+    if (!order.slotStart) return order.slotLabel;
+    const label = (iso: string) => {
+      const date = new Date(iso);
+      const day = localDate.format(date);
+      const clock = localClock.format(date);
+      return day === today ? clock : `${clock} (${day.slice(8, 10)}/${day.slice(5, 7)})`;
+    };
+    const start = label(order.slotStart);
+    return order.slotEnd ? `${start} – ${label(order.slotEnd)}` : start;
+  };
   const { snapshot, error, onRefresh, onOpenOrder } = props;
   const prefersReduced = useReducedMotion();
   const [floorMode, setFloorMode] = useState<{ mode: 'MASTER' | 'PUBLISHED' | 'GROUP'; selected: string | null } | null>(null);
@@ -135,8 +139,8 @@ export function StaffCourtStatus(props: StaffCourtStatusProps) {
     for (const item of [...(snapshot?.courts ?? []), ...(snapshot?.bookings ?? [])]) {
       entries.set(item.groupId, item.groupName);
     }
-    return [...entries].sort((a, b) => a[1].localeCompare(b[1], 'vi'));
-  }, [snapshot, floorListings]);
+    return [...entries].sort((a, b) => a[1].localeCompare(b[1], locale));
+  }, [snapshot, floorListings, locale]);
 
   const activeGroup = (props.view === 'floor' ? groups.find(([id]) => id === props.floorGroup) : undefined) ?? groups[0];
   const activeGroupId = activeGroup?.[0];
@@ -192,10 +196,10 @@ export function StaffCourtStatus(props: StaffCourtStatusProps) {
 
   const loadStatus = error
     ? <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
-      {snapshot ? 'Chưa làm mới được. Dữ liệu hiển thị là lần cập nhật gần nhất.' : error}
+      {snapshot ? t('opsExtra.staff.staffCourtStatus.staleRefreshNotice') : error}
     </p>
     : !snapshot && <p role="status" className="text-sm text-slate-600">
-      {props.view === 'floor' ? 'Đang tải sơ đồ sân…' : 'Đang tải danh sách khách đặt…'}
+      {props.view === 'floor' ? t('opsExtra.staff.staffCourtStatus.loadingFloor') : t('opsExtra.staff.staffCourtStatus.loadingRoster')}
     </p>;
 
   if (props.view === 'floor') {
@@ -213,51 +217,51 @@ export function StaffCourtStatus(props: StaffCourtStatusProps) {
       ? requestedMode : defaultMode;
     const master = mapMode === 'PUBLISHED' ? published : draft;
     const views = [
-      ['MASTER', published && !showPublishedOption ? 'Sơ đồ tổng' : 'Sơ đồ nội bộ'],
-      ...(showPublishedOption ? [['PUBLISHED', 'Sơ đồ khách đang xem']] as const : []),
-      ['GROUP', 'Sơ đồ từng cụm'],
+      ['MASTER', published && !showPublishedOption ? t('opsExtra.staff.staffCourtStatus.viewMaster') : t('opsExtra.staff.staffCourtStatus.viewInternal')],
+      ...(showPublishedOption ? [['PUBLISHED', t('opsExtra.staff.staffCourtStatus.viewPublished')]] as const : []),
+      ['GROUP', t('opsExtra.staff.staffCourtStatus.viewGroup')],
     ] as const;
     return (
       <ScrollReveal yOffset={16}>
-      <section id="so-do-cum-san" tabIndex={-1} aria-label="Trạng thái sân hiện tại"
+      <section id="so-do-cum-san" tabIndex={-1} aria-label={t('opsExtra.staff.staffCourtStatus.floorSectionAria')}
         className="scroll-mt-24 rounded-[26px] border border-[#DCEAE7] bg-white shadow-[0_12px_40px_rgba(21,49,43,0.06)]">
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E6EFEC] px-4 py-4 sm:px-6">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECF7F2] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#145D4A]">
               <LayoutGrid className="h-3 w-3" />
-              Mô hình Mặt bằng &amp; Mã số sân
+              {t('opsExtra.staff.staffCourtStatus.floorBadge')}
             </span>
-            <h2 className="mt-1.5 text-xl font-bold tracking-tight text-[#152938]">Sơ đồ quản lý sân vật lý</h2>
+            <h2 className="mt-1.5 text-xl font-bold tracking-tight text-[#152938]">{t('opsExtra.staff.staffCourtStatus.floorHeading')}</h2>
             <p className="mt-0.5 text-xs text-slate-600">
               {venueName}
-              {snapshot && <> · <time dateTime={snapshot.updatedAt}>Cập nhật lúc {localRefreshClock.format(refreshedAt)}</time></>}
+              {snapshot && <> · <time dateTime={snapshot.updatedAt}>{t('opsExtra.staff.staffCourtStatus.updatedAt', { time: localRefreshClock.format(refreshedAt) })}</time></>}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             {onEditMasterFloor && (
               <button type="button" onClick={onEditMasterFloor} className={`${headerAction} cursor-pointer`}>
-                <DraftingCompass aria-hidden="true" size={15} /> Thiết lập sơ đồ tổng
+                <DraftingCompass aria-hidden="true" size={15} /> {t('opsExtra.staff.staffCourtStatus.setupMasterFloorBtn')}
               </button>
             )}
             {onOpenVenue && (
               <button type="button" onClick={onOpenVenue}
                 className={`${headerAction} hidden cursor-pointer lg:inline-flex`}>
-                <ExternalLink aria-hidden="true" size={14} /> Xem gian hàng
+                <ExternalLink aria-hidden="true" size={14} /> {t('opsExtra.staff.staffCourtStatus.viewShopBtn')}
               </button>
             )}
             <button type="button" onClick={onRefresh} className={`${headerAction} cursor-pointer`}>
-              <RefreshCw aria-hidden="true" size={14} /> Làm mới
+              <RefreshCw aria-hidden="true" size={14} /> {t('opsExtra.staff.staffCourtStatus.refreshBtn')}
             </button>
             <a href="#danh-sach-cum-san"
               className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[#16422C] px-3.5 text-xs font-semibold text-white transition hover:bg-[#23563C]">
-              <List aria-hidden="true" size={14} /> Danh sách mã số sân
+              <List aria-hidden="true" size={14} /> {t('opsExtra.staff.staffCourtStatus.courtListBtn')}
             </a>
           </div>
         </header>
         <div className="space-y-4 px-4 py-4 sm:px-6">
           {loadStatus}
           {!!(draft?.courts.length || published?.courts.length) && (
-            <div className="flex flex-wrap gap-2" aria-label="Chế độ sơ đồ">
+            <div className="flex flex-wrap gap-2" aria-label={t('opsExtra.staff.staffCourtStatus.floorModeAria')}>
               {views.map(([mode, label]) => (
                 <button type="button" key={mode} aria-pressed={mapMode === mode}
                   className={`${headerAction} aria-pressed:border-[#A9CABC] aria-pressed:bg-[#E7F3ED]`}
@@ -272,7 +276,7 @@ export function StaffCourtStatus(props: StaffCourtStatusProps) {
           ) : snapshot && (activeGroup ? (
             <>
               <div className="max-w-md">
-                <PillSelect variant="soft" ariaLabel="Chọn cụm sân trên sơ đồ" value={activeGroup[0]} onChange={props.onSelectFloorGroup}
+                <PillSelect variant="soft" ariaLabel={t('opsExtra.staff.staffCourtStatus.selectFloorGroupAria')} value={activeGroup[0]} onChange={props.onSelectFloorGroup}
                   options={groups.map(([id, name]) => ({ value: id, label: name }))} />
               </div>
               <LiveCourtFloor key={activeGroup[0]} courts={courts}
@@ -287,7 +291,7 @@ export function StaffCourtStatus(props: StaffCourtStatusProps) {
                 onOpenOrder={onOpenOrder}
                 onEdit={onEditFloor ? () => onEditFloor(...activeGroup) : undefined} />
             </>
-          ) : <p className="text-sm text-slate-600">Cơ sở chưa có cụm sân để hiển thị.</p>)}
+          ) : <p className="text-sm text-slate-600">{t('opsExtra.staff.staffCourtStatus.noGroupsToDisplay')}</p>)}
         </div>
       </section>
       </ScrollReveal>
@@ -295,51 +299,51 @@ export function StaffCourtStatus(props: StaffCourtStatusProps) {
   }
 
     const filterPills: Array<{ id: RosterStatusFilter; label: string; count: number }> = [
-      { id: 'ALL', label: 'Tất cả ca', count: rosterStats.total },
-      { id: 'ACTIVE_PLAY', label: 'Đang chơi / Đã nhận', count: rosterStats.activePlay },
-      { id: 'CONFIRMED', label: 'Chờ khách đến', count: rosterStats.awaiting },
-      { id: 'HELD', label: 'Chờ thanh toán', count: rosterStats.held },
-      { id: 'ENDED', label: 'Đã qua ca', count: rosterStats.ended },
-      { id: 'ISSUE', label: 'Hủy / Bỏ lịch', count: rosterStats.issue },
+      { id: 'ALL', label: t('opsExtra.staff.staffCourtStatus.rosterFilter.ALL'), count: rosterStats.total },
+      { id: 'ACTIVE_PLAY', label: t('opsExtra.staff.staffCourtStatus.rosterFilter.ACTIVE_PLAY'), count: rosterStats.activePlay },
+      { id: 'CONFIRMED', label: t('opsExtra.staff.staffCourtStatus.rosterFilter.CONFIRMED'), count: rosterStats.awaiting },
+      { id: 'HELD', label: t('opsExtra.staff.staffCourtStatus.rosterFilter.HELD'), count: rosterStats.held },
+      { id: 'ENDED', label: t('opsExtra.staff.staffCourtStatus.rosterFilter.ENDED'), count: rosterStats.ended },
+      { id: 'ISSUE', label: t('opsExtra.staff.staffCourtStatus.rosterFilter.ISSUE'), count: rosterStats.issue },
     ];
 
     return (
       <div className="space-y-5">
-        {/* TOP KPI & FILTER COMMAND CARD — đồng bộ hoàn toàn với VenueOperationsDashboard */}
+        {/* Top KPI & Filter Command Card (aligned with VenueOperationsDashboard) */}
         <ScrollReveal yOffset={16}>
           <section
-            aria-label="Ca sân và check-in hôm nay"
+            aria-label={t('opsExtra.staff.staffCourtStatus.rosterSectionAria')}
             className="rounded-[26px] border border-[#DCEAE7] bg-white p-5 shadow-[0_12px_40px_rgba(21,49,43,0.06)] sm:p-6"
           >
             <header className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECF7F2] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#145D4A]">
                   <Activity className="h-3 w-3" />
-                  Điều phối Ca &amp; Khách trong ngày
+                  {t('opsExtra.staff.staffCourtStatus.rosterBadge')}
                 </span>
                 <h2 className="mt-1.5 flex items-center gap-2 text-xl font-bold tracking-tight text-[#152938]">
                   <Users aria-hidden="true" size={20} className="text-[#145D4A]" />
-                  Ca Sân &amp; Check-in Hôm Nay
+                  {t('opsExtra.staff.staffCourtStatus.rosterHeading')}
                 </h2>
                 <p className="mt-0.5 text-xs text-neutral-600">
                   {snapshot
-                    ? <>Ngày <time dateTime={snapshot.today} className="font-semibold text-[#15382A]">{snapshot.today.split('-').reverse().join('/')}</time> · Theo dõi tiến độ khách đến, nhận sân và thu tiền còn lại tại quầy.</>
-                    : 'Đang đồng bộ danh sách ca thuê hôm nay…'}
+                    ? <>{t('opsExtra.staff.staffCourtStatus.datePrefix')} <time dateTime={snapshot.today} className="font-semibold text-[#15382A]">{snapshot.today.split('-').reverse().join('/')}</time> · {t('opsExtra.staff.staffCourtStatus.rosterSubtitle')}</>
+                    : t('opsExtra.staff.staffCourtStatus.syncingTodayShifts')}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <button type="button" onClick={onRefresh} className={`${headerAction} cursor-pointer transition`}>
-                  <RefreshCw aria-hidden="true" size={14} /> Làm mới
+                  <RefreshCw aria-hidden="true" size={14} /> {t('opsExtra.staff.staffCourtStatus.refreshBtn')}
                 </button>
                 <button type="button" onClick={props.onOpenSchedule} className={`${headerAction} cursor-pointer transition`}>
-                  <CalendarDays aria-hidden="true" size={14} /> Lịch tuần
+                  <CalendarDays aria-hidden="true" size={14} /> {t('opsExtra.staff.staffCourtStatus.weeklyScheduleBtn')}
                 </button>
                 <button
                   type="button"
                   onClick={props.onOpenInventory}
                   className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-[#16422C] px-3.5 text-xs font-semibold text-white transition hover:bg-[#23563C]"
                 >
-                  <LayoutGrid aria-hidden="true" size={14} /> Sơ đồ &amp; cụm sân
+                  <LayoutGrid aria-hidden="true" size={14} /> {t('opsExtra.staff.staffCourtStatus.floorAndGroupsBtn')}
                 </button>
               </div>
             </header>
@@ -360,11 +364,11 @@ export function StaffCourtStatus(props: StaffCourtStatusProps) {
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white/15 text-[#E7F7D4]">
                       <Users aria-hidden="true" className="h-3.5 w-3.5" />
                     </span>
-                    Tổng ca hôm nay
+                    {t('opsExtra.staff.staffCourtStatus.kpiTotalToday')}
                   </dt>
                   <dd className="mt-2 flex items-baseline gap-2 text-xl font-bold tracking-tight lg:text-2xl">
                     <AnimatedCounter value={rosterStats.total} />
-                    <span className="text-[11px] font-medium text-emerald-100/80">ca đặt</span>
+                    <span className="text-[11px] font-medium text-emerald-100/80">{t('opsExtra.staff.staffCourtStatus.bookingsUnit')}</span>
                   </dd>
                 </motion.div>
 
@@ -377,11 +381,11 @@ export function StaffCourtStatus(props: StaffCourtStatusProps) {
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white text-[#247362] shadow-2xs">
                       <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />
                     </span>
-                    Đang chơi / Đã nhận
+                    {t('opsExtra.staff.staffCourtStatus.kpiActivePlay')}
                   </dt>
                   <dd className="mt-2 flex items-baseline gap-2 text-xl font-bold tracking-tight lg:text-2xl">
                     <AnimatedCounter value={rosterStats.activePlay} />
-                    <span className="text-[11px] font-medium text-[#466355]">({rosterStats.ended} đã qua ca)</span>
+                    <span className="text-[11px] font-medium text-[#466355]">({t('opsExtra.staff.staffCourtStatus.endedCount', { count: rosterStats.ended })})</span>
                   </dd>
                 </motion.div>
 
@@ -394,12 +398,12 @@ export function StaffCourtStatus(props: StaffCourtStatusProps) {
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white text-[#2F6FED] shadow-2xs">
                       <Clock3 aria-hidden="true" className="h-3.5 w-3.5" />
                     </span>
-                    Chờ khách check-in
+                    {t('opsExtra.staff.staffCourtStatus.kpiAwaitingCheckin')}
                   </dt>
                   <dd className="mt-2 flex items-baseline gap-2 text-xl font-bold tracking-tight lg:text-2xl">
                     <AnimatedCounter value={rosterStats.awaiting} />
                     <span className="text-[11px] font-medium text-[#4A6595]">
-                      ({rosterStats.held} giữ thanh toán)
+                      ({t('opsExtra.staff.staffCourtStatus.heldCount', { count: rosterStats.held })})
                     </span>
                   </dd>
                 </motion.div>
@@ -413,7 +417,7 @@ export function StaffCourtStatus(props: StaffCourtStatusProps) {
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white text-[#C66312] shadow-2xs">
                       <Wallet aria-hidden="true" className="h-3.5 w-3.5" />
                     </span>
-                    Còn thu tại quầy
+                    {t('opsExtra.staff.staffCourtStatus.kpiRemainingCounter')}
                   </dt>
                   <dd className="mt-2 break-words text-xl font-bold tracking-tight lg:text-2xl">
                     <AnimatedVnd value={rosterStats.expectedBalanceAtCounter} />
@@ -434,10 +438,10 @@ export function StaffCourtStatus(props: StaffCourtStatusProps) {
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[14rem_minmax(0,1fr)]">
                     <PillSelect
                       variant="soft"
-                      ariaLabel="Lọc danh sách ca theo cụm sân"
+                      ariaLabel={t('opsExtra.staff.staffCourtStatus.filterRosterGroupAria')}
                       value={rosterGroup}
                       onChange={value => { setRosterGroup(value); setPage(1); }}
-                      options={[{ value: 'ALL', label: 'Tất cả cụm sân' }, ...groups.map(([id, name]) => ({ value: id, label: name }))]}
+                      options={[{ value: 'ALL', label: t('opsExtra.staff.staffCourtStatus.allGroups') }, ...groups.map(([id, name]) => ({ value: id, label: name }))]}
                     />
                     <label className="relative block min-w-0">
                       <Search aria-hidden="true" size={15} className="pointer-events-none absolute left-3.5 top-3 text-slate-500" />
@@ -445,14 +449,14 @@ export function StaffCourtStatus(props: StaffCourtStatusProps) {
                         type="search"
                         value={query}
                         onChange={event => { setQuery(event.target.value); setPage(1); }}
-                        aria-label="Tìm ca sân hôm nay"
-                        placeholder="Tìm theo tên khách, mã đơn, SĐT hoặc số sân..."
+                        aria-label={t('opsExtra.staff.staffCourtStatus.searchAria')}
+                        placeholder={t('opsExtra.staff.staffCourtStatus.searchPlaceholder')}
                         className="min-h-10 w-full rounded-xl border border-[#D8E5DF] bg-white pl-10 pr-3.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#16422C] focus:outline-none"
                       />
                     </label>
                   </div>
 
-                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lọc nhanh theo trạng thái ca">
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('opsExtra.staff.staffCourtStatus.quickStatusFilterAria')}>
                     {filterPills.map((pill) => {
                       const active = statusFilter === pill.id;
                       return (
@@ -485,18 +489,18 @@ export function StaffCourtStatus(props: StaffCourtStatusProps) {
             {snapshot && (
               <>
                 <div aria-hidden="true" className={`hidden gap-3 bg-[#F3F8F6] px-6 py-2.5 text-[11px] font-bold uppercase tracking-wider text-[#426154] md:grid ${guestColumns}`}>
-                  <span>Khách thuê sân</span>
-                  <span>Khung giờ</span>
-                  <span>Vị trí sân</span>
-                  <span>Thanh toán</span>
-                  <span>Trạng thái</span>
+                  <span>{t('opsExtra.staff.staffCourtStatus.colGuest')}</span>
+                  <span>{t('opsExtra.staff.staffCourtStatus.colTimeSlot')}</span>
+                  <span>{t('opsExtra.staff.staffCourtStatus.colLocation')}</span>
+                  <span>{t('opsExtra.staff.staffCourtStatus.colPayment')}</span>
+                  <span>{t('opsExtra.staff.staffCourtStatus.colStatus')}</span>
                 </div>
 
                 {bookings.length === 0 ? (
                   <div className="px-4 py-10 text-center sm:px-6">
-                    <p className="text-sm font-semibold text-[#15382A]">Không tìm thấy ca thuê phù hợp.</p>
+                    <p className="text-sm font-semibold text-[#15382A]">{t('opsExtra.staff.staffCourtStatus.emptyTitle')}</p>
                     <p className="mt-1 text-xs text-slate-500">
-                      Hãy thử xóa bộ lọc trạng thái hoặc nhập lại tên khách, mã đơn hoặc số sân.
+                      {t('opsExtra.staff.staffCourtStatus.emptyHint')}
                     </p>
                   </div>
                 ) : (
@@ -517,7 +521,7 @@ export function StaffCourtStatus(props: StaffCourtStatusProps) {
                           >
                             <span className="flex min-w-0 items-center gap-3">
                               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[#D4E6DD] bg-[#EBF6F1] text-xs font-bold text-[#145D4A]">
-                                {customerInitials(order.customerName)}
+                                {customerInitials(order.customerName, t('opsExtra.staff.staffCourtStatus.guestInitials'))}
                               </span>
                               <span className="min-w-0">
                                 <span className="block truncate font-bold text-[#15382A] group-hover:text-[#0B4A35]">
@@ -545,18 +549,18 @@ export function StaffCourtStatus(props: StaffCourtStatusProps) {
 
                             <span className="min-w-0 text-xs tabular-nums">
                               <span className="block font-semibold text-[#115946]">
-                                Đã cọc {formatVnd(order.paidEscrow)}
+                                {t('opsExtra.staff.staffCourtStatus.depositedPrefix')} {formatVnd(order.paidEscrow)}
                               </span>
                               <span className="block text-[11px] text-slate-500">
                                 {order.remainingAtVenue > 0
-                                  ? `Tại quầy: ${formatVnd(order.remainingAtVenue)}`
-                                  : 'Đã thanh toán đủ'}
+                                  ? `${t('opsExtra.staff.staffCourtStatus.atCounterPrefix')}: ${formatVnd(order.remainingAtVenue)}`
+                                  : t('opsExtra.staff.staffCourtStatus.paidInFull')}
                               </span>
                             </span>
 
                             <span className="flex items-center justify-between gap-2">
                               <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${status.tone}`}>
-                                {status.label}
+                                {t(status.labelKey)}
                               </span>
                               <ChevronRight aria-hidden="true" size={15} className="shrink-0 text-[#527064] transition-transform group-hover:translate-x-0.5" />
                             </span>
@@ -570,7 +574,7 @@ export function StaffCourtStatus(props: StaffCourtStatusProps) {
                 {pageCount > 1 && (
                   <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E6EEE8] bg-[#FAFDFC] px-4 py-3 text-xs text-slate-700 sm:px-6">
                     <span>
-                      Hiển thị trang <strong>{currentPage}</strong> / {pageCount} ({bookings.length} ca)
+                      {t('opsExtra.staff.staffCourtStatus.paginationStatus', { page: currentPage, totalPages: pageCount, count: bookings.length })}
                     </span>
                     <div className="flex items-center gap-2">
                       <button
@@ -579,7 +583,7 @@ export function StaffCourtStatus(props: StaffCourtStatusProps) {
                         onClick={() => setPage(currentPage - 1)}
                         className="cursor-pointer rounded-lg border border-[#DDE8E1] bg-white px-3 py-1.5 font-semibold hover:bg-[#F3F8F6] disabled:cursor-not-allowed disabled:opacity-45"
                       >
-                        Trước
+                        {t('opsExtra.staff.staffCourtStatus.prevBtn')}
                       </button>
                       <button
                         type="button"
@@ -587,7 +591,7 @@ export function StaffCourtStatus(props: StaffCourtStatusProps) {
                         onClick={() => setPage(currentPage + 1)}
                         className="cursor-pointer rounded-lg border border-[#DDE8E1] bg-white px-3 py-1.5 font-semibold hover:bg-[#F3F8F6] disabled:cursor-not-allowed disabled:opacity-45"
                       >
-                        Sau
+                        {t('opsExtra.staff.staffCourtStatus.nextBtn')}
                       </button>
                     </div>
                   </footer>

@@ -1,3 +1,4 @@
+import i18n, { getCurrentLanguage } from '@shared/i18n';
 import type { CourtFloorPlacement, CourtFloorUnit, FloorLandmark } from '@shared/types/marketplace';
 
 export interface CourtSubtypeSpec {
@@ -26,176 +27,84 @@ export interface CourtTierOption {
   defaultZoneName: string;
 }
 
+function makeTierOption(code: CourtTierOption['code']): CourtTierOption {
+  return {
+    code,
+    get label() {
+      return i18n.t(`sharedExtra.courtSpecs.tiers.${code}.label`);
+    },
+    get badge() {
+      return i18n.t(`sharedExtra.courtSpecs.tiers.${code}.badge`);
+    },
+    get defaultZoneName() {
+      return i18n.t(`sharedExtra.courtSpecs.tiers.${code}.defaultZoneName`);
+    },
+  };
+}
+
+function makeSubtypeSpec(
+  code: string,
+  widthCm: number,
+  lengthCm: number,
+  defaultTier?: string
+): CourtSubtypeSpec {
+  return {
+    code,
+    get shortTag() {
+      return i18n.t(`sharedExtra.courtSpecs.subtypes.${code}.shortTag`);
+    },
+    get name() {
+      return i18n.t(`sharedExtra.courtSpecs.subtypes.${code}.name`);
+    },
+    get description() {
+      return i18n.t(`sharedExtra.courtSpecs.subtypes.${code}.description`);
+    },
+    widthCm,
+    lengthCm,
+    get recommendedSurface() {
+      return i18n.t(`sharedExtra.courtSpecs.subtypes.${code}.recommendedSurface`);
+    },
+    ...(defaultTier ? { defaultTier } : {}),
+  };
+}
+
 export const COURT_TIER_OPTIONS: CourtTierOption[] = [
-  { code: 'VIP', label: 'Sân Trung Tâm VIP', badge: 'VIP', defaultZoneName: 'Khu VIP Trung tâm' },
-  { code: 'FRONT', label: 'Mặt tiền · Gần lễ tân', badge: 'Gần cửa', defaultZoneName: 'Khu A · Mặt tiền' },
-  { code: 'STANDARD', label: 'Sân Tiêu Chuẩn', badge: 'Tiêu chuẩn', defaultZoneName: 'Khu B · Tiêu chuẩn' },
-  { code: 'CORNER', label: 'Sân Góc / Yên tĩnh', badge: 'Góc riêng', defaultZoneName: 'Khu C · Yên tĩnh' },
+  makeTierOption('VIP'),
+  makeTierOption('FRONT'),
+  makeTierOption('STANDARD'),
+  makeTierOption('CORNER'),
 ];
 
 const SPORT_SUBTYPES: Record<string, CourtSubtypeSpec[]> = {
   PICKLEBALL: [
-    {
-      code: 'PICKLEBALL_STD',
-      shortTag: 'PB Chuẩn',
-      name: 'Pickleball Tiêu chuẩn (USAPA + Biên)',
-      description: 'Mặt sân 6.1×13.4m kèm hành lang chạy biên tổng 8×16m',
-      widthCm: 800,
-      lengthCm: 1600,
-      recommendedSurface: 'Acrylic Cushion 7 lớp USAPA',
-    },
-    {
-      code: 'PICKLEBALL_VIP',
-      shortTag: 'PB VIP',
-      name: 'Pickleball Show Court VIP',
-      description: 'Biên rộng thi đấu & khu ghế ngồi hai bên (9.5×18m)',
-      widthCm: 950,
-      lengthCm: 1800,
-      recommendedSurface: 'Acrylic Pro 9 lớp thi đấu',
-      defaultTier: 'VIP',
-    },
-    {
-      code: 'PICKLEBALL_COMPACT',
-      shortTag: 'PB Gọn',
-      name: 'Pickleball Gọn / Luyện tập',
-      description: 'Tối ưu đất hẹp (7×14.5m)',
-      widthCm: 700,
-      lengthCm: 1450,
-      recommendedSurface: 'Sơn thể thao chống trượt',
-    },
+    makeSubtypeSpec('PICKLEBALL_STD', 800, 1600),
+    makeSubtypeSpec('PICKLEBALL_VIP', 950, 1800, 'VIP'),
+    makeSubtypeSpec('PICKLEBALL_COMPACT', 700, 1450),
   ],
   BADMINTON: [
-    {
-      code: 'BADMINTON_BWF',
-      shortTag: 'BWF Đôi',
-      name: 'Cầu lông Đôi Tiêu chuẩn BWF',
-      description: 'Sân 6.1×13.4m kèm khoảng lùi 7.5×15m',
-      widthCm: 750,
-      lengthCm: 1500,
-      recommendedSurface: 'Thảm PVC BWF 5mm chống trượt',
-    },
-    {
-      code: 'BADMINTON_VIP',
-      shortTag: 'BWF Pro',
-      name: 'Cầu lông Thi đấu Thảm 5.5mm',
-      description: 'Sân rộng có hành lang an toàn lớn (8.5×16m)',
-      widthCm: 850,
-      lengthCm: 1600,
-      recommendedSurface: 'Thảm Yonex Pro 5.5mm',
-      defaultTier: 'VIP',
-    },
+    makeSubtypeSpec('BADMINTON_BWF', 750, 1500),
+    makeSubtypeSpec('BADMINTON_VIP', 850, 1600, 'VIP'),
   ],
   TENNIS: [
-    {
-      code: 'TENNIS_ITF',
-      shortTag: 'ITF Đôi',
-      name: 'Tennis Tiêu chuẩn ITF (Full biên)',
-      description: 'Ô vạch 10.97×23.77m + biên an toàn 17×34m',
-      widthCm: 1700,
-      lengthCm: 3400,
-      recommendedSurface: 'Sân cứng Acrylic ITF Category 3',
-    },
-    {
-      code: 'TENNIS_COMPACT',
-      shortTag: 'Tennis Gọn',
-      name: 'Tennis Gọn / Luyện tập',
-      description: 'Phù hợp cụm đất nội đô (14×28m)',
-      widthCm: 1400,
-      lengthCm: 2800,
-      recommendedSurface: 'Acrylic 6 lớp',
-    },
+    makeSubtypeSpec('TENNIS_ITF', 1700, 3400),
+    makeSubtypeSpec('TENNIS_COMPACT', 1400, 2800),
   ],
   FOOTBALL: [
-    {
-      code: 'FOOTBALL_5V5',
-      shortTag: 'Sân 5v5',
-      name: 'Bóng đá Mini 5 người (Cỏ 50mm)',
-      description: 'Kích thước chuẩn 20×40m cho đội 5v5',
-      widthCm: 2000,
-      lengthCm: 4000,
-      recommendedSurface: 'Cỏ nhân tạo 50mm hạt cao su',
-    },
-    {
-      code: 'FOOTBALL_7V7',
-      shortTag: 'Sân 7v7',
-      name: 'Bóng đá 7 người (Sân Trung)',
-      description: 'Sân 30×50m chuẩn đá giải phong trào 7v7',
-      widthCm: 3000,
-      lengthCm: 5000,
-      recommendedSurface: 'Cỏ FIFA Quality 55mm',
-      defaultTier: 'VIP',
-    },
-    {
-      code: 'FOOTBALL_FUTSAL',
-      shortTag: 'Futsal',
-      name: 'Sân Futsal Trong nhà',
-      description: 'Mặt sàn 20×38m chuyên bóng đá kỹ thuật',
-      widthCm: 2000,
-      lengthCm: 3800,
-      recommendedSurface: 'Sàn gỗ / Polycarbonate thể thao',
-    },
-    {
-      code: 'FOOTBALL_11V11',
-      shortTag: 'Sân 11v11',
-      name: 'Bóng đá 11 người (Sân Lớn)',
-      description: 'Kích thước sân lớn 68×105m',
-      widthCm: 6800,
-      lengthCm: 10500,
-      recommendedSurface: 'Cỏ FIFA Pro 60mm',
-      defaultTier: 'VIP',
-    },
+    makeSubtypeSpec('FOOTBALL_5V5', 2000, 4000),
+    makeSubtypeSpec('FOOTBALL_7V7', 3000, 5000, 'VIP'),
+    makeSubtypeSpec('FOOTBALL_FUTSAL', 2000, 3800),
+    makeSubtypeSpec('FOOTBALL_11V11', 6800, 10500, 'VIP'),
   ],
   BASKETBALL: [
-    {
-      code: 'BASKETBALL_5V5',
-      shortTag: '5v5 Full',
-      name: 'Bóng rổ 5v5 Toàn sân (FIBA)',
-      description: 'Hai rổ đối diện chuẩn 15×28m',
-      widthCm: 1500,
-      lengthCm: 2800,
-      recommendedSurface: 'Sàn gỗ Maple / Silicone PU 8mm',
-    },
-    {
-      code: 'BASKETBALL_3X3',
-      shortTag: '3x3 Nửa sân',
-      name: 'Bóng rổ 3x3 Half-Court',
-      description: 'Sân 1 rổ chuẩn thi đấu 3x3 (15×11m)',
-      widthCm: 1500,
-      lengthCm: 1100,
-      recommendedSurface: 'Sàn module ngoài trời chống trượt',
-    },
+    makeSubtypeSpec('BASKETBALL_5V5', 1500, 2800),
+    makeSubtypeSpec('BASKETBALL_3X3', 1500, 1100),
   ],
 };
 
 const GENERIC_SUBTYPES: CourtSubtypeSpec[] = [
-  {
-    code: 'CUSTOM_STD',
-    shortTag: 'Tiêu chuẩn',
-    name: 'Sân Tiêu chuẩn',
-    description: 'Kích thước cân đối phổ thông (8×16m)',
-    widthCm: 800,
-    lengthCm: 1600,
-    recommendedSurface: 'Mặt sân tổng hợp chuyên dụng',
-  },
-  {
-    code: 'CUSTOM_VIP',
-    shortTag: 'Show VIP',
-    name: 'Sân Trung Tâm VIP',
-    description: 'Không gian biên rộng hơn (10×18m)',
-    widthCm: 1000,
-    lengthCm: 1800,
-    recommendedSurface: 'Mặt sân thi đấu cao cấp',
-    defaultTier: 'VIP',
-  },
-  {
-    code: 'CUSTOM_MINI',
-    shortTag: 'Sân Gọn',
-    name: 'Sân Gọn / Luyện tập',
-    description: 'Kích thước gọn cho góc đất (7×14m)',
-    widthCm: 700,
-    lengthCm: 1400,
-    recommendedSurface: 'Sơn chuyên dụng',
-  },
+  makeSubtypeSpec('CUSTOM_STD', 800, 1600),
+  makeSubtypeSpec('CUSTOM_VIP', 1000, 1800, 'VIP'),
+  makeSubtypeSpec('CUSTOM_MINI', 700, 1400),
 ];
 
 export function getCourtSubtypesForSport(sportCode?: string): CourtSubtypeSpec[] {
@@ -212,27 +121,27 @@ export function getLandPlotPresets(sportCode?: string): LandPlotPreset[] {
   const code = (sportCode ?? '').toUpperCase();
   if (code === 'FOOTBALL') {
     return [
-      { id: 'fb-sm', label: 'Đất 2 sân 5v5 (46×48m)', widthCm: 4600, lengthCm: 4800, hint: '2.208 m²' },
-      { id: 'fb-mix', label: 'Đất ghép 7v7 + 5v5 (58×56m)', widthCm: 5800, lengthCm: 5600, hint: '3.248 m²' },
-      { id: 'fb-lg', label: 'Tổ hợp 4–6 sân (72×95m)', widthCm: 7200, lengthCm: 9500, hint: '6.840 m²' },
+      { id: 'fb-sm', label: i18n.t('sharedExtra.courtSpecs.plotPresets.fbSm'), widthCm: 4600, lengthCm: 4800, hint: '2.208 m²' },
+      { id: 'fb-mix', label: i18n.t('sharedExtra.courtSpecs.plotPresets.fbMix'), widthCm: 5800, lengthCm: 5600, hint: '3.248 m²' },
+      { id: 'fb-lg', label: i18n.t('sharedExtra.courtSpecs.plotPresets.fbLg'), widthCm: 7200, lengthCm: 9500, hint: '6.840 m²' },
     ];
   }
   if (code === 'TENNIS') {
     return [
-      { id: 'tn-2', label: 'Đất 2 sân Tennis (38×38m)', widthCm: 3800, lengthCm: 3800, hint: '1.444 m²' },
-      { id: 'tn-4', label: 'Đất 4 sân Tennis (40×74m)', widthCm: 4000, lengthCm: 7400, hint: '2.960 m²' },
+      { id: 'tn-2', label: i18n.t('sharedExtra.courtSpecs.plotPresets.tn2'), widthCm: 3800, lengthCm: 3800, hint: '1.444 m²' },
+      { id: 'tn-4', label: i18n.t('sharedExtra.courtSpecs.plotPresets.tn4'), widthCm: 4000, lengthCm: 7400, hint: '2.960 m²' },
     ];
   }
   if (code === 'BASKETBALL') {
     return [
-      { id: 'bk-2', label: 'Đất 2 sân 5v5 / 4 sân 3x3 (34×34m)', widthCm: 3400, lengthCm: 3400, hint: '1.156 m²' },
-      { id: 'bk-4', label: 'Nhà thi đấu lớn (42×64m)', widthCm: 4200, lengthCm: 6400, hint: '2.688 m²' },
+      { id: 'bk-2', label: i18n.t('sharedExtra.courtSpecs.plotPresets.bk2'), widthCm: 3400, lengthCm: 3400, hint: '1.156 m²' },
+      { id: 'bk-4', label: i18n.t('sharedExtra.courtSpecs.plotPresets.bk4'), widthCm: 4200, lengthCm: 6400, hint: '2.688 m²' },
     ];
   }
   return [
-    { id: 'std-4', label: 'Lô vừa 4–6 sân (28×36m)', widthCm: 2800, lengthCm: 3600, hint: '1.008 m²' },
-    { id: 'std-10', label: 'Nhà vòm 8–12 sân (38×54m)', widthCm: 3800, lengthCm: 5400, hint: '2.052 m²' },
-    { id: 'std-16', label: 'Tổ hợp lớn 12–16 sân (46×72m)', widthCm: 4600, lengthCm: 7200, hint: '3.312 m²' },
+    { id: 'std-4', label: i18n.t('sharedExtra.courtSpecs.plotPresets.std4'), widthCm: 2800, lengthCm: 3600, hint: '1.008 m²' },
+    { id: 'std-10', label: i18n.t('sharedExtra.courtSpecs.plotPresets.std10'), widthCm: 3800, lengthCm: 5400, hint: '2.052 m²' },
+    { id: 'std-16', label: i18n.t('sharedExtra.courtSpecs.plotPresets.std16'), widthCm: 4600, lengthCm: 7200, hint: '3.312 m²' },
   ];
 }
 
@@ -368,9 +277,14 @@ export function smartPackPlacements(
       chosenY = Math.min(maxY, bottomMost + gapCm);
     }
 
-    const defaultLabel = prev?.label ?? unit.unitNumber.replace(/^SAN[_ -]?(\d+)$/i, 'Sân $1');
-    const usedLabels = new Set(placed.map((c) => c.label.trim().toLocaleLowerCase('vi')));
-    const uniqueLabel = usedLabels.has(defaultLabel.trim().toLocaleLowerCase('vi'))
+    const defaultLabel =
+      prev?.label ??
+      unit.unitNumber.replace(/^SAN[_ -]?(\d+)$/i, (_, n: string) =>
+        i18n.t('sharedExtra.courtFloor.unitLabel', { num: n })
+      );
+    const locale = getCurrentLanguage();
+    const usedLabels = new Set(placed.map((c) => c.label.trim().toLocaleLowerCase(locale)));
+    const uniqueLabel = usedLabels.has(defaultLabel.trim().toLocaleLowerCase(locale))
       ? unit.unitNumber
       : defaultLabel;
 

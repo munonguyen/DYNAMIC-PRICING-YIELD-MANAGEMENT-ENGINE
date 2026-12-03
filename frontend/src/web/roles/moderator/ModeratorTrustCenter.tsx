@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
   Building2,
@@ -68,6 +69,8 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
   onReviewPartnerApplication,
   onLogout,
 }) => {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage?.startsWith('en') ? 'en-US' : 'vi-VN';
   const [activeTab, setActiveTab] = useState<ModTabId>('PENDING_POSTS');
 
   useEffect(() => {
@@ -111,12 +114,12 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
       }
     } catch (err) {
       if (!signal?.aborted) {
-        setError(describeSystemError(err, 'Không thể tải hàng đợi kiểm duyệt & xác thực KYC.').message);
+        setError(describeSystemError(err, t('opsExtra.moderator.trustCenter.errors.loadQueue')).message);
       }
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const c = new AbortController();
@@ -138,12 +141,12 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
       await marketplaceApi.decideModerationPost(postId, action, noteById[postId]);
       flashToast(
         action === 'APPROVE'
-          ? 'Đã duyệt bài viết lên Bảng tin Cộng đồng (Realtime).'
-          : 'Đã từ chối / ẩn bài viết và gửi thông báo cho tác giả.'
+          ? t('opsExtra.moderator.trustCenter.toasts.postApproved')
+          : t('opsExtra.moderator.trustCenter.toasts.postRejected')
       );
       await loadData();
     } catch (err) {
-      flashToast(describeSystemError(err, 'Thao tác thất bại.').message);
+      flashToast(describeSystemError(err, t('opsExtra.moderator.trustCenter.errors.actionFailed')).message);
     } finally {
       setBusyId(null);
     }
@@ -155,12 +158,12 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
       await marketplaceApi.decideModerationBankKyc(requestId, action, noteById[requestId]);
       flashToast(
         action === 'APPROVE'
-          ? '✓ Đã xác thực KYC Ngân hàng! Tài khoản đã kích hoạt cho khách chuyển khoản trực tiếp.'
-          : 'Đã từ chối hồ sơ Ngân hàng và thông báo chủ sân bổ sung thông tin.'
+          ? t('opsExtra.moderator.trustCenter.toasts.bankApproved')
+          : t('opsExtra.moderator.trustCenter.toasts.bankRejected')
       );
       await loadData();
     } catch (err) {
-      flashToast(describeSystemError(err, 'Không thể xử lý xác thực ngân hàng.').message);
+      flashToast(describeSystemError(err, t('opsExtra.moderator.trustCenter.errors.bankFailed')).message);
     } finally {
       setBusyId(null);
     }
@@ -172,12 +175,12 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
       await marketplaceApi.decideModerationIdentityKyc(submissionId, action, noteById[submissionId]);
       flashToast(
         action === 'VERIFIED'
-          ? '✓ Đã xác thực CCCD cá nhân thành công!'
-          : 'Đã từ chối hồ sơ xác thực CCCD cá nhân.'
+          ? t('opsExtra.moderator.trustCenter.toasts.identityApproved')
+          : t('opsExtra.moderator.trustCenter.toasts.identityRejected')
       );
       await loadData();
     } catch (err) {
-      flashToast(describeSystemError(err, 'Không thể xử lý hồ sơ CCCD.').message);
+      flashToast(describeSystemError(err, t('opsExtra.moderator.trustCenter.errors.identityFailed')).message);
     } finally {
       setBusyId(null);
     }
@@ -187,10 +190,14 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
     setBusyId(commentId);
     try {
       await marketplaceApi.decideModerationComment(commentId, action, noteById[commentId]);
-      flashToast(action === 'APPROVE' ? 'Đã mở lại bình luận.' : 'Đã xóa bình luận khỏi luồng thảo luận.');
+      flashToast(
+        action === 'APPROVE'
+          ? t('opsExtra.moderator.trustCenter.toasts.commentApproved')
+          : t('opsExtra.moderator.trustCenter.toasts.commentDeleted')
+      );
       await loadData();
     } catch (err) {
-      flashToast(describeSystemError(err, 'Thao tác thất bại.').message);
+      flashToast(describeSystemError(err, t('opsExtra.moderator.trustCenter.errors.actionFailed')).message);
     } finally {
       setBusyId(null);
     }
@@ -200,10 +207,14 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
     setBusyId(reportId);
     try {
       await marketplaceApi.resolveModerationReport(reportId, action, noteById[reportId]);
-      flashToast(action === 'ACTION' ? 'Đã ẩn nội dung vi phạm theo báo cáo.' : 'Đã bác bỏ báo cáo.');
+      flashToast(
+        action === 'ACTION'
+          ? t('opsExtra.moderator.trustCenter.toasts.reportActioned')
+          : t('opsExtra.moderator.trustCenter.toasts.reportDismissed')
+      );
       await loadData();
     } catch (err) {
-      flashToast(describeSystemError(err, 'Không thể xử lý báo cáo.').message);
+      flashToast(describeSystemError(err, t('opsExtra.moderator.trustCenter.errors.reportFailed')).message);
     } finally {
       setBusyId(null);
     }
@@ -215,12 +226,12 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
       await marketplaceApi.muteCommunityUser(
         userId,
         hours,
-        'Vi phạm quy tắc ứng xử chống toxic trên Cộng đồng ArenaPulse.'
+        t('opsExtra.moderator.trustCenter.muteReason')
       );
-      flashToast(`Đã khóa quyền đăng/bình luận của ${authorName} trong ${hours} giờ.`);
+      flashToast(t('opsExtra.moderator.trustCenter.toasts.userMuted', { authorName, hours }));
       await loadData();
     } catch (err) {
-      flashToast(describeSystemError(err, 'Không thể khóa tài khoản.').message);
+      flashToast(describeSystemError(err, t('opsExtra.moderator.trustCenter.errors.muteFailed')).message);
     } finally {
       setBusyId(null);
     }
@@ -238,10 +249,10 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
         active: true,
       });
       setNewPattern('');
-      flashToast('Đã cập nhật quy tắc lọc Anti-Toxic realtime.');
+      flashToast(t('opsExtra.moderator.trustCenter.toasts.ruleSaved'));
       await loadData();
     } catch (err) {
-      flashToast(describeSystemError(err, 'Không thể lưu từ khóa.').message);
+      flashToast(describeSystemError(err, t('opsExtra.moderator.trustCenter.errors.ruleSaveFailed')).message);
     } finally {
       setSavingRule(false);
     }
@@ -250,10 +261,10 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
   const handleDeleteRule = async (ruleId: string) => {
     try {
       await marketplaceApi.deleteToxicKeywordRule(ruleId);
-      flashToast('Đã xóa quy tắc từ khóa.');
+      flashToast(t('opsExtra.moderator.trustCenter.toasts.ruleDeleted'));
       await loadData();
     } catch (err) {
-      flashToast(describeSystemError(err, 'Không thể xóa quy tắc.').message);
+      flashToast(describeSystemError(err, t('opsExtra.moderator.trustCenter.errors.ruleDeleteFailed')).message);
     }
   };
 
@@ -269,26 +280,26 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-full bg-violet-100 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#251B47]">
-                    Cổng Cộng Đồng &amp; Xác Thực KYC • PLATFORM MODERATOR
+                    {t('opsExtra.moderator.trustCenter.hero.badge')}
                   </span>
                   <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-medium text-violet-100">
-                    ✓ Duyệt Cộng đồng · Xác thực Cá nhân CCCD · Xác thực Bank Chủ sân
+                    {t('opsExtra.moderator.trustCenter.hero.scopeBadge')}
                   </span>
                   <span className="rounded-full border border-white/15 bg-black/25 px-3 py-1 text-[11px] text-white/80">
                     @{session.username}
                   </span>
                 </div>
                 <h1 className="text-2xl sm:text-[32px] font-bold tracking-tight text-white">
-                  Trung Tâm Quản Lý Cộng Đồng &amp; Xác Thực Cá Nhân / Ngân Hàng
+                  {t('opsExtra.moderator.trustCenter.hero.title')}
                 </h1>
                 <p className="max-w-2xl text-xs sm:text-sm text-violet-100/85">
-                  Kiểm duyệt bài đăng chống toxic, thẩm định CCCD cá nhân, và xác thực chính xác Tài khoản Ngân hàng của Chủ sân trước khi người chơi chuyển khoản trực tiếp.
+                  {t('opsExtra.moderator.trustCenter.hero.subtitle')}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                 <ActionButton variant="glass" size="sm" onClick={() => void loadData()}>
                   <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-                  Làm mới hàng đợi
+                  {t('opsExtra.moderator.trustCenter.actions.refreshQueue')}
                 </ActionButton>
                 {onLogout && (
                   <button
@@ -296,7 +307,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                     onClick={onLogout}
                     className="rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold text-white hover:bg-white/20"
                   >
-                    Đăng xuất
+                    {t('opsExtra.moderator.trustCenter.actions.logout')}
                   </button>
                 )}
               </div>
@@ -316,12 +327,12 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
         {/* KPI Grid */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
           {[
-            { label: 'Bài chờ duyệt', val: overview?.pendingPostCount ?? 0, tone: 'text-amber-700 bg-amber-50' },
-            { label: 'Bank chờ KYC', val: pendingBankCount, tone: 'text-emerald-700 bg-emerald-50' },
-            { label: 'CCCD & Đối tác chờ', val: pendingIdentityCount, tone: 'text-sky-700 bg-sky-50' },
-            { label: 'Bình luận tạm giữ', val: overview?.heldCommentCount ?? 0, tone: 'text-rose-700 bg-rose-50' },
-            { label: 'Báo cáo mở', val: overview?.openReportCount ?? 0, tone: 'text-violet-700 bg-violet-50' },
-            { label: 'Luật Anti-Toxic', val: overview?.activeKeywordCount ?? keywords.length, tone: 'text-slate-700 bg-slate-100' },
+            { label: t('opsExtra.moderator.trustCenter.kpis.pendingPosts'), val: overview?.pendingPostCount ?? 0, tone: 'text-amber-700 bg-amber-50' },
+            { label: t('opsExtra.moderator.trustCenter.kpis.pendingBank'), val: pendingBankCount, tone: 'text-emerald-700 bg-emerald-50' },
+            { label: t('opsExtra.moderator.trustCenter.kpis.pendingIdentity'), val: pendingIdentityCount, tone: 'text-sky-700 bg-sky-50' },
+            { label: t('opsExtra.moderator.trustCenter.kpis.heldComments'), val: overview?.heldCommentCount ?? 0, tone: 'text-rose-700 bg-rose-50' },
+            { label: t('opsExtra.moderator.trustCenter.kpis.openReports'), val: overview?.openReportCount ?? 0, tone: 'text-violet-700 bg-violet-50' },
+            { label: t('opsExtra.moderator.trustCenter.kpis.antiToxicRules'), val: overview?.activeKeywordCount ?? keywords.length, tone: 'text-slate-700 bg-slate-100' },
           ].map((k) => (
             <div key={k.label} className="rounded-2xl border border-neutral-200/90 bg-white p-4 shadow-2xs">
               <div className="text-[11px] font-semibold text-neutral-500">{k.label}</div>
@@ -336,12 +347,12 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
         <div className="flex flex-wrap gap-2">
           {(
             [
-              { id: 'PENDING_POSTS', label: `Bài cộng đồng (${overview?.pendingPostCount ?? 0})` },
-              { id: 'BANK_KYC', label: `Xác thực Bank Chủ sân (${pendingBankCount})` },
-              { id: 'IDENTITY_KYC', label: `Xác thực Cá nhân & Đối tác (${pendingIdentityCount})` },
-              { id: 'FLAGGED_COMMENTS', label: `Bình luận nghi ngại (${overview?.heldCommentCount ?? 0})` },
-              { id: 'OPEN_REPORTS', label: `Báo cáo vi phạm (${overview?.openReportCount ?? 0})` },
-              { id: 'KEYWORDS', label: `Từ khóa Anti-Toxic (${keywords.length})` },
+              { id: 'PENDING_POSTS', label: t('opsExtra.moderator.trustCenter.tabs.pendingPosts', { count: overview?.pendingPostCount ?? 0 }) },
+              { id: 'BANK_KYC', label: t('opsExtra.moderator.trustCenter.tabs.bankKyc', { count: pendingBankCount }) },
+              { id: 'IDENTITY_KYC', label: t('opsExtra.moderator.trustCenter.tabs.identityKyc', { count: pendingIdentityCount }) },
+              { id: 'FLAGGED_COMMENTS', label: t('opsExtra.moderator.trustCenter.tabs.flaggedComments', { count: overview?.heldCommentCount ?? 0 }) },
+              { id: 'OPEN_REPORTS', label: t('opsExtra.moderator.trustCenter.tabs.openReports', { count: overview?.openReportCount ?? 0 }) },
+              { id: 'KEYWORDS', label: t('opsExtra.moderator.trustCenter.tabs.keywords', { count: keywords.length }) },
             ] as { id: ModTabId; label: string }[]
           ).map((tab) => (
             <button
@@ -368,7 +379,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
               <div className="space-y-3">
                 {(overview?.pendingPosts ?? []).length === 0 ? (
                   <div className="rounded-3xl border border-dashed border-neutral-300 bg-white p-10 text-center text-xs text-neutral-500">
-                    ✓ Không còn bài viết cộng đồng nào đang chờ duyệt!
+                    {t('opsExtra.moderator.trustCenter.pendingPosts.empty')}
                   </div>
                 ) : (
                   overview!.pendingPosts.map((post, idx) => (
@@ -391,11 +402,11 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                             }`}
                           >
                             {post.riskScore >= 30 ? <AlertTriangle className="h-3 w-3" /> : <ShieldCheck className="h-3 w-3" />}
-                            Risk Score: {post.riskScore}
+                            {t('opsExtra.moderator.trustCenter.common.riskScore', { score: post.riskScore })}
                           </span>
                         </div>
                         <span className="text-[11px] text-neutral-400">
-                          {new Date(post.createdAt).toLocaleString('vi-VN')}
+                          {new Date(post.createdAt).toLocaleString(locale)}
                         </span>
                       </div>
                       {post.riskFlags.length > 0 && (
@@ -405,7 +416,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                               key={flag}
                               className="rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-[10.5px] font-semibold text-rose-700"
                             >
-                              Cờ cảnh báo: {flag}
+                              {t('opsExtra.moderator.trustCenter.pendingPosts.riskFlag', { flag })}
                             </span>
                           ))}
                         </div>
@@ -419,7 +430,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                           type="text"
                           value={noteById[post.id] ?? ''}
                           onChange={(e) => setNoteById((prev) => ({ ...prev, [post.id]: e.target.value }))}
-                          placeholder="Ghi chú kiểm duyệt gửi tác giả..."
+                          placeholder={t('opsExtra.moderator.trustCenter.pendingPosts.notePlaceholder')}
                           className="flex-1 rounded-xl border border-neutral-300 px-3 py-1.5 text-xs"
                         />
                         <div className="flex flex-wrap gap-2">
@@ -430,7 +441,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                             onClick={() => void handlePostDecision(post.id, 'APPROVE')}
                           >
                             <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
-                            Duyệt lên Bảng tin
+                            {t('opsExtra.moderator.trustCenter.pendingPosts.approveBtn')}
                           </ActionButton>
                           <ActionButton
                             variant="outline"
@@ -439,7 +450,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                             onClick={() => void handlePostDecision(post.id, 'REJECT')}
                           >
                             <EyeOff className="mr-1 h-3.5 w-3.5" />
-                            Từ chối
+                            {t('opsExtra.moderator.trustCenter.common.reject')}
                           </ActionButton>
                           <button
                             type="button"
@@ -448,7 +459,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                             className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
                           >
                             <VolumeX className="h-3.5 w-3.5" />
-                            Khóa mõm 24h
+                            {t('opsExtra.moderator.trustCenter.common.mute24h')}
                           </button>
                         </div>
                       </div>
@@ -463,7 +474,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
               <div className="space-y-3">
                 {(kycOverview?.bankKycRequests ?? []).length === 0 ? (
                   <div className="rounded-3xl border border-dashed border-neutral-300 bg-white p-10 text-center text-xs text-neutral-500">
-                    ✓ Không có hồ sơ ngân hàng nào cần xác thực.
+                    {t('opsExtra.moderator.trustCenter.bankKyc.empty')}
                   </div>
                 ) : (
                   kycOverview!.bankKycRequests.map((req) => (
@@ -483,7 +494,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                                 : 'bg-amber-100 text-amber-800'
                             }`}
                           >
-                            Khớp KYC: {req.holderMatchScore}/100
+                            {t('opsExtra.moderator.trustCenter.bankKyc.matchScore', { score: req.holderMatchScore })}
                           </span>
                           <span
                             className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
@@ -498,29 +509,36 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                           </span>
                         </div>
                         <span className="text-[11px] text-neutral-400">
-                          Gửi bởi {req.submittedByName} · {new Date(req.createdAt).toLocaleString('vi-VN')}
+                          {t('opsExtra.moderator.trustCenter.bankKyc.submittedBy', {
+                            name: req.submittedByName,
+                            date: new Date(req.createdAt).toLocaleString(locale),
+                          })}
                         </span>
                       </div>
 
                       <div className="grid grid-cols-1 gap-3 rounded-2xl bg-[#F8FAF9] p-4 text-xs sm:grid-cols-4 border border-neutral-200/70">
                         <div>
-                          <div className="text-neutral-500">Ngân hàng</div>
+                          <div className="text-neutral-500">{t('opsExtra.moderator.trustCenter.bankKyc.fields.bank')}</div>
                           <div className="font-bold text-[#0F172A]">
                             {req.bankName} ({req.bankCode})
                           </div>
                         </div>
                         <div>
-                          <div className="text-neutral-500">Số Tài khoản</div>
+                          <div className="text-neutral-500">{t('opsExtra.moderator.trustCenter.bankKyc.fields.accountNumber')}</div>
                           <div className="font-mono font-bold text-[#16422C]">{req.bankAccountNumber}</div>
                         </div>
                         <div>
-                          <div className="text-neutral-500">Chủ Tài khoản</div>
+                          <div className="text-neutral-500">{t('opsExtra.moderator.trustCenter.bankKyc.fields.accountHolder')}</div>
                           <div className="font-bold text-[#0F172A]">{req.bankAccountHolder}</div>
                         </div>
                         <div>
-                          <div className="text-neutral-500">CCCD Đại diện &amp; MST</div>
+                          <div className="text-neutral-500">{t('opsExtra.moderator.trustCenter.bankKyc.fields.repIdAndTax')}</div>
                           <div className="font-semibold text-[#0F172A]">
-                            {req.maskedRepresentativeCccd} ({req.representativeName}) · MST {req.taxCode || '—'}
+                            {t('opsExtra.moderator.trustCenter.bankKyc.repTaxValue', {
+                              cccd: req.maskedRepresentativeCccd,
+                              name: req.representativeName,
+                              tax: req.taxCode || '—',
+                            })}
                           </div>
                         </div>
                       </div>
@@ -542,7 +560,11 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                         </div>
                       )}
 
-                      {req.proofNote && <p className="text-xs text-neutral-600">Chứng từ / Ghi chú: {req.proofNote}</p>}
+                      {req.proofNote && (
+                        <p className="text-xs text-neutral-600">
+                          {t('opsExtra.moderator.trustCenter.bankKyc.proofNote', { note: req.proofNote })}
+                        </p>
+                      )}
 
                       {req.status === 'PENDING_KYC_VERIFY' && (
                         <div className="flex flex-col sm:flex-row sm:items-center gap-2 border-t border-neutral-100 pt-3">
@@ -550,7 +572,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                             type="text"
                             value={noteById[req.id] ?? ''}
                             onChange={(e) => setNoteById((prev) => ({ ...prev, [req.id]: e.target.value }))}
-                            placeholder="Ghi chú thẩm định ngân hàng (CCCD/MST khớp)..."
+                            placeholder={t('opsExtra.moderator.trustCenter.bankKyc.notePlaceholder')}
                             className="flex-1 rounded-xl border border-neutral-300 px-3 py-1.5 text-xs"
                           />
                           <ActionButton
@@ -560,7 +582,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                             onClick={() => void handleBankKycDecision(req.id, 'APPROVE')}
                           >
                             <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
-                            Xác thực &amp; Mở nhận tiền User
+                            {t('opsExtra.moderator.trustCenter.bankKyc.approveBtn')}
                           </ActionButton>
                           <ActionButton
                             variant="outline"
@@ -568,7 +590,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                             disabled={busyId === req.id}
                             onClick={() => void handleBankKycDecision(req.id, 'REJECT')}
                           >
-                            Từ chối
+                            {t('opsExtra.moderator.trustCenter.common.reject')}
                           </ActionButton>
                         </div>
                       )}
@@ -585,11 +607,13 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                 <div className="space-y-3">
                   <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#251B47]">
                     <UserCheck className="h-4 w-4" />
-                    Xác thực Danh tính Cá nhân CCCD ({kycOverview?.identityKycSubmissions.length ?? 0})
+                    {t('opsExtra.moderator.trustCenter.identityKyc.personalTitle', {
+                      count: kycOverview?.identityKycSubmissions.length ?? 0,
+                    })}
                   </div>
                   {(kycOverview?.identityKycSubmissions ?? []).length === 0 ? (
                     <div className="rounded-3xl border border-dashed border-neutral-300 bg-white p-8 text-center text-xs text-neutral-500">
-                      Chưa có yêu cầu xác thực CCCD cá nhân nào.
+                      {t('opsExtra.moderator.trustCenter.identityKyc.personalEmpty')}
                     </div>
                   ) : (
                     kycOverview!.identityKycSubmissions.map((sub) => (
@@ -614,23 +638,23 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                               {sub.status}
                             </span>
                           </div>
-                          <span className="text-neutral-400">{new Date(sub.createdAt).toLocaleString('vi-VN')}</span>
+                          <span className="text-neutral-400">{new Date(sub.createdAt).toLocaleString(locale)}</span>
                         </div>
 
                         <div className="grid grid-cols-1 gap-2 rounded-2xl bg-[#F8FAFC] p-3.5 text-xs sm:grid-cols-4 border border-neutral-200/70">
                           <div>
-                            <span className="text-neutral-500">Số CCCD:</span>{' '}
+                            <span className="text-neutral-500">{t('opsExtra.moderator.trustCenter.identityKyc.fields.idNumber')}</span>{' '}
                             <strong className="font-mono">{sub.maskedCccdNumber}</strong>
                           </div>
                           <div>
-                            <span className="text-neutral-500">Ngày sinh:</span>{' '}
+                            <span className="text-neutral-500">{t('opsExtra.moderator.trustCenter.identityKyc.fields.dob')}</span>{' '}
                             <strong>{sub.dateOfBirth || '—'}</strong>
                           </div>
                           <div>
-                            <span className="text-neutral-500">Giới tính:</span> <strong>{sub.gender || '—'}</strong>
+                            <span className="text-neutral-500">{t('opsExtra.moderator.trustCenter.identityKyc.fields.gender')}</span> <strong>{sub.gender || '—'}</strong>
                           </div>
                           <div>
-                            <span className="text-neutral-500">Địa chỉ:</span>{' '}
+                            <span className="text-neutral-500">{t('opsExtra.moderator.trustCenter.identityKyc.fields.address')}</span>{' '}
                             <strong>{sub.permanentAddress || '—'}</strong>
                           </div>
                         </div>
@@ -654,7 +678,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                               type="text"
                               value={noteById[sub.id] ?? ''}
                               onChange={(e) => setNoteById((prev) => ({ ...prev, [sub.id]: e.target.value }))}
-                              placeholder="Ghi chú xác thực CCCD..."
+                              placeholder={t('opsExtra.moderator.trustCenter.identityKyc.personalNotePlaceholder')}
                               className="flex-1 rounded-xl border border-neutral-300 px-3 py-1.5 text-xs"
                             />
                             <ActionButton
@@ -663,7 +687,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                               disabled={busyId === sub.id}
                               onClick={() => void handleIdentityKycDecision(sub.id, 'VERIFIED')}
                             >
-                              Xác thực CCCD
+                              {t('opsExtra.moderator.trustCenter.identityKyc.verifyBtn')}
                             </ActionButton>
                             <ActionButton
                               variant="outline"
@@ -671,7 +695,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                               disabled={busyId === sub.id}
                               onClick={() => void handleIdentityKycDecision(sub.id, 'REJECTED')}
                             >
-                              Từ chối
+                              {t('opsExtra.moderator.trustCenter.common.reject')}
                             </ActionButton>
                           </div>
                         )}
@@ -684,11 +708,11 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                 <div className="space-y-3">
                   <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#16422C]">
                     <Building2 className="h-4 w-4" />
-                    Hồ sơ Đối tác Cho thuê Mới (KYC Pháp nhân &amp; Cơ sở: {kycQueue.length})
+                    {t('opsExtra.moderator.trustCenter.identityKyc.partnerTitle', { count: kycQueue.length })}
                   </div>
                   {kycQueue.length === 0 ? (
                     <div className="rounded-3xl border border-dashed border-neutral-300 bg-white p-8 text-center text-xs text-neutral-500">
-                      Không có hồ sơ đối tác cho thuê mới nào.
+                      {t('opsExtra.moderator.trustCenter.identityKyc.partnerEmpty')}
                     </div>
                   ) : (
                     kycQueue.map((app) => (
@@ -702,7 +726,11 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                             <strong className="text-sm text-[#16422C]">{app.venueName}</strong>
                             <span className="text-neutral-600">({app.legalEntityName})</span>
                             <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-[10.5px] font-bold">
-                              MST {app.taxCode} · {app.bankCode} {app.maskedBankAccountNumber}
+                              {t('opsExtra.moderator.trustCenter.identityKyc.taxBankBadge', {
+                                tax: app.taxCode,
+                                bankCode: app.bankCode,
+                                account: app.maskedBankAccountNumber,
+                              })}
                             </span>
                             <span
                               className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
@@ -716,10 +744,16 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                               {app.status}
                             </span>
                           </div>
-                          <span className="font-semibold text-neutral-500">Risk Score: {app.riskScore}</span>
+                          <span className="font-semibold text-neutral-500">
+                            {t('opsExtra.moderator.trustCenter.common.riskScore', { score: app.riskScore })}
+                          </span>
                         </div>
                         <p className="text-neutral-600">
-                          Đại diện: {app.representativeFullName} ({app.maskedCccdNumber}) · Chủ TK: {app.bankAccountHolder}
+                          {t('opsExtra.moderator.trustCenter.identityKyc.repSummary', {
+                            rep: app.representativeFullName,
+                            cccd: app.maskedCccdNumber,
+                            holder: app.bankAccountHolder,
+                          })}
                         </p>
                         {app.status === 'PENDING_REVIEW' && onReviewPartnerApplication && (
                           <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-neutral-100">
@@ -727,7 +761,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                               type="text"
                               value={noteById[app.id] ?? ''}
                               onChange={(e) => setNoteById((prev) => ({ ...prev, [app.id]: e.target.value }))}
-                              placeholder="Ghi chú duyệt hồ sơ KYC đối tác..."
+                              placeholder={t('opsExtra.moderator.trustCenter.identityKyc.partnerNotePlaceholder')}
                               className="flex-1 rounded-xl border border-neutral-300 px-3 py-1.5 text-xs"
                             />
                             <ActionButton
@@ -736,7 +770,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                               disabled={reviewingId === app.id}
                               onClick={() => onReviewPartnerApplication(app.id, 'APPROVED', noteById[app.id])}
                             >
-                              Phê duyệt &amp; Cấp Tenant
+                              {t('opsExtra.moderator.trustCenter.identityKyc.approveTenantBtn')}
                             </ActionButton>
                             <ActionButton
                               variant="outline"
@@ -744,7 +778,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                               disabled={reviewingId === app.id}
                               onClick={() => onReviewPartnerApplication(app.id, 'REJECTED', noteById[app.id])}
                             >
-                              Từ chối
+                              {t('opsExtra.moderator.trustCenter.common.reject')}
                             </ActionButton>
                           </div>
                         )}
@@ -760,7 +794,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
               <div className="space-y-3">
                 {(overview?.flaggedComments ?? []).length === 0 ? (
                   <div className="rounded-3xl border border-dashed border-neutral-300 bg-white p-10 text-center text-xs text-neutral-500">
-                    ✓ Không có bình luận nghi ngại hay bị tự ẩn.
+                    {t('opsExtra.moderator.trustCenter.flaggedComments.empty')}
                   </div>
                 ) : (
                   overview!.flaggedComments.map((c) => (
@@ -773,10 +807,14 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                           <MessageSquareWarning className="h-4 w-4 text-rose-600" />
                           <strong className="text-[#0F172A]">{c.authorName}</strong>
                           <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">
-                            {c.status} · Risk {c.riskScore} · {c.reportCount} báo cáo
+                            {t('opsExtra.moderator.trustCenter.flaggedComments.badge', {
+                              status: c.status,
+                              risk: c.riskScore,
+                              reports: c.reportCount,
+                            })}
                           </span>
                         </div>
-                        <span className="text-neutral-400">{new Date(c.createdAt).toLocaleString('vi-VN')}</span>
+                        <span className="text-neutral-400">{new Date(c.createdAt).toLocaleString(locale)}</span>
                       </div>
                       <p className="rounded-2xl bg-neutral-50 p-3 text-xs text-neutral-800">{c.body}</p>
                       <div className="flex flex-wrap justify-end gap-2">
@@ -786,7 +824,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                           disabled={busyId === c.id}
                           onClick={() => void handleCommentDecision(c.id, 'APPROVE')}
                         >
-                          Duyệt hiển thị lại
+                          {t('opsExtra.moderator.trustCenter.flaggedComments.restoreBtn')}
                         </ActionButton>
                         <ActionButton
                           variant="outline"
@@ -794,7 +832,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                           disabled={busyId === c.id}
                           onClick={() => void handleCommentDecision(c.id, 'REJECT')}
                         >
-                          Xóa vĩnh viễn
+                          {t('opsExtra.moderator.trustCenter.flaggedComments.deleteBtn')}
                         </ActionButton>
                         <button
                           type="button"
@@ -802,7 +840,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                           className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700"
                         >
                           <VolumeX className="h-3.5 w-3.5" />
-                          Khóa mõm 24h
+                          {t('opsExtra.moderator.trustCenter.common.mute24h')}
                         </button>
                       </div>
                     </div>
@@ -816,7 +854,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
               <div className="space-y-3">
                 {(overview?.openReports ?? []).length === 0 ? (
                   <div className="rounded-3xl border border-dashed border-neutral-300 bg-white p-10 text-center text-xs text-neutral-500">
-                    ✓ Không có báo cáo vi phạm nào đang mở.
+                    {t('opsExtra.moderator.trustCenter.openReports.empty')}
                   </div>
                 ) : (
                   overview!.openReports.map((rep) => (
@@ -831,18 +869,24 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                             {rep.targetType} · {rep.reasonCode}
                           </span>
                           <span className="text-neutral-600">
-                            Người báo cáo: <strong>{rep.reporterName}</strong> · Tác giả:{' '}
+                            {t('opsExtra.moderator.trustCenter.openReports.reporterLabel')}{' '}
+                            <strong>{rep.reporterName}</strong> ·{' '}
+                            {t('opsExtra.moderator.trustCenter.openReports.authorLabel')}{' '}
                             <strong>{rep.targetAuthorName || '—'}</strong>
                           </span>
                         </div>
-                        <span className="text-neutral-400">{new Date(rep.createdAt).toLocaleString('vi-VN')}</span>
+                        <span className="text-neutral-400">{new Date(rep.createdAt).toLocaleString(locale)}</span>
                       </div>
                       {rep.targetExcerpt && (
                         <div className="rounded-2xl bg-neutral-50 px-3.5 py-2.5 text-xs text-neutral-800">
                           "{rep.targetExcerpt}"
                         </div>
                       )}
-                      {rep.details && <p className="text-xs text-neutral-600">Chi tiết: {rep.details}</p>}
+                      {rep.details && (
+                        <p className="text-xs text-neutral-600">
+                          {t('opsExtra.moderator.trustCenter.openReports.details', { details: rep.details })}
+                        </p>
+                      )}
                       <div className="flex flex-wrap justify-end gap-2">
                         <ActionButton
                           variant="ink"
@@ -851,7 +895,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                           onClick={() => void handleResolveReport(rep.id, 'ACTION')}
                         >
                           <ShieldAlert className="mr-1 h-3.5 w-3.5" />
-                          Ẩn nội dung vi phạm
+                          {t('opsExtra.moderator.trustCenter.openReports.hideBtn')}
                         </ActionButton>
                         <ActionButton
                           variant="outline"
@@ -859,7 +903,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                           disabled={busyId === rep.id}
                           onClick={() => void handleResolveReport(rep.id, 'DISMISS')}
                         >
-                          Bác bỏ báo cáo
+                          {t('opsExtra.moderator.trustCenter.openReports.dismissBtn')}
                         </ActionButton>
                       </div>
                     </div>
@@ -877,7 +921,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                     required
                     value={newPattern}
                     onChange={(e) => setNewPattern(e.target.value)}
-                    placeholder="Nhập cụm từ cần chặn/cảnh báo..."
+                    placeholder={t('opsExtra.moderator.trustCenter.keywords.patternPlaceholder')}
                     className="sm:col-span-5 rounded-xl border border-neutral-300 px-3.5 py-2 text-xs"
                   />
                   <select
@@ -885,23 +929,23 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                     onChange={(e) => setNewCategory(e.target.value)}
                     className="sm:col-span-3 rounded-xl border border-neutral-300 px-3 py-2 text-xs"
                   >
-                    <option value="PROFANITY">Tục tĩu (PROFANITY)</option>
-                    <option value="HARASSMENT">Xúc phạm / Toxic</option>
-                    <option value="GAMBLING_SCAM">Cá độ / Lừa đảo</option>
-                    <option value="SPAM_LINK">Spam Link</option>
-                    <option value="HATE_SPEECH">Thù ghét</option>
+                    <option value="PROFANITY">{t('opsExtra.moderator.trustCenter.keywords.categories.profanity')}</option>
+                    <option value="HARASSMENT">{t('opsExtra.moderator.trustCenter.keywords.categories.harassment')}</option>
+                    <option value="GAMBLING_SCAM">{t('opsExtra.moderator.trustCenter.keywords.categories.gamblingScam')}</option>
+                    <option value="SPAM_LINK">{t('opsExtra.moderator.trustCenter.keywords.categories.spamLink')}</option>
+                    <option value="HATE_SPEECH">{t('opsExtra.moderator.trustCenter.keywords.categories.hateSpeech')}</option>
                   </select>
                   <select
                     value={newSeverity}
                     onChange={(e) => setNewSeverity(e.target.value)}
                     className="sm:col-span-2 rounded-xl border border-neutral-300 px-3 py-2 text-xs"
                   >
-                    <option value="BLOCK_IMMEDIATE">Chặn ngay (409)</option>
-                    <option value="HOLD_FOR_REVIEW">Giữ chờ duyệt</option>
+                    <option value="BLOCK_IMMEDIATE">{t('opsExtra.moderator.trustCenter.keywords.severities.blockImmediate')}</option>
+                    <option value="HOLD_FOR_REVIEW">{t('opsExtra.moderator.trustCenter.keywords.severities.holdForReview')}</option>
                   </select>
                   <ActionButton variant="forest" size="sm" type="submit" disabled={savingRule} className="sm:col-span-2">
                     <Plus className="mr-1 h-3.5 w-3.5" />
-                    Thêm luật
+                    {t('opsExtra.moderator.trustCenter.keywords.addBtn')}
                   </ActionButton>
                 </form>
 

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   CheckCircle2,
   Clock,
@@ -25,6 +26,7 @@ type UnitOccupancyStatus = 'IN_USE' | 'RESERVED' | 'WALKIN_LOCKED' | 'AVAILABLE'
 
 interface CourtUnitSlotState {
   unitNumber: string;
+  unitDisplay: string;
   unitIndex: number;
   zoneLabel: string;
   listing: PublishedListing;
@@ -47,26 +49,9 @@ const WALKIN_LOCATIONS_DEFAULT_BAY_COUNT = 1;
 function normalizeUnitNumber(rawUnit: string | undefined, fallbackIndex: number): string {
   const match = (rawUnit ?? '').match(/(\d+)/);
   if (match) {
-    return `Sân ${match[1].padStart(2, '0')}`;
+    return `S\u00e2n ${match[1].padStart(2, '0')}`;
   }
-  return `Sân ${String(fallbackIndex).padStart(2, '0')}`;
-}
-
-function buildZoneLocationLabel(unitIndex: number, totalUnits: number, sportCode: string): string {
-  const half = Math.max(1, Math.ceil(totalUnits / 2));
-  const wing = unitIndex <= half ? 'Khu A (Gần quầy lễ tân)' : 'Khu B (Khu vực phía trong)';
-  const row = Math.ceil(unitIndex / 2);
-  const surfaceTag =
-    sportCode === 'BADMINTON'
-      ? 'Thảm BWF'
-      : sportCode === 'FOOTBALL'
-        ? 'Sân cỏ nhân tạo'
-        : sportCode === 'TENNIS'
-          ? 'Mặt sân cứng'
-          : sportCode === 'BASKETBALL'
-            ? 'Sân gỗ FIBA'
-            : 'Mặt sân chuẩn thi đấu';
-  return `${wing} • Dãy ${row} • ${surfaceTag}`;
+  return `S\u00e2n ${String(fallbackIndex).padStart(2, '0')}`;
 }
 
 export const LiveCourtsInUseSection: React.FC<LiveCourtsInUseSectionProps> = ({
@@ -78,11 +63,32 @@ export const LiveCourtsInUseSection: React.FC<LiveCourtsInUseSectionProps> = ({
   onStartCheckIn,
   onCompleteActiveOrder,
 }) => {
+  const { t } = useTranslation();
   const [groupFilter, setGroupFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<'OCCUPIED' | 'ALL' | UnitOccupancyStatus>('OCCUPIED');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   const { allUnits, inUseCount, reservedCount, walkInCount, availableCount } = useMemo(() => {
+    const buildZoneLocationLabel = (unitIndex: number, totalUnits: number, sportCode: string): string => {
+      const half = Math.max(1, Math.ceil(totalUnits / 2));
+      const wing = unitIndex <= half
+        ? t('opsExtra.staff.liveCourts.zoneWingA')
+        : t('opsExtra.staff.liveCourts.zoneWingB');
+      const row = Math.ceil(unitIndex / 2);
+      const surfaceKey =
+        sportCode === 'BADMINTON'
+          ? 'BADMINTON'
+          : sportCode === 'FOOTBALL'
+            ? 'FOOTBALL'
+            : sportCode === 'TENNIS'
+              ? 'TENNIS'
+              : sportCode === 'BASKETBALL'
+                ? 'BASKETBALL'
+                : 'DEFAULT';
+      const surfaceTag = t(`opsExtra.staff.liveCourts.surface.${surfaceKey}`);
+      return `${wing} • ${t('opsExtra.staff.liveCourts.rowLabel', { row })} • ${surfaceTag}`;
+    };
+
     const units: CourtUnitSlotState[] = [];
 
     for (const listing of listings) {
@@ -112,7 +118,9 @@ export const LiveCourtsInUseSection: React.FC<LiveCourtsInUseSectionProps> = ({
       }
 
       for (let i = 1; i <= totalUnits; i++) {
-        const unitNumber = `Sân ${String(i).padStart(2, '0')}`;
+        const num = String(i).padStart(2, '0');
+        const unitNumber = `S\u00e2n ${num}`;
+        const unitDisplay = t('opsExtra.staff.liveCourts.unitNumber', { num });
         const lockKey = `${listing.groupId}__${unitNumber}`;
         const matchedOrder = orderByUnit.get(unitNumber) ?? null;
 
@@ -127,6 +135,7 @@ export const LiveCourtsInUseSection: React.FC<LiveCourtsInUseSectionProps> = ({
 
         units.push({
           unitNumber,
+          unitDisplay,
           unitIndex: i,
           zoneLabel: buildZoneLocationLabel(i, totalUnits, listing.sportCode),
           listing,
@@ -143,7 +152,7 @@ export const LiveCourtsInUseSection: React.FC<LiveCourtsInUseSectionProps> = ({
       walkInCount: units.filter((u) => u.status === 'WALKIN_LOCKED').length,
       availableCount: units.filter((u) => u.status === 'AVAILABLE').length,
     };
-  }, [listings, providerOrders, walkInLocksByUnit]);
+  }, [listings, providerOrders, walkInLocksByUnit, t]);
 
   const occupiedUnits = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -157,6 +166,7 @@ export const LiveCourtsInUseSection: React.FC<LiveCourtsInUseSectionProps> = ({
       if (q) {
         const haystack = [
           u.unitNumber,
+          u.unitDisplay,
           u.zoneLabel,
           u.listing.groupName,
           u.listing.venueAddress,
@@ -187,13 +197,13 @@ export const LiveCourtsInUseSection: React.FC<LiveCourtsInUseSectionProps> = ({
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E7F7D4] px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#16422C]">
               <Navigation className="h-3 w-3" />
-              Giám sát Mặt bằng &amp; Vị trí Sân
+              {t('opsExtra.staff.liveCourts.badge')}
             </span>
             <h3 className="mt-1.5 text-xl font-bold text-[#0F172A]">
-              Danh sách Sân Đang Sử Dụng &amp; Sơ đồ Vị trí Sân
+              {t('opsExtra.staff.liveCourts.heading')}
             </h3>
             <p className="mt-0.5 text-xs text-neutral-500">
-              Xem chính xác vị trí từng ô sân đang có khách chơi, khách sắp nhận sân hoặc khóa nhanh sân cho khách vãng lai tại quầy.
+              {t('opsExtra.staff.liveCourts.subtitle')}
             </p>
           </div>
         </div>
@@ -203,25 +213,25 @@ export const LiveCourtsInUseSection: React.FC<LiveCourtsInUseSectionProps> = ({
           {[
             {
               id: 'IN_USE' as const,
-              label: 'Đang có khách chơi',
+              label: t('opsExtra.staff.liveCourts.kpi.inUse'),
               count: inUseCount,
               tone: 'border-[#16422C]/30 bg-[#F4F8F4] text-[#16422C]',
             },
             {
               id: 'RESERVED' as const,
-              label: 'Sắp vào ca (Chờ nhận)',
+              label: t('opsExtra.staff.liveCourts.kpi.reserved'),
               count: reservedCount,
               tone: 'border-amber-200 bg-amber-50/70 text-amber-900',
             },
             {
               id: 'WALKIN_LOCKED' as const,
-              label: 'Khách vãng lai tại quầy',
+              label: t('opsExtra.staff.liveCourts.kpi.walkIn'),
               count: walkInCount,
               tone: 'border-[#0E4F7E]/25 bg-[#E6F1F8]/70 text-[#0E4F7E]',
             },
             {
               id: 'AVAILABLE' as const,
-              label: 'Ô sân đang trống',
+              label: t('opsExtra.staff.liveCourts.kpi.available'),
               count: availableCount,
               tone: 'border-neutral-200 bg-[#F8FAFC] text-[#0F172A]',
             },
@@ -239,7 +249,7 @@ export const LiveCourtsInUseSection: React.FC<LiveCourtsInUseSectionProps> = ({
                 }`}
               >
                 <div className="text-[11px] font-semibold opacity-80">{stat.label}</div>
-                <div className="mt-1 text-2xl font-bold tabular-nums">{stat.count} sân</div>
+                <div className="mt-1 text-2xl font-bold tabular-nums">{t('opsExtra.staff.liveCourts.courtsCount', { count: stat.count })}</div>
               </button>
             );
           })}
@@ -253,7 +263,7 @@ export const LiveCourtsInUseSection: React.FC<LiveCourtsInUseSectionProps> = ({
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm số sân (Sân 01), khu vực, địa chỉ hoặc tên khách..."
+              placeholder={t('opsExtra.staff.liveCourts.searchPlaceholder')}
               className="w-full rounded-xl border border-neutral-200 bg-[#F8FAFC] py-2 pl-8 pr-3.5 text-xs text-[#0F172A] focus:border-[#16422C] focus:bg-white focus:outline-none"
             />
           </div>
@@ -261,11 +271,11 @@ export const LiveCourtsInUseSection: React.FC<LiveCourtsInUseSectionProps> = ({
           <div className="md:col-span-4">
             <PillSelect
               variant="soft"
-              ariaLabel="Chọn cụm sân"
+              ariaLabel={t('opsExtra.staff.liveCourts.selectGroupAria')}
               value={groupFilter}
               onChange={setGroupFilter}
               options={[
-                { value: 'ALL', label: `Tất cả cụm sân (${listings.length})` },
+                { value: 'ALL', label: t('opsExtra.staff.liveCourts.allGroupsCount', { count: listings.length }) },
                 ...listings.map((l) => ({ value: l.groupId, label: l.groupName })),
               ]}
             />
@@ -274,19 +284,19 @@ export const LiveCourtsInUseSection: React.FC<LiveCourtsInUseSectionProps> = ({
           <div className="md:col-span-3">
             <PillSelect
               variant="soft"
-              ariaLabel="Lọc trạng thái sân"
+              ariaLabel={t('opsExtra.staff.liveCourts.filterStatusAria')}
               value={statusFilter}
               onChange={(v) => setStatusFilter(v as typeof statusFilter)}
               options={[
                 {
                   value: 'OCCUPIED',
-                  label: `Đang sử dụng (${inUseCount + reservedCount + walkInCount})`,
+                  label: t('opsExtra.staff.liveCourts.filter.occupied', { count: inUseCount + reservedCount + walkInCount }),
                 },
-                { value: 'ALL', label: `Tất cả ô sân (${allUnits.length})` },
-                { value: 'IN_USE', label: `Đang chơi (${inUseCount})` },
-                { value: 'RESERVED', label: `Chờ nhận sân (${reservedCount})` },
-                { value: 'WALKIN_LOCKED', label: `Vãng lai (${walkInCount})` },
-                { value: 'AVAILABLE', label: `Đang trống (${availableCount})` },
+                { value: 'ALL', label: t('opsExtra.staff.liveCourts.filter.all', { count: allUnits.length }) },
+                { value: 'IN_USE', label: t('opsExtra.staff.liveCourts.filter.inUse', { count: inUseCount }) },
+                { value: 'RESERVED', label: t('opsExtra.staff.liveCourts.filter.reserved', { count: reservedCount }) },
+                { value: 'WALKIN_LOCKED', label: t('opsExtra.staff.liveCourts.filter.walkIn', { count: walkInCount }) },
+                { value: 'AVAILABLE', label: t('opsExtra.staff.liveCourts.filter.available', { count: availableCount }) },
               ]}
             />
           </div>
@@ -298,17 +308,17 @@ export const LiveCourtsInUseSection: React.FC<LiveCourtsInUseSectionProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 px-6 py-4">
           <div>
             <h4 className="text-base font-bold text-[#0F172A]">
-              Danh sách Sân Đang Hoạt Động ({occupiedUnits.length} vị trí sân)
+              {t('opsExtra.staff.liveCourts.activeListTitle', { count: occupiedUnits.length })}
             </h4>
             <p className="text-xs text-neutral-500">
-              Hiển thị rõ vị trí từng ô sân theo địa chỉ cơ sở, khu/dãy sân và khách đang sử dụng.
+              {t('opsExtra.staff.liveCourts.activeListSubtitle')}
             </p>
           </div>
         </div>
 
         {occupiedUnits.length === 0 ? (
           <div className="p-8 text-center text-xs text-neutral-500">
-            Không có ô sân nào khớp với điều kiện lọc hiện tại.
+            {t('opsExtra.staff.liveCourts.emptyFiltered')}
           </div>
         ) : (
           <div className="divide-y divide-neutral-100">
@@ -337,14 +347,14 @@ export const LiveCourtsInUseSection: React.FC<LiveCourtsInUseSectionProps> = ({
                           className="h-full w-full object-cover"
                         />
                         <span className="absolute bottom-1 left-1 rounded-md bg-[#0F172A]/85 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                          {unit.unitNumber}
+                          {unit.unitDisplay}
                         </span>
                       </div>
 
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="rounded-lg bg-[#0F172A] px-2 py-0.5 text-[11px] font-bold text-white">
-                            {unit.unitNumber}
+                            {unit.unitDisplay}
                           </span>
                           <span
                             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
@@ -368,13 +378,7 @@ export const LiveCourtsInUseSection: React.FC<LiveCourtsInUseSectionProps> = ({
                                       : 'bg-neutral-400'
                               }`}
                             />
-                            {unit.status === 'IN_USE'
-                              ? 'Đang có khách chơi'
-                              : unit.status === 'RESERVED'
-                                ? 'Đã đặt • Sắp vào sân'
-                                : unit.status === 'WALKIN_LOCKED'
-                                  ? 'Khách vãng lai tại quầy'
-                                  : 'Đang trống'}
+                            {t(`opsExtra.staff.liveCourts.unitStatus.${unit.status}`)}
                           </span>
                           <span className="text-[11px] font-medium text-neutral-500">
                             {unit.listing.sportName}
@@ -424,13 +428,13 @@ export const LiveCourtsInUseSection: React.FC<LiveCourtsInUseSectionProps> = ({
                         </>
                       ) : unit.status === 'WALKIN_LOCKED' ? (
                         <div className="space-y-0.5">
-                          <div className="font-semibold text-[#0E4F7E]">Khách chơi trực tiếp tại quầy</div>
+                          <div className="font-semibold text-[#0E4F7E]">{t('opsExtra.staff.liveCourts.walkInGuestLabel')}</div>
                           <div className="text-[11px] text-neutral-500">
-                            Đánh dấu khóa lúc {walkInLocksByUnit[`${unit.listing.groupId}__${unit.unitNumber}`]}
+                            {t('opsExtra.staff.liveCourts.walkInLockedAt', { time: walkInLocksByUnit[`${unit.listing.groupId}__${unit.unitNumber}`] })}
                           </div>
                         </div>
                       ) : (
-                        <span className="text-neutral-500">Sẵn sàng đón khách đặt ca mới</span>
+                        <span className="text-neutral-500">{t('opsExtra.staff.liveCourts.readyForNewBooking')}</span>
                       )}
                     </div>
 
@@ -443,7 +447,7 @@ export const LiveCourtsInUseSection: React.FC<LiveCourtsInUseSectionProps> = ({
                             onClick={() => onOpenOrderDetail(ord.orderId)}
                             className="rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A] hover:border-[#16422C] hover:text-[#16422C] cursor-pointer"
                           >
-                            Chi tiết đơn
+                            {t('opsExtra.staff.liveCourts.orderDetailsBtn')}
                           </button>
 
                           {unit.status === 'RESERVED' ? (
@@ -454,11 +458,11 @@ export const LiveCourtsInUseSection: React.FC<LiveCourtsInUseSectionProps> = ({
                             >
                               {usesPin ? (
                                 <>
-                                  <KeyRound className="h-3.5 w-3.5" /> Nhập PIN
+                                  <KeyRound className="h-3.5 w-3.5" /> {t('opsExtra.staff.liveCourts.enterPinBtn')}
                                 </>
                               ) : (
                                 <>
-                                  <QrCode className="h-3.5 w-3.5" /> Quét QR
+                                  <QrCode className="h-3.5 w-3.5" /> {t('opsExtra.staff.liveCourts.scanQrBtn')}
                                 </>
                               )}
                             </button>
@@ -469,7 +473,7 @@ export const LiveCourtsInUseSection: React.FC<LiveCourtsInUseSectionProps> = ({
                               className="inline-flex items-center gap-1 rounded-full border border-[#16422C]/25 bg-[#F4F8F4] px-3 py-1.5 text-xs font-semibold text-[#16422C] hover:bg-[#E7F7D4] cursor-pointer"
                             >
                               <CheckCircle2 className="h-3.5 w-3.5" />
-                              Thu {formatVnd(ord.remainingAtVenue)}
+                              {t('opsExtra.staff.liveCourts.collectAmountBtn', { amount: formatVnd(ord.remainingAtVenue) })}
                             </button>
                           )}
                         </>
@@ -491,11 +495,11 @@ export const LiveCourtsInUseSection: React.FC<LiveCourtsInUseSectionProps> = ({
                         >
                           {unit.status === 'WALKIN_LOCKED' ? (
                             <>
-                              <Unlock className="h-3.5 w-3.5" /> Mở trống sân
+                              <Unlock className="h-3.5 w-3.5" /> {t('opsExtra.staff.liveCourts.unlockCourtBtn')}
                             </>
                           ) : (
                             <>
-                              <Lock className="h-3.5 w-3.5" /> Khóa khách lẻ
+                              <Lock className="h-3.5 w-3.5" /> {t('opsExtra.staff.liveCourts.lockWalkInBtn')}
                             </>
                           )}
                         </button>
@@ -527,30 +531,30 @@ export const LiveCourtsInUseSection: React.FC<LiveCourtsInUseSectionProps> = ({
                       {listing.sportName}
                     </span>
                     <span className="text-xs font-semibold text-neutral-600 tabular-nums">
-                      Đang hoạt động: {groupBusy}/{groupUnits.length} ô sân
+                      {t('opsExtra.staff.liveCourts.activeBaysRatio', { busy: groupBusy, total: groupUnits.length })}
                     </span>
                   </div>
                   <h4 className="text-base font-bold text-[#0F172A]">{listing.groupName}</h4>
                   <p className="inline-flex items-center gap-1 text-xs text-neutral-500">
                     <MapPin className="h-3.5 w-3.5 text-[#16422C]" />
                     <span>
-                      Vị trí cơ sở: {listing.venueAddress} • {listing.district}, {listing.city}
+                      {t('opsExtra.staff.liveCourts.venueLocationPrefix')}: {listing.venueAddress} • {listing.district}, {listing.city}
                     </span>
                   </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 text-[11px] text-neutral-500">
                   <span className="inline-flex items-center gap-1">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#16422C]" /> Đang chơi
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#16422C]" /> {t('opsExtra.staff.liveCourts.legend.inUse')}
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <span className="h-2.5 w-2.5 rounded-full bg-amber-500" /> Chờ nhận
+                    <span className="h-2.5 w-2.5 rounded-full bg-amber-500" /> {t('opsExtra.staff.liveCourts.legend.reserved')}
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#0E4F7E]" /> Khách lẻ
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#0E4F7E]" /> {t('opsExtra.staff.liveCourts.legend.walkIn')}
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <span className="h-2.5 w-2.5 rounded-full border border-neutral-300 bg-white" /> Trống
+                    <span className="h-2.5 w-2.5 rounded-full border border-neutral-300 bg-white" /> {t('opsExtra.staff.liveCourts.legend.available')}
                   </span>
                 </div>
               </div>
@@ -584,7 +588,7 @@ export const LiveCourtsInUseSection: React.FC<LiveCourtsInUseSectionProps> = ({
                       className={`rounded-2xl border p-3 text-left transition cursor-pointer space-y-1.5 ${cardTone}`}
                     >
                       <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-xs text-[#0F172A]">{u.unitNumber}</span>
+                        <span className="font-bold text-xs text-[#0F172A]">{u.unitDisplay}</span>
                         <span
                           className={`h-2 w-2 rounded-full ${
                             u.status === 'IN_USE'
@@ -611,11 +615,11 @@ export const LiveCourtsInUseSection: React.FC<LiveCourtsInUseSectionProps> = ({
                         </>
                       ) : u.status === 'WALKIN_LOCKED' ? (
                         <div className="text-[11px] font-semibold text-[#0E4F7E]">
-                          Đang có khách lẻ (Bấm để mở)
+                          {t('opsExtra.staff.liveCourts.cardWalkInTapUnlock')}
                         </div>
                       ) : (
                         <div className="text-[11px] font-medium text-neutral-500">
-                          Đang trống • Bấm giữ sân
+                          {t('opsExtra.staff.liveCourts.cardAvailableTapLock')}
                         </div>
                       )}
                     </button>

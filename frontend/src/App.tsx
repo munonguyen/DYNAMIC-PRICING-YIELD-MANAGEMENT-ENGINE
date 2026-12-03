@@ -46,6 +46,9 @@ import i18n from '@shared/i18n';
 const CourtsPage = lazy(() =>
   import('@web/roles/user/pages/CourtsPage').then((m) => ({ default: m.CourtsPage }))
 );
+const UserProfilePage = lazy(() =>
+  import('@web/roles/user/pages/UserProfilePage').then((m) => ({ default: m.UserProfilePage }))
+);
 const CommunityHubPage = lazy(() =>
   import('@web/roles/user/pages/CommunityHubPage').then((m) => ({ default: m.CommunityHubPage }))
 );
@@ -79,6 +82,9 @@ const LoginPage = lazy(() =>
 const AccountCenterPage = lazy(() =>
   import('@web/roles/user/pages/AccountCenterPage').then((m) => ({ default: m.AccountCenterPage }))
 );
+const LegalPolicyPage = lazy(() =>
+  import('@web/roles/auth/LegalPolicyPage').then((m) => ({ default: m.LegalPolicyPage }))
+);
 
 const ROLE_PORTAL_PATH: Partial<Record<RoleCode, string>> = {
   MANAGER: '/portal/lessor',
@@ -88,9 +94,16 @@ const ROLE_PORTAL_PATH: Partial<Record<RoleCode, string>> = {
   MODERATOR: '/portal/moderator',
 };
 
+function resolveProfileIdFromPath(pathname: string): string | null {
+  return /^\/profile\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i.exec(pathname)?.[1] ?? null;
+}
+
 function resolvePageFromPath(pathname: string): AppPageId {
+  if (resolveProfileIdFromPath(pathname)) return 'community';
   if (pathname === '/login') return 'login';
   if (pathname === '/account') return 'account';
+  if (pathname === '/privacy' || pathname === '/privacy/') return 'privacy';
+  if (pathname === '/terms' || pathname === '/terms/') return 'terms';
   if (Object.values(ROLE_PORTAL_PATH).includes(pathname)) return 'governance';
   if (pathname === '/lessors' || pathname.startsWith('/lessor/')) return 'lessors';
   const found = PAGE_NAV_ITEMS.find((p) => p.path === pathname);
@@ -109,6 +122,11 @@ export function App() {
   const [currentPage, setCurrentPage] = useState<AppPageId>(() =>
     resolvePageFromPath(window.location.pathname)
   );
+
+  const [viewingProfileId, setViewingProfileId] = useState<string | null>(() =>
+    resolveProfileIdFromPath(window.location.pathname)
+  );
+  const [returnPageFromProfile, setReturnPageFromProfile] = useState<AppPageId>('community');
 
   const [sports, setSports] = useState<SportTypeItem[]>([]);
   const [listings, setListings] = useState<PublishedListing[]>([]);
@@ -196,6 +214,7 @@ export function App() {
 
   const navigateTo = useCallback(
     (page: AppPageId, portalRole: RoleCode = activeRole) => {
+      setViewingProfileId(null);
       if (page === 'login' && currentPage !== 'login') {
         setReturnPageAfterLogin(currentPage);
       }
@@ -204,15 +223,22 @@ export function App() {
           ? '/login'
           : page === 'account'
             ? '/account'
-            : page === 'lessors'
-              ? selectedProviderId
-                ? `/lessor/${encodeURIComponent(selectedProviderId)}`
-                : '/lessors'
-              : page === 'governance' && ROLE_PORTAL_PATH[portalRole]
-                ? ROLE_PORTAL_PATH[portalRole]!
-                : (PAGE_NAV_ITEMS.find((p) => p.id === page) ?? PAGE_NAV_ITEMS[0]).path;
+            : page === 'privacy'
+              ? '/privacy'
+              : page === 'terms'
+                ? '/terms'
+                : page === 'lessors'
+                  ? selectedProviderId
+                    ? `/lessor/${encodeURIComponent(selectedProviderId)}`
+                    : '/lessors'
+                  : page === 'governance' && ROLE_PORTAL_PATH[portalRole]
+                    ? ROLE_PORTAL_PATH[portalRole]!
+                    : (PAGE_NAV_ITEMS.find((p) => p.id === page) ?? PAGE_NAV_ITEMS[0]).path;
       if (window.location.pathname !== targetPath) {
         window.history.pushState({}, '', targetPath);
+      }
+      if (page === 'privacy' || page === 'terms') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       }
       setCurrentPage(page);
     },
@@ -222,6 +248,7 @@ export function App() {
   useEffect(() => {
     const onPopState = () => {
       setCurrentPage(resolvePageFromPath(window.location.pathname));
+      setViewingProfileId(resolveProfileIdFromPath(window.location.pathname));
       const pid = resolveProviderIdFromPath(window.location.pathname);
       if (pid) setSelectedProviderId(pid);
     };
@@ -229,8 +256,32 @@ export function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  const openUserProfile = useCallback(
+    (userId: string, fromPage?: AppPageId) => {
+      if (fromPage && fromPage !== 'login') {
+        setReturnPageFromProfile(fromPage);
+      } else if (!viewingProfileId && currentPage !== 'login') {
+        setReturnPageFromProfile(currentPage);
+      }
+      const path = `/profile/${encodeURIComponent(userId)}`;
+      if (window.location.pathname !== path) window.history.pushState({}, '', path);
+      setViewingProfileId(userId);
+      setCurrentPage('community');
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    },
+    [currentPage, viewingProfileId]
+  );
+
   useEffect(() => {
     const path = window.location.pathname;
+    if (path === '/profile' || path === '/profile/') {
+      if (session?.userId) {
+        openUserProfile(session.userId, 'courts');
+      } else {
+        navigateTo('login');
+      }
+      return;
+    }
     if (path === '/account' && !session) {
       navigateTo('login');
       return;
@@ -241,7 +292,7 @@ export function App() {
     } else if (ROLE_PORTAL_PATH[activeRole] !== path) {
       navigateTo(activeRole === 'USER' ? 'courts' : 'governance');
     }
-  }, [activeRole, currentPage, navigateTo, session]);
+  }, [activeRole, currentPage, navigateTo, openUserProfile, session]);
 
   const tenantId = session?.roles.find(grant => grant.roleCode === activeRole && grant.scope === 'TENANT')?.tenantId;
   const currentQuoteRequest = useRef(0);
@@ -278,7 +329,7 @@ export function App() {
       marketplaceApi.checkBackendAndLoadCatalogue(),
       marketplaceApi.getAllRatingSummaries().catch(() => ({} as Record<string, { avgRating: number; totalCount: number }>)),
     ]);
-    if (!catalogue.live) throw new Error('Chưa tải được danh mục sân từ hệ thống.');
+    if (!catalogue.live) throw new Error(i18n.t('notices.catalogueLoadError'));
     const managed = tenantId ? await marketplaceApi.getManagedListings(tenantId) : [];
     const byId = new Map<string, PublishedListing>();
     const withRating = (item: PublishedListing): PublishedListing => {
@@ -389,7 +440,7 @@ export function App() {
 
   const mm = String(Math.floor(remainingSeconds / 60)).padStart(2, '0');
   const ss = String(remainingSeconds % 60).padStart(2, '0');
-  const countdownLabel = remainingSeconds === 0 ? 'HẾT HẠN' : `${mm}:${ss}`;
+  const countdownLabel = remainingSeconds === 0 ? i18n.t('notices.expired') : `${mm}:${ss}`;
   const isHoldExpired = remainingSeconds === 0 && !cancelResult;
 
   const handleProceedToBooking = () => {
@@ -412,7 +463,7 @@ export function App() {
     if (!activeListing || !activeQuote || remainingSeconds === 0) return;
     if (quoteOwner.current !== session.userId && activeSlotStart) {
       await selectSlotAndQuote(activeListing, activeSlotStart, activeQuote.durationSlots ?? 1);
-      throw new Error('Giá đã được cập nhật theo phiên của bạn. Vui lòng kiểm tra lại rồi giữ sân.');
+      throw new Error(i18n.t('notices.quoteUpdatedHold'));
     }
     setBusyStep('HOLD');
     try {
@@ -503,7 +554,7 @@ export function App() {
     void runVenueWrite(async () => {
       await marketplaceApi.updateGroupSettings(groupId, { addOnServices: services });
       await refreshListings();
-    }, 'Đã lưu dịch vụ vào hệ thống.').catch(() => {});
+    }, i18n.t('notices.servicesSaved')).catch(() => {});
   };
 
   const handleClearServices = () => {
@@ -617,7 +668,7 @@ export function App() {
       if (listing && activeListing?.groupId === groupId && activeSlotStart) {
         void selectSlotAndQuote(listing, activeSlotStart, activeQuote?.durationSlots ?? 1);
       }
-    }, 'Đã lưu cấu hình sân.').catch(() => {});
+    }, i18n.t('notices.courtConfigSaved')).catch(() => {});
   };
 
   const handleToggleListingPublished = (groupId: string) => {
@@ -626,21 +677,23 @@ export function App() {
     void runVenueWrite(async () => {
       await marketplaceApi.publishGroup(groupId, listing.published === false);
       await refreshListings();
-    }, 'Đã cập nhật trạng thái công bố.').catch(() => {});
+    }, i18n.t('notices.publishStatusUpdated')).catch(() => {});
   };
 
   const handleCreateListingSlot = (groupId: string, start: string, end: string) =>
     runVenueWrite(async () => {
       await marketplaceApi.createBusinessSlot(groupId, start, end);
       await refreshListings();
-    }, 'Đã tạo ca sân.');
+    }, i18n.t('notices.slotCreated'));
 
   const handleCreateNewListing = async (listing: PublishedListing) => {
-    if (!listing.tenantId) throw new Error('Tài khoản cần quyền quản lý cơ sở.');
+    if (!listing.tenantId) throw new Error(i18n.t('notices.tenantPermissionRequired'));
+    let createdId: string | undefined;
     await runVenueWrite(async () => {
-      await marketplaceApi.createManagedCourt(listing, listing.tenantId);
+      createdId = await marketplaceApi.createManagedCourt(listing, listing.tenantId);
       await refreshListings();
-    }, 'Đã tạo cụm sân nháp. Hãy tạo ca trước khi công bố.');
+    }, i18n.t('notices.draftClusterCreated'));
+    return createdId;
   };
 
   const handleUpdateProviderProfile = (
@@ -740,6 +793,10 @@ export function App() {
             if (tab) setAccountTab(tab);
             navigateTo('account');
           }}
+          onOpenUserProfile={(userId) =>
+            openUserProfile(userId, viewingProfileId ? returnPageFromProfile : currentPage)
+          }
+          isViewingProfile={Boolean(viewingProfileId && currentPage === 'community')}
           unreadPublicCount={
             session
               ? announcements.filter((a) => !a.read && !readAnnouncementIds.includes(a.id)).length
@@ -841,13 +898,49 @@ export function App() {
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.34, ease: EXPO_EASE }}
               >
-                <CommunityHubPage
-                  session={session}
-                  sports={sports}
-                  listings={publicListings}
-                  onNavigate={navigateTo}
-                  onInspectCourt={handleSelectCourtFromExternal}
-                />
+                {viewingProfileId ? (
+                  <UserProfilePage
+                    key={viewingProfileId}
+                    userId={viewingProfileId}
+                    currentUserId={session?.userId ?? null}
+                    session={session}
+                    onSessionUpdated={(patch) => {
+                      setSession((current) => {
+                        if (!current) return current;
+                        const next = { ...current, ...patch };
+                        if (patch.accessToken) {
+                          marketplaceApi.setAccessToken(patch.accessToken);
+                        }
+                        saveAuthSessionToStorage(next, activeRole);
+                        return next;
+                      });
+                    }}
+                    onOpenCommunity={() => navigateTo('community')}
+                    onBack={() => navigateTo(returnPageFromProfile)}
+                    backLabel={
+                      returnPageFromProfile === 'community'
+                        ? undefined
+                        : i18n.t('socialProfile:backPrevious')
+                    }
+                    onChanged={(value) => {
+                      setSession((current) => {
+                        if (!current || current.userId !== value.id) return current;
+                        const next = { ...current, fullName: value.fullName };
+                        saveAuthSessionToStorage(next, activeRole);
+                        return next;
+                      });
+                    }}
+                  />
+                ) : (
+                  <CommunityHubPage
+                    session={session}
+                    sports={sports}
+                    listings={publicListings}
+                    onNavigate={navigateTo}
+                    onInspectCourt={handleSelectCourtFromExternal}
+                    onOpenUserProfile={(uid) => openUserProfile(uid, 'community')}
+                  />
+                )}
               </motion.div>
             )}
 
@@ -939,6 +1032,9 @@ export function App() {
                 transition={{ duration: 0.34, ease: EXPO_EASE }}
               >
                 <RankingsPage
+                  session={session}
+                  onOpenLogin={() => navigateTo('login')}
+                  onBrowseCourts={() => navigateTo('courts')}
                   onBrowseVenueCourts={(venueName) => {
                     const matched = listings.find((l) => l.venueName === venueName);
                     if (matched?.provider) {
@@ -955,7 +1051,7 @@ export function App() {
               <motion.div key="page-schedule" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }} transition={{ duration: 0.26, ease: EXPO_EASE }}>
                 <CustomerSchedulePage userId={session?.userId} onLogin={() => navigateTo('login')}
-                  onBrowse={() => navigateTo('courts')} />
+                  onBrowse={() => navigateTo('courts')} onCheckout={() => navigateTo('checkout')} />
               </motion.div>
             )}
 
@@ -1038,7 +1134,7 @@ export function App() {
                     void runVenueWrite(async () => {
                       await marketplaceApi.updateVenue(tenantId, { isStaffChatEnabled: !enabled });
                       await refreshListings();
-                    }, 'Đã lưu cài đặt chat cho cơ sở.').catch(() => {});
+                    }, i18n.t('notices.chatSettingsSaved')).catch(() => {});
                   }}
                   onOpenChatDrawer={() => setChatOpen(true)}
                   session={session}
@@ -1094,6 +1190,22 @@ export function App() {
                   }}
                   onLogout={handleLogoutSession}
                   onBackToCourts={() => navigateTo('courts')}
+                />
+              </motion.div>
+            )}
+
+            {(currentPage === 'privacy' || currentPage === 'terms') && (
+              <motion.div
+                key={`page-${currentPage}`}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.28, ease: EXPO_EASE }}
+              >
+                <LegalPolicyPage
+                  activeDoc={currentPage}
+                  onSelectDoc={(doc) => navigateTo(doc)}
+                  onBackHome={() => navigateTo('home')}
                 />
               </motion.div>
             )}

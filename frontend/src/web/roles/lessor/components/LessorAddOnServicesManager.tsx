@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type {
   CourtServiceCategory,
   CourtServiceOption,
@@ -25,6 +26,7 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
   onUpdateListingServices,
   onPreviewCourt,
 }) => {
+  const { t } = useTranslation();
   const [selectedGroupId, setSelectedGroupId] = useState<string>(
     initialGroupId ?? listings[0]?.groupId ?? ''
   );
@@ -49,7 +51,7 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
   const [name, setName] = useState<string>('');
   const [category, setCategory] = useState<CourtServiceCategory>('DRINKS');
   const [unitPriceStr, setUnitPriceStr] = useState<string>('25000');
-  const [unitLabel, setUnitLabel] = useState<string>('chai');
+  const [unitLabel, setUnitLabel] = useState<string>(() => t('lessorExtra.addOnServices.defaultUnitBottle'));
   const [maxQtyStr, setMaxQtyStr] = useState<string>('10');
   const [description, setDescription] = useState<string>('');
   const [imageUrl, setImageUrl] = useState<string>(PRESET_SERVICE_IMAGES[0].url);
@@ -59,7 +61,7 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
   if (!activeListing) {
     return (
       <div className="rounded-[26px] border border-neutral-200 bg-white p-8 text-center text-xs text-neutral-500">
-        Chưa có cụm sân nào để cấu hình sản phẩm dịch vụ đi kèm.
+        {t('lessorExtra.addOnServices.emptyListings')}
       </div>
     );
   }
@@ -98,8 +100,8 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
       name: name.trim(),
       description:
         description.trim() ||
-        `Phục vụ trực tiếp tại ${activeListing.venueName} cho khách đặt sân.`,
-      unitLabel: unitLabel.trim() || 'món',
+        t('lessorExtra.addOnServices.defaultDescription', { venueName: activeListing.venueName }),
+      unitLabel: unitLabel.trim() || t('lessorExtra.addOnServices.defaultUnitItem'),
       unitPrice: price,
       maxQty,
       imageUrl,
@@ -111,7 +113,7 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
     setName('');
     setDescription('');
     setPopular(false);
-    flashNotice(`Đã thêm "${newItem.name}" vào danh sách bán kèm của cụm sân!`);
+    flashNotice(t('lessorExtra.addOnServices.addedNotice', { name: newItem.name }));
   };
 
   const handleImportTemplate = (tpl: CourtServiceOption) => {
@@ -119,7 +121,7 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
       (s) => s.name.toLowerCase() === tpl.name.toLowerCase()
     );
     if (alreadyExists) {
-      flashNotice(`Sản phẩm "${tpl.name}" đã có trong danh sách của sân này.`);
+      flashNotice(t('lessorExtra.addOnServices.duplicateNotice', { name: tpl.name }));
       return;
     }
     const imported: CourtServiceOption = {
@@ -128,7 +130,7 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
       enabled: true,
     };
     onUpdateListingServices(activeListing.groupId, [...configuredServices, imported]);
-    flashNotice(`Đã nhập mẫu "${tpl.name}" vào sân!`);
+    flashNotice(t('lessorExtra.addOnServices.importedNotice', { name: tpl.name }));
   };
 
   const handleToggleEnabled = (serviceId: string) => {
@@ -149,12 +151,12 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
   const handleDeleteService = (serviceId: string) => {
     const next = configuredServices.filter((s) => s.id !== serviceId);
     onUpdateListingServices(activeListing.groupId, next);
-    flashNotice('Đã gỡ sản phẩm khỏi cụm sân.');
+    flashNotice(t('lessorExtra.addOnServices.deletedNotice'));
   };
 
   const handleClearAllServices = () => {
     onUpdateListingServices(activeListing.groupId, []);
-    flashNotice('Đã tắt toàn bộ dịch vụ bán kèm trực tuyến của cụm sân này.');
+    flashNotice(t('lessorExtra.addOnServices.clearedNotice'));
   };
 
   return (
@@ -164,26 +166,29 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-1">
             <span className="text-xs font-bold uppercase tracking-[0.12em] text-[#16422C]">
-              Quản trị Danh mục Bán kèm Của Chủ sân
+              {t('lessorExtra.addOnServices.badge')}
             </span>
             <h3 className="text-xl font-bold text-[#0F172A]">
-              Thiết lập Nước uống, Dụng cụ &amp; Dịch vụ riêng cho từng Cụm sân
+              {t('lessorExtra.addOnServices.heading')}
             </h3>
             <p className="text-xs text-neutral-500">
-              Mỗi cụm sân chỉ hiển thị đúng các sản phẩm mà Chủ sân thêm và bật mở bán tại đây —
-              không ép danh sách mặc định.
+              {t('lessorExtra.addOnServices.subtitle')}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
             <PillSelect
-              prefix="Cụm sân:"
-              ariaLabel="Chọn cụm sân cấu hình dịch vụ"
+              prefix={t('lessorExtra.addOnServices.groupSelectPrefix')}
+              ariaLabel={t('lessorExtra.addOnServices.groupSelectAria')}
               value={activeListing.groupId}
               onChange={setSelectedGroupId}
               options={listings.map((l) => ({
                 value: l.groupId,
-                label: `${l.venueName} — ${l.sportName} (${(l.addOnServices ?? []).filter((s) => s.enabled !== false).length} món)`,
+                label: t('lessorExtra.addOnServices.groupOptionLabel', {
+                  venueName: l.venueName,
+                  sportName: l.sportName,
+                  count: (l.addOnServices ?? []).filter((s) => s.enabled !== false).length,
+                }),
               }))}
             />
             {onPreviewCourt && (
@@ -193,7 +198,7 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
                 arrow="up-right"
                 onClick={() => onPreviewCourt(activeListing)}
               >
-                Xem ngoài trang Đặt sân
+                {t('lessorExtra.addOnServices.previewBooking')}
               </ActionButton>
             )}
           </div>
@@ -214,47 +219,47 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
         >
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#0E4F7E]">
-              Tạo Sản phẩm / Dịch vụ Mới
+              {t('lessorExtra.addOnServices.createEyebrow')}
             </span>
             <h4 className="mt-0.5 text-base font-bold text-[#0F172A]">
-              Thêm mặt hàng riêng của cơ sở “{activeListing.venueName}”
+              {t('lessorExtra.addOnServices.createHeading', { venueName: activeListing.venueName })}
             </h4>
           </div>
 
           <div className="space-y-3 text-xs">
             <div>
               <label className="mb-1 block font-semibold text-neutral-700">
-                Tên sản phẩm / dịch vụ *
+                {t('lessorExtra.addOnServices.nameLabel')}
               </label>
               <input
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="VD: Trà tắc mật ong bình 2L, Thuê vợt Joola Perseus..."
+                placeholder={t('lessorExtra.addOnServices.namePlaceholder')}
                 className="w-full rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3.5 py-2.5 text-[#0F172A] focus:border-[#16422C] focus:bg-white focus:outline-none"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="mb-1 block font-semibold text-neutral-700">Nhóm dịch vụ</label>
+                <label className="mb-1 block font-semibold text-neutral-700">{t('lessorExtra.addOnServices.categoryLabel')}</label>
                 <PillSelect
                   variant="soft"
-                  ariaLabel="Chọn nhóm dịch vụ"
+                  ariaLabel={t('lessorExtra.addOnServices.categoryAria')}
                   value={category}
                   onChange={(v) => setCategory(v as CourtServiceCategory)}
                   options={[
-                    { value: 'DRINKS', label: 'Nước & Điện giải' },
-                    { value: 'EQUIPMENT', label: 'Dụng cụ thi đấu' },
-                    { value: 'SUPPORT', label: 'Hỗ trợ trận đấu' },
-                    { value: 'FACILITY', label: 'Tiện ích & Hậu cần' },
+                    { value: 'DRINKS', label: t('lessorExtra.addOnServices.categories.DRINKS') },
+                    { value: 'EQUIPMENT', label: t('lessorExtra.addOnServices.categories.EQUIPMENT') },
+                    { value: 'SUPPORT', label: t('lessorExtra.addOnServices.categories.SUPPORT') },
+                    { value: 'FACILITY', label: t('lessorExtra.addOnServices.categories.FACILITY') },
                   ]}
                 />
               </div>
 
               <div>
-                <label className="mb-1 block font-semibold text-neutral-700">Đơn giá (VND) *</label>
+                <label className="mb-1 block font-semibold text-neutral-700">{t('lessorExtra.addOnServices.unitPriceLabel')}</label>
                 <input
                   type="number"
                   min={1000}
@@ -270,20 +275,20 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="mb-1 block font-semibold text-neutral-700">
-                  Đơn vị tính (chai/ca/bộ)
+                  {t('lessorExtra.addOnServices.unitTypeLabel')}
                 </label>
                 <input
                   type="text"
                   value={unitLabel}
                   onChange={(e) => setUnitLabel(e.target.value)}
-                  placeholder="chai, thùng, cây, ca..."
+                  placeholder={t('lessorExtra.addOnServices.unitTypePlaceholder')}
                   className="w-full rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3 py-2.5 text-[#0F172A]"
                 />
               </div>
 
               <div>
                 <label className="mb-1 block font-semibold text-neutral-700">
-                  Tối đa mỗi đơn đặt
+                  {t('lessorExtra.addOnServices.maxQtyLabel')}
                 </label>
                 <input
                   type="number"
@@ -297,12 +302,12 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
             </div>
 
             <div>
-              <label className="mb-1 block font-semibold text-neutral-700">Mô tả ngắn</label>
+              <label className="mb-1 block font-semibold text-neutral-700">{t('lessorExtra.addOnServices.shortDescLabel')}</label>
               <textarea
                 rows={2}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Ghi chú quy cách phục vụ tại sân..."
+                placeholder={t('lessorExtra.addOnServices.shortDescPlaceholder')}
                 className="w-full rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3.5 py-2 text-[#0F172A] focus:border-[#16422C] focus:bg-white focus:outline-none"
               />
             </div>
@@ -310,9 +315,9 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
             {/* Product Image Picker + Custom File Upload */}
             <div className="space-y-2 rounded-2xl border border-neutral-200/80 bg-[#F8FAFC] p-3.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-[#0F172A]">Hình ảnh sản phẩm</span>
+                <span className="font-semibold text-[#0F172A]">{t('lessorExtra.addOnServices.imageHeading')}</span>
                 <label className="cursor-pointer rounded-full bg-white border border-neutral-200 px-3 py-1 text-[11px] font-semibold text-[#16422C] hover:border-[#16422C]">
-                  Tải ảnh từ máy…
+                  {t('lessorExtra.addOnServices.uploadImage')}
                   <input
                     type="file"
                     accept="image/*"
@@ -325,12 +330,12 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
               <div className="flex items-center gap-3">
                 <img
                   src={imageUrl}
-                  alt="Xem trước sản phẩm"
+                  alt={t('lessorExtra.addOnServices.imagePreviewAlt')}
                   className="h-14 w-20 shrink-0 rounded-xl object-cover border border-neutral-200 bg-white"
                 />
                 <PillSelect
                   variant="field"
-                  ariaLabel="Chọn ảnh mẫu có sẵn"
+                  ariaLabel={t('lessorExtra.addOnServices.presetImageAria')}
                   value={
                     PRESET_SERVICE_IMAGES.some((p) => p.url === imageUrl) ? imageUrl : 'CUSTOM'
                   }
@@ -339,11 +344,11 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
                   }}
                   options={[
                     ...(!PRESET_SERVICE_IMAGES.some((p) => p.url === imageUrl)
-                      ? [{ value: 'CUSTOM', label: 'Ảnh riêng đã tải lên từ máy' }]
+                      ? [{ value: 'CUSTOM', label: t('lessorExtra.addOnServices.customUploadedImage') }]
                       : []),
                     ...PRESET_SERVICE_IMAGES.map((img) => ({
                       value: img.url,
-                      label: `Ảnh mẫu: ${img.label}`,
+                      label: t('lessorExtra.addOnServices.presetImageOption', { label: img.label }),
                     })),
                   ]}
                 />
@@ -358,13 +363,13 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
                 className="rounded border-neutral-300 text-[#16422C]"
               />
               <span className="text-neutral-700 font-medium">
-                Gắn nhãn “Phổ biến” ưu tiên chú ý trên thẻ sản phẩm
+                {t('lessorExtra.addOnServices.popularLabel')}
               </span>
             </label>
           </div>
 
           <ActionButton type="submit" variant="forest" size="md" fullWidth>
-            + Lưu &amp; Mở bán cho cụm sân này
+            {t('lessorExtra.addOnServices.submitBtn')}
           </ActionButton>
         </form>
 
@@ -375,11 +380,13 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 pb-4">
               <div>
                 <h4 className="text-base font-bold text-[#0F172A]">
-                  Danh sách sản phẩm đang gắn với cụm sân ({activeCount} đang mở /{' '}
-                  {configuredServices.length} tổng)
+                  {t('lessorExtra.addOnServices.inventoryHeading', {
+                    active: activeCount,
+                    total: configuredServices.length,
+                  })}
                 </h4>
                 <p className="text-xs text-neutral-500">
-                  Bật/tắt trạng thái bán, điều chỉnh giá tức thì hoặc xóa nếu cơ sở không cung cấp.
+                  {t('lessorExtra.addOnServices.inventorySubtitle')}
                 </p>
               </div>
 
@@ -389,7 +396,7 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
                   onClick={handleClearAllServices}
                   className="rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
                 >
-                  Gỡ toàn bộ ({configuredServices.length})
+                  {t('lessorExtra.addOnServices.clearAllBtn', { count: configuredServices.length })}
                 </button>
               )}
             </div>
@@ -397,11 +404,10 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
             {configuredServices.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-neutral-300 bg-[#F8FAFC] p-8 text-center space-y-2">
                 <div className="text-sm font-semibold text-[#0F172A]">
-                  Cụm sân này hiện không bán sản phẩm / dịch vụ đi kèm trực tuyến
+                  {t('lessorExtra.addOnServices.emptyInventoryTitle')}
                 </div>
                 <p className="text-xs text-neutral-500">
-                  Khách đặt sân sẽ chỉ thanh toán tiền thuê mặt sân. Bạn có thể tự thêm mặt hàng ở
-                  khung bên trái hoặc chọn nhanh từ gợi ý bên dưới.
+                  {t('lessorExtra.addOnServices.emptyInventoryDesc')}
                 </p>
               </div>
             ) : (
@@ -427,11 +433,16 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
                               {srv.name}
                             </span>
                             <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-semibold text-neutral-600">
-                              {COURT_SERVICE_CATEGORY_LABELS[srv.category]}
+                              {t(`lessorExtra.addOnServices.categories.${srv.category}`, {
+                                defaultValue: COURT_SERVICE_CATEGORY_LABELS[srv.category],
+                              })}
                             </span>
                           </div>
                           <div className="mt-0.5 text-[11px] text-neutral-500 truncate">
-                            Đơn vị: {srv.unitLabel} • Tối đa {srv.maxQty} {srv.unitLabel}/đơn
+                            {t('lessorExtra.addOnServices.unitMeta', {
+                              unit: srv.unitLabel,
+                              maxQty: srv.maxQty,
+                            })}
                           </div>
                         </div>
                       </div>
@@ -442,7 +453,7 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
                             type="number"
                             step={1000}
                             min={0}
-                            aria-label={`Giá ${srv.name}`}
+                            aria-label={t('lessorExtra.addOnServices.priceInputAria', { name: srv.name })}
                             value={srv.unitPrice}
                             onChange={(e) => handleChangePrice(srv.id, e.target.value)}
                             className="w-22 bg-transparent tabular-nums font-bold text-[#16422C] focus:outline-none"
@@ -459,7 +470,9 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
                               : 'bg-neutral-200 text-neutral-600'
                           }`}
                         >
-                          {isEnabled ? 'Đang bán' : 'Tạm ẩn'}
+                          {isEnabled
+                            ? t('lessorExtra.addOnServices.statusActive')
+                            : t('lessorExtra.addOnServices.statusHidden')}
                         </button>
 
                         <button
@@ -467,7 +480,7 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
                           onClick={() => handleDeleteService(srv.id)}
                           className="rounded-full border border-neutral-200 px-2.5 py-1 text-[11px] font-medium text-neutral-500 hover:border-rose-300 hover:text-rose-600"
                         >
-                          Xóa
+                          {t('lessorExtra.addOnServices.deleteBtn')}
                         </button>
                       </div>
                     </div>
@@ -482,11 +495,10 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
             <div className="rounded-[26px] border border-neutral-200/90 bg-white p-6 shadow-xs space-y-3.5">
               <div>
                 <span className="text-[11px] font-bold uppercase tracking-wider text-[#16422C]">
-                  Thư viện Gợi ý Nhanh cho bộ môn {activeListing.sportName}
+                  {t('lessorExtra.addOnServices.templatesEyebrow', { sportName: activeListing.sportName })}
                 </span>
                 <p className="mt-0.5 text-xs text-neutral-500">
-                  Bấm “+ Nhập vào sân” nếu cơ sở của bạn có phục vụ mặt hàng tương ứng (sau khi nhập
-                  có thể tự sửa giá bán).
+                  {t('lessorExtra.addOnServices.templatesSubtitle')}
                 </p>
               </div>
 
@@ -509,7 +521,10 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
                         <div className="min-w-0">
                           <div className="truncate font-semibold text-[#0F172A]">{tpl.name}</div>
                           <div className="tabular-nums text-[11px] text-[#16422C] font-semibold">
-                            Gợi ý: {formatVnd(tpl.unitPrice)}/{tpl.unitLabel}
+                            {t('lessorExtra.addOnServices.suggestedPrice', {
+                              price: formatVnd(tpl.unitPrice),
+                              unit: tpl.unitLabel,
+                            })}
                           </div>
                         </div>
                       </div>
@@ -524,7 +539,9 @@ export const LessorAddOnServicesManager: React.FC<LessorAddOnServicesManagerProp
                             : 'border border-[#16422C] bg-white text-[#16422C] hover:bg-[#16422C] hover:text-[#E7F7D4]'
                         }`}
                       >
-                        {added ? 'Đã có' : '+ Nhập'}
+                        {added
+                          ? t('lessorExtra.addOnServices.templateAdded')
+                          : t('lessorExtra.addOnServices.templateImportBtn')}
                       </button>
                     </div>
                   );

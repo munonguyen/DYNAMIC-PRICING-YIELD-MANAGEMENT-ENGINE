@@ -113,20 +113,20 @@ function formatRelativeLocalized(
   }).format(new Date(ts));
 }
 
-function metaTagForRole(role: RoleCode): string {
+function metaTagForRole(role: RoleCode, t: TFunction): string {
   switch (role) {
     case 'MANAGER':
-      return 'Chủ sân';
+      return t('sharedExtra.notifications.roleTags.MANAGER');
     case 'STAFF':
-      return 'Nhân viên';
+      return t('sharedExtra.notifications.roleTags.STAFF');
     case 'ACCOUNTANT':
-      return 'Kế toán';
+      return t('sharedExtra.notifications.roleTags.ACCOUNTANT');
     case 'ADMIN':
-      return 'Super Admin';
+      return t('sharedExtra.notifications.roleTags.ADMIN');
     case 'MODERATOR':
-      return 'Kiểm duyệt';
+      return t('sharedExtra.notifications.roleTags.MODERATOR');
     default:
-      return 'Tài khoản';
+      return t('sharedExtra.notifications.roleTags.DEFAULT');
   }
 }
 
@@ -149,93 +149,13 @@ function writeLocalSet(storageKey: string, values: Set<string>): void {
   }
 }
 
-const ROLE_META: Record<
-  RoleCode,
-  {
-    badge: string;
-    heading: string;
-    subtitle: string;
-    categories: { id: string; label: string }[];
-  }
-> = {
-  USER: {
-    badge: 'Khách đặt sân • Tin nhắn Chat & Thông báo Cá nhân',
-    heading: 'Danh sách Thông báo Cá nhân, Tin nhắn & Vé của bạn',
-    subtitle:
-      'Tổng hợp tin nhắn phản hồi từ các cụm sân, thông báo cá nhân của tài khoản, vé QR / Mã PIN 6 số vào sân, biến động hoàn cọc ký quỹ và thông báo thời tiết.',
-    categories: [
-      { id: 'ALL', label: 'Tất cả' },
-      { id: 'CUSTOMER_CHAT', label: 'Tin nhắn Chat' },
-      { id: 'TICKET_BOOKING', label: 'Cá nhân & Vé QR / PIN' },
-      { id: 'PAYMENT_ESCROW', label: 'Thanh toán & Hoàn cọc' },
-      { id: 'VENUE_OPS', label: 'Thời tiết & Ưu đãi Sân' },
-    ],
-  },
-  MANAGER: {
-    badge: 'Người cho thuê • Tin nhắn, Cá nhân & Quản trị Cơ sở',
-    heading: 'Trung tâm Thông báo Chủ sân, Tin nhắn & Vận hành',
-    subtitle:
-      'Tổng hợp tin nhắn khách hàng, thông báo cá nhân của tài khoản, đơn đặt mới, lượt khách quét QR / nhập PIN tại quầy và đối soát doanh thu ký quỹ.',
-    categories: [
-      { id: 'ALL', label: 'Tất cả' },
-      { id: 'CUSTOMER_CHAT', label: 'Tin nhắn Chat' },
-      { id: 'PERSONAL_ACCOUNT', label: 'Thông báo Cá nhân' },
-      { id: 'ORDERS', label: 'Đơn đặt & Giữ chỗ' },
-      { id: 'CHECKIN_OPS', label: 'Soát QR / PIN' },
-      { id: 'FINANCE_INVENTORY', label: 'Đối soát & Cụm sân' },
-    ],
-  },
-  STAFF: {
-    badge: 'Nhân viên Sân • Tin nhắn, Cá nhân & Quầy Check-in',
-    heading: 'Danh sách Thông báo Trực ca, Tin nhắn & Soát vé',
-    subtitle:
-      'Bao gồm tin nhắn khách hỏi sân, thông báo cá nhân của nhân sự, hàng chờ quét vé QR / đối chiếu Mã PIN 6 số và biên nhận mở sân trong ca.',
-    categories: [
-      { id: 'ALL', label: 'Tất cả ca trực' },
-      { id: 'CUSTOMER_CHAT', label: 'Tin nhắn Chat' },
-      { id: 'PERSONAL_ACCOUNT', label: 'Thông báo Cá nhân' },
-      { id: 'CHECKIN_QUEUE', label: 'Chờ Soát QR / PIN' },
-      { id: 'LIVE_SHIFT', label: 'Ca sân & Lịch sử Mở sân' },
-      { id: 'VENUE_OPS', label: 'Lịch bảo trì & Cụm sân' },
-    ],
-  },
-  ACCOUNTANT: {
-    badge: 'Kế toán Doanh thu Hệ thống • Chốt kỳ, Thuế GTGT & Quyết toán Đối tác',
-    heading: 'Trung tâm Thông báo Doanh thu, Quyết toán & Sổ cái Hệ thống',
-    subtitle:
-      'Theo dõi biến động doanh thu hoa hồng sàn, công nợ quyết toán chủ sân, yêu cầu xuất hóa đơn đỏ VAT, bút toán sổ cái kép và đối soát cổng thanh toán.',
-    categories: [
-      { id: 'ALL', label: 'Tất cả nghiệp vụ' },
-      { id: 'PERSONAL_ACCOUNT', label: 'Thông báo Cá nhân' },
-      { id: 'LEDGER_ESCROW', label: 'Doanh thu, Quyết toán & Sổ cái' },
-      { id: 'KYC_TAX_AUDIT', label: 'Hồ sơ Thuế & Ngân hàng Đối tác' },
-      { id: 'AUDIT_TRAIL', label: 'Nhật ký Chứng từ & Giải ngân' },
-    ],
-  },
-  ADMIN: {
-    badge: 'Super Admin • Điều hành Toàn Sàn & Tuân thủ',
-    heading: 'Trung tâm Thông báo Điều hành Hệ thống',
-    subtitle:
-      'Theo dõi hồ sơ đối tác chờ duyệt KYC, biến động sổ cái ký quỹ toàn sàn, nhật ký bảo mật phân quyền RBAC và phát hành bản tin thông báo toàn hệ thống.',
-    categories: [
-      { id: 'ALL', label: 'Toàn hệ thống' },
-      { id: 'KYC_TAX_AUDIT', label: 'Hồ sơ KYC Đối tác' },
-      { id: 'LEDGER_ESCROW', label: 'Biến động Sổ cái Ký quỹ' },
-      { id: 'AUDIT_TRAIL', label: 'Nhật ký Quản trị & RBAC' },
-      { id: 'VENUE_OPS', label: 'Bản tin Công khai' },
-    ],
-  },
-  MODERATOR: {
-    badge: 'Moderator • Kiểm duyệt Cộng đồng & An toàn Đánh giá',
-    heading: 'Trung tâm Thông báo Kiểm duyệt & Chống Toxic',
-    subtitle:
-      'Theo dõi bài tìm đối chờ duyệt, bình luận bị hệ thống giữ, báo cáo vi phạm từ người chơi và cập nhật quy tắc chống toxic.',
-    categories: [
-      { id: 'ALL', label: 'Toàn hàng đợi' },
-      { id: 'PERSONAL_ACCOUNT', label: 'Thông báo Cá nhân' },
-      { id: 'VENUE_OPS', label: 'Bản tin Công khai' },
-    ],
-  },
+const ROLE_CATEGORY_IDS: Record<RoleCode, string[]> = {
+  USER: ['ALL', 'CUSTOMER_CHAT', 'TICKET_BOOKING', 'PAYMENT_ESCROW', 'VENUE_OPS'],
+  MANAGER: ['ALL', 'CUSTOMER_CHAT', 'PERSONAL_ACCOUNT', 'ORDERS', 'CHECKIN_OPS', 'FINANCE_INVENTORY'],
+  STAFF: ['ALL', 'CUSTOMER_CHAT', 'PERSONAL_ACCOUNT', 'CHECKIN_QUEUE', 'LIVE_SHIFT', 'VENUE_OPS'],
+  ACCOUNTANT: ['ALL', 'PERSONAL_ACCOUNT', 'LEDGER_ESCROW', 'KYC_TAX_AUDIT', 'AUDIT_TRAIL'],
+  ADMIN: ['ALL', 'KYC_TAX_AUDIT', 'LEDGER_ESCROW', 'AUDIT_TRAIL', 'VENUE_OPS'],
+  MODERATOR: ['ALL', 'PERSONAL_ACCOUNT', 'VENUE_OPS'],
 };
 
 function renderItemIcon(icon: RoleNotificationItem['icon'], priority: RoleNotificationItem['priority']) {
@@ -566,22 +486,40 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
       for (const ord of venueOrders.slice(0, 18)) {
         if (ord.status === 'CONFIRMED' || ord.status === 'HELD') {
           const isPin = ord.checkinMode === 'PIN_COUNTER' || ord.checkinMode === 'MANUAL';
+          const addonSuffix =
+            ord.addOnTotal > 0
+              ? t('sharedExtra.notifications.manager.addonSuffix', { amount: formatVnd(ord.addOnTotal) })
+              : '';
           list.push({
             id: `mgr-ord:${ord.reservationId}:${ord.status}`,
             category: 'ORDERS',
-            categoryLabel: ord.status === 'HELD' ? 'Khách đang giữ ca (Hold)' : 'Đơn đã đặt cọc ký quỹ',
+            categoryLabel:
+              ord.status === 'HELD'
+                ? t('sharedExtra.notifications.manager.catHeld')
+                : t('sharedExtra.notifications.manager.catConfirmed'),
             priority: ord.status === 'HELD' ? 'URGENT' : 'ACTION',
-            title: `${ord.customerName} đặt ${ord.groupName} (${ord.unitNumber}) — ${ord.slotLabel}`,
-            body: `Tiền cọc ký quỹ qua ${ord.paymentGateway || 'Cổng thanh toán'}: ${formatVnd(
-              ord.paidEscrow
-            )} • Còn thu thêm tại sân: ${formatVnd(ord.remainingAtVenue)}${
-              ord.addOnTotal > 0 ? ` (gồm ${formatVnd(ord.addOnTotal)} dịch vụ đi kèm)` : ''
-            }.`,
-            metaLabel: `Mã đơn ${ord.orderId} • ${isPin ? 'Xác thực Mã PIN 6 số' : 'Soát vé QR 1 lần'}`,
-            timestampLabel: ord.createdAtLabel || 'Hôm nay',
+            title: t('sharedExtra.notifications.manager.orderTitle', {
+              customer: ord.customerName,
+              group: ord.groupName,
+              unit: ord.unitNumber,
+              slot: ord.slotLabel,
+            }),
+            body: t('sharedExtra.notifications.manager.orderBody', {
+              gateway: ord.paymentGateway || t('sharedExtra.notifications.manager.gatewayFallback'),
+              paid: formatVnd(ord.paidEscrow),
+              remaining: formatVnd(ord.remainingAtVenue),
+              addon: addonSuffix,
+            }),
+            metaLabel: t('sharedExtra.notifications.manager.orderMeta', {
+              orderId: ord.orderId,
+              checkin: isPin
+                ? t('sharedExtra.notifications.manager.pinCheckin')
+                : t('sharedExtra.notifications.manager.qrCheckin'),
+            }),
+            timestampLabel: ord.createdAtLabel || t('notifications.center.time.today'),
             sortTime: ord.slotStart ? Date.parse(ord.slotStart) : Date.now(),
             icon: 'ORDER',
-            actionLabel: 'Mở Danh sách Đơn →',
+            actionLabel: t('sharedExtra.notifications.manager.openOrdersAction'),
             onAction: () => goLessorTab('ORDERS_CHECKIN'),
           });
         }
@@ -593,17 +531,27 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
         list.push({
           id: `mgr-chk:${chk.checkInId}`,
           category: 'CHECKIN_OPS',
-          categoryLabel: isPin ? 'Đã đối chiếu Mã PIN 6 số' : 'Đã quét Vé QR thành công',
+          categoryLabel: isPin
+            ? t('sharedExtra.notifications.manager.chkCatPin')
+            : t('sharedExtra.notifications.manager.chkCatQr'),
           priority: 'SUCCESS',
-          title: `Khách ${chk.customerName} đã nhận sân ${chk.unitNumber} (${chk.groupName})`,
-          body: `Nhân sự xác nhận: ${chk.scannedByName} • Phương thức: ${
-            isPin ? 'Nhập Mã PIN tại quầy' : 'Quét mã QR chống giả'
-          } • SĐT đuôi ***${chk.customerPhoneLast4 || '----'}.`,
-          metaLabel: `Đơn ${chk.orderId}`,
+          title: t('sharedExtra.notifications.manager.chkTitle', {
+            customer: chk.customerName,
+            unit: chk.unitNumber,
+            group: chk.groupName,
+          }),
+          body: t('sharedExtra.notifications.manager.chkBody', {
+            staff: chk.scannedByName,
+            method: isPin
+              ? t('sharedExtra.notifications.manager.chkMethodPin')
+              : t('sharedExtra.notifications.manager.chkMethodQr'),
+            last4: chk.customerPhoneLast4 || '----',
+          }),
+          metaLabel: t('sharedExtra.notifications.manager.orderMetaShort', { orderId: chk.orderId }),
           timestampLabel: formatRelativeLocalized(chk.scannedAt, isEnglish, t),
           sortTime: Date.parse(chk.scannedAt) || Date.now(),
           icon: isPin ? 'PIN' : 'QR',
-          actionLabel: 'Xem Lịch sử Check-in →',
+          actionLabel: t('sharedExtra.notifications.manager.viewCheckinAction'),
           onAction: () => goLessorTab('QR_CHECKIN'),
         });
       }
@@ -614,15 +562,23 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
         list.push({
           id: `mgr-chat:${chat.id}:${chat.lastMessageAt ?? ''}`,
           category: 'CUSTOMER_CHAT',
-          categoryLabel: chat.unreadCount > 0 ? `${chat.unreadCount} tin nhắn chưa đọc` : 'Hội thoại khách hàng',
+          categoryLabel:
+            chat.unreadCount > 0
+              ? t('sharedExtra.notifications.manager.chatUnreadCat', { count: chat.unreadCount })
+              : t('sharedExtra.notifications.manager.chatCat'),
           priority: chat.unreadCount > 0 ? 'URGENT' : 'INFO',
-          title: `Khách ${chat.customerName} nhắn tới cơ sở ${chat.venueName}`,
+          title: t('sharedExtra.notifications.manager.chatTitle', {
+            customer: chat.customerName,
+            venue: chat.venueName,
+          }),
           body: `"${chat.lastMessageBody}"`,
-          metaLabel: chat.customerPhoneLast4 ? `SĐT ***${chat.customerPhoneLast4}` : 'Kênh Chat Realtime',
+          metaLabel: chat.customerPhoneLast4
+            ? t('sharedExtra.notifications.manager.chatPhoneMeta', { last4: chat.customerPhoneLast4 })
+            : t('sharedExtra.notifications.manager.chatRealtimeMeta'),
           timestampLabel: formatRelativeLocalized(chat.lastMessageAt, isEnglish, t),
           sortTime: chat.lastMessageAt ? Date.parse(chat.lastMessageAt) : Date.now(),
           icon: 'CHAT',
-          actionLabel: 'Mở Hộp Tin nhắn →',
+          actionLabel: t('sharedExtra.notifications.manager.openInboxAction'),
           onAction: () => goLessorTab('MESSAGES'),
         });
       }
@@ -635,15 +591,21 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
         list.push({
           id: `mgr-escrow-summary:${managedCourts.length}:${totalEscrowConfirmed}`,
           category: 'FINANCE_INVENTORY',
-          categoryLabel: 'Đối soát Ký quỹ & Quy mô Cụm sân',
+          categoryLabel: t('sharedExtra.notifications.manager.escrowCat'),
           priority: 'INFO',
-          title: `Tổng tiền cọc ký quỹ ghi nhận: ${formatVnd(totalEscrowConfirmed)} trên ${managedCourts.length} cụm sân`,
-          body: `Hệ thống tự động đối soát tiền cọc sau khi khách check-in thành công. Bạn có thể tùy chỉnh số lượng sân vật lý, mã sân và sơ đồ mặt bằng riêng cho từng cụm bất cứ lúc nào.`,
-          metaLabel: `${managedCourts.filter((c) => c.published !== false).length}/${managedCourts.length} cụm sân đang mở nhận lịch`,
-          timestampLabel: 'Cập nhật tức thì',
+          title: t('sharedExtra.notifications.manager.escrowTitle', {
+            amount: formatVnd(totalEscrowConfirmed),
+            count: managedCourts.length,
+          }),
+          body: t('sharedExtra.notifications.manager.escrowBody'),
+          metaLabel: t('sharedExtra.notifications.manager.escrowMeta', {
+            active: managedCourts.filter((c) => c.published !== false).length,
+            total: managedCourts.length,
+          }),
+          timestampLabel: t('sharedExtra.notifications.manager.instantUpdate'),
           sortTime: Date.now() - 600_000,
           icon: 'WALLET',
-          actionLabel: 'Mở Ví Đối soát Ký quỹ →',
+          actionLabel: t('sharedExtra.notifications.manager.openEscrowAction'),
           onAction: () => goLessorTab('ESCROW_WALLET'),
         });
       }
@@ -652,15 +614,15 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
         list.push({
           id: `mgr-paused:${paused.groupId}`,
           category: 'FINANCE_INVENTORY',
-          categoryLabel: 'Cụm sân đang tạm ngưng',
+          categoryLabel: t('sharedExtra.notifications.manager.pausedCat'),
           priority: 'URGENT',
-          title: `Cụm "${paused.groupName}" đang ở trạng thái Tạm ngưng nhận khách`,
-          body: `Khách đặt sân sẽ tạm thời không nhìn thấy cụm sân này trên trang tìm kiếm cho tới khi bạn mở nhận lịch trở lại.`,
-          metaLabel: `${paused.totalUnits ?? 1} sân vật lý`,
-          timestampLabel: 'Đang tạm ngưng',
+          title: t('sharedExtra.notifications.manager.pausedTitle', { group: paused.groupName }),
+          body: t('sharedExtra.notifications.manager.pausedBody'),
+          metaLabel: t('sharedExtra.notifications.manager.pausedMeta', { count: paused.totalUnits ?? 1 }),
+          timestampLabel: t('sharedExtra.notifications.manager.pausedTimestamp'),
           sortTime: Date.now() - 300_000,
           icon: 'VENUE',
-          actionLabel: 'Mở Setting Cụm Sân →',
+          actionLabel: t('sharedExtra.notifications.manager.openInventoryAction'),
           onAction: () => goLessorTab('COURTS_INVENTORY'),
         });
       }
@@ -669,37 +631,59 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
       for (const ord of venueOrders) {
         if (ord.status === 'CONFIRMED') {
           const isPin = ord.checkinMode === 'PIN_COUNTER' || ord.checkinMode === 'MANUAL';
+          const paymentSnippet =
+            ord.remainingAtVenue > 0
+              ? t('sharedExtra.notifications.staff.collectAtCounter', { amount: formatVnd(ord.remainingAtVenue) })
+              : t('sharedExtra.notifications.staff.paidFullOnline');
+          const addonPrepSuffix = ord.addOnSummary
+            ? t('sharedExtra.notifications.staff.addonPrepSuffix', { summary: ord.addOnSummary })
+            : '';
           list.push({
             id: `stf-wait:${ord.reservationId}`,
             category: 'CHECKIN_QUEUE',
-            categoryLabel: isPin ? 'Chờ đối chiếu Mã PIN 6 số' : 'Chờ khách quét Vé QR',
+            categoryLabel: isPin
+              ? t('sharedExtra.notifications.staff.waitCatPin')
+              : t('sharedExtra.notifications.staff.waitCatQr'),
             priority: 'URGENT',
-            title: `Chuẩn bị mở ${ord.unitNumber} (${ord.groupName}) cho khách ${ord.customerName}`,
-            body: `Ca chơi: ${ord.slotLabel} • SĐT khách: ${ord.customerPhone} • ${
-              ord.remainingAtVenue > 0
-                ? `Cần thu thêm tại quầy: ${formatVnd(ord.remainingAtVenue)}`
-                : 'Khách đã thanh toán đủ 100% online'
-            }${ord.addOnSummary ? ` • Chuẩn bị dịch vụ: ${ord.addOnSummary}` : ''}.`,
-            metaLabel: `Mã đơn ${ord.orderId} • ${isPin ? 'Chế độ PIN tại quầy' : 'Chế độ Quét QR 1 lần'}`,
+            title: t('sharedExtra.notifications.staff.waitTitle', {
+              unit: ord.unitNumber,
+              group: ord.groupName,
+              customer: ord.customerName,
+            }),
+            body: t('sharedExtra.notifications.staff.waitBody', {
+              slot: ord.slotLabel,
+              phone: ord.customerPhone,
+              payment: paymentSnippet,
+              addon: addonPrepSuffix,
+            }),
+            metaLabel: t('sharedExtra.notifications.staff.waitMeta', {
+              orderId: ord.orderId,
+              mode: isPin
+                ? t('sharedExtra.notifications.staff.pinModeMeta')
+                : t('sharedExtra.notifications.staff.qrModeMeta'),
+            }),
             timestampLabel: ord.slotLabel,
             sortTime: ord.slotStart ? Date.parse(ord.slotStart) : Date.now(),
             icon: isPin ? 'PIN' : 'QR',
-            actionLabel: 'Mở Quầy Soát QR & PIN →',
+            actionLabel: t('sharedExtra.notifications.staff.openQrDeskAction'),
             onAction: () => goLessorTab('QR_CHECKIN'),
           });
         } else if (ord.status === 'HELD') {
           list.push({
             id: `stf-held:${ord.reservationId}`,
             category: 'LIVE_SHIFT',
-            categoryLabel: 'Sân đang khóa tạm 10 phút',
+            categoryLabel: t('sharedExtra.notifications.staff.heldCat'),
             priority: 'INFO',
-            title: `Sân ${ord.unitNumber} (${ord.groupName}) đang được khách giữ chỗ online`,
-            body: `Ca ${ord.slotLabel} đang khóa tạm chờ khách hoàn tất thanh toán cọc; tuyệt đối không nhận khách vãng lai trùng vào khung giờ này.`,
-            metaLabel: `Mã đơn ${ord.orderId}`,
-            timestampLabel: 'Đang giữ chỗ',
+            title: t('sharedExtra.notifications.staff.heldTitle', {
+              unit: ord.unitNumber,
+              group: ord.groupName,
+            }),
+            body: t('sharedExtra.notifications.staff.heldBody', { slot: ord.slotLabel }),
+            metaLabel: t('sharedExtra.notifications.staff.heldMeta', { orderId: ord.orderId }),
+            timestampLabel: t('sharedExtra.notifications.staff.heldTimestamp'),
             sortTime: Date.now() - 120_000,
             icon: 'ORDER',
-            actionLabel: 'Xem Ca Sân Hôm Nay →',
+            actionLabel: t('sharedExtra.notifications.staff.viewShiftsAction'),
             onAction: () => goLessorTab('LIVE_COURTS'),
           });
         }
@@ -711,17 +695,24 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
         list.push({
           id: `stf-chk:${chk.checkInId}`,
           category: 'LIVE_SHIFT',
-          categoryLabel: 'Biên nhận mở sân trong ca',
+          categoryLabel: t('sharedExtra.notifications.staff.chkCat'),
           priority: 'SUCCESS',
-          title: `Đã xác nhận khách ${chk.customerName} vào sân ${chk.unitNumber}`,
-          body: `${chk.groupName} • Xác thực bởi ${chk.scannedByName} qua ${
-            isPin ? 'Mã PIN 6 số' : 'Quét QR'
-          }.`,
-          metaLabel: `Đơn ${chk.orderId}`,
+          title: t('sharedExtra.notifications.staff.chkTitle', {
+            customer: chk.customerName,
+            unit: chk.unitNumber,
+          }),
+          body: t('sharedExtra.notifications.staff.chkBody', {
+            group: chk.groupName,
+            staff: chk.scannedByName,
+            method: isPin
+              ? t('sharedExtra.notifications.staff.chkMethodPin')
+              : t('sharedExtra.notifications.staff.chkMethodQr'),
+          }),
+          metaLabel: t('sharedExtra.notifications.manager.orderMetaShort', { orderId: chk.orderId }),
           timestampLabel: formatRelativeLocalized(chk.scannedAt, isEnglish, t),
           sortTime: Date.parse(chk.scannedAt) || Date.now() - 500_000,
           icon: isPin ? 'PIN' : 'QR',
-          actionLabel: 'Điều phối Ca Sân →',
+          actionLabel: t('sharedExtra.notifications.staff.dispatchShiftAction'),
           onAction: () => goLessorTab('LIVE_COURTS'),
         });
       }
@@ -732,15 +723,18 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
         list.push({
           id: `stf-chat:${chat.id}:${chat.lastMessageAt ?? ''}`,
           category: 'CUSTOMER_CHAT',
-          categoryLabel: chat.unreadCount > 0 ? `${chat.unreadCount} tin mới cần phản hồi` : 'Tin nhắn khách hàng',
+          categoryLabel:
+            chat.unreadCount > 0
+              ? t('sharedExtra.notifications.staff.chatUnreadCat', { count: chat.unreadCount })
+              : t('sharedExtra.notifications.staff.chatCat'),
           priority: chat.unreadCount > 0 ? 'URGENT' : 'ACTION',
-          title: `Khách ${chat.customerName} gửi tin nhắn hỏi sân`,
+          title: t('sharedExtra.notifications.staff.chatTitle', { customer: chat.customerName }),
           body: `"${chat.lastMessageBody}"`,
           metaLabel: chat.venueName,
           timestampLabel: formatRelativeLocalized(chat.lastMessageAt, isEnglish, t),
           sortTime: chat.lastMessageAt ? Date.parse(chat.lastMessageAt) : Date.now(),
           icon: 'CHAT',
-          actionLabel: 'Mở Hộp Chat Hỗ trợ →',
+          actionLabel: t('sharedExtra.notifications.staff.openSupportChatAction'),
           onAction: () => {
             if (onOpenChatDrawer) onOpenChatDrawer();
             else goLessorTab('MESSAGES');
@@ -754,7 +748,7 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
           id: `stf-ann:${ann.id}`,
           backendRead: Boolean(ann.read) || readPublicIds.includes(ann.id),
           category: 'VENUE_OPS',
-          categoryLabel: 'Thông báo Vận hành & Thời tiết',
+          categoryLabel: t('sharedExtra.notifications.staff.venueOpsCat'),
           priority: ann.severity === 'IMPORTANT' ? 'URGENT' : 'INFO',
           title: ann.title,
           body: ann.summary,
@@ -762,7 +756,7 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
           timestampLabel: formatRelativeLocalized(ann.activeFrom ?? ann.publishedAt, isEnglish, t),
           sortTime: ann.activeFrom ? Date.parse(ann.activeFrom) || Date.now() - 3_600_000 : Date.now() - 3_600_000,
           icon: 'VENUE',
-          actionLabel: 'Xem Sơ đồ Cụm sân →',
+          actionLabel: t('sharedExtra.notifications.staff.viewFloorPlanAction'),
           onAction: () => {
             onMarkPublicRead(ann.id);
             goLessorTab('COURTS_INVENTORY');
@@ -777,18 +771,35 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
           id: `aud-kyc:${app.id}:${app.status}`,
           category: 'KYC_TAX_AUDIT',
           categoryLabel: isPending
-            ? 'Chờ kiểm toán Pháp lý & TK Thụ hưởng'
+            ? t('sharedExtra.notifications.auditor.kycPending')
             : app.status === 'APPROVED'
-              ? 'Hồ sơ KYC đã duyệt'
-              : 'Hồ sơ KYC đã từ chối',
+              ? t('sharedExtra.notifications.auditor.kycApproved')
+              : t('sharedExtra.notifications.auditor.kycRejected'),
           priority: isPending ? 'URGENT' : app.status === 'APPROVED' ? 'SUCCESS' : 'INFO',
-          title: `${app.legalEntityName} — Cơ sở "${app.venueName}" (${app.totalCourts} sân)`,
-          body: `MST: ${app.taxCode} • Ngân hàng nhận giải ngân: ${app.bankCode} (${app.maskedBankAccountNumber} - ${app.bankAccountHolder}) • Hoa hồng cam kết: ${app.acceptedCommissionRate}% • Điểm rủi ro: ${app.riskScore}/100.`,
-          metaLabel: `Mã hồ sơ ${app.referenceCode} • ${app.district}, ${app.city}`,
+          title: t('sharedExtra.notifications.auditor.kycTitle', {
+            entity: app.legalEntityName,
+            venue: app.venueName,
+            courts: app.totalCourts,
+          }),
+          body: t('sharedExtra.notifications.auditor.kycBody', {
+            taxCode: app.taxCode,
+            bankCode: app.bankCode,
+            masked: app.maskedBankAccountNumber,
+            holder: app.bankAccountHolder,
+            rate: app.acceptedCommissionRate,
+            risk: app.riskScore,
+          }),
+          metaLabel: t('sharedExtra.notifications.auditor.kycMeta', {
+            ref: app.referenceCode,
+            district: app.district,
+            city: app.city,
+          }),
           timestampLabel: formatRelativeLocalized(app.createdAt, isEnglish, t),
           sortTime: Date.parse(app.createdAt) || Date.now(),
           icon: 'KYC',
-          actionLabel: isPending ? 'Rà soát & Đối chiếu KYC →' : 'Xem Hồ sơ Đối tác →',
+          actionLabel: isPending
+            ? t('sharedExtra.notifications.auditor.kycReviewAction')
+            : t('sharedExtra.notifications.auditor.kycViewAction'),
           onAction: () => goAdminTab('ADMIN_KYC'),
         });
       }
@@ -797,24 +808,37 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
       for (const entry of ledgerEntries.slice(0, 20)) {
         const isRefundOrPayout =
           entry.entryType.includes('REFUND') || entry.entryType.includes('PAYOUT');
+        const resSuffix = entry.reservationId
+          ? t('sharedExtra.notifications.auditor.ledgerReservationSuffix', {
+              id: entry.reservationId.slice(0, 8).toUpperCase(),
+            })
+          : '';
         list.push({
           id: `aud-led:${entry.entryId}`,
           category: 'LEDGER_ESCROW',
-          categoryLabel: `Bút toán ${entry.direction} • ${entry.accountCode}`,
+          categoryLabel: t('sharedExtra.notifications.auditor.ledgerCat', {
+            direction: entry.direction,
+            accountCode: entry.accountCode,
+          }),
           priority: isRefundOrPayout ? 'ACTION' : 'INFO',
-          title: `[${entry.entryType}] ${formatVnd(entry.amount)} — Đối tác: ${entry.tenantName}`,
-          body: `Bút toán kép #${entry.journalId.slice(0, 8).toUpperCase()} trên tài khoản kế toán ${
-            entry.accountCode
-          } (${entry.direction})${
-            entry.reservationId
-              ? ` • Gắn với đơn đặt sân #${entry.reservationId.slice(0, 8).toUpperCase()}`
-              : ''
-          }.`,
-          metaLabel: `Mã bút toán ${entry.entryId.slice(0, 8).toUpperCase()}`,
+          title: t('sharedExtra.notifications.auditor.ledgerTitle', {
+            entryType: entry.entryType,
+            amount: formatVnd(entry.amount),
+            tenant: entry.tenantName,
+          }),
+          body: t('sharedExtra.notifications.auditor.ledgerBody', {
+            journal: entry.journalId.slice(0, 8).toUpperCase(),
+            accountCode: entry.accountCode,
+            direction: entry.direction,
+            resSuffix,
+          }),
+          metaLabel: t('sharedExtra.notifications.auditor.ledgerMeta', {
+            entryId: entry.entryId.slice(0, 8).toUpperCase(),
+          }),
           timestampLabel: formatRelativeLocalized(entry.occurredAt, isEnglish, t),
           sortTime: Date.parse(entry.occurredAt) || Date.now() - 180_000,
           icon: 'LEDGER',
-          actionLabel: 'Mở Sổ cái Kế toán Kép →',
+          actionLabel: t('sharedExtra.notifications.auditor.openLedgerAction'),
           onAction: () => goAdminTab('FINANCE_LEDGER'),
         });
       }
@@ -824,20 +848,27 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
         list.push({
           id: `aud-log:${log.auditId}`,
           category: 'AUDIT_TRAIL',
-          categoryLabel: `Audit Trail • ${log.actorRole || 'SYSTEM'}`,
+          categoryLabel: t('sharedExtra.notifications.auditor.auditCat', {
+            role: log.actorRole || 'SYSTEM',
+          }),
           priority: log.action.includes('REJECT') || log.action.includes('SUSPEND') ? 'URGENT' : 'INFO',
-          title: `Hành động "${log.action}" bởi @${log.actorUsername || 'system'}`,
-          body: `Đối tượng tác động: ${log.entityType} (${log.entityId.slice(0, 12)}) • Cơ sở: ${
-            log.tenantName || 'Toàn sàn ArenaPulse'
-          }.`,
+          title: t('sharedExtra.notifications.auditor.auditTitle', {
+            action: log.action,
+            actor: log.actorUsername || 'system',
+          }),
+          body: t('sharedExtra.notifications.auditor.auditBody', {
+            entityType: log.entityType,
+            entityId: log.entityId.slice(0, 12),
+            tenant: log.tenantName || t('sharedExtra.notifications.auditor.auditTenantFallback'),
+          }),
           metaLabel: `Audit #${log.auditId.slice(0, 8).toUpperCase()}`,
           timestampLabel: formatRelativeLocalized(log.createdAt, isEnglish, t),
           sortTime: Date.parse(log.createdAt) || Date.now() - 400_000,
           icon: 'AUDIT',
           actionLabel:
             activeRole === 'ACCOUNTANT'
-              ? 'Mở Nhật ký Kiểm toán →'
-              : 'Mở Bảng Điều hành Đối soát →',
+              ? t('sharedExtra.notifications.auditor.openAuditAction')
+              : t('sharedExtra.notifications.auditor.openOpsAction'),
           onAction: () => goAdminTab(activeRole === 'ACCOUNTANT' ? 'AUDIT_TRAIL' : 'OPERATIONS'),
         });
       }
@@ -848,7 +879,7 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
             id: `adm-pub:${ann.id}`,
             backendRead: Boolean(ann.read) || readPublicIds.includes(ann.id),
             category: 'VENUE_OPS',
-            categoryLabel: 'Bản tin Công khai Toàn sàn',
+            categoryLabel: t('sharedExtra.notifications.auditor.adminPublicCat'),
             priority: 'INFO',
             title: ann.title,
             body: ann.summary,
@@ -856,7 +887,7 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
             timestampLabel: formatRelativeLocalized(ann.activeFrom ?? ann.publishedAt, isEnglish, t),
             sortTime: ann.activeFrom ? Date.parse(ann.activeFrom) || Date.now() - 3_600_000 : Date.now() - 3_600_000,
             icon: 'VENUE',
-            actionLabel: 'Xem trên Sàn Đặt Sân →',
+            actionLabel: t('sharedExtra.notifications.auditor.viewMarketplaceAction'),
             onAction: () => {
               onMarkPublicRead(ann.id);
               onNavigate('courts');
@@ -877,15 +908,21 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
           backendNotificationId: n.id,
           backendRead: n.read,
           category: mappedCategory,
-          categoryLabel: n.category === 'CHAT_MESSAGE' ? 'Tin nhắn Chat' : 'Thông báo Cá nhân',
+          categoryLabel:
+            n.category === 'CHAT_MESSAGE'
+              ? t('sharedExtra.notifications.acctItem.catChat')
+              : t('sharedExtra.notifications.acctItem.catPersonal'),
           priority: n.priority === 'URGENT' ? 'URGENT' : !n.read ? 'ACTION' : 'INFO',
           title: n.title,
           body: n.body,
-          metaLabel: n.entityId ? `#${n.entityId.slice(0, 8).toUpperCase()}` : metaTagForRole(activeRole),
+          metaLabel: n.entityId ? `#${n.entityId.slice(0, 8).toUpperCase()}` : metaTagForRole(activeRole, t),
           timestampLabel: formatRelativeLocalized(n.createdAt, isEnglish, t),
           sortTime: Date.parse(n.createdAt) || Date.now(),
           icon: n.category === 'CHAT_MESSAGE' ? 'CHAT' : 'TICKET',
-          actionLabel: n.targetPage === 'community' ? 'Mở Cộng đồng →' : 'Mở Trung tâm Điều hành →',
+          actionLabel:
+            n.targetPage === 'community'
+              ? t('sharedExtra.notifications.acctItem.actionCommunity')
+              : t('sharedExtra.notifications.acctItem.actionGovernance'),
           onAction: () => {
             if (n.targetPage === 'community') onNavigate('community');
             else if (n.targetTab && (activeRole === 'MANAGER' || activeRole === 'STAFF')) {
@@ -1015,14 +1052,18 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
   const dynTr = useDynamicTranslatedLookup(dynamicTextsToTranslate);
 
   const meta = useMemo(() => {
-    const base = ROLE_META[activeRole];
+    const prefix =
+      activeRole === 'MODERATOR'
+        ? 'sharedExtra.notifications.roles.MODERATOR'
+        : `notifications.roles.${activeRole}`;
+    const catIds = ROLE_CATEGORY_IDS[activeRole];
     return {
-      badge: t(`notifications.roles.${activeRole}.badge`, { defaultValue: base.badge }),
-      heading: t(`notifications.roles.${activeRole}.heading`, { defaultValue: base.heading }),
-      subtitle: t(`notifications.roles.${activeRole}.subtitle`, { defaultValue: base.subtitle }),
-      categories: base.categories.map((c) => ({
-        ...c,
-        label: t(`notifications.roles.${activeRole}.cat_${c.id}`, { defaultValue: c.label }),
+      badge: t(`${prefix}.badge`),
+      heading: t(`${prefix}.heading`),
+      subtitle: t(`${prefix}.subtitle`),
+      categories: catIds.map((id) => ({
+        id,
+        label: t(`${prefix}.cat_${id}`),
       })),
     };
   }, [activeRole, t]);
@@ -1034,13 +1075,13 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
           <div className="max-w-2xl space-y-2">
             <span className="inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-[#F8FAFC] px-3.5 py-1 text-xs font-semibold text-neutral-600">
               <Bell className="h-3.5 w-3.5" />
-              Chưa đăng nhập • 0 thông báo cá nhân
+              {t('sharedExtra.notifications.guestBanner.badge')}
             </span>
             <h2 className="text-xl sm:text-2xl font-bold tracking-[-0.02em] text-[#0F172A]">
-              Đăng nhập để nhận Thông báo cá nhân, Vé QR &amp; Tin nhắn từ Sân
+              {t('sharedExtra.notifications.guestBanner.title')}
             </h2>
             <p className="text-xs sm:text-sm leading-relaxed text-neutral-500">
-              Thông báo đặt sân, mã QR/PIN vào sân, biến động thanh toán và tin nhắn trò chuyện với chủ sân chỉ hiển thị sau khi bạn đăng nhập tài khoản.
+              {t('sharedExtra.notifications.guestBanner.desc')}
             </p>
           </div>
           <div className="shrink-0">

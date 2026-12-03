@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   CheckCircle2,
@@ -42,16 +43,16 @@ interface BookingOrderDetailModalProps {
   onOpenManageCourtServices?: (groupId: string) => void;
 }
 
-const CATEGORY_LABELS: Record<CourtServiceCategory, string> = {
-  DRINKS: 'Nước & Điện giải',
-  EQUIPMENT: 'Dụng cụ thi đấu',
-  SUPPORT: 'Hỗ trợ trận đấu',
-  FACILITY: 'Tiện ích & Hậu cần',
+const CATEGORY_LABEL_KEYS: Record<CourtServiceCategory, string> = {
+  DRINKS: 'opsExtra.staff.orderModal.category.DRINKS',
+  EQUIPMENT: 'opsExtra.staff.orderModal.category.EQUIPMENT',
+  SUPPORT: 'opsExtra.staff.orderModal.category.SUPPORT',
+  FACILITY: 'opsExtra.staff.orderModal.category.FACILITY',
 };
 
-function maskPhoneDisplay(phone: string): string {
+function maskPhoneDisplay(phone: string, fallback: string): string {
   const digits = phone.replace(/\s+/g, '');
-  if (digits.length < 7) return 'Đã bảo mật';
+  if (digits.length < 7) return fallback;
   return `${digits.slice(0, 4)} ••• ${digits.slice(-3)}`;
 }
 
@@ -65,6 +66,7 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
   onUpdateOrderAddOns,
   onOpenManageCourtServices,
 }) => {
+  const { t } = useTranslation();
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
@@ -139,7 +141,7 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
 
   const handleSaveServices = () => {
     onUpdateOrderAddOns(order.orderId, effectiveSummary, effectiveAddOnTotal, quantities);
-    setSavedNotice('Đã cập nhật dịch vụ đi kèm cho đơn đặt sân.');
+    setSavedNotice(t('opsExtra.staff.orderModal.savedAddOnsNotice'));
   };
 
   return (
@@ -188,11 +190,11 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
                   >
                     {order.status === 'CONFIRMED'
                       ? usesPinCounter
-                        ? 'Chờ đối chiếu PIN'
-                        : 'Chờ quét QR'
+                        ? t('opsExtra.staff.orderModal.status.awaitingPin')
+                        : t('opsExtra.staff.orderModal.status.awaitingQr')
                       : order.status === 'COMPLETED'
-                        ? 'Đã nhận sân'
-                        : 'Khách bỏ lịch'}
+                        ? t('opsExtra.staff.orderModal.status.completed')
+                        : t('opsExtra.staff.orderModal.status.noShow')}
                   </span>
                   <span
                     className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
@@ -203,17 +205,17 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
                   >
                     {usesPinCounter ? (
                       <>
-                        <KeyRound className="h-3 w-3" /> PIN 6 số
+                        <KeyRound className="h-3 w-3" /> {t('opsExtra.staff.orderModal.modePin6')}
                       </>
                     ) : (
                       <>
-                        <QrCode className="h-3 w-3" /> Quét QR tại quầy
+                        <QrCode className="h-3 w-3" /> {t('opsExtra.staff.orderModal.modeQrCounter')}
                       </>
                     )}
                   </span>
                 </div>
                 <h3 id="order-detail-modal-title" className="truncate text-lg font-bold text-[#0F172A]">
-                  Chi tiết Đơn Đặt Sân — {order.groupName}
+                  {t('opsExtra.staff.orderModal.modalTitle', { group: order.groupName })}
                 </h3>
                 <p className="text-xs text-neutral-500">
                   {order.unitNumber} • {order.sportName} · {order.slotLabel}
@@ -224,7 +226,7 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
             <button
               type="button"
               onClick={onClose}
-              aria-label="Đóng chi tiết đơn đặt sân"
+              aria-label={t('opsExtra.staff.orderModal.closeAria')}
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-neutral-200 text-neutral-500 transition hover:bg-neutral-100 hover:text-[#0F172A]"
             >
               <X className="h-4 w-4" />
@@ -245,38 +247,38 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
               <div className="rounded-2xl border border-neutral-200/80 bg-[#F8FAFC] p-4 space-y-2.5">
                 <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
                   <User className="h-3.5 w-3.5 text-[#16422C]" />
-                  Thông tin Khách đặt &amp; Vé sân
+                  {t('opsExtra.staff.orderModal.customerCardTitle')}
                 </div>
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-neutral-500">Họ tên khách:</span>
+                    <span className="text-neutral-500">{t('opsExtra.staff.orderModal.customerNameLabel')}:</span>
                     <strong className="text-[#0F172A]">{order.customerName}</strong>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-neutral-500">Số điện thoại:</span>
+                    <span className="text-neutral-500">{t('opsExtra.staff.orderModal.phoneLabel')}:</span>
                     <strong className="inline-flex items-center gap-1 text-[#0F172A] tabular-nums">
                       <Phone className="h-3 w-3 text-neutral-400" />
-                      {maskPhoneDisplay(order.customerPhone)}
+                      {maskPhoneDisplay(order.customerPhone, t('opsExtra.staff.orderModal.protectedPhone'))}
                     </strong>
                   </div>
                   {order.customerEmail && (
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-neutral-500">Email nhận vé:</span>
+                      <span className="text-neutral-500">{t('opsExtra.staff.orderModal.ticketEmailLabel')}:</span>
                       <strong className="text-[#0F172A] truncate max-w-[220px]">
                         {order.customerEmail}
                       </strong>
                     </div>
                   )}
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-neutral-500">Xác thực vào sân:</span>
+                    <span className="text-neutral-500">{t('opsExtra.staff.orderModal.entryAuthLabel')}:</span>
                     <strong className="text-[#16422C]">
                       {usesPinCounter
-                        ? 'Đối chiếu Mã PIN 6 số (Email)'
-                        : `Mã vé ${order.qrCode}`}
+                        ? t('opsExtra.staff.orderModal.verifyPin6Email')
+                        : t('opsExtra.staff.orderModal.ticketCodeValue', { code: order.qrCode })}
                     </strong>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-neutral-500">Trạng thái ghi nhận:</span>
+                    <span className="text-neutral-500">{t('opsExtra.staff.orderModal.recordedAtLabel')}:</span>
                     <span className="inline-flex items-center gap-1 font-medium text-neutral-700">
                       <Clock className="h-3 w-3 text-neutral-400" />
                       {order.createdAtLabel}
@@ -288,29 +290,29 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
               <div className="rounded-2xl border border-[#16422C]/20 bg-[#F4F8F4]/70 p-4 space-y-2.5">
                 <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#16422C]">
                   <CreditCard className="h-3.5 w-3.5" />
-                  Chi tiết Thanh toán ({order.paymentGateway})
+                  {t('opsExtra.staff.orderModal.paymentCardTitle', { gateway: order.paymentGateway })}
                 </div>
                 <div className="space-y-1.5 tabular-nums">
                   <div className="flex items-center justify-between">
-                    <span className="text-neutral-600">Tiền thuê sân ({order.unitNumber}):</span>
+                    <span className="text-neutral-600">{t('opsExtra.staff.orderModal.courtRentalFee', { unit: order.unitNumber })}:</span>
                     <span className="font-semibold text-[#0F172A]">{formatVnd(order.courtPrice)}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-neutral-600">Dịch vụ đi kèm tại sân:</span>
+                    <span className="text-neutral-600">{t('opsExtra.staff.orderModal.venueAddOnsLabel')}:</span>
                     <span className="font-semibold text-[#16422C]">
                       +{formatVnd(effectiveAddOnTotal)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between border-t border-neutral-200/80 pt-1.5">
-                    <span className="font-semibold text-[#0F172A]">Tổng giá trị đơn:</span>
+                    <span className="font-semibold text-[#0F172A]">{t('opsExtra.staff.orderModal.grandTotalLabel')}:</span>
                     <span className="font-bold text-[#0F172A]">{formatVnd(grandTotal)}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-neutral-600">Đã thanh toán ký quỹ online:</span>
+                    <span className="text-neutral-600">{t('opsExtra.staff.orderModal.paidEscrowOnlineLabel')}:</span>
                     <span className="font-bold text-[#16422C]">−{formatVnd(order.paidEscrow)}</span>
                   </div>
                   <div className="flex items-center justify-between rounded-xl bg-white px-3 py-2 border border-neutral-200/80 mt-1">
-                    <span className="font-bold text-[#0F172A]">Còn lại, gồm dịch vụ tại sân</span>
+                    <span className="font-bold text-[#0F172A]">{t('opsExtra.staff.orderModal.remainingWithAddOnsLabel')}</span>
                     <span className="text-sm font-bold text-[#B45309]">
                       {formatVnd(remainingAtVenue)}
                     </span>
@@ -325,10 +327,10 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
                 <div>
                   <div className="flex items-center gap-1.5 text-sm font-bold text-[#0F172A]">
                     <Package className="h-4 w-4 text-[#16422C]" />
-                    Dịch vụ đi kèm của sân này ({courtServices.length} dịch vụ)
+                    {t('opsExtra.staff.orderModal.servicesMenuTitle', { count: courtServices.length })}
                   </div>
                   <p className="mt-0.5 text-[11px] text-neutral-500">
-                    Kiểm tra đồ uống, dụng cụ khách đã đặt hoặc thêm nhanh dịch vụ phát sinh trực tiếp tại sân.
+                    {t('opsExtra.staff.orderModal.servicesMenuSubtitle')}
                   </p>
                 </div>
 
@@ -342,7 +344,7 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
                     className="inline-flex items-center gap-1 rounded-full border border-[#16422C]/25 bg-[#F4F8F4] px-3 py-1.5 text-[11px] font-semibold text-[#16422C] hover:bg-[#E7F7D4]"
                   >
                     <Sparkles className="h-3 w-3" />
-                    Quản lý menu sân này →
+                    {t('opsExtra.staff.orderModal.manageMenuBtn')}
                   </button>
                 )}
               </div>
@@ -350,11 +352,11 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
               {/* Selected summary banner */}
               <div className="rounded-xl border border-neutral-200/80 bg-[#F8FAFC] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11.5px] text-neutral-600">
-                  <strong className="text-[#0F172A]">Đang kèm trong đơn:</strong>{' '}
+                  <strong className="text-[#0F172A]">{t('opsExtra.staff.orderModal.includedInOrder')}:</strong>{' '}
                   {effectiveSummary ? (
                     <span className="font-semibold text-[#16422C]">{effectiveSummary}</span>
                   ) : (
-                    <span className="text-neutral-500">Chưa chọn dịch vụ đi kèm</span>
+                    <span className="text-neutral-500">{t('opsExtra.staff.orderModal.noAddOnsSelected')}</span>
                   )}
                 </span>
                 <span className="tabular-nums font-bold text-[#16422C]">
@@ -365,7 +367,7 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
               {courtServices.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-neutral-300 bg-[#F8FAFC] p-6 text-center space-y-2">
                   <p className="font-semibold text-[#0F172A]">
-                    Cụm sân này chưa bật dịch vụ nước uống hoặc thuê dụng cụ đi kèm.
+                    {t('opsExtra.staff.orderModal.emptyServicesMenu')}
                   </p>
                   {!isStaffOnly && onOpenManageCourtServices && (
                     <button
@@ -376,7 +378,7 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
                       }}
                       className="inline-flex items-center gap-1 rounded-full bg-[#16422C] px-4 py-1.5 text-[11px] font-bold text-white hover:bg-[#0F172A]"
                     >
-                      + Thêm dịch vụ cho cụm sân này
+                      {t('opsExtra.staff.orderModal.addServicesForGroupBtn')}
                     </button>
                   )}
                 </div>
@@ -402,11 +404,11 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
                         <div className="min-w-0 flex-1 space-y-0.5">
                           <div className="flex items-center gap-1.5">
                             <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[9.5px] font-semibold text-neutral-600">
-                              {CATEGORY_LABELS[svc.category]}
+                              {t(CATEGORY_LABEL_KEYS[svc.category])}
                             </span>
                             {svc.popular && (
                               <span className="rounded-full bg-[#E7F7D4] px-2 py-0.5 text-[9.5px] font-bold text-[#16422C]">
-                                Phổ biến
+                                {t('opsExtra.staff.orderModal.popularBadge')}
                               </span>
                             )}
                           </div>
@@ -431,7 +433,7 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
                                 [svc.id]: Math.max(0, (prev[svc.id] ?? 0) - 1),
                               }))
                             }
-                            aria-label={`Giảm ${svc.name}`}
+                            aria-label={t('opsExtra.staff.orderModal.decreaseItemAria', { name: svc.name })}
                             className="flex h-7 w-7 items-center justify-center rounded-full border border-neutral-200 bg-white text-[#0F172A] hover:bg-neutral-100 disabled:opacity-40"
                           >
                             <Minus className="h-3 w-3" />
@@ -452,7 +454,7 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
                                 [svc.id]: Math.min(maxAllowed, (prev[svc.id] ?? 0) + 1),
                               }))
                             }
-                            aria-label={`Thêm ${svc.name}`}
+                            aria-label={t('opsExtra.staff.orderModal.increaseItemAria', { name: svc.name })}
                             className="flex h-7 w-7 items-center justify-center rounded-full border border-neutral-200 bg-white text-[#0F172A] hover:bg-neutral-100 disabled:opacity-40"
                           >
                             <Plus className="h-3 w-3" />
@@ -483,12 +485,12 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
                     {usesPinCounter ? (
                       <>
                         <KeyRound className="mr-1.5 h-3.5 w-3.5" />
-                        Nhập PIN 6 số mở sân
+                        {t('opsExtra.staff.orderModal.enterPinCheckInBtn')}
                       </>
                     ) : (
                       <>
                         <QrCode className="mr-1.5 h-3.5 w-3.5" />
-                        Quét QR nhận sân
+                        {t('opsExtra.staff.orderModal.scanQrCheckInBtn')}
                       </>
                     )}
                   </ActionButton>
@@ -500,7 +502,7 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
                     }}
                     className="rounded-full border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
                   >
-                    Đánh dấu bỏ lịch
+                    {t('opsExtra.staff.orderModal.markNoShowBtn')}
                   </button>
                 </>
               )}
@@ -509,11 +511,11 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
             <div className="flex items-center gap-2">
               {hasUnsavedChanges && (
                 <ActionButton variant="forest" size="sm" onClick={handleSaveServices}>
-                  ✓ Lưu dịch vụ bổ sung
+                  {t('opsExtra.staff.orderModal.saveAddOnsBtn')}
                 </ActionButton>
               )}
               <ActionButton variant="outline" size="sm" onClick={onClose}>
-                Đóng
+                {t('opsExtra.staff.orderModal.closeBtn')}
               </ActionButton>
             </div>
           </div>

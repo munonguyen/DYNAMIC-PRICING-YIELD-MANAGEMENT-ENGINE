@@ -1,5 +1,7 @@
 import { useId, useRef, useState, type PointerEvent } from 'react';
 import { Minus, Plus } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import i18n from '@shared/i18n';
 import { courtMarkingsFor } from '@shared/components/court-floor/CourtMarkings';
 import { findCourtSubtypeSpec } from '@shared/components/court-floor/sportCourtSpecs';
 import type { VenueFloorCourt, VenueFloorLandmark, VenueFloorLandmarkType } from '@shared/types/marketplace';
@@ -17,10 +19,10 @@ const variantPalette: Record<string, (typeof sportPalette)[number]> = {
 };
 const neutral = { fill: '#E3EAE7', ink: '#425451', lines: '#A5B4AD' };
 export const landmarkStyles: Record<VenueFloorLandmarkType, { label: string; fill: string; ink: string }> = {
-  ENTRANCE: { label: 'Lối vào', fill: '#D7F1E5', ink: '#226953' },
-  RECEPTION: { label: 'Quầy tiếp đón', fill: '#F5E6C1', ink: '#805916' },
-  CORRIDOR: { label: 'Lối đi', fill: '#ECF7F2', ink: '#487568' },
-  OBSTACLE: { label: 'Vật cản', fill: '#F5E5DC', ink: '#9B512D' },
+  ENTRANCE: { get label() { return i18n.t('sharedExtra.landmarks.ENTRANCE'); }, fill: '#D7F1E5', ink: '#226953' },
+  RECEPTION: { get label() { return i18n.t('sharedExtra.landmarks.RECEPTION'); }, fill: '#F5E6C1', ink: '#805916' },
+  CORRIDOR: { get label() { return i18n.t('sharedExtra.landmarks.CORRIDOR'); }, fill: '#ECF7F2', ink: '#487568' },
+  OBSTACLE: { get label() { return i18n.t('sharedExtra.landmarks.OBSTACLE'); }, fill: '#F5E5DC', ink: '#9B512D' },
 };
 
 export function venueSportColor(code: string) {
@@ -61,6 +63,7 @@ const control = 'grid h-8 w-8 place-items-center rounded-lg text-[#225341] hover
 export function VenueFloorMap({
   title, widthCm, lengthCm, courts, landmarks, statuses, selectedId, issues, editable = false, onSelect, onPreview, onMove,
 }: VenueFloorMapProps) {
+  const { t } = useTranslation();
   const gridId = useId();
   const [zoomStep, setZoomStep] = useState(0);
   const svg = useRef<SVGSVGElement>(null);
@@ -126,18 +129,18 @@ export function VenueFloorMap({
       <div className="flex items-center justify-between gap-3 border-b border-[#DFEBE5] px-3.5 py-2.5 sm:px-4">
         <figcaption className="min-w-0">
           <span className="block text-sm font-bold leading-tight text-[#173D31] sm:truncate">{title}</span>
-          <span className="text-[11px] tabular-nums text-[#4D695F]">{widthCm / 100} × {lengthCm / 100} m · mặt bằng nhìn từ trên</span>
+          <span className="text-[11px] tabular-nums text-[#4D695F]">{t('sharedExtra.venueFloor.topDownDims', { w: widthCm / 100, l: lengthCm / 100 })}</span>
         </figcaption>
-        <div aria-label="Thu phóng sơ đồ" className="flex shrink-0 items-center gap-0.5 rounded-xl border border-[#DDE9E1] p-0.5">
-          <button className={control} type="button" aria-label="Thu nhỏ" disabled={zoomStep === 0} onClick={() => setZoomStep(step => step - 1)}><Minus size={15} /></button>
+        <div aria-label={t('sharedExtra.venueFloor.zoomAria')} className="flex shrink-0 items-center gap-0.5 rounded-xl border border-[#DDE9E1] p-0.5">
+          <button className={control} type="button" aria-label={t('sharedExtra.venueFloor.zoomOutAria')} disabled={zoomStep === 0} onClick={() => setZoomStep(step => step - 1)}><Minus size={15} /></button>
           <span className="w-9 text-center text-[11px] font-semibold tabular-nums text-[#395D4E]">{zoomLevels[zoomStep] * 100}%</span>
-          <button className={control} type="button" aria-label="Phóng to" disabled={zoomStep === zoomLevels.length - 1} onClick={() => setZoomStep(step => step + 1)}><Plus size={15} /></button>
+          <button className={control} type="button" aria-label={t('sharedExtra.venueFloor.zoomInAria')} disabled={zoomStep === zoomLevels.length - 1} onClick={() => setZoomStep(step => step + 1)}><Plus size={15} /></button>
         </div>
       </div>
       <div className="overflow-auto bg-[#F2F7F3]" style={{ maxHeight: 'min(64vh, 46rem)' }}>
         <svg ref={svg} viewBox={`${-margin} ${-margin} ${widthCm + 2 * margin} ${lengthCm + 2 * margin}`}
           className="block max-w-none select-none" style={{ width: `${zoomLevels[zoomStep] * 100}%` }}
-          aria-label="Vị trí sân và các mốc trên mặt bằng">
+          aria-label={t('sharedExtra.venueFloor.svgAria')}>
           <defs>
             <pattern id={`${gridId}-minor`} width={grid} height={grid} patternUnits="userSpaceOnUse">
               <path d={`M ${grid} 0 H 0 V ${grid}`} fill="none" stroke="#E4EEE7" vectorEffect="non-scaling-stroke" />
@@ -239,7 +242,7 @@ export function VenueFloorMap({
         </svg>
       </div>
       {sports.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-[#DFEBE5] px-3.5 py-2.5 text-[11px] font-medium text-[#395D4E]" aria-label="Màu theo bộ môn">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-[#DFEBE5] px-3.5 py-2.5 text-[11px] font-medium text-[#395D4E]" aria-label={t('sharedExtra.venueFloor.legendAria')}>
           {sports.map(([code, name]) => (
             <span key={code} className="inline-flex items-center gap-1.5">
               <i className="h-2.5 w-2.5 rounded-sm border" style={{ background: venueSportColor(code).fill, borderColor: venueSportColor(code).lines }} />

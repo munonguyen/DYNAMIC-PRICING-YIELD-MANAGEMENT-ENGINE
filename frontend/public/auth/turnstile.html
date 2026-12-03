@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data:; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; form-action 'none'" />
+    <meta name="theme-color" content="#16422c" />
+    <title>ArenaPulse — Xác minh bảo mật</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/auth/turnstile.css" />
+    <script src="/auth/turnstile.js" defer></script>
+  </head>
+  <body data-state="loading">
+    <main class="verification-card">
+      <header>
+        <img class="brand" src="/brand/arenapulse-logo.svg" alt="ArenaPulse" width="232" height="44" />
+        <div class="language-switch" role="group" aria-label="Ngôn ngữ / Language">
+          <button id="language-vi" type="button" lang="vi" aria-pressed="true">VI</button>
+          <button id="language-en" type="button" lang="en" aria-pressed="false">EN</button>
+        </div>
+      </header>
+      <p class="eyebrow" id="eyebrow">BẢO VỆ TÀI KHOẢN</p>
+      <h1 id="verification-title">Xác minh bảo mật</h1>
+      <p class="intro" id="verification-description">Hoàn tất xác minh trong trình duyệt, sau đó quay lại ứng dụng để tiếp tục đăng nhập.</p>
+      <div class="verification-status" id="verification-status" role="status" aria-live="polite" aria-atomic="true">Đang kết nối xác minh…</div>
+      <div id="turnstile-widget" class="widget-container" aria-labelledby="verification-title"></div>
+      <button class="action secondary" id="retry-verification" type="button" hidden>Thử lại</button>
+      <a class="action" id="return-to-app" href="arenapulse://auth/turnstile">Quay lại ứng dụng</a>
+      <p class="privacy-note" id="privacy-note">Mật khẩu chỉ được gửi từ ứng dụng tới ArenaPulse. Trang này không nhận mật khẩu hoặc khóa bí mật.</p>
+      <footer><span id="provider-note">Xác minh bằng Cloudflare Turnstile</span></footer>
+      <noscript><p class="noscript-note">Hãy bật JavaScript để xác minh, hoặc quay lại ứng dụng. Enable JavaScript to verify, or return to the app.</p></noscript>
+    </main>
+  </body>
+</html>

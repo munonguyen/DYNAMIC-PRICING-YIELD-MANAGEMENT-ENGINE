@@ -1,19 +1,17 @@
 import { Activity } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { VenueOperationsSnapshot } from '@shared/types/marketplace';
 import { EXPO_EASE } from '@shared/components/ui/motionPrimitives';
 
-const weekday = new Intl.DateTimeFormat('vi-VN', { weekday: 'short', timeZone: 'UTC' });
-const shortDate = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', timeZone: 'UTC' });
-const number = new Intl.NumberFormat('vi-VN');
 const GRID_STEPS = 4;
 const SVG_W = 700;
 const SVG_H = 200;
 
 const activitySeries = [
-  { key: 'scheduled', label: 'Lịch đã xác nhận', swatch: 'bg-[#4E7FD4]', bar: 'from-[#3664BA] to-[#83B0F7]' },
-  { key: 'arrivals', label: 'Lượt nhận sân', swatch: 'bg-[#128061]', bar: 'from-[#0A5340] to-[#23AF87]' },
+  { key: 'scheduled', labelKey: 'opsExtra.staff.weeklyChart.series.scheduled', swatch: 'bg-[#4E7FD4]', bar: 'from-[#3664BA] to-[#83B0F7]' },
+  { key: 'arrivals', labelKey: 'opsExtra.staff.weeklyChart.series.arrivals', swatch: 'bg-[#128061]', bar: 'from-[#0A5340] to-[#23AF87]' },
 ] as const;
 
 function buildSmoothCurvePath(points: Array<{ x: number; y: number }>): string {
@@ -28,6 +26,13 @@ function buildSmoothCurvePath(points: Array<{ x: number; y: number }>): string {
 }
 
 export function VenueWeeklyActivityChart({ activity, today }: Pick<VenueOperationsSnapshot, 'activity' | 'today'>) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage?.startsWith('en') ? 'en-US' : 'vi-VN';
+  const { weekday, shortDate, number } = useMemo(() => ({
+    weekday: new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }),
+    shortDate: new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', timeZone: 'UTC' }),
+    number: new Intl.NumberFormat(locale),
+  }), [locale]);
   const prefersReduced = useReducedMotion();
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [hoveredDay, setHoveredDay] = useState<string | null>(null);
@@ -55,7 +60,7 @@ export function VenueWeeklyActivityChart({ activity, today }: Pick<VenueOperatio
 
   return (
     <section
-      aria-label="Biểu đồ kết hợp hoạt động trong tuần"
+      aria-label={t('opsExtra.staff.weeklyChart.sectionAria')}
       className="mt-4 min-w-0 rounded-[24px] border border-[#DFECEA] bg-gradient-to-b from-[#F8FCFB] via-white to-white px-4 py-4 sm:p-5 shadow-xs"
     >
       <div className="mb-4 flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
@@ -65,23 +70,23 @@ export function VenueWeeklyActivityChart({ activity, today }: Pick<VenueOperatio
           </span>
           <div>
             <h3 className="text-sm font-bold text-[#152938] sm:text-base">
-              Biểu đồ kết hợp: Lịch đặt, Check-in &amp; Xu hướng tuần
+              {t('opsExtra.staff.weeklyChart.title')}
             </h3>
             <p className="text-xs font-medium tabular-nums text-[#526674]">
-              {shortDate.format(firstDate)} – {shortDate.format(lastDate)} • Rê chuột lên từng cột để xem thông tin chi tiết
+              {shortDate.format(firstDate)} – {shortDate.format(lastDate)} • {t('opsExtra.staff.weeklyChart.hoverHint')}
             </p>
           </div>
         </div>
-        <ul aria-label="Chú giải" className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-xs font-medium text-[#405866]">
-          {activitySeries.map(({ key, label, swatch }) => (
+        <ul aria-label={t('opsExtra.staff.weeklyChart.legendAria')} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-xs font-medium text-[#405866]">
+          {activitySeries.map(({ key, labelKey, swatch }) => (
             <li key={key} className="flex items-center gap-1.5">
               <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-[3px] ${swatch}`} />
-              {label}
+              {t(labelKey)}
             </li>
           ))}
           <li className="flex items-center gap-1.5">
             <span aria-hidden="true" className="h-0.5 w-4 rounded-full bg-[#E07A22]" />
-            Đường xu hướng nhận sân
+            {t('opsExtra.staff.weeklyChart.trendLineLabel')}
           </li>
         </ul>
       </div>
@@ -90,17 +95,17 @@ export function VenueWeeklyActivityChart({ activity, today }: Pick<VenueOperatio
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E0ECE9] bg-[#F3F9F7] px-3.5 py-2 text-xs">
         <span className="font-bold text-[#123D31]">
           {weekday.format(selectedDate)}, {shortDate.format(selectedDate)}
-          {selected.day === today ? ' (Hôm nay)' : ''}
+          {selected.day === today ? ` (${t('opsExtra.staff.weeklyChart.today')})` : ''}
         </span>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
           <span className="text-[#27519A] font-semibold">
-            Đã xác nhận: <strong>{number.format(selected.scheduled)}</strong> ca
+            {t('opsExtra.staff.weeklyChart.confirmedLabel')}: <strong>{number.format(selected.scheduled)}</strong> {t('opsExtra.staff.weeklyChart.shiftsUnit')}
           </span>
           <span className="text-[#0E6B50] font-semibold">
-            Đã nhận sân: <strong>{number.format(selected.arrivals)}</strong> lượt
+            {t('opsExtra.staff.weeklyChart.arrivalsLabel')}: <strong>{number.format(selected.arrivals)}</strong> {t('opsExtra.staff.weeklyChart.arrivalsUnit')}
           </span>
           <span className="rounded-full bg-white border border-[#D8E7E2] px-2 py-0.5 font-bold text-[#C66312]">
-            Tỷ lệ đến:{' '}
+            {t('opsExtra.staff.weeklyChart.arrivalRateLabel')}:{' '}
             {selected.scheduled > 0 ? Math.min(100, Math.round((selected.arrivals / selected.scheduled) * 100)) : 0}%
           </span>
         </div>
@@ -108,7 +113,7 @@ export function VenueWeeklyActivityChart({ activity, today }: Pick<VenueOperatio
 
       {peak === 0 ? (
         <p className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-sm text-[#526674]">
-          Tuần này chưa có lịch đã xác nhận hay lượt nhận sân.
+          {t('opsExtra.staff.weeklyChart.emptyWeek')}
         </p>
       ) : (
         <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2 pt-3 sm:gap-3">
@@ -162,7 +167,7 @@ export function VenueWeeklyActivityChart({ activity, today }: Pick<VenueOperatio
               </svg>
             </motion.div>
 
-            <ul aria-label="Số lượt theo ngày" className="relative z-20 grid grid-cols-7">
+            <ul aria-label={t('opsExtra.staff.weeklyChart.dailyCountsAria')} className="relative z-20 grid grid-cols-7">
               {activity.map((row, idx) => {
                 const date = toDate(row.day);
                 const active = row.day === selected.day;
@@ -195,25 +200,25 @@ export function VenueWeeklyActivityChart({ activity, today }: Pick<VenueOperatio
                             </span>
                             {row.day === today && (
                               <span className="rounded-full bg-[#E7F7D4]/20 px-1.5 py-0.2 text-[9px] font-bold text-[#E7F7D4]">
-                                Hôm nay
+                                {t('opsExtra.staff.weeklyChart.today')}
                               </span>
                             )}
                           </div>
                           <div className="mt-1.5 space-y-1 tabular-nums">
                             <p className="flex items-center justify-between">
-                              <span className="text-sky-200">Lịch xác nhận:</span>
-                              <strong>{number.format(row.scheduled)} ca</strong>
+                              <span className="text-sky-200">{t('opsExtra.staff.weeklyChart.tooltipScheduled')}:</span>
+                              <strong>{number.format(row.scheduled)} {t('opsExtra.staff.weeklyChart.shiftsUnit')}</strong>
                             </p>
                             <p className="flex items-center justify-between">
-                              <span className="text-emerald-200">Lượt nhận sân:</span>
-                              <strong>{number.format(row.arrivals)} lượt</strong>
+                              <span className="text-emerald-200">{t('opsExtra.staff.weeklyChart.tooltipArrivals')}:</span>
+                              <strong>{number.format(row.arrivals)} {t('opsExtra.staff.weeklyChart.arrivalsUnit')}</strong>
                             </p>
                             <p className="flex items-center justify-between">
-                              <span className="text-amber-200">Chưa check-in:</span>
-                              <strong>{number.format(remaining)} ca</strong>
+                              <span className="text-amber-200">{t('opsExtra.staff.weeklyChart.tooltipPending')}:</span>
+                              <strong>{number.format(remaining)} {t('opsExtra.staff.weeklyChart.shiftsUnit')}</strong>
                             </p>
                             <p className="flex items-center justify-between border-t border-white/10 pt-1 text-[#FDBA74]">
-                              <span>Tỷ lệ đến:</span>
+                              <span>{t('opsExtra.staff.weeklyChart.arrivalRateLabel')}:</span>
                               <strong>{rate}%</strong>
                             </p>
                           </div>
@@ -224,7 +229,12 @@ export function VenueWeeklyActivityChart({ activity, today }: Pick<VenueOperatio
                     <button
                       type="button"
                       aria-pressed={active}
-                      aria-label={`${weekday.format(date)} ${shortDate.format(date)}: ${row.scheduled} lịch đã xác nhận, ${row.arrivals} lượt nhận sân`}
+                      aria-label={t('opsExtra.staff.weeklyChart.dayBarAria', {
+                        weekday: weekday.format(date),
+                        date: shortDate.format(date),
+                        scheduled: row.scheduled,
+                        arrivals: row.arrivals,
+                      })}
                       onMouseEnter={() => setHoveredDay(row.day)}
                       onMouseLeave={() => setHoveredDay(null)}
                       onFocus={() => setHoveredDay(row.day)}

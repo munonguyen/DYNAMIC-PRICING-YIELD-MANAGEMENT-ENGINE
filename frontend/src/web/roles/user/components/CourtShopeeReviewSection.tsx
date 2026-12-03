@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   Camera,
@@ -41,16 +42,6 @@ type ReviewFilterKey =
   | 'HAS_MEDIA'
   | 'HAS_REPLY';
 
-const QUICK_REVIEW_TAGS = [
-  'Mặt sân bám tốt',
-  'Đèn LED không chói',
-  'Đúng sơ đồ đặt chỗ',
-  'Quét QR nhận sân nhanh',
-  'Nhà vệ sinh sạch',
-  'Chủ sân nhiệt tình',
-  'Bãi đỗ ô tô rộng',
-];
-
 const SAMPLE_COURT_PHOTOS = [
   '/images/real-pickleball-outdoor.jpg',
   '/images/real-pickleball-net.jpg',
@@ -58,11 +49,19 @@ const SAMPLE_COURT_PHOTOS = [
   '/images/court-badminton-arena.jpg',
 ];
 
-function StarRow({ rating, size = 'sm' }: { rating: number; size?: 'sm' | 'md' | 'lg' }) {
+function StarRow({
+  rating,
+  ariaLabel,
+  size = 'sm',
+}: {
+  rating: number;
+  ariaLabel: string;
+  size?: 'sm' | 'md' | 'lg';
+}) {
   const cls = size === 'lg' ? 'h-5 w-5' : size === 'md' ? 'h-4 w-4' : 'h-3.5 w-3.5';
   const rounded = Math.round(rating * 2) / 2;
   return (
-    <div className="inline-flex items-center gap-0.5" aria-label={`${rating} trên 5 sao`}>
+    <div className="inline-flex items-center gap-0.5" aria-label={ariaLabel}>
       {[1, 2, 3, 4, 5].map((i) => {
         const filled = rounded >= i - 0.25;
         return (
@@ -80,14 +79,17 @@ function InteractiveStarPicker({
   label,
   value,
   onChange,
+  descriptors,
+  getStarAria,
 }: {
   label: string;
   value: number;
   onChange: (next: number) => void;
+  descriptors: string[];
+  getStarAria: (star: number) => string;
 }) {
   const [hovered, setHovered] = useState<number>(0);
   const shown = hovered || value;
-  const descriptors = ['Rất tệ', 'Chưa hài lòng', 'Bình thường', 'Hài lòng', 'Tuyệt vời'];
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-200/80 bg-white px-3.5 py-2.5">
@@ -101,7 +103,7 @@ function InteractiveStarPicker({
               onMouseEnter={() => setHovered(star)}
               onClick={() => onChange(star)}
               className="cursor-pointer p-0.5 transition-transform hover:scale-110"
-              aria-label={`Chọn ${star} sao cho ${label}`}
+              aria-label={getStarAria(star)}
             >
               <Star
                 className={`h-5 w-5 ${
@@ -112,7 +114,7 @@ function InteractiveStarPicker({
           ))}
         </div>
         <span className="min-w-[82px] text-right text-[11px] font-semibold text-amber-700">
-          {descriptors[shown - 1]}
+          {descriptors[shown - 1] ?? ''}
         </span>
       </div>
     </div>
@@ -126,6 +128,20 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
   onRequireLogin,
   defaultOpenComposerReservationId = null,
 }) => {
+  const { t, i18n } = useTranslation();
+  const currentLang = i18n.resolvedLanguage || i18n.language || 'vi';
+  const dateLocale = currentLang.toLowerCase().startsWith('en') ? 'en-US' : 'vi-VN';
+
+  const quickReviewTags = useMemo(() => {
+    const raw = t('reviews.quickTags', { returnObjects: true });
+    return Array.isArray(raw) ? (raw as string[]) : [];
+  }, [t]);
+
+  const starDescriptors = useMemo(() => {
+    const raw = t('reviews.descriptors', { returnObjects: true });
+    return Array.isArray(raw) ? (raw as string[]) : ['', '', '', '', ''];
+  }, [t]);
+
   const prefersReduced = useReducedMotion();
   const [filterKey, setFilterKey] = useState<ReviewFilterKey>('ALL');
   const [summary, setSummary] = useState<CourtRatingSummary | null>(null);
@@ -137,7 +153,6 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  // Composer State
   const [composerOpen, setComposerOpen] = useState(Boolean(defaultOpenComposerReservationId));
   const [selectedReservationId, setSelectedReservationId] = useState<string>(
     defaultOpenComposerReservationId ?? ''
@@ -146,7 +161,9 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
   const [surfaceRating, setSurfaceRating] = useState(5);
   const [lightingRating, setLightingRating] = useState(5);
   const [serviceRating, setServiceRating] = useState(5);
-  const [selectedTags, setSelectedTags] = useState<string[]>(['Mặt sân bám tốt', 'Quét QR nhận sân nhanh']);
+  const [selectedTags, setSelectedTags] = useState<string[]>(() =>
+    [quickReviewTags[0], quickReviewTags[3]].filter(Boolean)
+  );
   const [commentText, setCommentText] = useState('');
   const [mediaUrls, setMediaUrls] = useState<string[]>([]);
   const [customPhotoUrl, setCustomPhotoUrl] = useState('');
@@ -154,7 +171,6 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  // Lightbox & Report Modal State
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
   const [reportTargetId, setReportTargetId] = useState<string | null>(null);
   const [reportReason, setReportReason] = useState('LANGUAGE_ABUSE');
@@ -184,32 +200,35 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
     }
   }, [filterKey]);
 
-  const loadInitialFeed = useCallback(async (signal?: AbortSignal) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const feed = await marketplaceApi.getGroupReviews(
-        groupId,
-        { ...filterParams, limit: 8 },
-        signal
-      );
-      if (signal?.aborted) return;
-      setSummary(feed.summary);
-      setReviews(feed.items);
-      setNextCursor(feed.nextCursor);
-      setEligibleBookings(feed.eligibleBookings ?? []);
-      const firstUnreviewed = (feed.eligibleBookings ?? []).find((b) => !b.alreadyReviewed);
-      if (firstUnreviewed && !selectedReservationId) {
-        setSelectedReservationId(firstUnreviewed.reservationId);
+  const loadInitialFeed = useCallback(
+    async (signal?: AbortSignal) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const feed = await marketplaceApi.getGroupReviews(
+          groupId,
+          { ...filterParams, limit: 8 },
+          signal
+        );
+        if (signal?.aborted) return;
+        setSummary(feed.summary);
+        setReviews(feed.items);
+        setNextCursor(feed.nextCursor);
+        setEligibleBookings(feed.eligibleBookings ?? []);
+        const firstUnreviewed = (feed.eligibleBookings ?? []).find((b) => !b.alreadyReviewed);
+        if (firstUnreviewed && !selectedReservationId) {
+          setSelectedReservationId(firstUnreviewed.reservationId);
+        }
+      } catch (err) {
+        if (!signal?.aborted) {
+          setError(describeSystemError(err, t('reviews.errors.loadFailed')).message);
+        }
+      } finally {
+        if (!signal?.aborted) setLoading(false);
       }
-    } catch (err) {
-      if (!signal?.aborted) {
-        setError(describeSystemError(err, 'Không thể tải danh sách đánh giá sân.').message);
-      }
-    } finally {
-      if (!signal?.aborted) setLoading(false);
-    }
-  }, [groupId, filterParams, selectedReservationId]);
+    },
+    [groupId, filterParams, selectedReservationId, currentLang, t]
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -253,14 +272,14 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
         )
       );
     } catch (err) {
-      setToast(describeSystemError(err, 'Không thể ghi nhận lượt hữu ích.').message);
+      setToast(describeSystemError(err, t('reviews.errors.helpfulFailed')).message);
     }
   };
 
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedReservationId) {
-      setSubmitError('Vui lòng chọn ca sân đã hoàn thành để xác thực đánh giá.');
+      setSubmitError(t('reviews.errors.selectBookingRequired'));
       return;
     }
     setSubmitting(true);
@@ -281,10 +300,10 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
       setComposerOpen(false);
       setCommentText('');
       setMediaUrls([]);
-      setToast('Cảm ơn bạn! Đánh giá đã được ghi nhận và cập nhật điểm sân.');
+      setToast(t('reviews.errors.submitSuccess'));
       await loadInitialFeed();
     } catch (err) {
-      setSubmitError(describeSystemError(err, 'Không thể gửi đánh giá.').message);
+      setSubmitError(describeSystemError(err, t('reviews.errors.submitFailed')).message);
     } finally {
       setSubmitting(false);
     }
@@ -302,9 +321,9 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
       });
       setReportTargetId(null);
       setReportDetails('');
-      setToast('Đã gửi báo cáo đánh giá tới Kiểm duyệt viên (MODERATOR).');
+      setToast(t('reviews.errors.reportSuccess'));
     } catch (err) {
-      setToast(describeSystemError(err, 'Không thể gửi báo cáo.').message);
+      setToast(describeSystemError(err, t('reviews.errors.reportFailed')).message);
     } finally {
       setReporting(false);
     }
@@ -325,15 +344,14 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
       delay={0.06}
       className="rounded-[28px] border border-neutral-200/90 bg-white p-5 sm:p-7 shadow-[0_14px_40px_rgba(15,23,42,0.04)] space-y-6"
     >
-      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="inline-flex items-center gap-1.5 rounded-full bg-[#E7F7D4] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#16422C]">
             <ShieldCheck className="h-3.5 w-3.5" />
-            Đánh giá Sân Đã Trải Nghiệm · Chuẩn Shopee Review
+            {t('reviews.badge')}
           </div>
           <h3 className="mt-2 text-lg sm:text-xl font-bold text-[#0F172A]">
-            Đánh giá &amp; Nhận xét thực tế từ người chơi — {groupName}
+            {t('reviews.heading', { group: groupName })}
           </h3>
         </div>
 
@@ -345,16 +363,18 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
               onClick={() => setComposerOpen((v) => !v)}
             >
               <Star className="mr-1.5 h-3.5 w-3.5 fill-amber-300 text-amber-300" />
-              {composerOpen ? 'Đóng khung đánh giá' : `Viết đánh giá (${unreviewedBookings.length} ca)`}
+              {composerOpen
+                ? t('reviews.closeComposer')
+                : t('reviews.writeReview', { count: unreviewedBookings.length })}
             </ActionButton>
           ) : (
             <span className="rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-[11px] font-medium text-neutral-600">
-              Chỉ khách đã check-in / hoàn thành sân này mới được đánh giá
+              {t('reviews.eligibleOnlyHint')}
             </span>
           )
         ) : (
           <ActionButton variant="outline" size="sm" onClick={onRequireLogin}>
-            Đăng nhập để đánh giá ca đã chơi
+            {t('reviews.loginToReview')}
           </ActionButton>
         )}
       </div>
@@ -363,15 +383,13 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
         <div className="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-900">
           <span>{toast}</span>
           <button type="button" onClick={() => setToast(null)} className="text-emerald-700 hover:underline">
-            Đóng
+            {t('reviews.closeBtn')}
           </button>
         </div>
       )}
 
-      {/* Shopee Rating Overview Hero Box */}
       <div className="rounded-[24px] border border-[#16422C]/15 bg-gradient-to-br from-[#F7FBF7] via-[#F3F9F4] to-[#EBF5ED] p-5 sm:p-6">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center">
-          {/* Left Score & Breakdown Bars */}
           <div className="lg:col-span-5 flex flex-col sm:flex-row sm:items-center gap-5 border-b lg:border-b-0 lg:border-r border-[#16422C]/12 pb-5 lg:pb-0 lg:pr-6">
             <div className="text-left sm:min-w-[140px]">
               <div className="flex items-baseline gap-1">
@@ -381,14 +399,17 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
                 <span className="text-sm font-semibold text-neutral-500">/ 5</span>
               </div>
               <div className="mt-1.5">
-                <StarRow rating={summary?.avgRating ?? 0} size="lg" />
+                <StarRow
+                  rating={summary?.avgRating ?? 0}
+                  ariaLabel={t('reviews.starRowAria', { rating: summary?.avgRating ?? 0 })}
+                  size="lg"
+                />
               </div>
               <div className="mt-1.5 text-xs font-medium text-neutral-600">
-                {totalCount.toLocaleString('vi-VN')} lượt đánh giá xác thực
+                {t('reviews.verifiedCount', { count: totalCount.toLocaleString(dateLocale) })}
               </div>
             </div>
 
-            {/* 5..1 Star Progress Bars */}
             <div className="flex-1 space-y-1.5">
               {starCounts.map((row) => {
                 const pct = totalCount > 0 ? Math.round((row.count / totalCount) * 100) : 0;
@@ -402,7 +423,9 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
                       active ? 'bg-white shadow-xs font-bold text-[#16422C]' : 'hover:bg-white/60 text-neutral-600'
                     }`}
                   >
-                    <span className="w-9 text-left font-medium">{row.star} sao</span>
+                    <span className="w-9 text-left font-medium">
+                      {t('reviews.starCountLabel', { star: row.star })}
+                    </span>
                     <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/80 border border-neutral-200/70">
                       <motion.div
                         initial={prefersReduced ? false : { width: 0 }}
@@ -418,19 +441,18 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
             </div>
           </div>
 
-          {/* Right Sub-Ratings + Shopee Filter Pills */}
           <div className="lg:col-span-7 space-y-4">
             <div className="grid grid-cols-3 gap-2.5">
               {[
-                { label: 'Mặt sân & Lưới', val: summary?.avgSurface ?? 0 },
-                { label: 'Ánh sáng & Mái', val: summary?.avgLighting ?? 0 },
-                { label: 'Phục vụ & QR', val: summary?.avgService ?? 0 },
+                { label: t('reviews.subSurface'), val: summary?.avgSurface ?? 0 },
+                { label: t('reviews.subLighting'), val: summary?.avgLighting ?? 0 },
+                { label: t('reviews.subService'), val: summary?.avgService ?? 0 },
               ].map((metric) => (
                 <div
                   key={metric.label}
-                  className="rounded-2xl border border-white bg-white/85 px-3 py-2.5 shadow-2xs"
+                  className="min-w-0 rounded-2xl border border-white bg-white/85 px-2 py-2.5 shadow-2xs sm:px-3"
                 >
-                  <div className="text-[11px] font-medium text-neutral-500">{metric.label}</div>
+                  <div className="min-h-[2.75em] text-[11px] font-medium leading-snug text-neutral-500 sm:min-h-0">{metric.label}</div>
                   <div className="mt-1 flex items-center gap-1.5">
                     <span className="text-base font-bold tabular-nums text-[#0F172A]">
                       {totalCount > 0 ? metric.val.toFixed(1) : '—'}
@@ -444,13 +466,13 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
             <div className="flex flex-wrap gap-1.5">
               {(
                 [
-                  { id: 'ALL', label: `Tất cả (${totalCount})` },
-                  { id: 'STAR_5', label: `5 Sao (${summary?.star5Count ?? 0})` },
-                  { id: 'STAR_4', label: `4 Sao (${summary?.star4Count ?? 0})` },
-                  { id: 'STAR_3', label: `3 Sao (${summary?.star3Count ?? 0})` },
-                  { id: 'HAS_COMMENT', label: `Có bình luận (${summary?.withCommentCount ?? 0})` },
-                  { id: 'HAS_MEDIA', label: `Có hình ảnh (${summary?.withMediaCount ?? 0})` },
-                  { id: 'HAS_REPLY', label: `Chủ sân đã phản hồi (${summary?.withReplyCount ?? 0})` },
+                  { id: 'ALL', label: t('reviews.filterAll', { count: totalCount }) },
+                  { id: 'STAR_5', label: t('reviews.filterStar5', { count: summary?.star5Count ?? 0 }) },
+                  { id: 'STAR_4', label: t('reviews.filterStar4', { count: summary?.star4Count ?? 0 }) },
+                  { id: 'STAR_3', label: t('reviews.filterStar3', { count: summary?.star3Count ?? 0 }) },
+                  { id: 'HAS_COMMENT', label: t('reviews.filterComment', { count: summary?.withCommentCount ?? 0 }) },
+                  { id: 'HAS_MEDIA', label: t('reviews.filterMedia', { count: summary?.withMediaCount ?? 0 }) },
+                  { id: 'HAS_REPLY', label: t('reviews.filterReply', { count: summary?.withReplyCount ?? 0 }) },
                 ] as { id: ReviewFilterKey; label: string }[]
               ).map((pill) => {
                 const active = filterKey === pill.id;
@@ -474,7 +496,6 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
         </div>
       </div>
 
-      {/* Inline Shopee Review Composer for Eligible Bookings */}
       <AnimatePresence>
         {composerOpen && unreviewedBookings.length > 0 && (
           <motion.form
@@ -487,9 +508,7 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-[#16422C]" />
-                <h4 className="text-sm font-bold text-[#0F172A]">
-                  Đánh giá trải nghiệm thực tế sau khi chơi
-                </h4>
+                <h4 className="text-sm font-bold text-[#0F172A]">{t('reviews.composerTitle')}</h4>
               </div>
               <button
                 type="button"
@@ -508,7 +527,7 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="block text-xs">
-                <span className="font-semibold text-neutral-700">Chọn ca sân đã check-in / hoàn thành</span>
+                <span className="font-semibold text-neutral-700">{t('reviews.selectBookingLabel')}</span>
                 <select
                   value={selectedReservationId}
                   onChange={(e) => setSelectedReservationId(e.target.value)}
@@ -516,7 +535,7 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
                 >
                   {unreviewedBookings.map((b) => (
                     <option key={b.reservationId} value={b.reservationId}>
-                      {b.unitNumber} · {new Date(b.slotStart).toLocaleString('vi-VN')} ({b.status})
+                      {b.unitNumber} · {new Date(b.slotStart).toLocaleString(dateLocale)} ({b.status})
                     </option>
                   ))}
                 </select>
@@ -530,22 +549,54 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
                     onChange={(e) => setAnonymous(e.target.checked)}
                     className="h-4 w-4 accent-[#16422C]"
                   />
-                  Hiển thị tên ẩn danh (N***n)
+                  {t('reviews.anonymousLabel')}
                 </label>
               </div>
             </div>
 
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <InteractiveStarPicker label="Chất lượng tổng thể" value={overallRating} onChange={setOverallRating} />
-              <InteractiveStarPicker label="Mặt sân & Lưới" value={surfaceRating} onChange={setSurfaceRating} />
-              <InteractiveStarPicker label="Ánh sáng & Độ thoáng" value={lightingRating} onChange={setLightingRating} />
-              <InteractiveStarPicker label="Phục vụ & Check-in QR" value={serviceRating} onChange={setServiceRating} />
+              <InteractiveStarPicker
+                label={t('reviews.ratingOverall')}
+                value={overallRating}
+                onChange={setOverallRating}
+                descriptors={starDescriptors}
+                getStarAria={(star) =>
+                  t('reviews.pickStarAria', { star, label: t('reviews.ratingOverall') })
+                }
+              />
+              <InteractiveStarPicker
+                label={t('reviews.ratingSurface')}
+                value={surfaceRating}
+                onChange={setSurfaceRating}
+                descriptors={starDescriptors}
+                getStarAria={(star) =>
+                  t('reviews.pickStarAria', { star, label: t('reviews.ratingSurface') })
+                }
+              />
+              <InteractiveStarPicker
+                label={t('reviews.ratingLighting')}
+                value={lightingRating}
+                onChange={setLightingRating}
+                descriptors={starDescriptors}
+                getStarAria={(star) =>
+                  t('reviews.pickStarAria', { star, label: t('reviews.ratingLighting') })
+                }
+              />
+              <InteractiveStarPicker
+                label={t('reviews.ratingService')}
+                value={serviceRating}
+                onChange={setServiceRating}
+                descriptors={starDescriptors}
+                getStarAria={(star) =>
+                  t('reviews.pickStarAria', { star, label: t('reviews.ratingService') })
+                }
+              />
             </div>
 
             <div>
-              <div className="mb-1.5 text-xs font-semibold text-neutral-700">Điểm nổi bật (chọn nhanh)</div>
+              <div className="mb-1.5 text-xs font-semibold text-neutral-700">{t('reviews.tagsLabel')}</div>
               <div className="flex flex-wrap gap-1.5">
-                {QUICK_REVIEW_TAGS.map((tag) => {
+                {quickReviewTags.map((tag) => {
                   const chosen = selectedTags.includes(tag);
                   return (
                     <button
@@ -553,7 +604,7 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
                       type="button"
                       onClick={() =>
                         setSelectedTags((prev) =>
-                          chosen ? prev.filter((t) => t !== tag) : [...prev, tag].slice(0, 6)
+                          chosen ? prev.filter((item) => item !== tag) : [...prev, tag].slice(0, 6)
                         )
                       }
                       className={`cursor-pointer rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
@@ -572,13 +623,13 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-neutral-700">
-                Chia sẻ chi tiết cảm nhận của bạn
+                {t('reviews.commentLabel')}
               </label>
               <textarea
                 rows={3}
                 value={commentText}
                 onChange={(e) => setCommentText(e.target.value)}
-                placeholder="Chia sẻ độ bám mặt sân, hệ thống đèn LED, khu vực chờ, thái độ nhân viên..."
+                placeholder={t('reviews.commentPlaceholder')}
                 className="w-full rounded-2xl border border-neutral-300 bg-white px-3.5 py-2.5 text-xs text-[#0F172A] focus:border-[#16422C] focus:outline-hidden"
               />
             </div>
@@ -587,7 +638,7 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-neutral-700">
                   <Camera className="h-3.5 w-3.5 text-[#16422C]" />
-                  Ảnh thực tế tại sân (tối đa 6 ảnh)
+                  {t('reviews.photosLabel')}
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {SAMPLE_COURT_PHOTOS.map((url, idx) => (
@@ -601,7 +652,7 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
                       }
                       className="cursor-pointer rounded-full border border-neutral-200 bg-white px-2.5 py-0.5 text-[10px] font-semibold text-neutral-600 hover:border-[#16422C]"
                     >
-                      + Ảnh mẫu #{idx + 1}
+                      {t('reviews.samplePhotoBtn', { num: idx + 1 })}
                     </button>
                   ))}
                 </div>
@@ -612,7 +663,7 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
                   type="url"
                   value={customPhotoUrl}
                   onChange={(e) => setCustomPhotoUrl(e.target.value)}
-                  placeholder="Dán link ảnh sân thực tế (/images/... hoặc https://...)"
+                  placeholder={t('reviews.photoUrlPlaceholder')}
                   className="flex-1 rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-xs"
                 />
                 <button
@@ -626,7 +677,7 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
                   className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A] hover:bg-neutral-50"
                 >
                   <ImagePlus className="h-3.5 w-3.5" />
-                  Thêm ảnh
+                  {t('reviews.addPhotoBtn')}
                 </button>
               </div>
 
@@ -634,7 +685,7 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
                 <div className="flex flex-wrap gap-2 pt-1">
                   {mediaUrls.map((url) => (
                     <div key={url} className="group relative h-16 w-20 overflow-hidden rounded-xl border border-neutral-200">
-                      <img src={url} alt="Ảnh đánh giá" className="h-full w-full object-cover" />
+                      <img src={url} alt={t('reviews.photoAlt')} className="h-full w-full object-cover" />
                       <button
                         type="button"
                         onClick={() => setMediaUrls((prev) => prev.filter((u) => u !== url))}
@@ -650,17 +701,16 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
 
             <div className="flex justify-end gap-2 pt-1">
               <ActionButton variant="outline" size="sm" type="button" onClick={() => setComposerOpen(false)}>
-                Hủy
+                {t('reviews.cancelBtn')}
               </ActionButton>
               <ActionButton variant="forest" size="sm" type="submit" disabled={submitting}>
-                {submitting ? 'Đang gửi...' : 'Gửi đánh giá xác thực'}
+                {submitting ? t('reviews.submittingBtn') : t('reviews.submitBtn')}
               </ActionButton>
             </div>
           </motion.form>
         )}
       </AnimatePresence>
 
-      {/* Review Items Feed */}
       {error ? (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">{error}</div>
       ) : loading ? (
@@ -671,7 +721,7 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
         </div>
       ) : reviews.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-neutral-200 bg-[#FAFBFA] p-8 text-center text-xs text-neutral-500">
-          Chưa có đánh giá nào khớp bộ lọc hiện tại. Hãy thử chọn "Tất cả" để xem toàn bộ nhận xét.
+          {t('reviews.emptyFeed')}
         </div>
       ) : (
         <div className="divide-y divide-neutral-100">
@@ -683,27 +733,35 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
               transition={{ duration: 0.28, delay: Math.min(idx * 0.04, 0.2), ease: EXPO_EASE }}
               className="py-5 first:pt-1 last:pb-1 space-y-3"
             >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
+              <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="flex min-w-0 items-start gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#16422C] text-xs font-bold text-[#E7F7D4]">
                     {rev.authorDisplayName.slice(0, 2).toUpperCase()}
                   </div>
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold text-[#0F172A]">{rev.authorDisplayName}</span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                      <span className="break-words text-sm font-bold text-[#0F172A]">{rev.authorDisplayName}</span>
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
                         <CheckCircle2 className="h-3 w-3" />
-                        Đã chơi {rev.unitNumber ? `(${rev.unitNumber})` : 'tại cơ sở'}
+                        {t('reviews.verifiedPlayed')}{' '}
+                        {rev.unitNumber ? `(${rev.unitNumber})` : t('reviews.atVenue')}
                       </span>
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-neutral-500">
-                      <StarRow rating={rev.overallRating} />
+                      <StarRow
+                        rating={rev.overallRating}
+                        ariaLabel={t('reviews.starRowAria', { rating: rev.overallRating })}
+                      />
                       <span>·</span>
                       <span>
-                        Mặt sân {rev.surfaceRating}★ · Đèn {rev.lightingRating}★ · Phục vụ {rev.serviceRating}★
+                        {t('reviews.subSummary', {
+                          surface: rev.surfaceRating,
+                          lighting: rev.lightingRating,
+                          service: rev.serviceRating,
+                        })}
                       </span>
                       <span>·</span>
-                      <span>{new Date(rev.createdAt).toLocaleDateString('vi-VN')}</span>
+                      <span>{new Date(rev.createdAt).toLocaleDateString(dateLocale)}</span>
                     </div>
                   </div>
                 </div>
@@ -712,21 +770,21 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
                   <button
                     type="button"
                     onClick={() => handleToggleHelpful(rev.id)}
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+                    className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] sm:min-h-0 font-semibold transition ${
                       rev.viewerHelpful
                         ? 'border-[#16422C] bg-[#16422C] text-white'
                         : 'border-neutral-200 bg-white text-neutral-600 hover:border-[#16422C]/40'
                     }`}
                   >
                     <ThumbsUp className="h-3 w-3" />
-                    Hữu ích ({rev.helpfulCount})
+                    {t('reviews.helpfulBtn', { count: rev.helpfulCount })}
                   </button>
                   {isAuthenticated && (
                     <button
                       type="button"
                       onClick={() => setReportTargetId(rev.id)}
-                      title="Báo cáo đánh giá vi phạm"
-                      className="cursor-pointer rounded-full p-1.5 text-neutral-400 hover:bg-rose-50 hover:text-rose-600"
+                      title={t('reviews.reportTitle')}
+                      className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-neutral-400 hover:bg-rose-50 hover:text-rose-600 sm:h-auto sm:w-auto sm:p-1.5"
                     >
                       <Flag className="h-3.5 w-3.5" />
                     </button>
@@ -735,7 +793,7 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
               </div>
 
               {rev.quickTags.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 pl-13">
+                <div className="flex flex-wrap gap-1.5 sm:pl-13">
                   {rev.quickTags.map((tag) => (
                     <span
                       key={tag}
@@ -748,11 +806,11 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
               )}
 
               {rev.commentText && (
-                <p className="pl-13 text-sm leading-relaxed text-neutral-800">{rev.commentText}</p>
+                <p className="break-words text-sm leading-relaxed text-neutral-800 sm:pl-13">{rev.commentText}</p>
               )}
 
               {rev.mediaUrls.length > 0 && (
-                <div className="flex flex-wrap gap-2.5 pl-13">
+                <div className="flex flex-wrap gap-2.5 sm:pl-13">
                   {rev.mediaUrls.map((url) => (
                     <button
                       key={url}
@@ -762,7 +820,7 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
                     >
                       <img
                         src={url}
-                        alt="Ảnh trải nghiệm sân"
+                        alt={t('reviews.reviewPhotoAlt')}
                         className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                       />
                     </button>
@@ -771,17 +829,17 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
               )}
 
               {rev.lessorReply && (
-                <div className="ml-13 rounded-2xl border border-[#16422C]/15 bg-[#F4F8F4] p-3.5 text-xs">
-                  <div className="flex items-center gap-1.5 font-bold text-[#16422C]">
+                <div className="min-w-0 rounded-2xl sm:ml-13 border border-[#16422C]/15 bg-[#F4F8F4] p-3.5 text-xs">
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 font-bold text-[#16422C]">
                     <MessageSquareReply className="h-3.5 w-3.5" />
-                    Phản hồi của Chủ Sân
+                    {t('reviews.lessorReplyTitle')}
                     {rev.lessorRepliedAt && (
                       <span className="font-normal text-neutral-500">
-                        · {new Date(rev.lessorRepliedAt).toLocaleDateString('vi-VN')}
+                        · {new Date(rev.lessorRepliedAt).toLocaleDateString(dateLocale)}
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 leading-relaxed text-neutral-700">{rev.lessorReply}</p>
+                  <p className="mt-1 break-words leading-relaxed text-neutral-700">{rev.lessorReply}</p>
                 </div>
               )}
             </motion.article>
@@ -792,12 +850,11 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
       {nextCursor && (
         <div className="flex justify-center pt-2">
           <ActionButton variant="outline" size="sm" onClick={handleLoadMore} disabled={loadingMore}>
-            {loadingMore ? 'Đang tải...' : 'Xem thêm đánh giá khác'}
+            {loadingMore ? t('reviews.loadingMore') : t('reviews.loadMore')}
           </ActionButton>
         </div>
       )}
 
-      {/* Photo Lightbox */}
       <AnimatePresence>
         {lightboxImage && (
           <motion.div
@@ -812,7 +869,7 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.94, opacity: 0 }}
               src={lightboxImage}
-              alt="Ảnh đánh giá phóng to"
+              alt={t('reviews.lightboxAlt')}
               className="max-h-[85vh] max-w-[92vw] rounded-2xl object-contain shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             />
@@ -820,7 +877,6 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
         )}
       </AnimatePresence>
 
-      {/* Report Modal */}
       <AnimatePresence>
         {reportTargetId && (
           <motion.div
@@ -837,32 +893,32 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
               onClick={(e) => e.stopPropagation()}
               className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl space-y-4"
             >
-              <h4 className="text-base font-bold text-[#0F172A]">Báo cáo đánh giá vi phạm quy chuẩn</h4>
+              <h4 className="text-base font-bold text-[#0F172A]">{t('reviews.reportModalTitle')}</h4>
               <label className="block text-xs">
-                <span className="font-semibold text-neutral-700">Lý do báo cáo</span>
+                <span className="font-semibold text-neutral-700">{t('reviews.reportReasonLabel')}</span>
                 <select
                   value={reportReason}
                   onChange={(e) => setReportReason(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-neutral-300 px-3 py-2 text-xs"
                 >
-                  <option value="LANGUAGE_ABUSE">Ngôn từ xúc phạm / Toxic</option>
-                  <option value="SPAM_SCAM">Quảng cáo rác / Lừa đảo</option>
-                  <option value="FALSE_COMPETITOR">Đánh giá sai sự thật / Cạnh tranh không lành mạnh</option>
+                  <option value="LANGUAGE_ABUSE">{t('reviews.reasons.LANGUAGE_ABUSE')}</option>
+                  <option value="SPAM_SCAM">{t('reviews.reasons.SPAM_SCAM')}</option>
+                  <option value="FALSE_COMPETITOR">{t('reviews.reasons.FALSE_COMPETITOR')}</option>
                 </select>
               </label>
               <textarea
                 rows={3}
                 value={reportDetails}
                 onChange={(e) => setReportDetails(e.target.value)}
-                placeholder="Ghi chú thêm cho Kiểm duyệt viên (không bắt buộc)..."
+                placeholder={t('reviews.reportDetailsPlaceholder')}
                 className="w-full rounded-xl border border-neutral-300 px-3 py-2 text-xs"
               />
               <div className="flex justify-end gap-2">
                 <ActionButton variant="outline" size="sm" onClick={() => setReportTargetId(null)}>
-                  Đóng
+                  {t('reviews.closeBtn')}
                 </ActionButton>
                 <ActionButton variant="ink" size="sm" disabled={reporting} onClick={handleSubmitReport}>
-                  {reporting ? 'Đang gửi...' : 'Gửi báo cáo'}
+                  {reporting ? t('reviews.reportingBtn') : t('reviews.submitReportBtn')}
                 </ActionButton>
               </div>
             </motion.div>
@@ -872,4 +928,3 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
     </ScrollReveal>
   );
 };
-

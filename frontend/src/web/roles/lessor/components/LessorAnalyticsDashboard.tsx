@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { AnalyticsDashboardData } from '@shared/types/marketplace';
 import { formatVnd } from '@shared/api/marketplaceApi';
@@ -30,6 +31,7 @@ export const LessorAnalyticsDashboard: React.FC<LessorAnalyticsDashboardProps> =
   reindexing = false,
   loading = false,
 }) => {
+  const { t } = useTranslation();
   const isPlatform = mode === 'PLATFORM';
   const uid = useId().replace(/:/g, '');
   const dailySeries = analytics.dailyRevenue;
@@ -97,12 +99,22 @@ export const LessorAnalyticsDashboard: React.FC<LessorAnalyticsDashboardProps> =
   const donutR = 46;
   const donutC = 2 * Math.PI * donutR;
 
+  const isPeakTier = (tier: string) => tier === 'GI\u1edc V\u00c0NG' || tier === 'PEAK';
+  const isLowTier = (tier: string) => tier === 'TH\u1ea4P \u0110I\u1ec2M' || tier === 'LOW';
+  const isStandardTier = (tier: string) => tier === 'TI\u00caU CHU\u1ea8N' || tier === 'STANDARD';
+  const getTierLabel = (tier: string) => {
+    if (isPeakTier(tier)) return t('lessorExtra.analytics.tierPeak');
+    if (isLowTier(tier)) return t('lessorExtra.analytics.tierLow');
+    if (isStandardTier(tier)) return t('lessorExtra.analytics.tierStandard');
+    return tier;
+  };
+
   const sourceLabel =
     analytics.dataSource === 'ELASTICSEARCH_CQRS'
-      ? 'Phân tích Thời gian thực'
+      ? t('lessorExtra.analytics.sourceEs')
       : analytics.dataSource === 'POSTGRESQL_DB'
-        ? 'Dữ liệu Hệ thống Trực tiếp'
-        : 'Dữ liệu Phiên làm việc';
+        ? t('lessorExtra.analytics.sourceDb')
+        : t('lessorExtra.analytics.sourceSession');
 
   const sourceBadgeClass =
     analytics.dataSource === 'ELASTICSEARCH_CQRS'
@@ -133,14 +145,14 @@ export const LessorAnalyticsDashboard: React.FC<LessorAnalyticsDashboardProps> =
             </span>
             {loading && (
               <span className="text-[11px] font-medium text-neutral-400">
-                Đang đồng bộ dữ liệu thực tế…
+                {t('lessorExtra.analytics.syncing')}
               </span>
             )}
           </div>
           <h3 className="text-lg sm:text-xl font-bold text-[#0F172A]">
             {isPlatform
-              ? 'Dashboard Phân tích Tăng trưởng, Ký quỹ & Hiệu suất Toàn Sàn'
-              : 'Dashboard Doanh thu, Tỷ lệ Lấp đầy Ca & Kênh Thanh toán Thực tế'}
+              ? t('lessorExtra.analytics.platformHeading')
+              : t('lessorExtra.analytics.lessorHeading')}
           </h3>
         </div>
 
@@ -149,9 +161,9 @@ export const LessorAnalyticsDashboard: React.FC<LessorAnalyticsDashboardProps> =
             type="button"
             onClick={() => setReplayEpoch((prev) => prev + 1)}
             className="rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:border-[#16422C] hover:text-[#16422C] transition cursor-pointer"
-            title="Phát lại hiệu ứng xuất hiện toàn bộ biểu đồ"
+            title={t('lessorExtra.analytics.replayTitle')}
           >
-            ✦ Hiệu ứng
+            {t('lessorExtra.analytics.replayBtn')}
           </button>
 
           {onReindexEs && (
@@ -164,7 +176,7 @@ export const LessorAnalyticsDashboard: React.FC<LessorAnalyticsDashboardProps> =
               }}
               className="rounded-full border border-neutral-200 bg-[#F8FAFC] px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] hover:border-[#16422C] hover:bg-[#F4F8F4] disabled:opacity-60 transition cursor-pointer"
             >
-              {reindexing ? 'Đang làm mới…' : '↻ Làm mới Dữ liệu Phân tích'}
+              {reindexing ? t('lessorExtra.analytics.reindexingBtn') : t('lessorExtra.analytics.reindexBtn')}
             </button>
           )}
 
@@ -183,7 +195,7 @@ export const LessorAnalyticsDashboard: React.FC<LessorAnalyticsDashboardProps> =
                     : 'text-neutral-600 hover:text-[#0F172A]'
                 }`}
               >
-                {d} ngày qua
+                {t('lessorExtra.analytics.daysToggle', { days: d })}
               </button>
             ))}
           </div>
@@ -204,7 +216,7 @@ export const LessorAnalyticsDashboard: React.FC<LessorAnalyticsDashboardProps> =
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="text-xs font-semibold text-neutral-500">
-                Tổng doanh thu thực tế ({days} ngày qua)
+                {t('lessorExtra.analytics.grossRevenueLabel', { days })}
               </div>
               <div className="mt-1 text-2xl sm:text-[28px] font-bold text-[#0F172A]">
                 <AnimatedCounter value={analytics.grossRevenue} formatAsVnd />
@@ -218,11 +230,11 @@ export const LessorAnalyticsDashboard: React.FC<LessorAnalyticsDashboardProps> =
               >
                 <span className="inline-flex items-center gap-1.5 font-semibold text-[#16422C]">
                   <span className="h-2.5 w-2.5 rounded-xs bg-[#16422C]" />
-                  Tiền sân ({formatVnd(totalCourtRev)})
+                  {t('lessorExtra.analytics.courtRevenueLegend', { amount: formatVnd(totalCourtRev) })}
                 </span>
                 <span className="inline-flex items-center gap-1.5 font-semibold text-[#65A30D]">
                   <span className="h-2.5 w-2.5 rounded-xs bg-[#84CC16]" />
-                  Nước &amp; Dịch vụ ({formatVnd(totalServiceRev)})
+                  {t('lessorExtra.analytics.serviceRevenueLegend', { amount: formatVnd(totalServiceRev) })}
                 </span>
               </motion.div>
             </div>
@@ -238,13 +250,19 @@ export const LessorAnalyticsDashboard: React.FC<LessorAnalyticsDashboardProps> =
                   className="rounded-2xl border border-[#16422C]/20 bg-[#F4F8F4] px-3.5 py-2 text-right text-xs"
                 >
                   <div className="font-bold text-[#16422C]">
-                    {activeDay.fullDateLabel} • {activeDay.bookingsCount} ca đặt
+                    {t('lessorExtra.analytics.activeDayTitle', {
+                      date: activeDay.fullDateLabel,
+                      count: activeDay.bookingsCount,
+                    })}
                   </div>
                   <div className="mt-0.5 tabular-nums font-bold text-[#0F172A]">
                     {formatVnd(activeDay.courtRevenue + activeDay.serviceRevenue)}
                   </div>
                   <div className="text-[10.5px] text-neutral-500 tabular-nums">
-                    Sân: {formatVnd(activeDay.courtRevenue)} + DV: {formatVnd(activeDay.serviceRevenue)}
+                    {t('lessorExtra.analytics.activeDayBreakdown', {
+                      court: formatVnd(activeDay.courtRevenue),
+                      service: formatVnd(activeDay.serviceRevenue),
+                    })}
                   </div>
                 </motion.div>
               )}
@@ -366,14 +384,14 @@ export const LessorAnalyticsDashboard: React.FC<LessorAnalyticsDashboardProps> =
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <span className="text-xs font-semibold text-neutral-500">
-                Công suất Lấp đầy &amp; Giá Động theo Khung giờ thực
+                {t('lessorExtra.analytics.hourlyHeading')}
               </span>
               <div className="mt-1 flex items-baseline gap-2">
                 <span className="text-2xl font-bold text-[#0F172A]">
                   <AnimatedCounter value={analytics.avgOccupancyPct} suffix="%" />
                 </span>
                 <span className="text-xs font-semibold text-[#0E4F7E]">
-                  công suất thực tế
+                  {t('lessorExtra.analytics.avgOccupancyLabel')}
                 </span>
               </div>
             </div>
@@ -389,10 +407,13 @@ export const LessorAnalyticsDashboard: React.FC<LessorAnalyticsDashboardProps> =
                   className="rounded-xl bg-[#F4F8FB] border border-[#0E4F7E]/20 px-3 py-1.5 text-right text-[11px]"
                 >
                   <div className="font-bold text-[#0E4F7E]">
-                    {activeHour.hourLabel} • {activeHour.tier}
+                    {activeHour.hourLabel} • {getTierLabel(activeHour.tier)}
                   </div>
                   <div className="tabular-nums font-bold text-[#0F172A]">
-                    {activeHour.occupancyPct}% lấp đầy • {formatVnd(activeHour.avgPrice)}
+                    {t('lessorExtra.analytics.activeHourSummary', {
+                      pct: activeHour.occupancyPct,
+                      price: formatVnd(activeHour.avgPrice),
+                    })}
                   </div>
                 </motion.div>
               )}
@@ -401,7 +422,7 @@ export const LessorAnalyticsDashboard: React.FC<LessorAnalyticsDashboardProps> =
 
           {hourCoords.length === 0 ? (
             <div className="mt-6 flex h-44 items-center justify-center rounded-2xl border border-dashed border-neutral-200 bg-[#F8FAFC] text-xs text-neutral-500">
-              Chưa có khung giờ hoạt động nào được ghi nhận trong hệ thống.
+              {t('lessorExtra.analytics.hourlyEmpty')}
             </div>
           ) : (
             <div className="mt-4 w-full overflow-hidden">
@@ -409,7 +430,7 @@ export const LessorAnalyticsDashboard: React.FC<LessorAnalyticsDashboardProps> =
                 viewBox={`0 0 ${chartW} ${chartH}`}
                 className="w-full h-48 overflow-visible"
                 role="img"
-                aria-label="Biểu đồ tỷ lệ lấp đầy sân theo khung giờ"
+                aria-label={t('lessorExtra.analytics.hourlyChartAria')}
               >
                 <defs>
                   <linearGradient id={`occAreaGrad-${uid}`} x1="0" y1="0" x2="0" y2="1">
@@ -480,6 +501,7 @@ export const LessorAnalyticsDashboard: React.FC<LessorAnalyticsDashboardProps> =
 
                 {hourCoords.map(({ x, y, pt }, idx) => {
                   const active = idx === hoveredHourIdx;
+                  const peak = isPeakTier(pt.tier);
                   const pointDelay =
                     0.18 + (idx / Math.max(1, hourCoords.length - 1)) * 0.92;
                   return (
@@ -489,13 +511,13 @@ export const LessorAnalyticsDashboard: React.FC<LessorAnalyticsDashboardProps> =
                       onMouseEnter={() => setHoveredHourIdx(idx)}
                       onClick={() => setHoveredHourIdx(idx)}
                     >
-                      {(active || pt.tier === 'GIỜ VÀNG') && (
+                      {(active || peak) && (
                         <motion.circle
                           cx={x}
                           cy={y}
                           r={active ? 11 : 9}
                           fill="none"
-                          stroke={pt.tier === 'GIỜ VÀNG' ? '#84CC16' : '#0E4F7E'}
+                          stroke={peak ? '#84CC16' : '#0E4F7E'}
                           strokeWidth="1.5"
                           initial={{ scale: 0.6, opacity: 0 }}
                           animate={{ scale: [0.85, 1.45, 0.85], opacity: [0.65, 0, 0.65] }}
@@ -520,7 +542,7 @@ export const LessorAnalyticsDashboard: React.FC<LessorAnalyticsDashboardProps> =
                           ease: EXPO_EASE,
                         }}
                         fill={
-                          pt.tier === 'GIỜ VÀNG'
+                          peak
                             ? '#84CC16'
                             : active
                               ? '#0E4F7E'
@@ -565,16 +587,16 @@ export const LessorAnalyticsDashboard: React.FC<LessorAnalyticsDashboardProps> =
         >
           <h4 className="text-sm font-bold text-[#0F172A]">
             {isPlatform
-              ? 'Cơ cấu Giá trị Giao dịch theo Bộ môn'
-              : 'Tỷ trọng Kênh Thanh toán Khách đặt sân'}
+              ? t('lessorExtra.analytics.donutPlatformHeading')
+              : t('lessorExtra.analytics.donutLessorHeading')}
           </h4>
           <p className="mt-0.5 text-xs text-neutral-500">
-            Tính toán trực tiếp từ giao dịch thanh toán thực tế đã xác nhận.
+            {t('lessorExtra.analytics.donutSubtitle')}
           </p>
 
           {channelSegments.length === 0 ? (
             <div className="mt-5 flex h-32 items-center justify-center rounded-2xl border border-dashed border-neutral-200 bg-[#F8FAFC] text-xs text-neutral-500">
-              Chưa có giao dịch thanh toán phát sinh trong kỳ này.
+              {t('lessorExtra.analytics.donutEmpty')}
             </div>
           ) : (
             <div className="mt-5 flex flex-col items-center gap-5 sm:flex-row">
@@ -628,7 +650,7 @@ export const LessorAnalyticsDashboard: React.FC<LessorAnalyticsDashboardProps> =
                   <span className="text-lg font-bold text-[#0F172A] tabular-nums">
                     <AnimatedCounter value={100} suffix="%" />
                   </span>
-                  <span className="text-[10px] font-semibold text-neutral-500">Thực tế</span>
+                  <span className="text-[10px] font-semibold text-neutral-500">{t('lessorExtra.analytics.donutCenterLabel')}</span>
                 </motion.div>
               </div>
 
@@ -695,14 +717,14 @@ export const LessorAnalyticsDashboard: React.FC<LessorAnalyticsDashboardProps> =
           <div className="flex items-center justify-between gap-2">
             <div>
               <h4 className="text-sm font-bold text-[#0F172A]">
-                Hiệu suất Lấp đầy &amp; Doanh thu theo Cụm Sân ({courtPerf.length})
+                {t('lessorExtra.analytics.perfHeading', { count: courtPerf.length })}
               </h4>
               <p className="mt-0.5 text-xs text-neutral-500">
-                Tổng hợp từ dữ liệu đặt sân thực và số sân trống theo thời gian thực.
+                {t('lessorExtra.analytics.perfSubtitle')}
               </p>
             </div>
             <span className="rounded-full bg-[#F4F8F4] px-3 py-1 text-[11px] font-bold text-[#16422C] tabular-nums">
-              <AnimatedCounter value={analytics.totalBookings} suffix=" lượt đặt" />
+              <AnimatedCounter value={analytics.totalBookings} suffix={t('lessorExtra.analytics.bookingsSuffix')} />
             </span>
           </div>
 
@@ -726,12 +748,16 @@ export const LessorAnalyticsDashboard: React.FC<LessorAnalyticsDashboardProps> =
                       {court.groupName}
                     </span>
                     <span className="text-[11px] text-neutral-500">
-                      {court.sportName} • Giá cơ sở {formatVnd(court.basePrice)} •{' '}
-                      {court.bookingsCount} đơn • Doanh thu {formatVnd(court.totalRevenue)}
+                      {t('lessorExtra.analytics.perfItemMeta', {
+                        sportName: court.sportName,
+                        basePrice: formatVnd(court.basePrice),
+                        bookingsCount: court.bookingsCount,
+                        totalRevenue: formatVnd(court.totalRevenue),
+                      })}
                     </span>
                   </div>
                   <span className="tabular-nums font-bold text-[#16422C]">
-                    <AnimatedCounter value={court.occupancyPct} suffix="% lấp đầy" />
+                    <AnimatedCounter value={court.occupancyPct} suffix={t('lessorExtra.analytics.occupancySuffix')} />
                   </span>
                 </div>
                 <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-neutral-200/80">

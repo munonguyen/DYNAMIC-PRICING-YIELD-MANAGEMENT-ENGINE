@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
@@ -32,7 +33,7 @@ import { AdminPlatformDashboard } from './AdminPlatformDashboard';
 import { AdminAccountManager } from './AdminAccountManager';
 import { AdminPartnerGovernance } from './AdminPartnerGovernance';
 import { AdminKycReviewPanel } from './AdminKycReviewPanel';
-import { VietQrReviewPanel } from '@web/roles/accountant/components/VietQrReviewPanel';
+import { PayOsReviewPanel } from '@web/roles/accountant/components/PayOsReviewPanel';
 import { ModeratorTrustCenter } from '@web/roles/moderator/ModeratorTrustCenter';
 import type { AdminHeaderTabId } from '@web/layouts/FairwayHeader';
 
@@ -80,8 +81,8 @@ interface AdminExecutivePortalProps {
 }
 
 const RBAC_MATRIX_ROWS: {
-  capability: string;
-  scope: string;
+  capabilityKey: string;
+  scopeKey: string;
   admin: boolean;
   manager: boolean;
   accountant: boolean;
@@ -89,8 +90,8 @@ const RBAC_MATRIX_ROWS: {
   user: boolean;
 }[] = [
   {
-    capability: 'Định giá Động, Giá sàn/trần & Mô phỏng Doanh thu',
-    scope: 'Phân hệ Mô phỏng & Định giá Động',
+    capabilityKey: 'opsExtra.admin.execPortal.rbac.cap1',
+    scopeKey: 'opsExtra.admin.execPortal.rbac.scope1',
     admin: true,
     manager: true,
     accountant: false,
@@ -98,8 +99,8 @@ const RBAC_MATRIX_ROWS: {
     user: false,
   },
   {
-    capability: 'Phê duyệt hồ sơ Chủ sân (KYC 7 tiêu chuẩn) & Cấp tài khoản đối tác',
-    scope: 'Phê duyệt Đối tác & Quản trị Hệ thống',
+    capabilityKey: 'opsExtra.admin.execPortal.rbac.cap2',
+    scopeKey: 'opsExtra.admin.execPortal.rbac.scope2',
     admin: true,
     manager: false,
     accountant: false,
@@ -107,8 +108,8 @@ const RBAC_MATRIX_ROWS: {
     user: false,
   },
   {
-    capability: 'Đăng Thông báo Hệ thống & Xuất bản Tin tức',
-    scope: 'Bản tin & Thông báo Hệ thống',
+    capabilityKey: 'opsExtra.admin.execPortal.rbac.cap3',
+    scopeKey: 'opsExtra.admin.execPortal.rbac.scope3',
     admin: true,
     manager: false,
     accountant: false,
@@ -116,8 +117,8 @@ const RBAC_MATRIX_ROWS: {
     user: false,
   },
   {
-    capability: 'Mở/Ẩn Cụm sân, Upload Ảnh & Cấu hình Chính sách Hủy',
-    scope: 'Quản lý Quỹ sân & Chính sách Hủy',
+    capabilityKey: 'opsExtra.admin.execPortal.rbac.cap4',
+    scopeKey: 'opsExtra.admin.execPortal.rbac.scope4',
     admin: true,
     manager: true,
     accountant: false,
@@ -125,8 +126,8 @@ const RBAC_MATRIX_ROWS: {
     user: false,
   },
   {
-    capability: 'Đối soát Doanh thu & Hoàn tiền Giao dịch VNPAY',
-    scope: 'Đối soát Tài chính & Hoàn tiền',
+    capabilityKey: 'opsExtra.admin.execPortal.rbac.cap5',
+    scopeKey: 'opsExtra.admin.execPortal.rbac.scope5',
     admin: true,
     manager: true,
     accountant: true,
@@ -134,8 +135,8 @@ const RBAC_MATRIX_ROWS: {
     user: false,
   },
   {
-    capability: 'Soát vé QR / PIN một lần & Chat hỗ trợ Khách tại sân',
-    scope: 'Điều phối Ca & Soát vé tại Sân',
+    capabilityKey: 'opsExtra.admin.execPortal.rbac.cap6',
+    scopeKey: 'opsExtra.admin.execPortal.rbac.scope6',
     admin: true,
     manager: true,
     accountant: false,
@@ -143,8 +144,8 @@ const RBAC_MATRIX_ROWS: {
     user: false,
   },
   {
-    capability: 'Đặt sân, Thanh toán VNPAY/MoMo/VietQR & Nhận Vé Email',
-    scope: 'Cổng Đặt sân & Thanh toán Trực tuyến',
+    capabilityKey: 'opsExtra.admin.execPortal.rbac.cap7',
+    scopeKey: 'opsExtra.admin.execPortal.rbac.scope7',
     admin: true,
     manager: true,
     accountant: true,
@@ -173,6 +174,7 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
   onToggleListingPublished,
   onLogout,
 }) => {
+  const { t } = useTranslation();
   const isAdmin = activeRole === 'ADMIN';
   const [internalTabState, setInternalTabState] = useState<AdminHeaderTabId>('OPERATIONS');
   const activeTab = controlledTab ?? internalTabState;
@@ -312,43 +314,43 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
   }[] = [
     {
       id: 'OPERATIONS',
-      label: isAdmin ? 'Tổng quan & Biểu đồ Sàn' : 'Điều hành Đối soát Sàn',
-      subtitle: 'GMV toàn hệ thống & lĩnh vực thể thao',
-      badge: `${platformStats.totalProviders} đối tác`,
+      label: isAdmin ? t('opsExtra.admin.execPortal.nav.opsAdmin') : t('opsExtra.admin.execPortal.nav.opsAccountant'),
+      subtitle: t('opsExtra.admin.execPortal.nav.opsSub'),
+      badge: t('opsExtra.admin.execPortal.nav.opsBadge', { count: platformStats.totalProviders }),
     },
     {
       id: 'USER_ACCOUNTS',
-      label: 'Quản lý Tài khoản',
-      subtitle: 'Tạo tài khoản, cấp quyền & khóa/mở',
-      badge: `${accountStats.totalAccounts} TK`,
+      label: t('opsExtra.admin.execPortal.nav.accounts'),
+      subtitle: t('opsExtra.admin.execPortal.nav.accountsSub'),
+      badge: t('opsExtra.admin.execPortal.nav.accountsBadge', { count: accountStats.totalAccounts }),
       adminOnly: true,
     },
     {
       id: 'LESSOR_INSPECTOR',
-      label: 'Quản lý & Kiểm duyệt Đối tác',
-      subtitle: 'Hợp đồng phí, trạng thái Tenant & kiểm duyệt',
-      badge: `${platformStats.totalProviders} ĐT`,
+      label: t('opsExtra.admin.execPortal.nav.partners'),
+      subtitle: t('opsExtra.admin.execPortal.nav.partnersSub'),
+      badge: t('opsExtra.admin.execPortal.nav.partnersBadge', { count: platformStats.totalProviders }),
       adminOnly: true,
     },
     {
       id: 'ADMIN_KYC',
-      label: 'Duyệt Hồ sơ KYC Đối tác',
-      subtitle: 'Risk Score, CCCD, MST Modulo-11',
+      label: t('opsExtra.admin.execPortal.nav.kyc'),
+      subtitle: t('opsExtra.admin.execPortal.nav.kycSub'),
       badge:
         platformStats.pendingKycCount > 0
-          ? `${platformStats.pendingKycCount} chờ`
+          ? t('opsExtra.admin.execPortal.nav.kycPendingBadge', { count: platformStats.pendingKycCount })
           : `${kycQueue.length}`,
     },
     {
       id: 'FINANCE_LEDGER',
-      label: 'Sổ cái Kép & Đối soát Ký quỹ',
-      subtitle: 'Tổng Nợ = Tổng Có • Hoa hồng 8–12%',
-      badge: reconciliation?.doubleEntryBalanced ? 'Cân bằng' : undefined,
+      label: t('opsExtra.admin.execPortal.nav.ledger'),
+      subtitle: t('opsExtra.admin.execPortal.nav.ledgerSub'),
+      badge: reconciliation?.doubleEntryBalanced ? t('opsExtra.admin.execPortal.nav.balancedBadge') : undefined,
     },
     {
       id: 'COMMUNITY_MODERATION',
-      label: 'Kiểm duyệt Cộng đồng & Anti-Toxic',
-      subtitle: 'Duyệt bài, Báo cáo vi phạm & Từ khóa',
+      label: t('opsExtra.admin.execPortal.nav.moderation'),
+      subtitle: t('opsExtra.admin.execPortal.nav.moderationSub'),
       adminOnly: true,
     },
   ];
@@ -371,29 +373,30 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-full bg-sky-100 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#0A192F]">
                   {isAdmin
-                    ? 'Cổng Quản Trị Toàn Sàn • SUPER ADMIN'
-                    : 'Cổng Kế Toán Đối Soát • PLATFORM ACCOUNTANT'}
+                    ? t('opsExtra.admin.execPortal.hero.badgeAdmin')
+                    : t('opsExtra.admin.execPortal.hero.badgeAccountant')}
                 </span>
                 <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-medium text-sky-100">
                   ✓ Scope: PLATFORM (Multi-Tenant Governance)
                 </span>
                 <span className="rounded-full border border-white/15 bg-black/25 px-3 py-1 text-[11px] text-white/80">
-                  Phiên: @{session.username}
+                  {t('opsExtra.admin.execPortal.hero.sessionPrefix')}: @{session.username}
                 </span>
               </div>
 
               <h1 className="text-2xl sm:text-[32px] font-bold tracking-[-0.025em] leading-tight text-white">
                 {isAdmin
-                  ? 'Trung tâm Điều hành Sàn Thương mại Sân Thể thao ArenaPulse.vn'
-                  : 'Trung tâm Kế toán Kép & Đối soát Ký quỹ'}
+                  ? t('opsExtra.admin.execPortal.hero.titleAdmin')
+                  : t('opsExtra.admin.execPortal.hero.titleAccountant')}
               </h1>
               <p className="max-w-2xl text-xs sm:text-sm text-sky-100/85">
-                Giám sát toàn quốc <strong>{platformStats.totalProviders} Đối tác Cho thuê</strong> •{' '}
+                {t('opsExtra.admin.execPortal.hero.summaryPrefix')}{' '}
+                <strong>{t('opsExtra.admin.execPortal.hero.partnersCount', { count: platformStats.totalProviders })}</strong> •{' '}
                 <strong>
-                  {platformStats.publishedCount}/{platformStats.totalGroups} cụm sân
+                  {platformStats.publishedCount}/{t('opsExtra.admin.execPortal.hero.groupsCount', { count: platformStats.totalGroups })}
                 </strong>{' '}
-                ({platformStats.totalPhysicalCourts} sân vật lý) •{' '}
-                <strong>{sports.length} bộ môn thể thao</strong> đang vận hành.
+                ({t('opsExtra.admin.execPortal.hero.physicalCourtsCount', { count: platformStats.totalPhysicalCourts })}) •{' '}
+                <strong>{t('opsExtra.admin.execPortal.hero.sportsCount', { count: sports.length })}</strong> {t('opsExtra.admin.execPortal.hero.operatingSuffix')}.
               </p>
             </div>
 
@@ -406,7 +409,7 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
                     arrow="right"
                     onClick={() => onNavigate('pricing')}
                   >
-                    Định giá Sàn (/pricing)
+                    {t('opsExtra.admin.execPortal.hero.pricingBtn')}
                   </ActionButton>
                   <button
                     type="button"
@@ -414,7 +417,7 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
                     className="inline-flex items-center gap-1.5 rounded-full bg-sky-100 px-4 py-2 text-xs font-bold text-[#0A192F] transition hover:bg-white cursor-pointer"
                   >
                     <Megaphone className="h-3.5 w-3.5" />
-                    Phát Thông báo Hệ thống
+                    {t('opsExtra.admin.execPortal.hero.announcementsBtn')}
                   </button>
                   <button
                     type="button"
@@ -422,7 +425,7 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
                     className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/20 cursor-pointer"
                   >
                     <FileEdit className="h-3.5 w-3.5" />
-                    Xuất bản Bài báo
+                    {t('opsExtra.admin.execPortal.hero.newsBtn')}
                   </button>
                 </>
               )}
@@ -432,7 +435,7 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
                   onClick={onLogout}
                   className="inline-flex items-center rounded-full border border-white/25 bg-black/20 px-4 py-2 text-xs font-semibold text-white hover:bg-black/35 transition cursor-pointer"
                 >
-                  Đăng xuất
+                  {t('opsExtra.admin.execPortal.hero.logoutBtn')}
                 </button>
               )}
             </div>
@@ -446,7 +449,7 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
           {/* LEFT 3 COLS: STICKY CLASSIC SIDEBAR + SYSTEM GOVERNANCE POD */}
           <aside className="lg:col-span-3 lg:sticky lg:top-24 space-y-4">
             <nav
-              aria-label="Menu Điều hành Admin"
+              aria-label={t('opsExtra.admin.execPortal.sidebarNavAria')}
               className="rounded-[26px] border border-neutral-200/90 bg-white p-3.5 shadow-xs space-y-1.5"
             >
               {visibleNavItems.map((item) => {
@@ -490,27 +493,27 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
 
             <div className="rounded-[24px] border border-neutral-200/90 bg-white p-5 shadow-xs space-y-3 text-xs">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-[#0F172A]">Trạng thái Hệ thống Sàn</span>
+                <span className="font-bold text-[#0F172A]">{t('opsExtra.admin.execPortal.pod.title')}</span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-[#E6F1F8] px-2.5 py-0.5 text-[10px] font-bold text-[#0E4F7E]">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  {platformAnalytics ? 'Có dữ liệu' : 'Đang tải'}
+                  {platformAnalytics ? t('opsExtra.admin.execPortal.pod.dataReady') : t('opsExtra.admin.execPortal.pod.loading')}
                 </span>
               </div>
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between rounded-xl bg-[#F8FAFC] px-3 py-2 border border-neutral-200/60">
-                  <span className="text-neutral-600">Sổ cái Kế toán Kép</span>
+                  <span className="text-neutral-600">{t('opsExtra.admin.execPortal.pod.doubleEntryLabel')}</span>
                   <span className="font-bold text-[#0F766E]">
                     {reconciliation
                       ? reconciliation.doubleEntryBalanced
-                        ? '✓ Nợ = Có'
-                        : 'Cần kiểm tra'
-                      : 'Đang đồng bộ'}
+                        ? t('opsExtra.admin.execPortal.pod.debitEqualsCredit')
+                        : t('opsExtra.admin.execPortal.pod.needsCheck')
+                      : t('opsExtra.admin.execPortal.pod.syncing')}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between rounded-xl bg-[#F8FAFC] px-3 py-2 border border-neutral-200/60">
-                  <span className="text-neutral-600">Tài khoản Hoạt động</span>
+                  <span className="text-neutral-600">{t('opsExtra.admin.execPortal.pod.activeAccountsLabel')}</span>
                   <span className="font-bold text-[#0E4F7E] tabular-nums">
                     {accountStats.activeAccounts}/{accountStats.totalAccounts}
                   </span>
@@ -523,12 +526,12 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
                 className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] py-2.5 text-[11px] font-semibold text-white hover:bg-[#0E4F7E] transition cursor-pointer"
               >
                 <MessageSquare className="h-3.5 w-3.5" />
-                Kênh Điều phối Chủ sân
+                {t('opsExtra.admin.execPortal.pod.partnerChatBtn')}
               </button>
 
               <div className="flex items-center justify-center gap-1.5 pt-1 text-[10.5px] font-semibold text-neutral-500">
                 <Database className="h-3 w-3 text-[#0E4F7E]" />
-                {accountsLive ? 'DB PostgreSQL Trực tiếp' : 'Phiên làm việc Đồng bộ'}
+                {accountsLive ? t('opsExtra.admin.execPortal.pod.dbLive') : t('opsExtra.admin.execPortal.pod.sessionSynced')}
               </div>
             </div>
           </aside>
@@ -597,10 +600,10 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
                   <div className="lg:col-span-7 rounded-[26px] bg-white p-6 border border-neutral-200/90 shadow-xs space-y-4">
                     <div>
                       <span className="text-xs font-bold uppercase tracking-wider text-[#0E4F7E]">
-                        Danh mục Bộ môn Toàn sàn ({sports.length} môn)
+                        {t('opsExtra.admin.execPortal.sports.badge', { count: sports.length })}
                       </span>
                       <h3 className="mt-0.5 text-base font-bold text-[#0F172A]">
-                        Mở thêm Lĩnh vực Thể thao Mới trên ArenaPulse.vn
+                        {t('opsExtra.admin.execPortal.sports.heading')}
                       </h3>
                     </div>
 
@@ -626,13 +629,13 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
                           setNewSportCode('');
                           setNewSportName('');
                           flashToast(
-                            `✓ Đã lưu bộ môn thể thao "${cleanName}" (${cleanCode}) vào cơ sở dữ liệu toàn sàn!`
+                            t('opsExtra.admin.execPortal.sports.toastSaved', { name: cleanName, code: cleanCode })
                           );
                         } catch (error) {
                           flashToast(
                             error instanceof Error
                               ? error.message
-                              : 'Không thể lưu bộ môn mới vào hệ thống.'
+                              : t('opsExtra.admin.execPortal.sports.toastSaveError')
                           );
                         }
                       }}
@@ -641,7 +644,7 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
                       <input
                         type="text"
                         name="sportCode"
-                        placeholder="Mã (VD: FUTSAL)…"
+                        placeholder={t('opsExtra.admin.execPortal.sports.codePlaceholder')}
                         value={newSportCode}
                         onChange={(e) => setNewSportCode(e.target.value)}
                         className="rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3.5 py-2 text-xs text-[#0F172A]"
@@ -649,20 +652,20 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
                       <input
                         type="text"
                         name="sportName"
-                        placeholder="Tên bộ môn hiển thị…"
+                        placeholder={t('opsExtra.admin.execPortal.sports.namePlaceholder')}
                         value={newSportName}
                         onChange={(e) => setNewSportName(e.target.value)}
                         className="flex-1 rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3.5 py-2 text-xs text-[#0F172A]"
                       />
                       <ActionButton type="submit" variant="ink" size="sm">
-                        + Mở bộ môn
+                        {t('opsExtra.admin.execPortal.sports.addBtn')}
                       </ActionButton>
                     </form>
                   </div>
 
                   <div className="lg:col-span-5 rounded-[26px] border border-neutral-200/90 bg-white p-6 shadow-xs space-y-3 text-xs">
                     <span className="text-xs font-bold uppercase tracking-wider text-[#0F766E]">
-                      Điều hướng Nghiệp vụ Cấp Cao
+                      {t('opsExtra.admin.execPortal.shortcuts.title')}
                     </span>
                     <div className="grid grid-cols-1 gap-2.5">
                       <button
@@ -673,12 +676,12 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
                         <div className="flex items-center justify-between font-bold text-[#0F766E]">
                           <span className="inline-flex items-center gap-1.5">
                             <Users className="h-4 w-4" />
-                            Quản lý Tài khoản &amp; Phân quyền ({accountStats.totalAccounts} TK)
+                            {t('opsExtra.admin.execPortal.shortcuts.accountsTitle', { count: accountStats.totalAccounts })}
                           </span>
                           <span>→</span>
                         </div>
                         <div className="mt-0.5 text-[11px] text-teal-900/75">
-                          Cấp tài khoản nhân sự, gán vai trò RBAC, khóa/mở quyền truy cập.
+                          {t('opsExtra.admin.execPortal.shortcuts.accountsDesc')}
                         </div>
                       </button>
 
@@ -688,10 +691,10 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
                         className="rounded-2xl border border-[#0E4F7E]/25 bg-[#F4F8FB] p-3.5 text-left hover:bg-[#E6F1F8]/70 transition cursor-pointer"
                       >
                         <div className="font-bold text-[#0E4F7E]">
-                          Quản lý Tuân thủ &amp; Kiểm duyệt Đối tác →
+                          {t('opsExtra.admin.execPortal.shortcuts.partnersTitle')}
                         </div>
                         <div className="mt-0.5 text-[11px] text-neutral-600">
-                          Đình chỉ/kích hoạt Tenant &amp; kiểm duyệt hiển thị cụm sân công khai.
+                          {t('opsExtra.admin.execPortal.shortcuts.partnersDesc')}
                         </div>
                       </button>
 
@@ -701,10 +704,10 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
                         className="rounded-2xl border border-amber-300/70 bg-amber-50/70 p-3.5 text-left hover:bg-amber-50 transition cursor-pointer"
                       >
                         <div className="font-bold text-amber-900">
-                          Hàng đợi Duyệt Hồ sơ KYC ({platformStats.pendingKycCount} chờ) →
+                          {t('opsExtra.admin.execPortal.shortcuts.kycTitle', { count: platformStats.pendingKycCount })}
                         </div>
                         <div className="mt-0.5 text-[11px] text-amber-900/80">
-                          Thẩm định Risk Score &amp; cấp quyền Tenant cho đối tác mới.
+                          {t('opsExtra.admin.execPortal.shortcuts.kycDesc')}
                         </div>
                       </button>
                     </div>
@@ -791,50 +794,54 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <span className="text-xs font-bold uppercase tracking-wider text-[#0E4F7E]">
-                      Sổ Cái Kế Toán Kép Nội Bộ
+                      {t('opsExtra.admin.execPortal.ledger.badge')}
                     </span>
                     <h3 className="mt-0.5 text-lg font-bold text-[#0F172A]">
-                      Cân bằng Tổng Nợ = Tổng Có
+                      {t('opsExtra.admin.execPortal.ledger.heading')}
                     </h3>
                   </div>
                   <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-bold text-[#0F766E]">
-                    {reconciliation ? (reconciliation.doubleEntryBalanced ? '✓ Cân bằng' : 'Cần kiểm tra') : 'Chưa tải được sổ cái'}
+                    {reconciliation
+                      ? reconciliation.doubleEntryBalanced
+                        ? t('opsExtra.admin.execPortal.ledger.balancedBadge')
+                        : t('opsExtra.admin.execPortal.ledger.needsCheckBadge')
+                      : t('opsExtra.admin.execPortal.ledger.notLoadedBadge')}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
                   <div className="rounded-2xl bg-[#F8F9FA] p-4 border border-neutral-200/60 flex justify-between items-center">
-                    <span className="text-xs text-neutral-500">Tổng thu hộ ký quỹ</span>
+                    <span className="text-xs text-neutral-500">{t('opsExtra.admin.execPortal.ledger.escrowCredits')}</span>
                     <strong className="tabular-nums text-base text-[#0F172A]">
                       {reconciliation ? formatVnd(reconciliation.totalEscrowCredits) : '—'}
                     </strong>
                   </div>
                   <div className="rounded-2xl bg-teal-50/70 p-4 border border-[#0F766E]/20 flex justify-between items-center">
-                    <span className="text-xs text-[#0F766E] font-semibold">Hoa hồng sàn thu về</span>
+                    <span className="text-xs text-[#0F766E] font-semibold">{t('opsExtra.admin.execPortal.ledger.platformCommission')}</span>
                     <strong className="tabular-nums text-base text-[#0F766E]">
                       {reconciliation ? formatVnd(reconciliation.totalPlatformCommission) : '—'}
                     </strong>
                   </div>
                   <div className="rounded-2xl bg-[#F4F8FB] p-4 border border-[#0E4F7E]/20 flex justify-between items-center">
-                    <span className="text-xs text-[#0E4F7E] font-semibold">Công nợ trả chủ sân</span>
+                    <span className="text-xs text-[#0E4F7E] font-semibold">{t('opsExtra.admin.execPortal.ledger.venuePayable')}</span>
                     <strong className="tabular-nums text-base text-[#0E4F7E]">
                       {reconciliation ? formatVnd(reconciliation.totalVenuePayable) : '—'}
                     </strong>
                   </div>
                   <div className="rounded-2xl bg-[#F8F9FA] p-4 border border-neutral-200/60 flex justify-between items-center">
-                    <span className="text-xs text-neutral-500">Đã hoàn trả khách hủy</span>
+                    <span className="text-xs text-neutral-500">{t('opsExtra.admin.execPortal.ledger.customerRefunds')}</span>
                     <strong className="tabular-nums text-sm text-[#0F766E]">
                       {reconciliation ? formatVnd(reconciliation.totalCustomerRefunds) : '—'}
                     </strong>
                   </div>
                   <div className="rounded-2xl bg-[#F8F9FA] p-4 border border-neutral-200/60 flex justify-between items-center">
-                    <span className="text-xs text-neutral-500">Cọc khấu trừ bỏ lịch</span>
+                    <span className="text-xs text-neutral-500">{t('opsExtra.admin.execPortal.ledger.forfeitedDeposits')}</span>
                     <strong className="tabular-nums text-sm text-neutral-800">
                       {reconciliation ? formatVnd(reconciliation.totalForfeitedDeposits) : '—'}
                     </strong>
                   </div>
                   <div className="rounded-2xl bg-amber-50/70 p-4 border border-amber-200/80 flex justify-between items-center">
-                    <span className="text-xs text-amber-900 font-semibold">Tiền còn phải hoàn</span>
+                    <span className="text-xs text-amber-900 font-semibold">{t('opsExtra.admin.execPortal.ledger.refundsPending')}</span>
                     <strong className="tabular-nums text-sm text-amber-900">
                       {reconciliation ? formatVnd(reconciliation.totalCustomerRefundsPending) : '—'}
                     </strong>
@@ -845,10 +852,10 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
               <div className="lg:col-span-7 overflow-hidden rounded-[26px] border border-neutral-200/90 bg-white shadow-xs">
                 <div className="border-b border-neutral-100 p-6">
                   <h4 className="text-base font-bold text-[#0F172A]">
-                    Biểu phí Hoa hồng Hợp đồng theo Đối tác Chủ sân ({tenants.length})
+                    {t('opsExtra.admin.execPortal.ledger.commissionScheduleTitle', { count: tenants.length })}
                   </h4>
                   <p className="mt-0.5 text-xs text-neutral-500">
-                    Khớp quy tắc không chồng chéo thời gian hiệu lực (`commission_rules`) trên cơ sở dữ liệu.
+                    {t('opsExtra.admin.execPortal.ledger.commissionScheduleDesc')}
                   </p>
                 </div>
                 <div className="divide-y divide-neutral-100">
@@ -865,7 +872,7 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
                       </div>
                       <div className="flex items-center gap-3">
                         <span className="rounded-full bg-[#E6F1F8] px-3 py-1 tabular-nums font-bold text-[#0E4F7E]">
-                          Hoa hồng: {prov.commissionRatePercent}% / đơn
+                          {t('opsExtra.admin.execPortal.ledger.commissionRateLabel', { rate: prov.commissionRatePercent })}
                         </span>
                         {onOpenPublicShop && (
                           <button
@@ -873,7 +880,7 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
                             onClick={() => onOpenPublicShop(prov.id)}
                             className="font-semibold text-[#0E4F7E] hover:underline cursor-pointer"
                           >
-                            Hồ sơ ↗
+                            {t('opsExtra.admin.execPortal.ledger.profileBtn')}
                           </button>
                         )}
                       </div>
@@ -884,7 +891,7 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
 
               {(activeRole === 'ADMIN' || activeRole === 'ACCOUNTANT') && (
                 <div className="lg:col-span-12">
-                  <VietQrReviewPanel />
+                  <PayOsReviewPanel />
                 </div>
               )}
             </motion.div>

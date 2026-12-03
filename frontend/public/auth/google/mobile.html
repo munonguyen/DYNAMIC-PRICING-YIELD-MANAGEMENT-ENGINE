@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ArenaPulse — Google Sign-In</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #061710;
+        color: #0f172a;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        padding: 24px;
+      }
+      .card {
+        width: 100%;
+        max-width: 400px;
+        background: #ffffff;
+        border-radius: 24px;
+        padding: 28px;
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+        text-align: center;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 20px;
+      }
+      p {
+        margin: 0 0 20px;
+        color: #475569;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      .btn {
+        display: inline-block;
+        width: 100%;
+        box-sizing: border-box;
+        background: #16422c;
+        color: #ffffff;
+        text-decoration: none;
+        padding: 12px 18px;
+        border-radius: 999px;
+        font-weight: 600;
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <img src="/brand/arenapulse-logo.svg" alt="ArenaPulse" width="232" height="44" style="display:block;max-width:100%;height:auto;margin:0 auto 24px;" />
+      <h1 id="title">Returning to ArenaPulse…</h1>
+      <p id="desc">If the app does not open automatically, tap the button below to complete Google sign-in.</p>
+      <a id="openApp" class="btn" href="arenapulse://oauth/google?googleError=1">Open ArenaPulse app</a>
+    </main>
+    <script>
+      (function () {
+        var rawHash = (window.location.hash || '').replace(/^#/, '');
+        var match = /^(?:googleTicket=([A-Za-z0-9_-]{43})|googleError=1)$/.exec(rawHash);
+        var query = match ? rawHash : 'googleError=1';
+        var appUrl = 'arenapulse://oauth/google?' + query;
+        var link = document.getElementById('openApp');
+        if (link) link.setAttribute('href', appUrl);
+        if (!match || !match[1]) {
+          document.getElementById('title').textContent = 'Google sign-in incomplete';
+          document.getElementById('desc').textContent = 'Please return to the ArenaPulse app and try again.';
+        }
+        try {
+          window.history.replaceState(null, '', window.location.pathname);
+        } catch (e) {}
+        window.location.replace(appUrl);
+      })();
+    </script>
+  </body>
+</html>
+

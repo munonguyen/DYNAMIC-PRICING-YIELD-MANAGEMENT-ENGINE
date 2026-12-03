@@ -31,35 +31,20 @@ const KNOWN_ERROR_KEYS: Array<[RegExp, string]> = [
   [/failed to fetch|networkerror|load failed/i, 'notices.networkError'],
 ];
 
-const FIELD_LABELS_VI: Record<string, string> = {
-  username: 'Tên đăng nhập',
-  password: 'Mật khẩu',
-  currentPassword: 'Mật khẩu hiện tại',
-  newPassword: 'Mật khẩu mới',
-  email: 'Email',
-  firstName: 'Tên',
-  lastName: 'Họ',
-  phone: 'Số điện thoại',
-  basePrice: 'Giá gốc',
-  minPrice: 'Giá sàn',
-  maxPrice: 'Giá trần',
-  depositPercent: 'Tỷ lệ cọc',
-};
-
-const FIELD_LABELS_EN: Record<string, string> = {
-  username: 'Username',
-  password: 'Password',
-  currentPassword: 'Current password',
-  newPassword: 'New password',
-  email: 'Email',
-  firstName: 'First name',
-  lastName: 'Last name',
-  phone: 'Phone number',
-  basePrice: 'Base price',
-  minPrice: 'Min price',
-  maxPrice: 'Max price',
-  depositPercent: 'Deposit %',
-};
+const FIELD_KEYS = [
+  'username',
+  'password',
+  'currentPassword',
+  'newPassword',
+  'email',
+  'firstName',
+  'lastName',
+  'phone',
+  'basePrice',
+  'minPrice',
+  'maxPrice',
+  'depositPercent',
+] as const;
 
 const RAW_KEY_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+){1,4}$/i;
 const GENERIC_NOISE_PATTERN =
@@ -124,15 +109,12 @@ export async function parseApiError(response: Response, fallback?: string): Prom
   const fieldErrors = problem?.validationErrors ?? undefined;
   let message = localizeSystemMessage(problem?.message, response.status, problem?.code);
 
-  if (fieldErrors && Object.keys(fieldErrors).length > 0 && (!problem?.message || /validation failed|chưa hợp lệ|invalid input|kiểm tra lại/i.test(problem.message))) {
-    const labels = i18n.resolvedLanguage?.startsWith('en') ? FIELD_LABELS_EN : FIELD_LABELS_VI;
+  if (fieldErrors && Object.keys(fieldErrors).length > 0 && (!problem?.message || /validation failed|ch\u01b0a h\u1ee3p l\u1ec7|invalid input|ki\u1ec3m tra l\u1ea1i/i.test(problem.message))) {
     const details = Object.entries(fieldErrors)
       .slice(0, 2)
-      .map(([k, v]) => `${labels[k] ?? k}: ${v}`)
+      .map(([k, v]) => `${(FIELD_KEYS as readonly string[]).includes(k) ? i18n.t(`notices.fields.${k}`) : k}: ${v}`)
       .join(' • ');
-    message = i18n.resolvedLanguage?.startsWith('en')
-      ? `Please review your entries (${details}).`
-      : `Vui lòng kiểm tra lại thông tin (${details}).`;
+    message = i18n.t('notices.checkEntries', { details });
   } else if ((!problem?.message || isUnfriendlyRawMessage(problem.message)) && !problem?.code && fallback) {
     message = localizeSystemMessage(fallback, response.status);
   }
@@ -225,7 +207,7 @@ export function describeSystemError(
 export function splitVietnameseFullName(fullName: string): { lastName: string; firstName: string } {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) {
-    return { lastName: 'Người dùng', firstName: 'ArenaPulse' };
+    return { lastName: i18n.t('common.defaultUserLastName'), firstName: 'ArenaPulse' };
   }
   if (parts.length === 1) {
     return { lastName: parts[0], firstName: parts[0] };
