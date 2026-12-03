@@ -17,6 +17,7 @@ export function validateMobileAuthForm(input: {
   lastName?: string;
   email?: string;
   phone?: string;
+  acceptedTerms?: boolean;
 }): MobileValidationOutcome {
   const cleanUser = input.username.trim();
   const cleanEmail = (input.email ?? '').trim();
@@ -45,16 +46,22 @@ export function validateMobileAuthForm(input: {
     if (!input.password.trim()) fieldErrors.password = i18n.t('auth.validation.passwordRequired');
   }
 
+  if (input.acceptedTerms === false) {
+    fieldErrors.terms = i18n.t('auth.validation.termsRequired');
+  }
+
   const hasErrors = Object.keys(fieldErrors).length > 0;
   return {
     valid: !hasErrors,
     fieldErrors,
     summaryError: hasErrors
-      ? i18n.t(
-          input.mode === 'REGISTER'
-            ? 'auth.validation.registerSummary'
-            : 'auth.validation.loginSummary'
-        )
+      ? Object.keys(fieldErrors).length === 1 && fieldErrors.terms
+        ? fieldErrors.terms
+        : i18n.t(
+            input.mode === 'REGISTER'
+              ? 'auth.validation.registerSummary'
+              : 'auth.validation.loginSummary'
+          )
       : null,
   };
 }

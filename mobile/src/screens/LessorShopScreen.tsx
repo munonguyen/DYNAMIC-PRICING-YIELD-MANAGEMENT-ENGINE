@@ -1,7 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 import type { PublishedListing, VenueProviderInfo } from '@/types/domain';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '@/theme';
+import { PillChip } from '@/components/common/PillChip';
 import { LessorProfileHeader } from '@/components/shop/LessorProfileHeader';
 import { ShopTabsBar, type ShopTabOption } from '@/components/shop/ShopTabsBar';
 import { CourtCard } from '@/components/courts/CourtCard';
@@ -13,17 +16,21 @@ interface LessorShopScreenProps {
   onSelectProviderId: (providerId: string) => void;
   onToggleFollow: (providerId: string) => void;
   onOpenChat: (providerId: string, court?: PublishedListing) => void;
-  onOpenCourt: (listing: PublishedListing) => void;
+  onOpenCourt: (listing: PublishedListing, preferredSlotStart?: string) => void;
+  onBack?: () => void;
 }
 
 export const LessorShopScreen: React.FC<LessorShopScreenProps> = ({
   listings,
   selectedProviderId,
   followedProviderIds,
+  onSelectProviderId,
   onToggleFollow,
   onOpenChat,
   onOpenCourt,
+  onBack,
 }) => {
+  const { t } = useTranslation();
   const [activeTabId, setActiveTabId] = useState<string>('OVERVIEW');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -54,12 +61,12 @@ export const LessorShopScreen: React.FC<LessorShopScreenProps> = ({
       if (!seen.has(item.sportCode)) seen.set(item.sportCode, item.sportName);
     });
     return [
-      { id: 'OVERVIEW', label: 'Dạo Gian Hàng' },
-      { id: 'ALL', label: `Tất Cả (${shopListings.length})` },
+      { id: 'OVERVIEW', label: t('lessorShop.tabOverview') },
+      { id: 'ALL', label: t('lessorShop.tabAll', { count: shopListings.length }) },
       ...Array.from(seen.entries()).map(([code, name]) => ({ id: code, label: name })),
-      { id: 'POLICY', label: 'Chính Sách' },
+      { id: 'POLICY', label: t('lessorShop.tabPolicy') },
     ];
-  }, [shopListings]);
+  }, [shopListings, t]);
 
   const filteredListings = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -77,7 +84,7 @@ export const LessorShopScreen: React.FC<LessorShopScreenProps> = ({
     return (
       <View style={[styles.container, { padding: SPACING.xl, justifyContent: 'center', alignItems: 'center' }]}>
         <Text style={{ color: COLORS.muted, fontSize: 13 }}>
-          Chưa tải được thông tin gian hàng chủ sân từ máy chủ.
+          {t('lessorShop.emptyProvider')}
         </Text>
       </View>
     );
@@ -91,11 +98,36 @@ export const LessorShopScreen: React.FC<LessorShopScreenProps> = ({
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.profileRibbon}>
-        <Text style={styles.profileRibbonText}>
-          Hồ sơ Bên cho thuê • ✓ Đã thẩm định KYC
-        </Text>
+      <View style={styles.topNavRow}>
+        {onBack ? (
+          <Pressable onPress={onBack} style={styles.backPill}>
+            <Ionicons name="arrow-back" size={15} color={COLORS.ink} />
+            <Text style={styles.backPillText}>{t('lessorShop.back')}</Text>
+          </Pressable>
+        ) : null}
+        <View style={styles.profileRibbon}>
+          <Text style={styles.profileRibbonText}>
+            {t('lessorShop.partnerHeader')}
+          </Text>
+        </View>
       </View>
+
+      {providers.length > 1 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: SPACING.xs + 2 }}
+        >
+          {providers.map((prov) => (
+            <PillChip
+              key={prov.providerId}
+              label={prov.providerName}
+              active={prov.providerId === activeProvider.providerId}
+              onPress={() => onSelectProviderId(prov.providerId)}
+            />
+          ))}
+        </ScrollView>
+      ) : null}
 
       <LessorProfileHeader
         provider={activeProvider}
@@ -117,7 +149,7 @@ export const LessorShopScreen: React.FC<LessorShopScreenProps> = ({
             <TextInput
               value={searchQuery}
               onChangeText={setSearchQuery}
-              placeholder={`Tìm sân tại ${activeProvider.providerName}...`}
+              placeholder={t('lessorShop.searchPlaceholder', { name: activeProvider.providerName })}
               placeholderTextColor={COLORS.subtleText}
               style={styles.searchInput}
             />
@@ -127,13 +159,13 @@ export const LessorShopScreen: React.FC<LessorShopScreenProps> = ({
 
       {activeTabId === 'POLICY' ? (
         <View style={styles.policyCard}>
-          <Text style={styles.policyTitle}>Chính sách Hoàn hủy &amp; Bảo lãnh</Text>
+          <Text style={styles.policyTitle}>{t('lessorShop.policyTitle')}</Text>
           <Text style={styles.policyBody}>{activeProvider.platformGuarantee}</Text>
           <Text style={styles.policyRule}>
-            • Hoàn tiền tự động theo bậc thời gian hủy trong chính sách cơ sở.
+            {t('lessorShop.policyRule1')}
           </Text>
           <Text style={styles.policyRule}>
-            • Mưa bão / lỗi mặt sân do cơ sở: hoàn 100% khoản đã thu online.
+            {t('lessorShop.policyRule2')}
           </Text>
         </View>
       ) : (
@@ -155,6 +187,24 @@ export const LessorShopScreen: React.FC<LessorShopScreenProps> = ({
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.canvas },
   content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: 32 },
+  topNavRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
+  backPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADII.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  backPillText: { fontSize: 12, fontWeight: '700', color: COLORS.ink },
   profileRibbon: {
     backgroundColor: COLORS.mint,
     borderRadius: RADII.pill,

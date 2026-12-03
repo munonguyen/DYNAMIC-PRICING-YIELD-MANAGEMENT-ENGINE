@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Platform } from 'react-native';
 import { io, type Socket } from 'socket.io-client';
+import i18n from '@/i18n';
 import type { VenueMessage } from '@/types/domain';
 
 function resolveSocketUrl(): string {
@@ -8,8 +8,7 @@ function resolveSocketUrl(): string {
   if (configured && configured.trim().length > 0) {
     return configured.trim().replace(/\/$/, '');
   }
-  const host = Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1';
-  return `http://${host}:18125`;
+  return 'https://arenapulse.online';
 }
 
 export const SOCKET_SERVER_URL = resolveSocketUrl();
@@ -48,11 +47,14 @@ export function useMobileChatSocket(
     socket.on('chat:message', (msg: VenueMessage) => {
       onMessageRef.current(msg);
     });
-    socket.on('chat:typing', (payload: { conversationId?: string; fullName?: string; isTyping?: boolean }) => {
-      if (payload?.conversationId && payload.conversationId === activeConversationId) {
-        setTypingUser(payload.isTyping ? payload.fullName || 'Đang nhập…' : null);
+    socket.on(
+      'chat:typing',
+      (payload: { conversationId?: string; fullName?: string; isTyping?: boolean }) => {
+        if (payload?.conversationId && payload.conversationId === activeConversationId) {
+          setTypingUser(payload.isTyping ? payload.fullName || i18n.t('chatSocket.typing') : null);
+        }
       }
-    });
+    );
 
     return () => {
       socket.disconnect();
@@ -77,4 +79,3 @@ export function useMobileChatSocket(
 
   return { connected, typingUser, emitTyping };
 }
-

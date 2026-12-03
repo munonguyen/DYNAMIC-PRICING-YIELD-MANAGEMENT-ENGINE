@@ -16,7 +16,13 @@ export type MobileModalScreenId =
   | 'pricingStudio'
   | 'login';
 
-export type CheckoutProvider = 'VNPAY_ESCROW' | 'MOMO_WALLET' | 'VIETQR_NAPAS';
+export type CheckoutProvider = 'PAYOS';
+export type BalancePaymentMode =
+  | 'AT_VENUE'
+  | 'DIRECT_OPTIONAL'
+  | 'FULL_PREPAY'
+  | 'ONLINE_REQUIRED'
+  | 'ONLINE_OPTIONAL';
 export type CheckinVerificationMode = 'QR_STAFF' | 'PIN_COUNTER' | 'MANUAL';
 export type AccountTabId = 'PAYMENTS' | 'BOOKINGS' | 'NOTIFICATIONS' | 'PROFILE' | 'SETTINGS';
 
@@ -103,7 +109,10 @@ export interface VenueProviderInfo {
 }
 
 export interface PublishedListing {
-  balancePaymentMode?: 'AT_VENUE' | 'DIRECT_OPTIONAL' | 'FULL_PREPAY' | 'ONLINE_REQUIRED' | 'ONLINE_OPTIONAL';
+  balancePaymentMode?: BalancePaymentMode;
+  maxAdvanceDays?: number;
+  allowNextMonthBooking?: boolean;
+  maxDurationHours?: number;
   groupId: string;
   groupCode: string;
   groupName: string;
@@ -127,7 +136,11 @@ export interface PublishedListing {
   totalUnits?: number;
   addOnServices?: CourtServiceOption[];
   rating?: number;
+  avgRating?: number;
   reviewCount?: number;
+  description?: string;
+  specs?: VenueModelSpec;
+  acceptedPaymentProviders?: CheckoutProvider[];
   surface?: string;
   lighting?: string;
   amenities?: string[];
@@ -151,6 +164,7 @@ export interface PriceQuote {
   groupId: string;
   slotStart: string;
   slotEnd: string;
+  durationSlots?: number;
   currentPrice: number;
   priceLockToken: string;
   tokenJti: string;
@@ -234,15 +248,18 @@ export interface HoldSlotResult {
   unitNumber: string;
   groupId: string;
   slotStart: string;
+  slotEnd?: string;
+  durationSlots?: number;
   userId: string;
   lockedPrice: number;
   depositAmount: number;
+  balancePaymentMode?: BalancePaymentMode;
   status: 'HELD' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW' | 'EXPIRED';
   holdExpiresAt: string;
   qrToken?: string;
 }
 
-export interface VietQrBankTransfer {
+export interface BankTransferDetails {
   bankCode: string;
   bankName: string;
   bankAccount: string;
@@ -252,6 +269,8 @@ export interface VietQrBankTransfer {
 }
 
 export interface BookingPaymentStatus {
+  lockedPrice?: number;
+  paidAtVenue?: number;
   reservationId: string;
   reservationStatus: string;
   paymentStatus:
@@ -272,18 +291,40 @@ export interface BookingPaymentStatus {
   provider: CheckoutProvider | null;
   providerReference: string | null;
   verifiedAt: string | null;
+  paymentUrl?: string | null;
   paymentQr: {
     payload: string;
     holdUntil: string;
     sandbox: boolean;
-    transfer: VietQrBankTransfer | null;
+    transfer: BankTransferDetails | null;
   } | null;
   balancePayment: {
     state: 'AVAILABLE' | 'PENDING' | 'REVIEW_REQUIRED';
     amount: number;
     reference: string | null;
+    provider?: CheckoutProvider | null;
+    availableProviders?: CheckoutProvider[];
+    paymentUrl?: string | null;
     qr: BookingPaymentStatus['paymentQr'];
   } | null;
+}
+
+export interface CheckoutContactProfile {
+  fullName: string;
+  phone: string | null;
+  email: string;
+  phoneVerified: boolean;
+  emailVerified: boolean;
+  phoneOtpAvailable: boolean;
+  emailOtpAvailable: boolean;
+}
+
+export interface VerifiedCheckoutContact {
+  reservationId: string;
+  channel: 'EMAIL' | 'PHONE';
+  targetValue: string;
+  verifiedAt: string;
+  validUntil: string;
 }
 
 export interface CancelBookingResult {
@@ -469,6 +510,8 @@ export interface VenueOperationsSnapshot {
   updatedAt: string;
   today: string;
   revenue: { today: number; week: number; month: number };
+  counterRevenue?: { today: number; week: number; month: number };
+  totalRevenue?: { today: number; week: number; month: number };
   activity: { day: string; scheduled: number; arrivals: number }[];
 }
 
@@ -558,8 +601,13 @@ export interface PartnerEscrowWallet {
   legalEntityName: string;
   taxCode: string;
   bankCode: string;
+  bankName?: string;
   maskedBankAccountNumber: string;
   bankAccountHolder: string;
+  bankVerified?: boolean;
+  bankVerifiedAt?: string | null;
+  directTransferEnabled?: boolean;
+  acceptedPaymentProviders?: CheckoutProvider[];
   commissionRatePct: number;
   commissionBasis: string;
   completedOrders: number;
@@ -570,6 +618,9 @@ export interface PartnerEscrowWallet {
   accruedCommissionPending: number;
   grossPartnerPayable: number;
   alreadyDisbursed: number;
+  heldBalance?: number;
+  reservedBalance?: number;
+  commissionDebt?: number;
   withdrawableBalance: number;
   pendingRequests: {
     requestId: string;
@@ -588,6 +639,7 @@ export interface PartnerEscrowWallet {
     status: string;
     disbursedAt: string;
   }[];
+  bankKycRequests?: TenantBankKycRequestItem[];
 }
 
 export interface ReconciliationSummary {
@@ -604,36 +656,14 @@ export interface ReconciliationSummary {
   doubleEntryBalanced: boolean;
 }
 
-export interface VietQrReviewItem {
+export interface PayOsReviewItem {
   id: string;
+  orderCode: number;
   reservationId: string | null;
   reference: string;
   amount: number;
-  content: string;
   reason: string;
   receivedAt: string;
-}
-
-export interface VnPayQueryDrResult {
-  txnRef: string;
-  responseCode: string;
-  message: string;
-  transactionNo: string;
-  transactionStatus: string;
-  amountVnd: number;
-  bankCode: string;
-  payDate: string;
-  liveGatewayResponse: boolean;
-}
-
-export interface VnPayRefundResult {
-  txnRef: string;
-  responseCode: string;
-  message: string;
-  refundAmountVnd: number;
-  transactionType: string;
-  status: string;
-  liveGatewayResponse: boolean;
 }
 
 export interface PlatformRevenueReport {
@@ -652,6 +682,8 @@ export interface PlatformRevenueReport {
   effectiveTakeRatePct: number;
   estimatedVatPayable: number;
   netPlatformRevenueAfterVat: number;
+  taxTreatmentStatus?: string;
+  taxTreatmentNote?: string;
   remainingPartnerPayable: number;
   doubleEntryBalanced: boolean;
   partnerSettlements: {
@@ -817,19 +849,6 @@ export interface SimulationResult {
   summaryMessage: string;
 }
 
-export interface MoMoPaymentSession {
-  partnerCode: string;
-  orderId: string;
-  requestId: string;
-  amount: number;
-  payUrl: string;
-  qrCodeUrl: string;
-  deeplink?: string;
-  resultCode: number;
-  message: string;
-  liveGatewayResponse: boolean;
-}
-
 export interface ChatAttachedCourtCard {
   groupId: string;
   groupName: string;
@@ -892,4 +911,270 @@ export interface TopLessorRankItem {
   rating: number;
   occupancyPct: number;
   completedSessions: number;
+}
+
+export interface EditorialSection {
+  heading?: string;
+  paragraphs?: string[];
+  body?: string;
+}
+
+export interface EditorialArticle {
+  id: string;
+  slug: string;
+  category?: string;
+  categoryLabel: string;
+  title: string;
+  sapo: string;
+  authorName: string;
+  authorRole?: string;
+  publishedDate: string;
+  readMinutes: number;
+  coverImageUrl?: string;
+  imageCaption?: string;
+  featured?: boolean;
+  pullQuote?: string;
+  keyTakeaways?: string[];
+  sections?: EditorialSection[];
+}
+
+export interface CommunityPostItem {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorAvatarUrl?: string | null;
+  authorRole?: string;
+  postType: 'RECRUIT_PLAYERS' | 'MATCH_REVIEW' | 'DISCUSSION' | 'GEAR_SWAP' | string;
+  sportCode?: string;
+  title: string;
+  body: string;
+  districtArea?: string;
+  playTimeText?: string;
+  skillLevel?: string;
+  slotsNeeded?: number;
+  slotsFilled?: number;
+  matchOpen?: boolean;
+  linkedGroupId?: string;
+  linkedGroupName?: string;
+  linkedGroupVenueName?: string;
+  mediaUrls?: string[];
+  likeCount: number;
+  fireCount: number;
+  loveCount: number;
+  commentCount: number;
+  viewerReaction?: string | null;
+  publishedAt?: string;
+  createdAt?: string;
+}
+
+export interface CommunityCommentItem {
+  id: string;
+  postId: string;
+  authorId: string;
+  authorName: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface PublicRankingsResponse {
+  period: 'WEEK' | 'MONTH' | 'ALL_TIME' | string;
+  since?: string;
+  until?: string;
+  players: {
+    userId?: string;
+    name?: string;
+    fullName?: string;
+    displayName?: string;
+    bookings?: number;
+    checkIns?: number;
+    minutes?: number;
+    favoriteSport?: string;
+  }[];
+  venues: {
+    venueId: string;
+    name: string;
+    bookings: number;
+    checkIns: number;
+    groupIds?: string[];
+  }[];
+}
+
+export interface EligibleBookingForReview {
+  reservationId: string;
+  groupId: string;
+  groupName: string;
+  unitNumber: string;
+  slotStart: string;
+  status: string;
+  alreadyReviewed: boolean;
+  existingReviewId?: string | null;
+}
+
+export interface CourtReviewItem {
+  id: string;
+  reservationId?: string | null;
+  groupId?: string;
+  groupName?: string;
+  unitNumber?: string | null;
+  authorName: string;
+  authorDisplayName?: string;
+  rating: number;
+  overallRating?: number;
+  surfaceRating?: number;
+  lightingRating?: number;
+  serviceRating?: number;
+  quickTags?: string[];
+  comment: string;
+  commentText?: string;
+  sportName?: string;
+  lessorReply?: string | null;
+  lessorRepliedAt?: string | null;
+  helpfulCount?: number;
+  viewerHelpful?: boolean;
+  createdAt: string;
+}
+
+export interface CommunityReactionResult {
+  postId: string;
+  likeCount: number;
+  fireCount: number;
+  loveCount: number;
+  hahaCount?: number;
+  wowCount?: number;
+  sadCount?: number;
+  angryCount?: number;
+  viewerReaction?: string | null;
+}
+
+export interface CommissionDebtQrResult {
+  reference: string;
+  amount: number;
+  payload: string;
+  expiresAt: string;
+  sandbox: boolean;
+}
+
+export interface PendingSettlementDispute {
+  reservationId: string;
+  reason: string;
+  openedAt: string;
+}
+
+export interface TenantBankKycRequestItem {
+  id: string;
+  requestCode: string;
+  tenantId: string;
+  tenantName: string;
+  submittedByName?: string;
+  bankCode: string;
+  bankName?: string;
+  maskedBankAccountNumber: string;
+  bankAccountHolder: string;
+  representativeName: string;
+  maskedRepresentativeCccd?: string;
+  taxCode?: string | null;
+  holderMatchScore?: number;
+  autoCheckFlags?: string[];
+  status: 'PENDING_KYC_VERIFY' | 'APPROVED' | 'REJECTED' | string;
+  reviewNote?: string | null;
+  createdAt: string;
+}
+
+export interface PersonalIdentityKycItem {
+  id: string;
+  submissionCode: string;
+  userId: string;
+  username: string;
+  fullName: string;
+  maskedCccdNumber: string;
+  dateOfBirth?: string | null;
+  riskFlags?: string[];
+  status: 'PENDING_KYC_VERIFY' | 'VERIFIED' | 'REJECTED' | string;
+  reviewNote?: string | null;
+  createdAt: string;
+}
+
+export interface ModerationReportItem {
+  id: string;
+  targetType: 'POST' | 'COMMENT' | 'REVIEW' | string;
+  targetId: string;
+  reporterName: string;
+  targetAuthorName?: string | null;
+  targetExcerpt?: string | null;
+  reasonCode: string;
+  details?: string | null;
+  status: 'OPEN' | 'RESOLVED_ACTIONED' | 'DISMISSED' | string;
+  createdAt: string;
+}
+
+export interface ModerationDashboardOverview {
+  pendingPostCount: number;
+  heldCommentCount: number;
+  openReportCount: number;
+  activeKeywordCount: number;
+  mutedUserCount: number;
+  pendingPosts: CommunityPostItem[];
+  flaggedComments: CommunityCommentItem[];
+  openReports: ModerationReportItem[];
+}
+
+export interface ModerationKycOverview {
+  pendingBankKycCount: number;
+  pendingIdentityKycCount: number;
+  pendingPartnerAppCount: number;
+  bankKycRequests: TenantBankKycRequestItem[];
+  identityKycSubmissions: PersonalIdentityKycItem[];
+}
+
+export interface OperatingHoursWindow {
+  dayOfWeek: number;
+  opensAt: string;
+  closesAt: string;
+  closesNextDay: boolean;
+}
+
+export interface ResourceGroupDetail {
+  id: string;
+  code?: string;
+  name?: string;
+  timezone: string;
+  slotMinutes: number;
+  operatingHours?: OperatingHoursWindow[];
+}
+
+export interface CommissionAuditEntry {
+  ledgerEntryId: string;
+  journalId: string;
+  reservationId?: string | null;
+  bookingId?: string | null;
+  tenantId: string;
+  eventType: string;
+  idempotencyKey: string;
+  recognizedAt: string;
+  serviceAt?: string | null;
+  direction: 'CREDIT' | 'DEBIT' | string;
+  amount: number;
+  currency: string;
+  commissionBasisAmount?: number | null;
+  commissionRatePct?: number | null;
+  commissionSnapshotStatus: 'FROZEN_BOOKING_SNAPSHOT' | 'LEGACY_JOURNAL_ONLY' | string;
+  taxTreatmentCode: string;
+}
+
+export interface CommissionAuditResponse {
+  tenantId?: string | null;
+  fromTime: string;
+  toTime: string;
+  totalEntries: number;
+  journalCount: number;
+  commissionCredits: number;
+  commissionDebits: number;
+  netCommissionRevenue: number;
+  unbalancedJournalCount: number;
+  page: number;
+  size: number;
+  hasMore: boolean;
+  taxTreatmentStatus: string;
+  taxTreatmentNote: string;
+  entries: CommissionAuditEntry[];
 }

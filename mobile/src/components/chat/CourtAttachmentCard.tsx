@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import type { ChatAttachedCourtCard } from '@/types/domain';
 import { COLORS, RADII, SPACING } from '@/theme';
 import { formatVnd } from '@/utils/formatters';
@@ -14,33 +15,39 @@ export const CourtAttachmentCard: React.FC<CourtAttachmentCardProps> = ({
   card,
   isOwnBubble = false,
   onPress,
-}) => (
-  <Pressable
-    onPress={onPress}
-    style={[
-      styles.container,
-      isOwnBubble ? styles.ownBg : styles.partnerBg,
-    ]}
-  >
-    <View style={styles.iconBox}>
-      <Text style={styles.iconText}>🏟️</Text>
-    </View>
-    <View style={styles.meta}>
-      <Text
-        style={[styles.title, isOwnBubble && styles.ownText]}
-        numberOfLines={1}
-      >
-        {card.groupName}
-      </Text>
-      <Text style={[styles.price, isOwnBubble && styles.ownPrice]}>
-        {formatVnd(card.minPrice)} – {formatVnd(card.maxPrice)}
-      </Text>
-      <Text style={[styles.sub, isOwnBubble && styles.ownSub]}>
-        {card.sportName} • Còn {card.availableCourts} sân • Nhấn để đặt ca →
-      </Text>
-    </View>
-  </Pressable>
-);
+}) => {
+  const { t } = useTranslation();
+  return (
+    <Pressable
+      onPress={onPress}
+      style={[
+        styles.container,
+        isOwnBubble ? styles.ownBg : styles.partnerBg,
+      ]}
+    >
+      <View style={styles.iconBox}>
+        <Text style={styles.iconText}>🏟️</Text>
+      </View>
+      <View style={styles.meta}>
+        <Text
+          style={[styles.title, isOwnBubble && styles.ownText]}
+          numberOfLines={1}
+        >
+          {card.groupName}
+        </Text>
+        <Text style={[styles.price, isOwnBubble && styles.ownPrice]}>
+          {formatVnd(card.minPrice)} – {formatVnd(card.maxPrice)}
+        </Text>
+        <Text style={[styles.sub, isOwnBubble && styles.ownSub]}>
+          {t('chatAttachment.availableAndBook', {
+            sport: card.sportName,
+            count: card.availableCourts,
+          })}
+        </Text>
+      </View>
+    </Pressable>
+  );
+};
 
 const styles = StyleSheet.create({
   container: {

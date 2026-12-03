@@ -1,20 +1,49 @@
 {
   "expo": {
     "name": "ArenaPulse",
-    "slug": "arenapulse-mobile",
+    "slug": "arenapulse",
     "version": "1.0.0",
     "orientation": "portrait",
     "scheme": "arenapulse",
+    "icon": "./assets/arenapulse-icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "vn.arenapulse.app"
+      "bundleIdentifier": "vn.arenapulse.app",
+      "infoPlist": {}
     },
     "android": {
-      "package": "vn.arenapulse.app"
+      "package": "vn.arenapulse.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/brand/adaptive-icon.png",
+        "backgroundColor": "#16422C",
+        "monochromeImage": "./assets/brand/monochrome-icon.png"
+      }
     },
     "plugins": [
-      "expo-localization"
-    ]
+      "expo-localization",
+      "expo-font",
+      "expo-video",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "ArenaPulse sử dụng ảnh bạn chọn để cập nhật ảnh đại diện và ảnh bìa hồ sơ.",
+          "microphonePermission": false,
+          "cameraPermission": false
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "23635269-b55c-4215-9d62-e64e1e340ca5"
+      }
+    },
+    "owner": "nammmmmmmmmms-team",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/23635269-b55c-4215-9d62-e64e1e340ca5"
+    }
   }
 }

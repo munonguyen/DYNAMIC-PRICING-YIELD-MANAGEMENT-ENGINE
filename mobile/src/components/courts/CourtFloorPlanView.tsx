@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import type { BookingCourtAvailability, CourtFloorUnit, VenueMasterFloor } from '@/types/domain';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '@/theme';
 
@@ -10,10 +11,10 @@ interface CourtFloorPlanViewProps {
   onSelectUnit: (unit: CourtFloorUnit | null) => void;
 }
 
-const ENV_LABELS: Record<string, string> = {
-  INDOOR: 'Trong nhà',
-  COVERED_DOME: 'Có mái che',
-  OUTDOOR: 'Ngoài trời',
+const ENV_LABEL_KEYS: Record<string, string> = {
+  INDOOR: 'floorPlan.env.INDOOR',
+  COVERED_DOME: 'floorPlan.env.COVERED_DOME',
+  OUTDOOR: 'floorPlan.env.OUTDOOR',
 };
 
 export const CourtFloorPlanView: React.FC<CourtFloorPlanViewProps> = ({
@@ -22,13 +23,14 @@ export const CourtFloorPlanView: React.FC<CourtFloorPlanViewProps> = ({
   selectedUnitId,
   onSelectUnit,
 }) => {
+  const { t } = useTranslation();
   const [boardWidth, setBoardWidth] = useState(300);
   const [showGroupOnly, setShowGroupOnly] = useState(false);
 
   if (loading) {
     return (
       <View style={styles.box}>
-        <Text style={styles.hint}>Đang tải mô hình sân &amp; tình trạng từng sân…</Text>
+        <Text style={styles.hint}>{t('floorPlan.loading')}</Text>
       </View>
     );
   }
@@ -36,7 +38,7 @@ export const CourtFloorPlanView: React.FC<CourtFloorPlanViewProps> = ({
   if (!availability || availability.courts.length === 0) {
     return (
       <View style={styles.box}>
-        <Text style={styles.hint}>Hệ thống sẽ tự động xếp sân trống tốt nhất khi giữ chỗ.</Text>
+        <Text style={styles.hint}>{t('floorPlan.autoAssign')}</Text>
       </View>
     );
   }
@@ -54,13 +56,17 @@ export const CourtFloorPlanView: React.FC<CourtFloorPlanViewProps> = ({
         {venueModel?.environmentType ? (
           <View style={styles.envPill}>
             <Text style={styles.envPillText}>
-              {ENV_LABELS[venueModel.environmentType] ?? venueModel.environmentType}
+              {ENV_LABEL_KEYS[venueModel.environmentType]
+                ? t(ENV_LABEL_KEYS[venueModel.environmentType])
+                : venueModel.environmentType}
             </Text>
           </View>
         ) : null}
         {venueModel?.surfaceType ? (
           <View style={styles.specPill}>
-            <Text style={styles.specPillText}>Mặt sân: {venueModel.surfaceType}</Text>
+            <Text style={styles.specPillText}>
+              {t('floorPlan.surfacePrefix', { surface: venueModel.surfaceType })}
+            </Text>
           </View>
         ) : null}
         {venueModel?.lightingType ? (
@@ -70,14 +76,16 @@ export const CourtFloorPlanView: React.FC<CourtFloorPlanViewProps> = ({
         ) : null}
         {venueModel?.ceilingHeightM ? (
           <View style={styles.specPill}>
-            <Text style={styles.specPillText}>Trần {venueModel.ceilingHeightM}m</Text>
+            <Text style={styles.specPillText}>
+              {t('floorPlan.ceilingHeight', { height: venueModel.ceilingHeightM })}
+            </Text>
           </View>
         ) : null}
       </View>
 
       {venueModel?.amenities && venueModel.amenities.length > 0 ? (
         <Text style={styles.amenitiesLine}>
-          Tiện ích: {venueModel.amenities.join(' • ')}
+          {t('floorPlan.amenitiesPrefix', { list: venueModel.amenities.join(' • ') })}
         </Text>
       ) : null}
       {venueModel?.overviewNote ? (
@@ -89,23 +97,27 @@ export const CourtFloorPlanView: React.FC<CourtFloorPlanViewProps> = ({
   const selectedInsight = selectedCourt ? (
     <View style={styles.insightBox}>
       <Text style={styles.insightTitle}>
-        Đã chọn: {selectedCourt.unitNumber}
+        {t('floorPlan.selectedTitle', { unit: selectedCourt.unitNumber })}
         {selectedPlacement ? ` · ${selectedPlacement.label}` : ''}
       </Text>
       <Text style={styles.insightLine}>
-        Khu vực: {selectedPlacement?.zoneName || 'Khu vực chính'}
-        {selectedPlacement?.surfaceSpec ? ` • Mặt sân: ${selectedPlacement.surfaceSpec}` : ''}
+        {t('floorPlan.zonePrefix', { zone: selectedPlacement?.zoneName || t('floorPlan.mainZone') })}
+        {selectedPlacement?.surfaceSpec
+          ? ` • ${t('floorPlan.surfacePrefix', { surface: selectedPlacement.surfaceSpec })}`
+          : ''}
       </Text>
       {selectedPlacement ? (
         <Text style={styles.insightLine}>
-          Kích thước: {(selectedPlacement.widthCm / 100).toFixed(1)} ×{' '}
-          {(selectedPlacement.lengthCm / 100).toFixed(1)}m • Cách cửa vào ~
-          {(selectedPlacement.yCm / 100).toFixed(1)}m
+          {t('floorPlan.dimensions', {
+            w: (selectedPlacement.widthCm / 100).toFixed(1),
+            l: (selectedPlacement.lengthCm / 100).toFixed(1),
+            y: (selectedPlacement.yCm / 100).toFixed(1),
+          })}
         </Text>
       ) : null}
       {selectedPlacement?.features && selectedPlacement.features.length > 0 ? (
         <Text style={styles.insightFeatures}>
-          Trang bị: {selectedPlacement.features.join(' • ')}
+          {t('floorPlan.featuresPrefix', { list: selectedPlacement.features.join(' • ') })}
         </Text>
       ) : null}
       {selectedPlacement?.positionNote ? (
@@ -134,7 +146,9 @@ export const CourtFloorPlanView: React.FC<CourtFloorPlanViewProps> = ({
   );
   const mapToggle = (groupOnly: boolean) => master ? (
     <Pressable accessibilityRole="button" style={styles.unitChip} onPress={() => setShowGroupOnly(groupOnly)}>
-      <Text style={styles.unitChipText}>{groupOnly ? 'Xem sơ đồ cụm sân' : 'Xem sơ đồ tổng'}</Text>
+      <Text style={styles.unitChipText}>
+        {groupOnly ? t('floorPlan.showGroupMap') : t('floorPlan.showMasterMap')}
+      </Text>
     </Pressable>
   ) : null;
 
@@ -143,26 +157,34 @@ export const CourtFloorPlanView: React.FC<CourtFloorPlanViewProps> = ({
     return (
       <View style={styles.box}>
         <Text style={styles.legendTitle}>{master.title}</Text>
-        <Text style={styles.hint}>{master.widthCm / 100} × {master.lengthCm / 100} m · Sân màu xám thuộc cụm khác.</Text>
+        <Text style={styles.hint}>
+          {t('floorPlan.masterHint', { w: master.widthCm / 100, l: master.lengthCm / 100 })}
+        </Text>
         {mapToggle(true)}
         <MasterVenueBoard master={master} courts={courtById} selectedId={selectedUnitId} onSelect={onSelectUnit} />
         <View style={styles.legendTags}>
-          <Text style={styles.tagOk}>■ Trống</Text>
-          <Text style={styles.tagTaken}>■ Đã giữ/đặt</Text>
-          <Text style={styles.tagMaint}>■ Tạm khóa</Text>
+          <Text style={styles.tagOk}>{t('floorPlan.legendOk')}</Text>
+          <Text style={styles.tagTaken}>{t('floorPlan.legendTaken')}</Text>
+          <Text style={styles.tagMaint}>{t('floorPlan.legendLocked')}</Text>
         </View>
         {quickPick}
         {selected && selectedCourt && (
           <View style={styles.insightBox}>
             <Text style={styles.insightTitle}>{selected.unit.unitNumber} · {selected.placement.label}</Text>
             <Text style={styles.insightLine}>
-              {selected.placement.modelCode && modelTags[selected.placement.modelCode] ? `${modelTags[selected.placement.modelCode]} · ` : ''}
-              {selected.placement.widthCm / 100} × {selected.placement.lengthCm / 100} m · Góc {selected.placement.rotationDeg}°
+              {selected.placement.modelCode && MODEL_TAG_KEYS[selected.placement.modelCode]
+                ? `${t(MODEL_TAG_KEYS[selected.placement.modelCode])} · `
+                : ''}
+              {t('floorPlan.masterCourtMeta', {
+                w: selected.placement.widthCm / 100,
+                l: selected.placement.lengthCm / 100,
+                deg: selected.placement.rotationDeg,
+              })}
             </Text>
           </View>
         )}
-        {selectedUnitId && !selected && <Text style={styles.hint}>Sân đã chọn chưa được bố trí trên sơ đồ tổng.</Text>}
-        {selectedUnitId && <Pressable onPress={() => onSelectUnit(null)}><Text style={styles.clearText}>Bỏ chọn</Text></Pressable>}
+        {selectedUnitId && !selected && <Text style={styles.hint}>{t('floorPlan.notOnMaster')}</Text>}
+        {selectedUnitId && <Pressable onPress={() => onSelectUnit(null)}><Text style={styles.clearText}>{t('floorPlan.clearSelection')}</Text></Pressable>}
       </View>
     );
   }
@@ -175,10 +197,12 @@ export const CourtFloorPlanView: React.FC<CourtFloorPlanViewProps> = ({
     return (
       <View style={styles.box}>
         <View style={styles.legendRow}>
-          <Text style={styles.legendTitle}>Mô hình mặt bằng ({availability.courts.length} sân)</Text>
+          <Text style={styles.legendTitle}>
+            {t('floorPlan.floorTitle', { count: availability.courts.length })}
+          </Text>
           {selectedUnitId ? (
             <Pressable onPress={() => onSelectUnit(null)}>
-              <Text style={styles.clearText}>Bỏ chọn</Text>
+              <Text style={styles.clearText}>{t('floorPlan.clearSelection')}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -268,10 +292,10 @@ export const CourtFloorPlanView: React.FC<CourtFloorPlanViewProps> = ({
         </View>
 
         <View style={styles.legendTags}>
-          <Text style={styles.tagOk}>■ Trống</Text>
-          <Text style={styles.tagTaken}>■ Đã giữ/đặt</Text>
-          <Text style={styles.tagMaint}>■ Bảo trì</Text>
-          {landmarks.length > 0 ? <Text style={styles.tagLm}>□ Khu vực tiện ích</Text> : null}
+          <Text style={styles.tagOk}>{t('floorPlan.legendOk')}</Text>
+          <Text style={styles.tagTaken}>{t('floorPlan.legendTaken')}</Text>
+          <Text style={styles.tagMaint}>{t('floorPlan.legendMaint')}</Text>
+          {landmarks.length > 0 ? <Text style={styles.tagLm}>{t('floorPlan.legendUtility')}</Text> : null}
         </View>
 
         {quickPick}
@@ -282,7 +306,9 @@ export const CourtFloorPlanView: React.FC<CourtFloorPlanViewProps> = ({
 
   return (
     <View style={styles.box}>
-      <Text style={styles.legendTitle}>Chọn sân vật lý còn trống ({availability.courts.length} sân)</Text>
+      <Text style={styles.legendTitle}>
+        {t('floorPlan.pickPhysicalTitle', { count: availability.courts.length })}
+      </Text>
       {mapToggle(false)}
       {modelHeader}
       {quickPick}
@@ -291,13 +317,23 @@ export const CourtFloorPlanView: React.FC<CourtFloorPlanViewProps> = ({
   );
 };
 
-const modelTags: Record<string, string> = {
-  PICKLEBALL_STD: 'PB chuẩn', PICKLEBALL_VIP: 'PB VIP', PICKLEBALL_COMPACT: 'PB gọn',
-  BADMINTON_BWF: 'BWF đôi', BADMINTON_VIP: 'BWF Pro',
-  TENNIS_ITF: 'ITF đôi', TENNIS_COMPACT: 'Tennis gọn',
-  FOOTBALL_5V5: '5v5', FOOTBALL_7V7: '7v7', FOOTBALL_FUTSAL: 'Futsal', FOOTBALL_11V11: '11v11',
-  BASKETBALL_5V5: '5v5 toàn sân', BASKETBALL_3X3: '3x3 nửa sân',
-  CUSTOM_STD: 'Tiêu chuẩn', CUSTOM_VIP: 'VIP', CUSTOM_MINI: 'Sân gọn',
+const MODEL_TAG_KEYS: Record<string, string> = {
+  PICKLEBALL_STD: 'floorPlan.modelTags.PICKLEBALL_STD',
+  PICKLEBALL_VIP: 'floorPlan.modelTags.PICKLEBALL_VIP',
+  PICKLEBALL_COMPACT: 'floorPlan.modelTags.PICKLEBALL_COMPACT',
+  BADMINTON_BWF: 'floorPlan.modelTags.BADMINTON_BWF',
+  BADMINTON_VIP: 'floorPlan.modelTags.BADMINTON_VIP',
+  TENNIS_ITF: 'floorPlan.modelTags.TENNIS_ITF',
+  TENNIS_COMPACT: 'floorPlan.modelTags.TENNIS_COMPACT',
+  FOOTBALL_5V5: 'floorPlan.modelTags.FOOTBALL_5V5',
+  FOOTBALL_7V7: 'floorPlan.modelTags.FOOTBALL_7V7',
+  FOOTBALL_FUTSAL: 'floorPlan.modelTags.FOOTBALL_FUTSAL',
+  FOOTBALL_11V11: 'floorPlan.modelTags.FOOTBALL_11V11',
+  BASKETBALL_5V5: 'floorPlan.modelTags.BASKETBALL_5V5',
+  BASKETBALL_3X3: 'floorPlan.modelTags.BASKETBALL_3X3',
+  CUSTOM_STD: 'floorPlan.modelTags.CUSTOM_STD',
+  CUSTOM_VIP: 'floorPlan.modelTags.CUSTOM_VIP',
+  CUSTOM_MINI: 'floorPlan.modelTags.CUSTOM_MINI',
 };
 
 type SurfaceMark = readonly [number, number, number, number, ('line' | 'area' | 'round')?];
@@ -338,6 +374,7 @@ function MasterVenueBoard({ master, courts, selectedId, onSelect }: {
   selectedId: string | null;
   onSelect: (unit: CourtFloorUnit | null) => void;
 }) {
+  const { t } = useTranslation();
   const [availableWidth, setAvailableWidth] = useState(300);
   const scale = Math.min(availableWidth / master.widthCm, 380 / master.lengthCm);
   const courtColors: Record<string, string> = {
@@ -367,9 +404,15 @@ function MasterVenueBoard({ master, courts, selectedId, onSelect }: {
           const court = courts.get(unit.id);
           const disabled = court?.status !== 'AVAILABLE';
           const selected = selectedId === unit.id;
-          const tag = placement.modelCode ? modelTags[placement.modelCode] : undefined;
-          const status = court?.status === 'AVAILABLE' ? 'Trống' : court?.status === 'TAKEN' ? 'Đã giữ hoặc đặt'
-            : court ? 'Tạm khóa' : 'Cụm khác';
+          const tagKey = placement.modelCode ? MODEL_TAG_KEYS[placement.modelCode] : undefined;
+          const tag = tagKey ? t(tagKey) : undefined;
+          const status = court?.status === 'AVAILABLE'
+            ? t('floorPlan.statusAvailable')
+            : court?.status === 'TAKEN'
+              ? t('floorPlan.statusTaken')
+              : court
+                ? t('floorPlan.statusUnavailable')
+                : t('floorPlan.statusOtherGroup');
           const backgroundColor = !court ? '#E5EBE8' : court.status === 'TAKEN' ? '#F4DFB5'
             : court.status === 'UNAVAILABLE' ? '#E5EBE8' : courtColors[unit.sportCode] ?? '#CFE6DB';
           return (

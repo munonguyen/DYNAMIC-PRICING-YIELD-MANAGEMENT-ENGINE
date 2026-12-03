@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import type { AuthSession, RoleCode } from '@/types/domain';
 import { ROLE_MATRIX } from '@/constants/rbac';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '@/theme';
@@ -22,6 +23,7 @@ export const GovernanceScreen: React.FC<GovernanceScreenProps> = ({
   onOpenLogin,
   onSignOut,
 }) => {
+  const { t } = useTranslation();
   const [kycPendingCount, setKycPendingCount] = useState(2);
   const canOpenPricing = Boolean(
     session && (activeRole === 'MANAGER' || activeRole === 'ADMIN')
@@ -36,18 +38,18 @@ export const GovernanceScreen: React.FC<GovernanceScreenProps> = ({
     >
       {/* Account Summary Card */}
       <View style={styles.accountCard}>
-        <Text style={styles.accountTag}>HỆ THỐNG NỘI BỘ ARENAPULSE</Text>
+        <Text style={styles.accountTag}>{t('governance.eyebrow')}</Text>
         <Text style={styles.accountName}>
-          {session ? `${session.fullName} (${activeRole})` : 'Chế độ Khách vãng lai'}
+          {session ? `${session.fullName} (${activeRole})` : t('governance.guestMode')}
         </Text>
         <Text style={styles.accountSub}>
-          {ROLE_MATRIX[activeRole].displayName} • Phân tách rõ quyền Người thuê, Chủ sân &amp; Admin.
+          {t('governance.roleSubtitle', { role: t(ROLE_MATRIX[activeRole].displayNameKey) })}
         </Text>
 
         <View style={styles.accountBtns}>
           <View style={{ flex: 1 }}>
             <PrimaryButton
-              label={session ? 'Đổi Tài Khoản' : 'Đăng Nhập Nội Bộ'}
+              label={session ? t('governance.switchAccount') : t('governance.internalLogin')}
               onPress={onOpenLogin}
               variant="forest"
               compact
@@ -55,7 +57,7 @@ export const GovernanceScreen: React.FC<GovernanceScreenProps> = ({
           </View>
           {session ? (
             <View style={{ flex: 1 }}>
-              <PrimaryButton label="Đăng xuất" onPress={onSignOut} variant="outline" compact />
+              <PrimaryButton label={t('governance.signOut')} onPress={onSignOut} variant="outline" compact />
             </View>
           ) : null}
         </View>
@@ -63,14 +65,14 @@ export const GovernanceScreen: React.FC<GovernanceScreenProps> = ({
 
       {/* Shortcut to Lessor/Admin Pricing */}
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Công cụ Định Giá Chủ Sân &amp; Sàn</Text>
+        <Text style={styles.cardTitle}>{t('governance.pricingCardTitle')}</Text>
         <Text style={styles.cardSub}>
           {canOpenPricing
-            ? 'Tài khoản hiện tại được cấp quyền chỉnh Giá gốc, Giá sàn/trần & Đặt cọc.'
-            : 'Chỉ hiển thị cho tài khoản Chủ sân (MANAGER) hoặc Quản trị viên (ADMIN).'}
+            ? t('governance.pricingAllowedBody')
+            : t('governance.pricingDeniedBody')}
         </Text>
         <PrimaryButton
-          label={canOpenPricing ? 'Mở Định Giá Chủ Sân →' : 'Khóa: Yêu cầu Quyền Chủ Sân / Admin'}
+          label={canOpenPricing ? t('governance.openPricingBtn') : t('governance.lockedPricingBtn')}
           onPress={onOpenPricingStudio}
           variant={canOpenPricing ? 'ink' : 'outline'}
         />
@@ -78,18 +80,26 @@ export const GovernanceScreen: React.FC<GovernanceScreenProps> = ({
 
       {/* Finance & Admin KYC Counters */}
       <View style={styles.metricsRow}>
-        <MetricCard label="Quỹ Escrow Sàn" value="248,5M ₫" accentColor={COLORS.forest} />
-        <MetricCard label="Hồ sơ KYC Chờ" value={`${kycPendingCount} cơ sở`} accentColor={COLORS.coral} />
+        <MetricCard
+          label={t('governance.escrowMetricLabel')}
+          value={t('governance.escrowMetricVal')}
+          accentColor={COLORS.forest}
+        />
+        <MetricCard
+          label={t('governance.kycPendingLabel')}
+          value={t('governance.kycPendingVal', { count: kycPendingCount })}
+          accentColor={COLORS.coral}
+        />
       </View>
 
       {isAdmin && kycPendingCount > 0 ? (
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Duyệt Hồ Sơ Chủ Sân Mới (ADMIN)</Text>
+          <Text style={styles.cardTitle}>{t('governance.adminKycTitle')}</Text>
           <Text style={styles.cardSub}>
-            Cơ sở Phú Mỹ Hưng Arena đang chờ duyệt cấp Tenant &amp; kích hoạt gian hàng.
+            {t('governance.adminKycBody')}
           </Text>
           <PrimaryButton
-            label="Duyệt KYC ngay ✓"
+            label={t('governance.approveKycBtn')}
             onPress={() => setKycPendingCount((c) => Math.max(0, c - 1))}
             variant="forest"
             compact
@@ -99,7 +109,7 @@ export const GovernanceScreen: React.FC<GovernanceScreenProps> = ({
 
       {/* RBAC Matrix */}
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Ma Trận Phân Quyền RBAC</Text>
+        <Text style={styles.cardTitle}>{t('governance.rbacTitle')}</Text>
         {(Object.keys(ROLE_MATRIX) as RoleCode[]).map((roleKey) => {
           const rule = ROLE_MATRIX[roleKey];
           const isCurrent = roleKey === activeRole;
@@ -110,12 +120,16 @@ export const GovernanceScreen: React.FC<GovernanceScreenProps> = ({
             >
               <View style={{ flex: 1 }}>
                 <Text style={styles.matrixRole}>
-                  {rule.role} — {rule.displayName}
+                  {rule.role} — {t(rule.displayNameKey)}
                 </Text>
                 <Text style={styles.matrixPerms}>
-                  Định giá: {rule.canAccessPricingStudio ? 'Có' : 'Không'} • Thông báo:{' '}
-                  {rule.canPublishSystemAnnouncements ? 'ADMIN' : 'Đọc'} • KYC/Sổ cái:{' '}
-                  {rule.canManageVenueKycAndLedger ? 'Có' : 'Không'}
+                  {t('governance.rbacMeta', {
+                    pricing: rule.canAccessPricingStudio ? t('governance.yes') : t('governance.no'),
+                    notices: rule.canPublishSystemAnnouncements
+                      ? t('governance.adminLabel')
+                      : t('governance.readOnly'),
+                    kyc: rule.canManageVenueKycAndLedger ? t('governance.yes') : t('governance.no'),
+                  })}
                 </Text>
               </View>
             </Pressable>

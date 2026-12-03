@@ -13,7 +13,7 @@ export const SafeScreen: React.FC<SafeScreenProps> = ({
   backgroundColor = COLORS.canvas,
 }) => (
   <SafeAreaView style={[styles.safe, { backgroundColor }]} edges={['top', 'left', 'right']}>
-    <StatusBar barStyle="dark-content" backgroundColor={COLORS.white} />
+    <StatusBar barStyle="dark-content" />
     <View style={styles.inner}>{children}</View>
   </SafeAreaView>
 );
@@ -22,4 +22,3 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   inner: { flex: 1 },
 });
-

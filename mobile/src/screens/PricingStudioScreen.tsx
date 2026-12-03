@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import type { PublishedListing, RoleCode, SimulationResult } from '@/types/domain';
 import { hasPricingAccess } from '@/constants/rbac';
 import { mobileApiClient } from '@/services/apiClient';
@@ -28,6 +29,7 @@ export const PricingStudioScreen: React.FC<PricingStudioScreenProps> = ({
   onOpenLogin,
   onBack,
 }) => {
+  const { t } = useTranslation();
   const [selectedGroupId, setSelectedGroupId] = useState(listings[0]?.groupId ?? '');
   const currentListing =
     listings.find((l) => l.groupId === selectedGroupId) ?? listings[0];
@@ -87,9 +89,9 @@ export const PricingStudioScreen: React.FC<PricingStudioScreenProps> = ({
         depositPercent,
       });
       await onPricingSaved();
-      setSavedNotice('Đã lưu biên giá & tỷ lệ cọc vào cơ sở dữ liệu.');
+      setSavedNotice(t('pricingStudio.savedSuccess'));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Chưa lưu được chính sách giá.');
+      setError(err instanceof Error ? err.message : t('pricingStudio.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -108,7 +110,7 @@ export const PricingStudioScreen: React.FC<PricingStudioScreenProps> = ({
       });
       setSimResult(res);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Chưa chạy được mô phỏng Monte Carlo.');
+      setError(err instanceof Error ? err.message : t('pricingStudio.monteCarloFailed'));
     }
   };
 
@@ -116,22 +118,22 @@ export const PricingStudioScreen: React.FC<PricingStudioScreenProps> = ({
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <View style={styles.topBar}>
         <Pressable onPress={onBack}>
-          <Text style={styles.backText}>← Quay lại</Text>
+          <Text style={styles.backText}>{t('pricingStudio.back')}</Text>
         </Pressable>
-        <Text style={styles.topTitle}>Định Giá Nội Bộ</Text>
+        <Text style={styles.topTitle}>{t('pricingStudio.topTitle')}</Text>
         <Text style={styles.roleTag}>{activeRole}</Text>
       </View>
 
       {!allowed ? (
         <View style={styles.gateContainer}>
           <View style={styles.gateCard}>
-            <Text style={styles.gateBadge}>KHU VỰC HẠN CHẾ • CHỦ SÂN &amp; ADMIN</Text>
-            <Text style={styles.gateTitle}>Bạn chưa có quyền truy cập công cụ Định giá động</Text>
+            <Text style={styles.gateBadge}>{t('pricingStudio.gateBadge')}</Text>
+            <Text style={styles.gateTitle}>{t('pricingStudio.gateTitle')}</Text>
             <Text style={styles.gateBody}>
-              Chức năng cấu hình Giá gốc, Giá sàn/trần và Mô phỏng Lấp đầy chỉ dành cho Chủ sân (MANAGER) hoặc Quản trị viên (ADMIN).
+              {t('pricingStudio.gateBody')}
             </Text>
             <PrimaryButton
-              label="Đăng nhập Chủ sân / Admin"
+              label={t('pricingStudio.gateLoginBtn')}
               onPress={onOpenLogin}
               variant="forest"
             />
@@ -139,7 +141,7 @@ export const PricingStudioScreen: React.FC<PricingStudioScreenProps> = ({
         </View>
       ) : !currentListing ? (
         <View style={styles.gateContainer}>
-          <Text style={styles.gateBody}>Chưa có cụm sân nào để cấu hình giá.</Text>
+          <Text style={styles.gateBody}>{t('pricingStudio.noVenues')}</Text>
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -155,29 +157,29 @@ export const PricingStudioScreen: React.FC<PricingStudioScreenProps> = ({
           </ScrollView>
 
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Biên giá &amp; Đặt cọc ký quỹ</Text>
+            <Text style={styles.cardTitle}>{t('pricingStudio.cardPriceBounds')}</Text>
             <View style={styles.grid}>
               <View style={styles.field}>
-                <Text style={styles.label}>Giá gốc (VND)</Text>
+                <Text style={styles.label}>{t('pricingStudio.basePriceLabel')}</Text>
                 <TextInput value={baseStr} onChangeText={setBaseStr} keyboardType="numeric" style={styles.input} />
               </View>
               <View style={styles.field}>
-                <Text style={styles.label}>Cọc giữ sân (%)</Text>
+                <Text style={styles.label}>{t('pricingStudio.depositPctLabel')}</Text>
                 <TextInput value={depositStr} onChangeText={setDepositStr} keyboardType="numeric" style={styles.input} />
               </View>
               <View style={styles.field}>
-                <Text style={styles.label}>Giá sàn Min</Text>
+                <Text style={styles.label}>{t('pricingStudio.minPriceLabel')}</Text>
                 <TextInput value={minStr} onChangeText={setMinStr} keyboardType="numeric" style={styles.input} />
               </View>
               <View style={styles.field}>
-                <Text style={styles.label}>Giá trần Max</Text>
+                <Text style={styles.label}>{t('pricingStudio.maxPriceLabel')}</Text>
                 <TextInput value={maxStr} onChangeText={setMaxStr} keyboardType="numeric" style={styles.input} />
               </View>
             </View>
             {savedNotice ? <Text style={styles.savedText}>{savedNotice}</Text> : null}
             {error ? <Text style={styles.errText}>{error}</Text> : null}
             <PrimaryButton
-              label={saving ? 'Đang lưu…' : 'Lưu Chính Sách Giá'}
+              label={saving ? t('pricingStudio.savingBtn') : t('pricingStudio.saveBtn')}
               onPress={() => void handleSave()}
               variant="forest"
               disabled={saving}
@@ -185,12 +187,12 @@ export const PricingStudioScreen: React.FC<PricingStudioScreenProps> = ({
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Mô phỏng Giá Ca Cao Điểm</Text>
+            <Text style={styles.cardTitle}>{t('pricingStudio.simTitle')}</Text>
             <View style={styles.demandRow}>
               {[30, 55, 70, 90].map((pct) => (
                 <PillChip
                   key={pct}
-                  label={`Lấp đầy ${pct}%`}
+                  label={t('pricingStudio.occupancyChip', { pct })}
                   active={demandPct === pct}
                   onPress={() => setDemandPct(pct)}
                 />
@@ -198,20 +200,20 @@ export const PricingStudioScreen: React.FC<PricingStudioScreenProps> = ({
             </View>
             <View style={styles.metricsRow}>
               <MetricCard
-                label="Giá Sau Ma Trận"
+                label={t('pricingStudio.afterMatrixLabel')}
                 value={formatVnd(simulation.clampedPrice)}
-                hint={`Hệ số ${simulation.totalMultiplier}x`}
+                hint={t('pricingStudio.multiplierHint', { mult: simulation.totalMultiplier })}
                 accentColor={COLORS.forest}
               />
               <MetricCard
-                label="Biên Độ"
+                label={t('pricingStudio.rangeLabel')}
                 value={`${formatVnd(Number(minStr) || 0)}`}
-                hint={`Tối đa ${formatVnd(Number(maxStr) || 0)}`}
+                hint={t('pricingStudio.maxHint', { max: formatVnd(Number(maxStr) || 0) })}
                 accentColor={COLORS.sky}
               />
             </View>
             <PrimaryButton
-              label="Chạy Monte Carlo Backend (1.500 lượt)"
+              label={t('pricingStudio.monteCarloBtn')}
               onPress={() => void handleRunMonteCarlo()}
               variant="outline"
               compact
@@ -219,7 +221,7 @@ export const PricingStudioScreen: React.FC<PricingStudioScreenProps> = ({
             {simResult ? (
               <View style={styles.simBox}>
                 <Text style={styles.simTitle}>
-                  Tăng trưởng RevPAR: +{simResult.revParUpliftPct}%
+                  {t('pricingStudio.revParUplift', { pct: simResult.revParUpliftPct })}
                 </Text>
                 <Text style={styles.simBody}>{simResult.summaryMessage}</Text>
               </View>

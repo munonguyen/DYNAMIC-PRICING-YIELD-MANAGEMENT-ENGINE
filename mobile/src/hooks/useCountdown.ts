@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 export function useCountdown(initialSeconds = 600) {
+  const { t } = useTranslation();
   const [seconds, setSeconds] = useState<number>(initialSeconds);
 
   useEffect(() => {
@@ -20,7 +22,7 @@ export function useCountdown(initialSeconds = 600) {
   return {
     seconds,
     isExpired: seconds === 0,
-    formatted: seconds === 0 ? 'HẾT HẠN' : `${mm}:${ss}`,
+    formatted: seconds === 0 ? t('countdown.expired') : `${mm}:${ss}`,
     reset,
   };
 }

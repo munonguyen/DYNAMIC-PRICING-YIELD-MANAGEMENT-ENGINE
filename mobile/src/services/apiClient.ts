@@ -1,5 +1,8 @@
+import type { PublicUserProfile, PersonalUserProfile, UpdateSocialProfile, ProfileMediaKind, ProfilePostsPage } from '@/types/socialProfile';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
+import { completeNativeTurnstileChallenge } from './turnstileChallenge';
+import { withAuthenticationProof, isPendingRegistration, type PendingRegistration } from './protectedAuthentication';
 import i18n, { getCurrentMobileLanguage } from '@/i18n';
 import { MobileApiError, parseMobileApiError } from '@/utils/errorMessages';
 import type {
@@ -15,39 +18,55 @@ import type {
   AdminUserAccount,
   AnalyticsDashboardData,
   AuthSession,
+  BalancePaymentMode,
   BookingCourtAvailability,
   BookingPaymentStatus,
   CancelBookingResult,
   CheckInHistoryItem,
   CheckInResult,
+  CheckoutContactProfile,
   CheckoutProvider,
+  CommissionAuditResponse,
+  CommissionDebtQrResult,
+  CommunityCommentItem,
+  CommunityPostItem,
+  CommunityReactionResult,
   CourtFloorDraft,
   CourtFloorLayout,
+  CourtReviewItem,
   CustomerSchedule,
+  EditorialArticle,
+  EligibleBookingForReview,
   HoldSlotResult,
   LessorApplicationRecord,
   LessorBookingOrder,
-  MoMoPaymentSession,
+  ModerationDashboardOverview,
+  ModerationKycOverview,
   MyTicketRecord,
   PartnerEscrowWallet,
+  PendingSettlementDispute,
+  PersonalIdentityKycItem,
   PhysicalCourtUnit,
   PlatformRevenueReport,
   PriceQuote,
+  PublicRankingsResponse,
   PublishedListing,
   QrInspectResult,
   ReconciliationSummary,
+  ResourceGroupDetail,
   RoleCode,
   SimulationResult,
   SlotListingQuote,
   SportTypeItem,
+  TenantBankKycRequestItem,
+  VenueAnnouncement,
   VenueConversation,
   VenueConversationSummary,
   VenueCourtSnapshot,
   VenueMessage,
   VenueOperationsSnapshot,
-  VietQrReviewItem,
-  VnPayQueryDrResult,
-  VnPayRefundResult,
+  VerifiedCheckoutContact,
+  PayOsReviewItem,
 } from '@/types/domain';
 
 function resolveDefaultApiBase(): string {
@@ -55,55 +74,129 @@ function resolveDefaultApiBase(): string {
   if (configured && configured.trim().length > 0) {
     return configured.trim().replace(/\/$/, '');
   }
-  const host = Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1';
-  return `http://${host}:8085/api/v1`;
+  return 'https://arenapulse.online/api/v1';
 }
 
 export const API_BASE_URL = resolveDefaultApiBase();
+export const WEB_ASSET_ORIGIN =
+  API_BASE_URL.replace(/\/api\/v\d+\/?$/, '') || 'https://arenapulse.online';
 const SESSION_STORAGE_KEY = 'arenapulse_mobile_session_v1';
 
+const SPORT_FALLBACK_IMAGES: Record<string, string> = {
+  PICKLEBALL: '/images/real-pickleball-indoor.jpg',
+  TENNIS: '/images/court-tennis-pro.jpg',
+  FOOTBALL: '/images/real-football-night-turf.jpg',
+  BADMINTON: '/images/real-badminton-indoor.jpg',
+  BASKETBALL: '/images/real-basketball-indoor.jpg',
+};
+
+export function resolveMediaUrl(rawUrl?: string | null, sportCode?: string): string {
+  const candidate =
+    rawUrl && rawUrl.trim().length > 0
+      ? rawUrl.trim()
+      : SPORT_FALLBACK_IMAGES[(sportCode || '').toUpperCase()] || '/images/hero-fairway-complex.jpg';
+  if (/^https?:\/\//i.test(candidate)) {
+    return candidate;
+  }
+  return `${WEB_ASSET_ORIGIN}${candidate.startsWith('/') ? '' : '/'}${candidate}`;
+}
+
+function inferAddressLocation(raw: PublishedListing): { city: string; district: string } {
+  if (raw.city && raw.district) {
+    return { city: raw.city, district: raw.district };
+  }
+  const parts = (raw.venueAddress || '')
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const city = raw.city || parts[parts.length - 1] || i18n.t('common.vietnam');
+  const district = raw.district || (parts.length >= 2 ? parts[parts.length - 2] : raw.venueName || '');
+  return { city, district };
+}
+
+function enrichSlotQuoteItem(slot: SlotListingQuote): SlotListingQuote {
+  const occ =
+    slot.totalCapacity > 0
+      ? Math.round(((slot.totalCapacity - slot.availableCourts) / slot.totalCapacity) * 100)
+      : 0;
+  const demandTag: SlotListingQuote['demandTag'] =
+    slot.availableCourts <= 0
+      ? 'SOLD_OUT'
+      : occ >= 65
+        ? 'PRIME_SURGE'
+        : occ <= 25
+          ? 'OFF_PEAK'
+          : 'STANDARD';
+  const hour = new Date(slot.slotStart).getHours();
+  const timePeriod: SlotListingQuote['timePeriod'] =
+    hour < 12 ? 'MORNING' : hour < 17 ? 'AFTERNOON' : 'EVENING';
+  return { ...slot, occupancyPct: occ, demandTag, timePeriod };
+}
+
+function normalizeReviewItem(raw: Partial<CourtReviewItem> & { id: string; createdAt: string }): CourtReviewItem {
+  const author = raw.authorDisplayName || raw.authorName || i18n.t('common.verifiedPlayer');
+  const score =
+    typeof raw.overallRating === 'number' && raw.overallRating > 0
+      ? raw.overallRating
+      : typeof raw.rating === 'number' && raw.rating > 0
+        ? raw.rating
+        : 5;
+  const body = raw.commentText ?? raw.comment ?? '';
+  return {
+    ...raw,
+    authorName: author,
+    authorDisplayName: author,
+    rating: score,
+    overallRating: score,
+    comment: body,
+    commentText: body,
+  };
+}
+
 function enrichListing(raw: PublishedListing): PublishedListing {
-  const slots: SlotListingQuote[] = (raw.upcomingSlots || []).map((slot) => {
-    const occ =
-      slot.totalCapacity > 0
-        ? Math.round(((slot.totalCapacity - slot.availableCourts) / slot.totalCapacity) * 100)
-        : 0;
-    const demandTag: SlotListingQuote['demandTag'] =
-      slot.availableCourts <= 0
-        ? 'SOLD_OUT'
-        : occ >= 65
-          ? 'PRIME_SURGE'
-          : occ <= 25
-            ? 'OFF_PEAK'
-            : 'STANDARD';
-    const hour = new Date(slot.slotStart).getHours();
-    const timePeriod: SlotListingQuote['timePeriod'] =
-      hour < 12 ? 'MORNING' : hour < 17 ? 'AFTERNOON' : 'EVENING';
-    return { ...slot, occupancyPct: occ, demandTag, timePeriod };
-  });
+  const slots: SlotListingQuote[] = (raw.upcomingSlots || []).map(enrichSlotQuoteItem);
+
+  const { city, district } = inferAddressLocation(raw);
+  const resolvedRating =
+    typeof raw.avgRating === 'number' && raw.avgRating > 0
+      ? raw.avgRating
+      : typeof raw.rating === 'number' && raw.rating > 0
+        ? raw.rating
+        : 4.9;
 
   const provider = raw.provider ?? {
     providerId: raw.tenantId,
     providerName: raw.venueName,
-    badge: 'Đối tác KYC',
-    city: raw.city || '',
-    district: raw.district || '',
+    badge: i18n.t('common.kycPartner'),
+    city,
+    district,
     verified: true,
-    yearsPartner: 1,
+    yearsPartner: 2,
     responseRatePct: 98,
-    responseTimeLabel: 'Phản hồi nhanh',
-    totalManagedCourts: raw.totalUnits ?? 4,
+    responseTimeLabel: i18n.t('common.replyWithinMinutes'),
+    totalManagedCourts: raw.totalUnits ?? 6,
     commissionRatePct: 10,
-    platformGuarantee: 'Bảo lãnh hoàn cọc minh bạch qua ví ký quỹ ArenaPulse.',
+    platformGuarantee: i18n.t('common.escrowTransparency'),
   };
+
+  const galleryMedia = (raw.galleryMedia || []).map((m) => ({
+    ...m,
+    url: resolveMediaUrl(m.url, raw.sportCode),
+  }));
 
   return {
     ...raw,
-    city: raw.city || provider.city || '',
-    district: raw.district || provider.district || '',
-    rating: raw.rating ?? 4.9,
+    imageUrl: resolveMediaUrl(raw.imageUrl || galleryMedia[0]?.url, raw.sportCode),
+    galleryMedia,
+    city: city || provider.city || '',
+    district: district || provider.district || '',
+    rating: resolvedRating,
     reviewCount: raw.reviewCount ?? 0,
-    provider,
+    provider: {
+      ...provider,
+      city: provider.city || city,
+      district: provider.district || district,
+    },
     upcomingSlots: slots,
   };
 }
@@ -211,10 +304,64 @@ class MobileApiClient {
   }
 
   // ==================== AUTH & PROFILE ====================
-  async login(username: string, password: string): Promise<AuthSession> {
-    const session = await this.request<AuthSession>('/auth/login', {
-      body: { username: username.trim(), password },
+  requestAccountDeletion(): Promise<{ id: string; requestedAt: string }> {
+    return this.request('/account/privacy/deletion-request', { body: {} });
+  }
+
+  requestRegistrationEmailOtp(username: string, password: string): Promise<AccountVerificationChallenge> {
+    return this.request('/auth/email/challenge', { body: { username: username.trim(), password } });
+  }
+
+  requestPasswordReset(email: string): Promise<{ challengeId: string; expiresInSeconds: number }> {
+    return this.request('/auth/password-reset/request', { body: { email: email.trim() } });
+  }
+
+  completePasswordReset(challengeId: string, otpCode: string, newPassword: string): Promise<void> {
+    return this.request('/auth/password-reset/complete', { body: { challengeId, otpCode, newPassword } });
+  }
+
+  async completeRegistrationEmailOtp(challengeId: string, otpCode: string): Promise<AuthSession> {
+    return this.request<AuthSession>('/auth/email/verify', { body: { challengeId, otpCode } });
+  }
+
+  googleSignInStatus(): Promise<{ enabled: boolean }> {
+    return this.request('/auth/google/status');
+  }
+
+  startGoogleSignIn(): Promise<{ authorizationUrl: string; proof: string }> {
+    return this.request('/auth/google/start', {
+      body: { platform: Platform.OS === 'android' ? 'ANDROID' : 'MOBILE', link: false },
     });
+  }
+
+  async completeGoogleSignIn(ticket: string, proof: string): Promise<AuthSession> {
+    const session = await this.request<AuthSession>('/auth/google/exchange', {
+      body: { ticket, proof },
+    });
+    this.setAccessToken(session.accessToken);
+    return session;
+  }
+
+  private authenticationProofDependencies() {
+    return {
+      required: (error: unknown) => error instanceof MobileApiError && error.status === 403
+        && error.code === 'AUTH_TURNSTILE_REQUIRED',
+      solve: (action: 'login' | 'register', username: string) => completeNativeTurnstileChallenge({
+        apiBaseUrl: API_BASE_URL, language: getCurrentMobileLanguage(),
+        start: () => this.request('/auth/turnstile/native/start', { body: { username, action } }),
+        status: (challengeId, proof, timeoutMs) => this.request('/auth/turnstile/native/status', {
+          body: { challengeId, proof }, timeoutMs,
+        }),
+        openUrl: (url) => Linking.openURL(url),
+      }),
+    };
+  }
+
+  async login(username: string, password: string): Promise<AuthSession> {
+    const credentials = { username: username.trim(), password };
+    const session = await withAuthenticationProof('login', credentials.username,
+      proof => this.request<AuthSession>('/auth/login', { body: { ...credentials, ...proof } }),
+      this.authenticationProofDependencies());
     this.setAccessToken(session.accessToken);
     return session;
   }
@@ -226,9 +373,18 @@ class MobileApiClient {
     firstName: string;
     lastName: string;
     phone?: string;
-  }): Promise<AuthSession> {
-    await this.request('/auth/register', { body: payload });
-    return this.login(payload.username, payload.password);
+  }): Promise<PendingRegistration | AuthSession> {
+    const policy = await this.request<{ enabled: boolean; registrationEnabled?: boolean }>('/auth/turnstile/config');
+    if (typeof policy?.enabled !== 'boolean' || (policy.registrationEnabled !== undefined
+      && typeof policy.registrationEnabled !== 'boolean')) throw new Error('Invalid security policy');
+    const credentials = { ...payload, username: payload.username.trim() };
+    const result = await withAuthenticationProof('register', credentials.username,
+      proof => this.request<unknown>('/auth/register', { body: { ...credentials, ...proof } }),
+      this.authenticationProofDependencies());
+    if (!isPendingRegistration(result)) throw new Error('Invalid registration response');
+    // During staged rollout, legacy login grants the email continuation permission.
+    if (policy.enabled && !policy.registrationEnabled) return this.login(credentials.username, payload.password);
+    return result;
   }
 
   async logout(): Promise<void> {
@@ -255,33 +411,289 @@ class MobileApiClient {
     return rows.map(enrichListing);
   }
 
-  getCourtAvailability(groupId: string, slotStart: string): Promise<BookingCourtAvailability> {
-    const q = new URLSearchParams({ slotStart }).toString();
+  async getGroupSlotsForDate(
+    groupId: string,
+    dateIso: string,
+    durationSlots = 1
+  ): Promise<SlotListingQuote[]> {
+    const q = new URLSearchParams({
+      date: dateIso,
+      durationSlots: String(Math.max(1, durationSlots)),
+    }).toString();
+    const rows = await this.request<SlotListingQuote[]>(
+      `/listings/${encodeURIComponent(groupId)}/slots?${q}`
+    );
+    return (rows || []).map(enrichSlotQuoteItem);
+  }
+
+  getCourtAvailability(
+    groupId: string,
+    slotStart: string,
+    durationSlots = 1
+  ): Promise<BookingCourtAvailability> {
+    const q = new URLSearchParams({
+      slotStart,
+      durationSlots: String(Math.max(1, durationSlots)),
+    }).toString();
     return this.request(`/listings/${encodeURIComponent(groupId)}/court-availability?${q}`);
   }
 
-  getDynamicPriceQuote(groupId: string, slotStart: string): Promise<PriceQuote> {
-    const q = new URLSearchParams({ groupId, slotStart }).toString();
+  getDynamicPriceQuote(
+    groupId: string,
+    slotStart: string,
+    durationSlots = 1
+  ): Promise<PriceQuote> {
+    const q = new URLSearchParams({
+      groupId,
+      slotStart,
+      durationSlots: String(Math.max(1, durationSlots)),
+    }).toString();
     return this.request(`/pricing/quote?${q}`);
+  }
+
+  // ==================== PUBLIC ANNOUNCEMENTS, NEWS, COMMUNITY & RANKINGS ====================
+  listPublicAnnouncements(): Promise<{ items: VenueAnnouncement[]; unreadCount: number }> {
+    return this.request('/announcements');
+  }
+
+  markAnnouncementRead(id: string): Promise<void> {
+    return this.request(`/announcements/${encodeURIComponent(id)}/read`, {
+      method: 'PATCH',
+      body: {},
+    });
+  }
+
+  markAllAnnouncementsRead(): Promise<void> {
+    return this.request('/announcements/read-all', { body: {} });
+  }
+
+  async publishPlatformAnnouncement(
+    draft: Omit<VenueAnnouncement, 'id' | 'publishedAt'>
+  ): Promise<VenueAnnouncement> {
+    const created = await this.request<{ id: string }>('/announcements', {
+      body: {
+        locationId: 'ALL',
+        venueName: draft.venueName,
+        city: draft.city,
+        targetRoles: ['ALL'],
+        category: draft.category,
+        severity: draft.severity,
+        titleVi: draft.title,
+        titleEn: draft.title,
+        summaryVi: draft.summary,
+        summaryEn: draft.summary,
+        effectiveWindow: draft.effectiveWindow,
+      },
+    });
+    return {
+      ...draft,
+      id: created.id || `ann-${Date.now()}`,
+      publishedAt: new Date().toISOString(),
+    };
+  }
+
+  async listEditorialNews(): Promise<EditorialArticle[]> {
+    const rows = await this.request<EditorialArticle[]>('/news');
+    return (rows || []).map((a) => ({
+      ...a,
+      coverImageUrl: resolveMediaUrl(a.coverImageUrl),
+    }));
+  }
+
+  getPublicRankings(period: 'WEEK' | 'MONTH' | 'ALL_TIME' = 'WEEK'): Promise<PublicRankingsResponse> {
+    return this.request(`/rankings?period=${period}`);
+  }
+
+  async listCommunityPosts(sportCode?: string): Promise<CommunityPostItem[]> {
+    const q =
+      sportCode && sportCode !== 'ALL'
+        ? `?${new URLSearchParams({ sport: sportCode }).toString()}`
+        : '';
+    const res = await this.request<{ items?: CommunityPostItem[] } | CommunityPostItem[]>(
+      `/community/posts${q}`
+    );
+    return Array.isArray(res) ? res : res.items || [];
+  }
+
+  createCommunityPost(payload: {
+    postType: string;
+    sportCode: string;
+    title: string;
+    body: string;
+    districtArea?: string;
+    playTimeText?: string;
+    skillLevel?: string;
+    slotsNeeded?: number;
+  }): Promise<CommunityPostItem> {
+    return this.request('/community/posts', { body: payload });
+  }
+
+  reactCommunityPost(
+    postId: string,
+    reactionType: 'LIKE' | 'FIRE' | 'LOVE' = 'LIKE'
+  ): Promise<CommunityReactionResult> {
+    return this.request(`/community/posts/${encodeURIComponent(postId)}/react`, {
+      body: { reactionType },
+    });
+  }
+
+  updateCommunityMatchStatus(
+    postId: string,
+    payload: { slotsFilled?: number; matchOpen?: boolean }
+  ): Promise<CommunityPostItem> {
+    return this.request(`/community/posts/${encodeURIComponent(postId)}/match-status`, {
+      method: 'PATCH',
+      body: payload,
+    });
+  }
+
+  submitContentReport(payload: {
+    targetType: 'POST' | 'COMMENT' | 'REVIEW';
+    targetId: string;
+    reasonCode: string;
+    details?: string;
+  }): Promise<{ accepted: boolean; duplicate: boolean; autoHidden: boolean }> {
+    return this.request('/community/reports', { body: payload });
+  }
+
+  listPostComments(postId: string): Promise<CommunityCommentItem[]> {
+    return this.request(`/community/posts/${encodeURIComponent(postId)}/comments`);
+  }
+
+  addPostComment(postId: string, body: string): Promise<CommunityCommentItem> {
+    return this.request(`/community/posts/${encodeURIComponent(postId)}/comments`, {
+      body: { body },
+    });
+  }
+
+  async listListingReviews(groupId: string): Promise<CourtReviewItem[]> {
+    const feed = await this.listListingReviewsFeed(groupId);
+    return feed.items;
+  }
+
+  async listListingReviewsFeed(groupId: string): Promise<{
+    items: CourtReviewItem[];
+    eligibleBookings: EligibleBookingForReview[];
+  }> {
+    const res = await this.request<
+      | {
+          items?: (Partial<CourtReviewItem> & { id: string; createdAt: string })[];
+          reviews?: (Partial<CourtReviewItem> & { id: string; createdAt: string })[];
+          eligibleBookings?: EligibleBookingForReview[];
+        }
+      | (Partial<CourtReviewItem> & { id: string; createdAt: string })[]
+    >(`/listings/${encodeURIComponent(groupId)}/reviews`);
+    if (Array.isArray(res)) {
+      return { items: res.map(normalizeReviewItem), eligibleBookings: [] };
+    }
+    const rawItems = res.items || res.reviews || [];
+    return {
+      items: rawItems.map(normalizeReviewItem),
+      eligibleBookings: res.eligibleBookings || [],
+    };
+  }
+
+  getReviewableBookings(): Promise<EligibleBookingForReview[]> {
+    return this.request('/users/me/reviewable-bookings');
+  }
+
+  async submitCourtReview(
+    groupId: string,
+    payload: {
+      reservationId: string;
+      overallRating: number;
+      surfaceRating?: number;
+      lightingRating?: number;
+      serviceRating?: number;
+      quickTags?: string[];
+      commentText?: string;
+      anonymous?: boolean;
+    }
+  ): Promise<CourtReviewItem> {
+    const created = await this.request<Partial<CourtReviewItem> & { id: string; createdAt: string }>(
+      `/listings/${encodeURIComponent(groupId)}/reviews`,
+      { body: payload }
+    );
+    return normalizeReviewItem(created);
+  }
+
+  toggleReviewHelpful(reviewId: string): Promise<{ reviewId: string; helpful: boolean; helpfulCount: number }> {
+    return this.request(`/reviews/${encodeURIComponent(reviewId)}/helpful`, { body: {} });
+  }
+
+  async listLessorReviews(tenantId: string): Promise<CourtReviewItem[]> {
+    const rows = await this.request<(Partial<CourtReviewItem> & { id: string; createdAt: string })[]>(
+      `/lessor/reviews?tenantId=${encodeURIComponent(tenantId)}`
+    );
+    return (rows || []).map(normalizeReviewItem);
+  }
+
+  async replyToCourtReview(
+    reviewId: string,
+    replyText: string,
+    tenantId: string
+  ): Promise<CourtReviewItem> {
+    const updated = await this.request<Partial<CourtReviewItem> & { id: string; createdAt: string }>(
+      `/lessor/reviews/${encodeURIComponent(reviewId)}/reply?tenantId=${encodeURIComponent(tenantId)}`,
+      { body: { replyText } }
+    );
+    return normalizeReviewItem(updated);
   }
 
   // ==================== CUSTOMER BOOKING & PAYMENTS ====================
   holdCourtSlot(payload: {
     groupId: string;
     slotStart: string;
+    durationSlots?: number;
     userId: string;
     priceLockToken: string;
     idempotencyKey: string;
     unitId?: string;
   }): Promise<HoldSlotResult> {
-    return this.request('/bookings/hold', { body: payload });
+    return this.request('/bookings/hold', {
+      body: { ...payload, durationSlots: Math.max(1, payload.durationSlots ?? 1) },
+    });
+  }
+
+  getCheckoutContactProfile(): Promise<CheckoutContactProfile> {
+    return this.request('/account/checkout-contact');
+  }
+
+  async getCheckoutContactVerification(reservationId: string): Promise<VerifiedCheckoutContact | null> {
+    const res = await this.request<{ verification: VerifiedCheckoutContact | null }>(
+      `/bookings/${encodeURIComponent(reservationId)}/contact-verification`
+    );
+    return res?.verification ?? null;
+  }
+
+  requestCheckoutContactOtp(
+    reservationId: string,
+    channel: 'EMAIL' | 'PHONE',
+    targetValue: string,
+    phoneCountry = 'VN'
+  ): Promise<AccountVerificationChallenge> {
+    return this.request(
+      `/bookings/${encodeURIComponent(reservationId)}/contact-verification/request`,
+      { body: { channel, targetValue: targetValue.trim(), phoneCountry } }
+    );
+  }
+
+  verifyCheckoutContactOtp(
+    reservationId: string,
+    challengeId: string,
+    otpCode: string
+  ): Promise<VerifiedCheckoutContact> {
+    return this.request(
+      `/bookings/${encodeURIComponent(reservationId)}/contact-verification/verify`,
+      { body: { challengeId, otpCode: otpCode.trim() } }
+    );
   }
 
   getCheckoutProviders(groupId: string): Promise<CheckoutProvider[]> {
     return this.request(`/payments/providers?groupId=${encodeURIComponent(groupId)}`);
   }
 
-  createVietQrPayment(payload: {
+  createPayOsPayment(payload: {
     reservationId: string;
     amount: number;
     customerName?: string;
@@ -291,36 +703,8 @@ class MobileApiClient {
     vatCompanyName?: string;
     vatTaxCode?: string;
     bookingNote?: string;
-  }): Promise<{ payload?: string }> {
-    return this.request('/payments/vietqr/create', { body: payload });
-  }
-
-  createMoMoPayment(payload: {
-    reservationId: string;
-    amount: number;
-    customerName?: string;
-    customerPhone?: string;
-    customerEmail?: string;
-    needVatInvoice?: boolean;
-    vatCompanyName?: string;
-    vatTaxCode?: string;
-    bookingNote?: string;
-  }): Promise<MoMoPaymentSession> {
-    return this.request('/payments/momo/create', { body: payload });
-  }
-
-  createVnPayPayment(payload: {
-    reservationId: string;
-    amount: number;
-    customerName?: string;
-    customerPhone?: string;
-    customerEmail?: string;
-    needVatInvoice?: boolean;
-    vatCompanyName?: string;
-    vatTaxCode?: string;
-    bookingNote?: string;
-  }): Promise<{ paymentUrl?: string }> {
-    return this.request('/payments/vnpay/create-payment', { body: payload });
+  }): Promise<BookingPaymentStatus> {
+    return this.request('/payments/payos/create', { body: payload });
   }
 
   confirmPayAtVenue(reservationId: string, contact?: {
@@ -339,9 +723,15 @@ class MobileApiClient {
     return this.request(`/bookings/${encodeURIComponent(reservationId)}/payment-status`);
   }
 
-  createVietQrBalance(reservationId: string): Promise<BookingPaymentStatus> {
-    return this.request(`/payments/vietqr/balance/${encodeURIComponent(reservationId)}`, {
+  createPayOsBalance(reservationId: string): Promise<BookingPaymentStatus> {
+    return this.request(`/payments/balance/${encodeURIComponent(reservationId)}/payos`, {
       body: {},
+    });
+  }
+
+  openSettlementDispute(reservationId: string, reason: string): Promise<void> {
+    return this.request(`/bookings/${encodeURIComponent(reservationId)}/settlement-dispute`, {
+      body: { reason: reason.trim() },
     });
   }
 
@@ -377,6 +767,35 @@ class MobileApiClient {
   }
 
   // ==================== ACCOUNT CENTER ====================
+  getPublicUserProfile(userId: string): Promise<PublicUserProfile> {
+    return this.request(`/community/profiles/${encodeURIComponent(userId)}`);
+  }
+  getPersonalUserProfile(): Promise<PersonalUserProfile> {
+    return this.request('/account/social-profile');
+  }
+  updateSocialProfile(value: UpdateSocialProfile): Promise<PersonalUserProfile> {
+    return this.request('/account/social-profile', { method: 'PATCH', body: value });
+  }
+  getUserProfilePosts(userId: string, cursor?: string | null): Promise<ProfilePostsPage> {
+    const query = new URLSearchParams({ limit: '15' }); if (cursor) query.set('cursor', cursor);
+    return this.request(`/community/profiles/${encodeURIComponent(userId)}/posts?${query}`);
+  }
+  async uploadUserProfilePhoto(kind: ProfileMediaKind, file: { uri: string; name: string; type: string }): Promise<PersonalUserProfile> {
+    const form = new FormData(); form.append('file', file as unknown as Blob);
+    const headers = this.headers(); delete headers['Content-Type'];
+    const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 30000);
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE_URL}/account/social-profile/media/${kind}`, { method: 'POST', headers, body: form, signal: controller.signal });
+    } catch { throw new MobileApiError(i18n.t('socialProfile:errors.mediaFailed'), 0); }
+    finally { clearTimeout(timer); }
+    if (!response.ok) { if (response.status === 401) this.unauthorizedHandler?.(); throw await parseMobileApiError(response); }
+    return response.json();
+  }
+  removeUserProfilePhoto(kind: ProfileMediaKind): Promise<PersonalUserProfile> {
+    return this.request(`/account/social-profile/media/${kind}`, { method: 'DELETE' });
+  }
+
   getAccountProfile(): Promise<AccountProfile> {
     return this.request('/account/profile');
   }
@@ -450,6 +869,21 @@ class MobileApiClient {
     return this.request('/account/notifications/read-all', { body: {} });
   }
 
+  listMyIdentityKyc(): Promise<PersonalIdentityKycItem[]> {
+    return this.request('/users/me/identity-kyc');
+  }
+
+  submitPersonalIdentityKyc(payload: {
+    fullName: string;
+    cccdNumber: string;
+    dateOfBirth?: string | null;
+    gender?: string;
+    permanentAddress?: string;
+    verificationNote?: string;
+  }): Promise<PersonalIdentityKycItem> {
+    return this.request('/users/me/identity-kyc', { body: payload });
+  }
+
   // ==================== REALTIME CHAT ====================
   listConversations(tenantId?: string): Promise<VenueConversation[]> {
     return this.request(
@@ -487,7 +921,7 @@ class MobileApiClient {
     return rows.map(enrichListing);
   }
 
-  createManagedGroup(payload: {
+  async createManagedGroup(payload: {
     tenantId: string;
     code: string;
     name: string;
@@ -499,8 +933,30 @@ class MobileApiClient {
     depositPercent: number;
     slotMinutes: number;
     checkinMode: 'QR_STAFF' | 'PIN_COUNTER' | 'MANUAL';
+    balancePaymentMode?: BalancePaymentMode;
   }): Promise<{ id: string }> {
-    return this.request('/inventory/groups', { body: payload });
+    let cancellationPolicyId: string | undefined;
+    if (payload.depositPercent > 0) {
+      try {
+        const policies = await this.request<{ id: string; status: string }[]>(
+          `/cancellation-policies?tenantId=${encodeURIComponent(payload.tenantId)}`
+        );
+        cancellationPolicyId = policies.find((p) => p.status === 'ACTIVE')?.id;
+      } catch {
+        // optional if tenant has default policy
+      }
+    }
+    return this.request('/inventory/groups', {
+      body: {
+        ...payload,
+        cancellationPolicyId,
+        balancePaymentMode: payload.balancePaymentMode ?? 'AT_VENUE',
+      },
+    });
+  }
+
+  getResourceGroup(groupId: string): Promise<ResourceGroupDetail> {
+    return this.request(`/inventory/groups/${encodeURIComponent(groupId)}`);
   }
 
   updateGroupSettings(groupId: string, patch: object): Promise<void> {
@@ -582,6 +1038,40 @@ class MobileApiClient {
     });
   }
 
+  requestCommissionDebtQr(tenantId: string): Promise<CommissionDebtQrResult> {
+    return this.request(`/tenants/${encodeURIComponent(tenantId)}/commission-debt/qr`, {
+      body: {},
+    });
+  }
+
+  submitTenantBankKycRequest(
+    tenantId: string,
+    payload: {
+      bankCode: string;
+      bankName?: string;
+      bankAccountNumber: string;
+      bankAccountHolder: string;
+      representativeCccd: string;
+      representativeName: string;
+      taxCode?: string;
+      proofNote?: string;
+    }
+  ): Promise<TenantBankKycRequestItem> {
+    return this.request(`/tenants/${encodeURIComponent(tenantId)}/bank-kyc-request`, {
+      body: payload,
+    });
+  }
+
+  toggleTenantDirectTransfer(
+    tenantId: string,
+    enabled: boolean
+  ): Promise<{ tenantId: string; directTransferEnabled: boolean; bankVerified: boolean }> {
+    return this.request(`/tenants/${encodeURIComponent(tenantId)}/direct-transfer`, {
+      method: 'PATCH',
+      body: { enabled },
+    });
+  }
+
   getVenueStaff(
     tenantId: string
   ): Promise<{ id: string; username: string; email: string; firstName: string; lastName: string; status: string }[]> {
@@ -622,8 +1112,23 @@ class MobileApiClient {
     return this.request(`/checkins/court-status?tenantId=${encodeURIComponent(tenantId)}`);
   }
 
-  getVenueOrders(tenantId: string): Promise<LessorBookingOrder[]> {
-    return this.request(`/checkins/orders?tenantId=${encodeURIComponent(tenantId)}`);
+  async getVenueOrders(tenantId: string): Promise<LessorBookingOrder[]> {
+    const pageSize = 100;
+    const allRows = new Map<string, LessorBookingOrder>();
+    for (let page = 0; page < 20; page += 1) {
+      const q = new URLSearchParams({
+        tenantId,
+        page: String(page),
+        size: String(pageSize),
+      }).toString();
+      const rows = await this.request<LessorBookingOrder[]>(`/checkins/orders?${q}`);
+      const prevSize = allRows.size;
+      for (const order of rows || []) {
+        allRows.set(order.reservationId, order);
+      }
+      if (!rows || rows.length < pageSize || allRows.size === prevSize) break;
+    }
+    return [...allRows.values()];
   }
 
   getCheckInHistory(tenantId: string, method?: string, limit = 40): Promise<CheckInHistoryItem[]> {
@@ -677,14 +1182,49 @@ class MobileApiClient {
     return this.request(`/finance/revenue-report${qs}`);
   }
 
+  fetchCommissionAudit(params?: {
+    tenantId?: string;
+    from?: string;
+    to?: string;
+    page?: number;
+    size?: number;
+  }): Promise<CommissionAuditResponse> {
+    const qs = new URLSearchParams();
+    if (params?.tenantId) qs.set('tenantId', params.tenantId);
+    if (params?.from) qs.set('from', params.from);
+    if (params?.to) qs.set('to', params.to);
+    if (typeof params?.page === 'number') qs.set('page', String(params.page));
+    if (typeof params?.size === 'number') qs.set('size', String(params.size));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return this.request(`/finance/commission-audit${suffix}`);
+  }
+
   recordPartnerPayout(payload: {
     tenantId: string;
     amount: number;
     bankTransferRef: string;
+    requestId?: string;
     settlementPeriodLabel?: string;
     note?: string;
   }): Promise<{ journalId: string; disbursedAmount: number; remainingPayableAfter: number }> {
     return this.request('/finance/settlements/payout', { body: payload });
+  }
+
+  rejectPayoutRequest(requestId: string, note: string): Promise<void> {
+    return this.request(`/finance/payout-requests/${encodeURIComponent(requestId)}/reject`, {
+      body: { note: note.trim() },
+    });
+  }
+
+  listPendingSettlementDisputes(): Promise<PendingSettlementDispute[]> {
+    return this.request('/finance/settlement-disputes');
+  }
+
+  releaseSettlementDispute(reservationId: string, reason: string): Promise<void> {
+    return this.request(
+      `/finance/settlement-disputes/${encodeURIComponent(reservationId)}/release`,
+      { body: { reason: reason.trim() } }
+    );
   }
 
   issueVatInvoice(
@@ -696,29 +1236,15 @@ class MobileApiClient {
     });
   }
 
-  getVietQrReviewQueue(): Promise<VietQrReviewItem[]> {
-    return this.request('/payments/vietqr/review');
+  getPayOsReviewQueue(): Promise<PayOsReviewItem[]> {
+    return this.request('/payments/payos/review');
   }
 
-  closeVietQrReview(id: string, note: string): Promise<void> {
-    return this.request(`/payments/vietqr/review/${encodeURIComponent(id)}`, {
+  closePayOsReview(id: string, note: string): Promise<void> {
+    return this.request(`/payments/payos/review/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: { note },
     });
-  }
-
-  queryVnPayTransaction(payload: { txnRef: string; orderInfo?: string }): Promise<VnPayQueryDrResult> {
-    return this.request('/payments/vnpay/querydr', { body: payload });
-  }
-
-  refundVnPayTransaction(payload: {
-    txnRef: string;
-    amountVnd: number;
-    transactionType: '02' | '03';
-    createdBy: string;
-    orderInfo?: string;
-  }): Promise<VnPayRefundResult> {
-    return this.request('/payments/vnpay/refund', { body: payload });
   }
 
   fetchCommissionRules(): Promise<AdminCommissionRule[]> {
@@ -823,6 +1349,55 @@ class MobileApiClient {
     if (action && action !== 'ALL') q.set('action', action);
     if (tenantId) q.set('tenantId', tenantId);
     return this.request(`/admin/audit-logs?${q.toString()}`);
+  }
+
+  // ==================== MODERATOR & TRUST/SAFETY ====================
+  getModerationOverview(): Promise<ModerationDashboardOverview> {
+    return this.request('/moderation/overview');
+  }
+
+  getModerationKycOverview(): Promise<ModerationKycOverview> {
+    return this.request('/moderation/kyc-overview');
+  }
+
+  decideModerationPost(
+    postId: string,
+    action: 'APPROVE' | 'REJECT' | 'HIDE',
+    note?: string
+  ): Promise<CommunityPostItem> {
+    return this.request(`/moderation/posts/${encodeURIComponent(postId)}/decision`, {
+      body: { action, note },
+    });
+  }
+
+  resolveModerationReport(
+    reportId: string,
+    action: 'ACTION' | 'DISMISS',
+    note?: string
+  ): Promise<{ reportId: string; status: string }> {
+    return this.request(`/moderation/reports/${encodeURIComponent(reportId)}/resolve`, {
+      body: { action, note },
+    });
+  }
+
+  decideModerationBankKyc(
+    requestId: string,
+    action: 'APPROVE' | 'REJECT',
+    note?: string
+  ): Promise<TenantBankKycRequestItem> {
+    return this.request(`/moderation/bank-kyc/${encodeURIComponent(requestId)}/decision`, {
+      body: { action, note },
+    });
+  }
+
+  decideModerationIdentityKyc(
+    submissionId: string,
+    action: 'VERIFIED' | 'REJECTED',
+    note?: string
+  ): Promise<PersonalIdentityKycItem> {
+    return this.request(`/moderation/identity-kyc/${encodeURIComponent(submissionId)}/decision`, {
+      body: { action, note },
+    });
   }
 }
 

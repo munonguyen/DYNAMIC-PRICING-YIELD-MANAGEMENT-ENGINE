@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import QRCode from 'qrcode';
 import { COLORS, RADII, SPACING } from '@/theme';
 
@@ -14,6 +15,7 @@ export const QrMatrixView: React.FC<QrMatrixViewProps> = ({
   size = 196,
   caption,
 }) => {
+  const { t } = useTranslation();
   const modules = useMemo(() => {
     try {
       const qr = QRCode.create(value, { errorCorrectionLevel: 'M' });
@@ -35,7 +37,7 @@ export const QrMatrixView: React.FC<QrMatrixViewProps> = ({
   if (!modules) {
     return (
       <View style={[styles.fallback, { width: size, height: size }]}>
-        <Text style={styles.fallbackText}>Không tạo được mã QR</Text>
+        <Text style={styles.fallbackText}>{t('qrMatrix.createFailed')}</Text>
       </View>
     );
   }

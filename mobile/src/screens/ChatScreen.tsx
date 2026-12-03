@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import type {
   AuthSession,
   PublishedListing,
@@ -38,11 +39,11 @@ interface ChatScreenProps {
   onClose: () => void;
 }
 
-const QUICK_CHIPS = [
-  'Còn sân tối nay không?',
-  'Mưa bão hoàn cọc 100% chứ?',
-  'Có cho thuê vợt & bóng?',
-];
+const QUICK_CHIP_KEYS = [
+  'chat.quickChips.tonight',
+  'chat.quickChips.rainRefund',
+  'chat.quickChips.gearRental',
+] as const;
 
 export const ChatScreen: React.FC<ChatScreenProps> = ({
   session,
@@ -56,6 +57,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
   onOpenLogin,
   onClose,
 }) => {
+  const { t } = useTranslation();
   const isStaffOrManager = activeRole === 'STAFF' || activeRole === 'MANAGER';
   const [viewMode, setViewMode] = useState<'LIST' | 'THREAD'>(
     isStaffOrManager ? 'LIST' : 'THREAD'
@@ -149,7 +151,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
         }
       } catch (err) {
         if (request === openRequest.current) {
-          setError(err instanceof Error ? err.message : 'Chưa tải được tin nhắn.');
+          setError(err instanceof Error ? err.message : t('chat.loadFailed'));
         }
       } finally {
         if (request === openRequest.current) setLoading(false);
@@ -182,17 +184,17 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
           loadSummaries(),
           visibleConversationId
             ? mobileApiClient.listMessages(visibleConversationId).then((rows) => {
-                if (disposed || activeConversationRef.current !== visibleConversationId) return;
-                const ids = new Set(rows.map((row) => row.id.id));
-                setMessages((previous) =>
-                  [
-                    ...rows,
-                    ...previous.filter(
-                      (row) => row.conversationId === visibleConversationId && !ids.has(row.id.id)
-                    ),
-                  ].slice(-100)
-                );
-              })
+              if (disposed || activeConversationRef.current !== visibleConversationId) return;
+              const ids = new Set(rows.map((row) => row.id.id));
+              setMessages((previous) =>
+                [
+                  ...rows,
+                  ...previous.filter(
+                    (row) => row.conversationId === visibleConversationId && !ids.has(row.id.id)
+                  ),
+                ].slice(-100)
+              );
+            })
             : undefined,
         ]);
       } catch {
@@ -227,7 +229,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
       setDraftText('');
       void loadSummaries();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gửi tin nhắn thất bại.');
+      setError(err instanceof Error ? err.message : t('chat.sendFailed'));
     } finally {
       setSending(false);
     }
@@ -237,7 +239,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
   const activeProviderName =
     activeSummary?.venueName ||
     providers.find((p) => p.providerId === activeProviderId)?.providerName ||
-    'Hỗ trợ ArenaPulse';
+    t('chat.supportName');
   const activeProviderCourts = listings.filter((l) => l.tenantId === activeProviderId);
 
   if (!session) {
@@ -245,19 +247,19 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <View style={styles.header}>
           <Pressable onPress={onClose} style={styles.headerBtn}>
-            <Text style={styles.headerBtnText}>← Đóng</Text>
+            <Text style={styles.headerBtnText}>{t('chat.backClose')}</Text>
           </Pressable>
-          <Text style={styles.headerTitle}>Tin nhắn trực tuyến</Text>
+          <Text style={styles.headerTitle}>{t('chat.headerTitle')}</Text>
           <View style={{ width: 64 }} />
         </View>
         <View style={styles.centerCardWrap}>
           <View style={styles.loginPromptCard}>
-            <Text style={styles.loginTitle}>Đăng nhập để nhắn tin trực tiếp với chủ sân</Text>
+            <Text style={styles.loginTitle}>{t('chat.loginTitle')}</Text>
             <Text style={styles.loginSub}>
-              Tin nhắn được đồng bộ qua Socket.IO và lưu lịch sử tại cơ sở.
+              {t('chat.loginSub')}
             </Text>
             <Pressable onPress={onOpenLogin} style={styles.loginBtn}>
-              <Text style={styles.loginBtnText}>Đăng nhập ngay</Text>
+              <Text style={styles.loginBtnText}>{t('chat.loginBtn')}</Text>
             </Pressable>
           </View>
         </View>
@@ -277,34 +279,39 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
             style={styles.headerBtn}
           >
             <Text style={styles.headerBtnText}>
-              {viewMode === 'THREAD' ? '☰ Hội thoại' : '← Đóng'}
+              {viewMode === 'THREAD' ? t('chat.threadsBtn') : t('chat.backClose')}
             </Text>
           </Pressable>
 
           <View style={styles.headerCenter}>
             <Text style={styles.headerTitle} numberOfLines={1}>
               {viewMode === 'LIST'
-                ? `Hội thoại (${summaries.length})`
+                ? t('chat.threadsCount', { count: summaries.length })
                 : isStaffOrManager
-                  ? activeSummary?.customerName || 'Khách đặt sân'
+                  ? activeSummary?.customerName || t('chat.guestCustomer')
                   : activeProviderName}
             </Text>
             <Text style={styles.headerSub}>
-              {socketConnected ? '● Realtime đang kết nối' : '○ Đồng bộ REST'}
-              {typingUser ? ` • ${typingUser} đang nhập…` : ''}
+              {socketConnected ? t('chat.socketOnline') : t('chat.socketRest')}
+              {typingUser ? t('chat.typingSuffix', { user: typingUser }) : ''}
             </Text>
           </View>
 
           {viewMode === 'THREAD' && !isStaffOrManager && activeProviderId ? (
-            <Pressable
-              onPress={() => onOpenLessorShop(activeProviderId)}
-              style={styles.shopBtn}
-            >
-              <Text style={styles.shopBtnText}>Gian hàng</Text>
-            </Pressable>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Pressable
+                onPress={() => onOpenLessorShop(activeProviderId)}
+                style={styles.shopBtn}
+              >
+                <Text style={styles.shopBtnText}>{t('chat.shopBtn')}</Text>
+              </Pressable>
+              <Pressable onPress={onClose} style={styles.headerBtn}>
+                <Text style={styles.headerBtnText}>{t('chat.closeBtn')}</Text>
+              </Pressable>
+            </View>
           ) : (
             <Pressable onPress={onClose} style={styles.headerBtn}>
-              <Text style={styles.headerBtnText}>Đóng</Text>
+              <Text style={styles.headerBtnText}>{t('chat.closeBtn')}</Text>
             </Pressable>
           )}
         </View>
@@ -327,12 +334,12 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.threadName}>{p.providerName}</Text>
-                    <Text style={styles.threadPreview}>Chạm để mở hội thoại với cơ sở</Text>
+                    <Text style={styles.threadPreview}>{t('chat.tapToOpen')}</Text>
                   </View>
                 </Pressable>
               ))
             ) : summaries.length === 0 ? (
-              <Text style={styles.emptyText}>Chưa có hội thoại nào.</Text>
+              <Text style={styles.emptyText}>{t('chat.emptyThreads')}</Text>
             ) : (
               summaries.map((item) => (
                 <Pressable
@@ -354,7 +361,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
                       {isStaffOrManager ? item.customerName : item.venueName}
                     </Text>
                     <Text style={styles.threadPreview} numberOfLines={1}>
-                      {item.lastMessageBody || 'Chưa có tin nhắn'}
+                      {item.lastMessageBody || t('chat.noMessagesYet')}
                     </Text>
                   </View>
                   {item.unreadCount > 0 ? (
@@ -376,7 +383,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
                 <ActivityIndicator color={COLORS.forest} />
               ) : messages.length === 0 ? (
                 <Text style={styles.emptyText}>
-                  Chưa có tin nhắn. Hãy gửi câu hỏi cho cơ sở ngay bên dưới.
+                  {t('chat.emptyThreadPrompt')}
                 </Text>
               ) : (
                 messages.map((msg) => {
@@ -413,7 +420,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
                     style={styles.pickerItem}
                   >
                     <Text style={styles.pickerName}>{c.groupName}</Text>
-                    <Text style={styles.pickerPrice}>Từ {formatVnd(c.minPrice)}</Text>
+                    <Text style={styles.pickerPrice}>{t('chat.fromPrice', { price: formatVnd(c.minPrice) })}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -424,11 +431,14 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.quickRow}
             >
-              {QUICK_CHIPS.map((q) => (
-                <Pressable key={q} onPress={() => void sendText(q)} style={styles.quickChip}>
-                  <Text style={styles.quickText}>{q}</Text>
-                </Pressable>
-              ))}
+              {QUICK_CHIP_KEYS.map((key) => {
+                const label = t(key);
+                return (
+                  <Pressable key={key} onPress={() => void sendText(label)} style={styles.quickChip}>
+                    <Text style={styles.quickText}>{label}</Text>
+                  </Pressable>
+                );
+              })}
             </ScrollView>
 
             <View style={styles.composer}>
@@ -437,7 +447,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
                   onPress={() => setShowCourtPicker((v) => !v)}
                   style={styles.attachBtn}
                 >
-                  <Text style={styles.attachText}>Sân</Text>
+                  <Text style={styles.attachText}>{t('chat.attachShort')}</Text>
                 </Pressable>
               ) : null}
               <TextInput
@@ -446,7 +456,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
                   setDraftText(txt);
                   emitTyping(txt.trim().length > 0);
                 }}
-                placeholder="Nhập tin nhắn…"
+                placeholder={t('chat.inputPlaceholder')}
                 style={styles.input}
                 onSubmitEditing={() => void sendText(draftText)}
               />
@@ -455,7 +465,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
                 disabled={sending}
                 style={styles.sendBtn}
               >
-                <Text style={styles.sendText}>{sending ? '…' : 'Gửi'}</Text>
+                <Text style={styles.sendText}>{sending ? '…' : t('chat.sendBtn')}</Text>
               </Pressable>
             </View>
           </View>

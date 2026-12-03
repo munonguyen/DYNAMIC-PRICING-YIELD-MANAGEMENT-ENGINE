@@ -84,7 +84,14 @@ export async function parseMobileApiError(response: Response, fallback?: string)
     const firstFieldMessage = Object.values(fieldErrors).find(
       (v) => typeof v === 'string' && v.trim().length > 0
     );
-    if (firstFieldMessage && (!body?.message || /validation failed|chưa hợp lệ|invalid input|kiểm tra lại/i.test(body.message))) {
+    const normalizedBodyMsg = (body?.message ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\u0111/gi, 'd');
+    if (
+      firstFieldMessage &&
+      (!body?.message || /validation failed|chua hop le|invalid input|kiem tra lai/i.test(normalizedBodyMsg))
+    ) {
       message = firstFieldMessage;
     }
   }

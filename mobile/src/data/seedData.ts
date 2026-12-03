@@ -1,3 +1,4 @@
+import i18n from '@/i18n';
 import type {
   NewsArticleItem,
   PersonalUserNotification,
@@ -19,82 +20,119 @@ function buildSlot(dayOffset: number, hour: number, durationMin: number) {
   return { start: start.toISOString(), end: end.toISOString(), timePeriod };
 }
 
-export const SEED_SPORTS: SportTypeItem[] = [
-  { id: 1, code: 'PICKLEBALL', name: 'Pickleball', icon: '🏸' },
-  { id: 2, code: 'FOOTBALL', name: 'Bóng đá', icon: '⚽' },
-  { id: 3, code: 'BADMINTON', name: 'Cầu lông', icon: '🪶' },
-  { id: 4, code: 'TENNIS', name: 'Tennis', icon: '🎾' },
-  { id: 5, code: 'BASKETBALL', name: 'Bóng rổ', icon: '🏀' },
-];
+function makeDynamicArrayProxy<T>(getter: () => T[]): T[] {
+  return new Proxy([] as T[], {
+    get(_target, prop, receiver) {
+      const arr = getter();
+      const val = Reflect.get(arr, prop, receiver);
+      return typeof val === 'function' ? val.bind(arr) : val;
+    },
+    ownKeys() {
+      return Reflect.ownKeys(getter());
+    },
+    getOwnPropertyDescriptor(_target, prop) {
+      return Reflect.getOwnPropertyDescriptor(getter(), prop);
+    },
+  });
+}
 
-export const SEED_PROVIDERS: Record<string, VenueProviderInfo> = {
-  ARENAPULSE_HN: {
-    providerId: 'PROV_HN_01',
-    providerName: 'Bách Khoa SportHub',
-    badge: 'Đối tác Mall • Hà Nội',
-    city: 'Hà Nội',
-    district: 'Hai Bà Trưng',
-    verified: true,
-    yearsPartner: 4,
-    responseRatePct: 99,
-    responseTimeLabel: 'Trong vài phút',
-    totalManagedCourts: 18,
-    commissionRatePct: 10,
-    followersCount: 18420,
-    followingCount: 16,
-    onlineStatusLabel: 'Online 2 phút trước',
-    joinedLabel: '4 Năm Trước',
-    legalEntityType: 'Công ty TNHH (KYC #0109842)',
-    voucherLabel: 'Giảm 15% ca sáng < 11h',
-    shopSlogan: 'Tổ hợp Pickleball & Cầu lông mái vòm chuẩn giải đấu quốc gia.',
-    platformGuarantee:
-      'ArenaPulse giữ hộ tiền cọc ký quỹ 100%, tự động hoàn tiền nếu sân hủy lịch hoặc thời tiết mưa bão.',
-  },
-  MYDINH_PARK: {
-    providerId: 'PROV_HN_02',
-    providerName: 'Mỹ Đình Arena JSC',
-    badge: 'Đối tác Yêu Thích+',
-    city: 'Hà Nội',
-    district: 'Nam Từ Liêm',
-    verified: true,
-    yearsPartner: 5,
-    responseRatePct: 98,
-    responseTimeLabel: 'Trong vài phút',
-    totalManagedCourts: 12,
-    commissionRatePct: 8,
-    followersCount: 24310,
-    followingCount: 24,
-    onlineStatusLabel: 'Online 5 phút trước',
-    joinedLabel: '5 Năm Trước',
-    legalEntityType: 'Công ty Cổ phần (KYC #0107721)',
-    voucherLabel: 'Tặng 2 chai nước/ca 7v7',
-    shopSlogan: 'Sân cỏ FIFA Quality Pro & đèn 450 Lux chống lóa, đặt lịch QR không chờ quầy.',
-    platformGuarantee:
-      'Sàn trung gian bảo lãnh hoàn tiền 100% khi thời tiết mưa bão không thể thi đấu hoặc trùng lịch sân.',
-  },
-  THUTHIEM_HUB: {
-    providerId: 'PROV_HCM_01',
-    providerName: 'Thủ Thiêm Urban Sports',
-    badge: 'Đối tác Mall • TP.HCM',
-    city: 'TP. Hồ Chí Minh',
-    district: 'Thủ Đức',
-    verified: true,
-    yearsPartner: 4,
-    responseRatePct: 99,
-    responseTimeLabel: 'Trong vài phút',
-    totalManagedCourts: 10,
-    commissionRatePct: 10,
-    followersCount: 21580,
-    followingCount: 19,
-    onlineStatusLabel: 'Đang hoạt động',
-    joinedLabel: '4 Năm Trước',
-    legalEntityType: 'Công ty Cổ phần (KYC #0315219)',
-    voucherLabel: 'Combo CLB cố định tuần -12%',
-    shopSlogan: 'Tổ hợp thể thao ven sông Thủ Thiêm — sàn gỗ Maple FIBA & Pickleball mái che.',
-    platformGuarantee:
-      'Tiền cọc được lưu giữ tại tài khoản Ký quỹ ArenaPulse và chỉ tất toán cho chủ sân sau khi quét QR.',
-  },
-};
+function makeDynamicRecordProxy<T extends object>(getter: () => T): T {
+  return new Proxy({} as T, {
+    get(_target, prop, receiver) {
+      const obj = getter();
+      const val = Reflect.get(obj, prop, receiver);
+      return typeof val === 'function' ? val.bind(obj) : val;
+    },
+    ownKeys() {
+      return Reflect.ownKeys(getter());
+    },
+    getOwnPropertyDescriptor(_target, prop) {
+      return Reflect.getOwnPropertyDescriptor(getter(), prop);
+    },
+  });
+}
+
+export function getSeedSports(): SportTypeItem[] {
+  return [
+    { id: 1, code: 'PICKLEBALL', name: i18n.t('seed.sports.PICKLEBALL'), icon: '🏸' },
+    { id: 2, code: 'FOOTBALL', name: i18n.t('seed.sports.FOOTBALL'), icon: '⚽' },
+    { id: 3, code: 'BADMINTON', name: i18n.t('seed.sports.BADMINTON'), icon: '🪶' },
+    { id: 4, code: 'TENNIS', name: i18n.t('seed.sports.TENNIS'), icon: '🎾' },
+    { id: 5, code: 'BASKETBALL', name: i18n.t('seed.sports.BASKETBALL'), icon: '🏀' },
+  ];
+}
+
+export const SEED_SPORTS: SportTypeItem[] = makeDynamicArrayProxy(getSeedSports);
+
+export function getSeedProviders(): Record<string, VenueProviderInfo> {
+  return {
+    ARENAPULSE_HN: {
+      providerId: 'PROV_HN_01',
+      providerName: i18n.t('seed.providers.hn01.name'),
+      badge: i18n.t('seed.providers.hn01.badge'),
+      city: i18n.t('seed.providers.hn01.city'),
+      district: i18n.t('seed.providers.hn01.district'),
+      verified: true,
+      yearsPartner: 4,
+      responseRatePct: 99,
+      responseTimeLabel: i18n.t('seed.providers.hn01.responseTime'),
+      totalManagedCourts: 18,
+      commissionRatePct: 10,
+      followersCount: 18420,
+      followingCount: 16,
+      onlineStatusLabel: i18n.t('seed.providers.hn01.online'),
+      joinedLabel: i18n.t('seed.providers.hn01.joined'),
+      legalEntityType: i18n.t('seed.providers.hn01.legal'),
+      voucherLabel: i18n.t('seed.providers.hn01.voucher'),
+      shopSlogan: i18n.t('seed.providers.hn01.slogan'),
+      platformGuarantee: i18n.t('seed.providers.hn01.guarantee'),
+    },
+    MYDINH_PARK: {
+      providerId: 'PROV_HN_02',
+      providerName: i18n.t('seed.providers.hn02.name'),
+      badge: i18n.t('seed.providers.hn02.badge'),
+      city: i18n.t('seed.providers.hn02.city'),
+      district: i18n.t('seed.providers.hn02.district'),
+      verified: true,
+      yearsPartner: 5,
+      responseRatePct: 98,
+      responseTimeLabel: i18n.t('seed.providers.hn02.responseTime'),
+      totalManagedCourts: 12,
+      commissionRatePct: 8,
+      followersCount: 24310,
+      followingCount: 24,
+      onlineStatusLabel: i18n.t('seed.providers.hn02.online'),
+      joinedLabel: i18n.t('seed.providers.hn02.joined'),
+      legalEntityType: i18n.t('seed.providers.hn02.legal'),
+      voucherLabel: i18n.t('seed.providers.hn02.voucher'),
+      shopSlogan: i18n.t('seed.providers.hn02.slogan'),
+      platformGuarantee: i18n.t('seed.providers.hn02.guarantee'),
+    },
+    THUTHIEM_HUB: {
+      providerId: 'PROV_HCM_01',
+      providerName: i18n.t('seed.providers.hcm01.name'),
+      badge: i18n.t('seed.providers.hcm01.badge'),
+      city: i18n.t('seed.providers.hcm01.city'),
+      district: i18n.t('seed.providers.hcm01.district'),
+      verified: true,
+      yearsPartner: 4,
+      responseRatePct: 99,
+      responseTimeLabel: i18n.t('seed.providers.hcm01.responseTime'),
+      totalManagedCourts: 10,
+      commissionRatePct: 10,
+      followersCount: 21580,
+      followingCount: 19,
+      onlineStatusLabel: i18n.t('seed.providers.hcm01.online'),
+      joinedLabel: i18n.t('seed.providers.hcm01.joined'),
+      legalEntityType: i18n.t('seed.providers.hcm01.legal'),
+      voucherLabel: i18n.t('seed.providers.hcm01.voucher'),
+      shopSlogan: i18n.t('seed.providers.hcm01.slogan'),
+      platformGuarantee: i18n.t('seed.providers.hcm01.guarantee'),
+    },
+  };
+}
+
+export const SEED_PROVIDERS: Record<string, VenueProviderInfo> = makeDynamicRecordProxy(getSeedProviders);
 
 export function createSeedListings(): PublishedListing[] {
   const m1 = buildSlot(0, 8, 60);
@@ -102,19 +140,20 @@ export function createSeedListings(): PublishedListing[] {
   const e1 = buildSlot(0, 19, 60);
   const e90 = buildSlot(0, 19, 90);
   const m90 = buildSlot(1, 8, 90);
+  const providers = getSeedProviders();
 
   return [
     {
       groupId: 'a0000000-0000-0000-0000-000000000001',
       groupCode: 'PICKLEBALL_MAIN',
-      groupName: 'Cụm 10 Sân Pickleball & Padel Mái Vòm',
+      groupName: i18n.t('seed.listings.g1.name'),
       tenantId: 'TENANT_BK_01',
-      venueName: 'ArenaPulse Complex Hà Nội',
-      venueAddress: 'Số 1 Đại Cồ Việt, Hai Bà Trưng, Hà Nội',
-      city: 'Hà Nội',
-      district: 'Hai Bà Trưng',
+      venueName: i18n.t('seed.listings.g1.venueName'),
+      venueAddress: i18n.t('seed.listings.g1.address'),
+      city: providers.ARENAPULSE_HN.city,
+      district: providers.ARENAPULSE_HN.district,
       sportCode: 'PICKLEBALL',
-      sportName: 'Pickleball',
+      sportName: i18n.t('seed.sports.PICKLEBALL'),
       basePrice: 200_000,
       minPrice: 120_000,
       maxPrice: 350_000,
@@ -123,10 +162,14 @@ export function createSeedListings(): PublishedListing[] {
       checkinMode: 'QR_STAFF',
       rating: 4.9,
       reviewCount: 248,
-      surface: 'Acrylic Cushion 7 lớp USAPA',
-      lighting: 'LED chống chói 380 Lux',
-      amenities: ['Thuê vợt Carbon T700', 'Bãi ô tô miễn phí', 'Phòng tắm nóng lạnh'],
-      provider: SEED_PROVIDERS.ARENAPULSE_HN,
+      surface: i18n.t('seed.listings.g1.surface'),
+      lighting: i18n.t('seed.listings.g1.lighting'),
+      amenities: [
+        i18n.t('seed.listings.g1.am1'),
+        i18n.t('seed.listings.g1.am2'),
+        i18n.t('seed.listings.g1.am3'),
+      ],
+      provider: providers.ARENAPULSE_HN,
       upcomingSlots: [
         {
           slotStart: e1.start,
@@ -163,14 +206,14 @@ export function createSeedListings(): PublishedListing[] {
     {
       groupId: 'a0000000-0000-0000-0000-000000000002',
       groupCode: 'BADMINTON_PRO',
-      groupName: 'Cụm 8 Sân Cầu Lông Thảm Yonex BWF',
+      groupName: i18n.t('seed.listings.g2.name'),
       tenantId: 'TENANT_BK_01',
-      venueName: 'ArenaPulse Complex Hà Nội',
-      venueAddress: 'Số 1 Đại Cồ Việt, Hai Bà Trưng, Hà Nội',
-      city: 'Hà Nội',
-      district: 'Hai Bà Trưng',
+      venueName: i18n.t('seed.listings.g2.venueName'),
+      venueAddress: i18n.t('seed.listings.g2.address'),
+      city: providers.ARENAPULSE_HN.city,
+      district: providers.ARENAPULSE_HN.district,
       sportCode: 'BADMINTON',
-      sportName: 'Cầu lông',
+      sportName: i18n.t('seed.sports.BADMINTON'),
       basePrice: 140_000,
       minPrice: 95_000,
       maxPrice: 220_000,
@@ -179,10 +222,14 @@ export function createSeedListings(): PublishedListing[] {
       checkinMode: 'QR_STAFF',
       rating: 4.8,
       reviewCount: 194,
-      surface: 'Thảm PVC Yonex dày 4.8mm giảm chấn',
-      lighting: 'Đèn bố trí 2 biên chống chói cầu',
-      amenities: ['Bán cầu thi đấu', 'Căng vợt lấy ngay', 'Tủ gửi đồ QR'],
-      provider: SEED_PROVIDERS.ARENAPULSE_HN,
+      surface: i18n.t('seed.listings.g2.surface'),
+      lighting: i18n.t('seed.listings.g2.lighting'),
+      amenities: [
+        i18n.t('seed.listings.g2.am1'),
+        i18n.t('seed.listings.g2.am2'),
+        i18n.t('seed.listings.g2.am3'),
+      ],
+      provider: providers.ARENAPULSE_HN,
       upcomingSlots: [
         {
           slotStart: m1.start,
@@ -209,14 +256,14 @@ export function createSeedListings(): PublishedListing[] {
     {
       groupId: 'a0000000-0000-0000-0000-000000000004',
       groupCode: 'FOOTBALL_FIFA_7V7',
-      groupName: 'GreenField Arena — 6 Sân Bóng Đá Cỏ 7v7',
+      groupName: i18n.t('seed.listings.g3.name'),
       tenantId: 'TENANT_MD_02',
-      venueName: 'Mỹ Đình SportPark',
-      venueAddress: '18 Lê Đức Thọ, Nam Từ Liêm, Hà Nội',
-      city: 'Hà Nội',
-      district: 'Nam Từ Liêm',
+      venueName: i18n.t('seed.listings.g3.venueName'),
+      venueAddress: i18n.t('seed.listings.g3.address'),
+      city: providers.MYDINH_PARK.city,
+      district: providers.MYDINH_PARK.district,
       sportCode: 'FOOTBALL',
-      sportName: 'Bóng đá',
+      sportName: i18n.t('seed.sports.FOOTBALL'),
       basePrice: 450_000,
       minPrice: 280_000,
       maxPrice: 780_000,
@@ -225,10 +272,14 @@ export function createSeedListings(): PublishedListing[] {
       checkinMode: 'QR_STAFF',
       rating: 4.9,
       reviewCount: 312,
-      surface: 'Cỏ nhân tạo 50mm FIFA Quality Pro + EPDM',
-      lighting: 'Giàn đèn pha LED 450 Lux góc rộng',
-      amenities: ['Áo bib & bóng Molten', 'Phòng tắm nóng lạnh', 'Ghép kèo giao hữu'],
-      provider: SEED_PROVIDERS.MYDINH_PARK,
+      surface: i18n.t('seed.listings.g3.surface'),
+      lighting: i18n.t('seed.listings.g3.lighting'),
+      amenities: [
+        i18n.t('seed.listings.g3.am1'),
+        i18n.t('seed.listings.g3.am2'),
+        i18n.t('seed.listings.g3.am3'),
+      ],
+      provider: providers.MYDINH_PARK,
       upcomingSlots: [
         {
           slotStart: e90.start,
@@ -255,14 +306,14 @@ export function createSeedListings(): PublishedListing[] {
     {
       groupId: 'a0000000-0000-0000-0000-000000000005',
       groupCode: 'BASKETBALL_MAPLE',
-      groupName: 'Riverfront 4 Sân Bóng Rổ Gỗ Maple FIBA',
+      groupName: i18n.t('seed.listings.g4.name'),
       tenantId: 'TENANT_TT_03',
-      venueName: 'Thủ Thiêm Urban Sports',
-      venueAddress: 'Đường Ven Sông, TP. Thủ Đức, TP.HCM',
-      city: 'TP. Hồ Chí Minh',
-      district: 'Thủ Đức',
+      venueName: i18n.t('seed.listings.g4.venueName'),
+      venueAddress: i18n.t('seed.listings.g4.address'),
+      city: providers.THUTHIEM_HUB.city,
+      district: providers.THUTHIEM_HUB.district,
       sportCode: 'BASKETBALL',
-      sportName: 'Bóng rổ',
+      sportName: i18n.t('seed.sports.BASKETBALL'),
       basePrice: 360_000,
       minPrice: 240_000,
       maxPrice: 540_000,
@@ -271,10 +322,14 @@ export function createSeedListings(): PublishedListing[] {
       checkinMode: 'QR_STAFF',
       rating: 4.9,
       reviewCount: 167,
-      surface: 'Gỗ Maple Bắc Mỹ tiêu chuẩn FIBA',
-      lighting: 'LED trần vòm không chói 420 Lux',
-      amenities: ['Bảng điểm điện tử', 'Bóng Molten BG4500', 'Quầy đồ uống thể thao'],
-      provider: SEED_PROVIDERS.THUTHIEM_HUB,
+      surface: i18n.t('seed.listings.g4.surface'),
+      lighting: i18n.t('seed.listings.g4.lighting'),
+      amenities: [
+        i18n.t('seed.listings.g4.am1'),
+        i18n.t('seed.listings.g4.am2'),
+        i18n.t('seed.listings.g4.am3'),
+      ],
+      provider: providers.THUTHIEM_HUB,
       upcomingSlots: [
         {
           slotStart: e90.start,
@@ -301,138 +356,152 @@ export function createSeedListings(): PublishedListing[] {
   ];
 }
 
-export const SEED_ANNOUNCEMENTS: VenueAnnouncement[] = [
-  {
-    id: 'ann-1',
-    venueName: 'Toàn hệ thống ArenaPulse',
-    city: 'Toàn quốc',
-    audience: 'ALL_USERS',
-    category: 'SYSTEM_UPDATE',
-    severity: 'POSITIVE',
-    title: 'Kích hoạt Thanh toán VNPAY & MoMo Ký Quỹ Bảo Lãnh 100%',
-    summary: 'Hoàn cọc tự động khi mưa bão hoặc chủ sân hủy lịch, check-in vé QR 1 chạm.',
-    effectiveWindow: 'Áp dụng từ hôm nay',
-    publishedAt: '10 phút trước',
-  },
-  {
-    id: 'ann-2',
-    venueName: 'Mỹ Đình SportPark',
-    city: 'Hà Nội',
-    audience: 'VIP',
-    category: 'VIP_PERK',
-    severity: 'INFO',
-    title: 'Ưu đãi Hội viên VIP: Tặng 10% khung giờ sáng < 11:00',
-    summary: 'Áp dụng tự động cho tài khoản hạng Gold/Platinum/Diamond khi giữ sân trực tuyến.',
-    effectiveWindow: 'Thứ 2 – Thứ 6 hằng tuần',
-    publishedAt: '2 giờ trước',
-  },
-];
+export function getSeedAnnouncements(): VenueAnnouncement[] {
+  return [
+    {
+      id: 'ann-1',
+      venueName: i18n.t('seed.announcements.a1Venue'),
+      city: i18n.t('seed.announcements.a1City'),
+      audience: 'ALL_USERS',
+      category: 'SYSTEM_UPDATE',
+      severity: 'POSITIVE',
+      title: i18n.t('seed.announcements.a1Title'),
+      summary: i18n.t('seed.announcements.a1Summary'),
+      effectiveWindow: i18n.t('seed.announcements.a1Window'),
+      publishedAt: i18n.t('seed.announcements.a1Time'),
+    },
+    {
+      id: 'ann-2',
+      venueName: i18n.t('seed.announcements.a2Venue'),
+      city: i18n.t('seed.announcements.a2City'),
+      audience: 'VIP',
+      category: 'VIP_PERK',
+      severity: 'INFO',
+      title: i18n.t('seed.announcements.a2Title'),
+      summary: i18n.t('seed.announcements.a2Summary'),
+      effectiveWindow: i18n.t('seed.announcements.a2Window'),
+      publishedAt: i18n.t('seed.announcements.a2Time'),
+    },
+  ];
+}
 
-export const SEED_PERSONAL_INBOX: PersonalUserNotification[] = [
-  {
-    id: 'inbox-1',
-    kind: 'TICKET_QR',
-    title: 'Vé QR đã sẵn sàng check-in',
-    body: 'Bạn có 1 vé QR đang hoạt động tại Bách Khoa SportHub — quét mã trực tiếp tại quầy.',
-    timestampLabel: 'Hôm nay • 09:40',
-    isNew: true,
-  },
-  {
-    id: 'inbox-2',
-    kind: 'PAYMENT',
-    title: 'Biên lai ký quỹ an toàn 100%',
-    body: 'Mọi khoản đặt cọc qua VNPAY / MoMo đều được bảo lưu cho tới khi hoàn tất ca chơi.',
-    timestampLabel: 'Hôm qua',
-    isNew: false,
-  },
-];
+export const SEED_ANNOUNCEMENTS: VenueAnnouncement[] = makeDynamicArrayProxy(getSeedAnnouncements);
 
-export const SEED_ARTICLES: NewsArticleItem[] = [
-  {
-    id: 'news-1',
-    categoryLabel: 'Cẩm nang Thuê sân',
-    title: 'Cách săn khung giờ Vàng & Tiết kiệm 35% chi phí đặt sân Pickleball',
-    sapo: 'Hiểu cơ chế Khóa giá 10 phút và biểu đồ nhu cầu theo khung giờ giúp bạn chọn ca chơi hợp lý nhất.',
-    authorName: 'Biên tập ArenaPulse',
-    publishedDate: '26/11/2026',
-    readMinutes: 4,
-    bodyParagraphs: [
-      'Với mô hình định giá động 4 nhân tố trên ArenaPulse, các ca sáng trước 11h00 thường giảm sâu 15%–30% so với giờ cao điểm 18h00–21h00.',
-      'Khi bạn bấm giữ ca, giá thuê được đóng băng cố định trong 10 phút với PriceLock Token để bảo vệ người chơi trước biến động đột ngột.',
-    ],
-  },
-  {
-    id: 'news-2',
-    categoryLabel: 'Pháp lý & Ký quỹ',
-    title: 'Vì sao mọi giao dịch đặt cọc phải thực hiện trực tiếp qua Cổng ArenaPulse?',
-    sapo: 'Bảo vệ người chơi khỏi chuyển khoản ngoài luồng và kích hoạt hoàn tiền tự động khi mưa bão.',
-    authorName: 'Ban Kiểm Soát Rủi Ro',
-    publishedDate: '25/11/2026',
-    readMinutes: 3,
-    bodyParagraphs: [
-      'Chỉ những giao dịch ghi nhận qua ví ký quỹ VNPAY, MoMo hoặc VietQR của ArenaPulse mới được kích hoạt cơ chế hoàn tiền tự động 100% khi sân gặp sự cố.',
-      'Chủ sân tuyệt đối không được yêu cầu chuyển khoản vào tài khoản cá nhân ngoài hệ thống.',
-    ],
-  },
-];
+export function getSeedPersonalInbox(): PersonalUserNotification[] {
+  return [
+    {
+      id: 'inbox-1',
+      kind: 'TICKET_QR',
+      title: i18n.t('seed.inbox.i1Title'),
+      body: i18n.t('seed.inbox.i1Body'),
+      timestampLabel: i18n.t('seed.inbox.i1Time'),
+      isNew: true,
+    },
+    {
+      id: 'inbox-2',
+      kind: 'PAYMENT',
+      title: i18n.t('seed.inbox.i2Title'),
+      body: i18n.t('seed.inbox.i2Body'),
+      timestampLabel: i18n.t('seed.inbox.i2Time'),
+      isNew: false,
+    },
+  ];
+}
 
-export const SEED_TOP_USERS: TopUserRankItem[] = [
-  {
-    rank: 1,
-    fullName: 'Nguyễn Minh Quân',
-    city: 'Hà Nội',
-    favoriteSport: 'Pickleball',
-    tierLabel: 'Diamond',
-    points: 14820,
-    onTimeCheckInRate: 99,
-  },
-  {
-    rank: 2,
-    fullName: 'Trần Khánh Linh',
-    city: 'TP.HCM',
-    favoriteSport: 'Cầu lông',
-    tierLabel: 'Platinum',
-    points: 12940,
-    onTimeCheckInRate: 97,
-  },
-  {
-    rank: 3,
-    fullName: 'Lê Hoàng Nam',
-    city: 'Hà Nội',
-    favoriteSport: 'Bóng đá',
-    tierLabel: 'Gold',
-    points: 11350,
-    onTimeCheckInRate: 96,
-  },
-];
+export const SEED_PERSONAL_INBOX: PersonalUserNotification[] = makeDynamicArrayProxy(getSeedPersonalInbox);
 
-export const SEED_TOP_LESSORS: TopLessorRankItem[] = [
-  {
-    rank: 1,
-    providerId: 'PROV_HN_02',
-    venueName: 'Mỹ Đình Arena JSC',
-    city: 'Hà Nội',
-    rating: 4.96,
-    occupancyPct: 91,
-    completedSessions: 3840,
-  },
-  {
-    rank: 2,
-    providerId: 'PROV_HN_01',
-    venueName: 'Bách Khoa SportHub',
-    city: 'Hà Nội',
-    rating: 4.93,
-    occupancyPct: 88,
-    completedSessions: 3420,
-  },
-  {
-    rank: 3,
-    providerId: 'PROV_HCM_01',
-    venueName: 'Thủ Thiêm Urban Sports',
-    city: 'TP.HCM',
-    rating: 4.91,
-    occupancyPct: 86,
-    completedSessions: 2980,
-  },
-];
+export function getSeedArticles(): NewsArticleItem[] {
+  return [
+    {
+      id: 'news-1',
+      categoryLabel: i18n.t('seed.articles.n1Cat'),
+      title: i18n.t('seed.articles.n1Title'),
+      sapo: i18n.t('seed.articles.n1Sapo'),
+      authorName: i18n.t('seed.articles.n1Author'),
+      publishedDate: '26/11/2026',
+      readMinutes: 4,
+      bodyParagraphs: [i18n.t('seed.articles.n1P1'), i18n.t('seed.articles.n1P2')],
+    },
+    {
+      id: 'news-2',
+      categoryLabel: i18n.t('seed.articles.n2Cat'),
+      title: i18n.t('seed.articles.n2Title'),
+      sapo: i18n.t('seed.articles.n2Sapo'),
+      authorName: i18n.t('seed.articles.n2Author'),
+      publishedDate: '25/11/2026',
+      readMinutes: 3,
+      bodyParagraphs: [i18n.t('seed.articles.n2P1'), i18n.t('seed.articles.n2P2')],
+    },
+  ];
+}
+
+export const SEED_ARTICLES: NewsArticleItem[] = makeDynamicArrayProxy(getSeedArticles);
+
+export function getSeedTopUsers(): TopUserRankItem[] {
+  return [
+    {
+      rank: 1,
+      fullName: i18n.t('seed.topUsers.u1Name'),
+      city: i18n.t('seed.topUsers.u1City'),
+      favoriteSport: i18n.t('seed.sports.PICKLEBALL'),
+      tierLabel: 'Diamond',
+      points: 14820,
+      onTimeCheckInRate: 99,
+    },
+    {
+      rank: 2,
+      fullName: i18n.t('seed.topUsers.u2Name'),
+      city: i18n.t('seed.topUsers.u2City'),
+      favoriteSport: i18n.t('seed.sports.BADMINTON'),
+      tierLabel: 'Platinum',
+      points: 12940,
+      onTimeCheckInRate: 97,
+    },
+    {
+      rank: 3,
+      fullName: i18n.t('seed.topUsers.u3Name'),
+      city: i18n.t('seed.topUsers.u3City'),
+      favoriteSport: i18n.t('seed.sports.FOOTBALL'),
+      tierLabel: 'Gold',
+      points: 11350,
+      onTimeCheckInRate: 96,
+    },
+  ];
+}
+
+export const SEED_TOP_USERS: TopUserRankItem[] = makeDynamicArrayProxy(getSeedTopUsers);
+
+export function getSeedTopLessors(): TopLessorRankItem[] {
+  return [
+    {
+      rank: 1,
+      providerId: 'PROV_HN_02',
+      venueName: i18n.t('seed.topLessors.l1Name'),
+      city: i18n.t('seed.topLessors.l1City'),
+      rating: 4.96,
+      occupancyPct: 91,
+      completedSessions: 3840,
+    },
+    {
+      rank: 2,
+      providerId: 'PROV_HN_01',
+      venueName: i18n.t('seed.topLessors.l2Name'),
+      city: i18n.t('seed.topLessors.l2City'),
+      rating: 4.93,
+      occupancyPct: 88,
+      completedSessions: 3420,
+    },
+    {
+      rank: 3,
+      providerId: 'PROV_HCM_01',
+      venueName: i18n.t('seed.topLessors.l3Name'),
+      city: i18n.t('seed.topLessors.l3City'),
+      rating: 4.91,
+      occupancyPct: 86,
+      completedSessions: 2980,
+    },
+  ];
+}
+
+export const SEED_TOP_LESSORS: TopLessorRankItem[] = makeDynamicArrayProxy(getSeedTopLessors);
 

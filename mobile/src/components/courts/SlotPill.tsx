@@ -1,6 +1,10 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 import type { SlotListingQuote } from '@/types/domain';
+import { SpringPressable } from '@/components/common/MotionPrimitives';
 import { COLORS, RADII, SPACING } from '@/theme';
 import { formatSlotWindow, formatVnd } from '@/utils/formatters';
 
@@ -11,72 +15,136 @@ interface SlotPillProps {
 }
 
 export const SlotPill: React.FC<SlotPillProps> = ({ slot, selected, onPress }) => {
+  const { t } = useTranslation();
   const soldOut = slot.availableCourts <= 0;
 
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={soldOut}
-      style={[
-        styles.container,
-        soldOut ? styles.soldOut : selected ? styles.selected : styles.idle,
-      ]}
-    >
+  const body = (
+    <>
       <View style={styles.topRow}>
-        <Text style={[styles.windowText, selected && styles.textSelected]}>
-          {formatSlotWindow(slot.slotStart, slot.slotEnd)}
-        </Text>
-        <Text
+        <View style={styles.timeRow}>
+          <Ionicons
+            name={selected ? 'checkmark-circle' : 'time-outline'}
+            size={15}
+            color={selected ? COLORS.mint : COLORS.forest}
+          />
+          <Text style={[styles.windowText, selected && styles.textSelected]}>
+            {formatSlotWindow(slot.slotStart, slot.slotEnd)}
+          </Text>
+        </View>
+
+        <View
           style={[
-            styles.tagText,
+            styles.tagWrap,
             selected
               ? styles.tagSelected
               : slot.demandTag === 'PRIME_SURGE'
                 ? styles.tagSurge
-                : styles.tagNormal,
+                : slot.demandTag === 'OFF_PEAK'
+                  ? styles.tagOffPeak
+                  : styles.tagNormal,
           ]}
         >
-          {soldOut
-            ? 'Hết sân'
-            : slot.demandTag === 'PRIME_SURGE'
-              ? 'Cao điểm'
-              : 'Khả dụng'}
-        </Text>
+          <Text
+            style={[
+              styles.tagText,
+              selected
+                ? styles.tagTextSelected
+                : slot.demandTag === 'PRIME_SURGE'
+                  ? styles.tagTextSurge
+                  : slot.demandTag === 'OFF_PEAK'
+                    ? styles.tagTextOffPeak
+                    : styles.tagTextNormal,
+            ]}
+          >
+            {soldOut
+              ? t('slotPill.soldOut')
+              : slot.demandTag === 'PRIME_SURGE'
+                ? t('slotPill.peakHour')
+                : slot.demandTag === 'OFF_PEAK'
+                  ? t('slotPill.offPeakDeal')
+                  : t('slotPill.available')}
+          </Text>
+        </View>
       </View>
 
       <View style={styles.bottomRow}>
         <Text style={[styles.availText, selected && styles.subSelected]}>
-          Còn {slot.availableCourts}/{slot.totalCapacity} sân
+          {t('slotPill.courtsAvailable', {
+            avail: slot.availableCourts,
+            total: slot.totalCapacity,
+          })}
         </Text>
         <Text style={[styles.priceText, selected && styles.priceSelected]}>
           {formatVnd(slot.currentDynamicPrice)}
         </Text>
       </View>
-    </Pressable>
+    </>
+  );
+
+  return (
+    <SpringPressable
+      onPress={onPress}
+      disabled={soldOut}
+      haptic="selection"
+      scaleTo={0.98}
+    >
+      {selected ? (
+        <LinearGradient
+          colors={['#1F5B3D', '#113522']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[styles.container, styles.selected]}
+        >
+          {body}
+        </LinearGradient>
+      ) : (
+        <View style={[styles.container, soldOut ? styles.soldOut : styles.idle]}>
+          {body}
+        </View>
+      )}
+    </SpringPressable>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    borderRadius: RADII.md,
-    borderWidth: 1,
-    padding: SPACING.md,
+    borderRadius: RADII.lg,
+    borderWidth: 1.5,
+    paddingHorizontal: SPACING.md + 2,
+    paddingVertical: SPACING.md,
     gap: 6,
   },
   idle: { backgroundColor: COLORS.white, borderColor: COLORS.border },
   selected: { backgroundColor: COLORS.forest, borderColor: COLORS.forest },
-  soldOut: { backgroundColor: COLORS.surfaceSoft, borderColor: COLORS.border, opacity: 0.5 },
+  soldOut: { backgroundColor: COLORS.surfaceSoft, borderColor: COLORS.border, opacity: 0.48 },
+  pressed: { opacity: 0.88, transform: [{ scale: 0.99 }] },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  windowText: { fontSize: 13, fontWeight: '700', color: COLORS.ink },
+  timeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  windowText: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: COLORS.ink,
+    fontVariant: ['tabular-nums'],
+  },
   textSelected: { color: COLORS.white },
-  tagText: { fontSize: 10, fontWeight: '700', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 99 },
-  tagSelected: { backgroundColor: COLORS.mint, color: COLORS.mintInk },
-  tagSurge: { backgroundColor: COLORS.amberBg, color: COLORS.amberText },
-  tagNormal: { backgroundColor: COLORS.surfaceSoft, color: COLORS.muted },
+  tagWrap: { paddingHorizontal: 8, paddingVertical: 2.5, borderRadius: RADII.pill },
+  tagSelected: { backgroundColor: COLORS.mint },
+  tagSurge: { backgroundColor: COLORS.amberBg },
+  tagOffPeak: { backgroundColor: COLORS.mint },
+  tagNormal: { backgroundColor: COLORS.surfaceSoft },
+  tagText: { fontSize: 10, fontWeight: '800' },
+  tagTextSelected: { color: COLORS.mintInk },
+  tagTextSurge: { color: COLORS.amberText },
+  tagTextOffPeak: { color: COLORS.mintInk },
+  tagTextNormal: { color: COLORS.muted },
   bottomRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  availText: { fontSize: 11.5, color: COLORS.muted },
+  availText: { fontSize: 12, color: COLORS.muted, fontWeight: '500' },
   subSelected: { color: 'rgba(255,255,255,0.82)' },
-  priceText: { fontSize: 14, fontWeight: '800', color: COLORS.ink },
+  priceText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: COLORS.coral,
+    fontVariant: ['tabular-nums'],
+  },
   priceSelected: { color: COLORS.mint },
 });
-

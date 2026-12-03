@@ -10,6 +10,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import i18n from 'i18next';
+import { useTranslation } from 'react-i18next';
 import type {
   CourtFloorDraft,
   CourtFloorPlacement,
@@ -31,42 +33,16 @@ interface CourtModelEditorModalProps {
   onSaved: () => Promise<void> | void;
 }
 
-const ARCHETYPES = [
-  { id: 'PARALLEL_FACING', label: 'Dãy mặt tiền' },
-  { id: 'TWIN_AISLE', label: '2 dãy hành lang giữa' },
-  { id: 'SHOWCASE_CENTER', label: 'Sân VIP trung tâm' },
-  { id: 'AUTO_GRID', label: 'Lưới đều' },
-] as const;
+const ARCHETYPE_IDS = ['PARALLEL_FACING', 'TWIN_AISLE', 'SHOWCASE_CENTER', 'AUTO_GRID'] as const;
 
-const ENV_OPTIONS = [
-  { id: 'INDOOR', label: 'Trong nhà' },
-  { id: 'COVERED_DOME', label: 'Mái che' },
-  { id: 'OUTDOOR', label: 'Ngoài trời' },
-] as const;
-
-const VENUE_AMENITIES = [
-  'Mái che toàn khu',
-  'Đèn LED chống chói',
-  'Phòng thay đồ & Tắm',
-  'Căng-tin & Nước',
-  'Bãi đỗ ô tô',
-  'Tủ giữ đồ cá nhân',
-];
-
-const COURT_FEATURES = [
-  'Sân VIP',
-  'Có mái che',
-  'Điều hòa mát',
-  'Đèn thi đấu',
-  'Gần lễ tân',
-];
+const ENV_IDS = ['INDOOR', 'COVERED_DOME', 'OUTDOOR'] as const;
 
 const LANDMARK_PRESETS = [
-  { type: 'RECEPTION', label: 'Quầy Lễ Tân & QR', w: 480, l: 180 },
-  { type: 'ENTRANCE', label: 'Lối vào chính', w: 420, l: 160 },
-  { type: 'CANTEEN', label: 'Căng-tin & Nước', w: 440, l: 220 },
-  { type: 'LOCKER', label: 'Phòng thay đồ & WC', w: 440, l: 220 },
-  { type: 'PARKING', label: 'Bãi đỗ xe', w: 560, l: 240 },
+  { type: 'RECEPTION', w: 480, l: 180 },
+  { type: 'ENTRANCE', w: 420, l: 160 },
+  { type: 'CANTEEN', w: 440, l: 220 },
+  { type: 'LOCKER', w: 440, l: 220 },
+  { type: 'PARKING', w: 560, l: 240 },
 ];
 
 function buildPresetPlacements(
@@ -92,7 +68,7 @@ function buildPresetPlacements(
     const row = Math.floor(idx / cols);
     return {
       unitId: u.id,
-      label: prev?.label || u.unitNumber.replace(/^SAN[_ -]?(\d+)$/i, 'Sân $1'),
+      label: prev?.label || u.unitNumber.replace(/^SAN[_ -]?(\d+)$/i, i18n.t('courtModelEditor.courtLabelReplace')),
       xCm: col * cellW + padX,
       yCm: frontOffset + row * rowStep + 60,
       widthCm: cellW - 2 * padX,
@@ -114,6 +90,9 @@ export const CourtModelEditorModal: React.FC<CourtModelEditorModalProps> = ({
   onClose,
   onSaved,
 }) => {
+  const { t } = useTranslation();
+  const venueAmenities = (t('courtModelEditor.venueAmenities', { returnObjects: true }) as string[]) || [];
+  const courtFeatures = (t('courtModelEditor.courtFeatures', { returnObjects: true }) as string[]) || [];
   const [subTab, setSubTab] = useState<'MODEL' | 'COURTS' | 'LANDMARKS'>('MODEL');
   const [units, setUnits] = useState<CourtFloorUnit[]>([]);
   const [draft, setDraft] = useState<CourtFloorDraft | null>(null);
@@ -167,16 +146,16 @@ export const CourtModelEditorModal: React.FC<CourtModelEditorModalProps> = ({
           venueModel: {
             environmentType: 'COVERED_DOME',
             surfaceType: '',
-            lightingType: 'LED chống chói tiêu chuẩn',
+            lightingType: t('courtModelEditor.defaultLighting'),
             ceilingHeightM: '9.5',
-            amenities: ['Mái che toàn khu', 'Đèn LED chống chói'],
+            amenities: venueAmenities.slice(0, 2),
             overviewNote: '',
           },
           landmarks: [
             {
               id: 'lm-reception',
               type: 'RECEPTION',
-              label: 'Lối vào · Quầy Lễ Tân',
+              label: t('courtModelEditor.defaultReception'),
               xCm: 60,
               yCm: 20,
               widthCm: 500,
@@ -186,11 +165,11 @@ export const CourtModelEditorModal: React.FC<CourtModelEditorModalProps> = ({
         });
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Chưa tải được cấu hình model sân.');
+      setError(err instanceof Error ? err.message : t('courtModelEditor.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [visible, tenantId, listing]);
+  }, [visible, tenantId, listing, t]);
 
   useEffect(() => {
     void loadFloor();
@@ -261,10 +240,10 @@ export const CourtModelEditorModal: React.FC<CourtModelEditorModalProps> = ({
     try {
       const saved = await mobileApiClient.saveFloorPlan(tenantId, listing.groupId, draft);
       setDraft(saved);
-      setNotice(`Đã lưu Model & Sơ đồ sân (Phiên bản #${saved.version}).`);
+      setNotice(t('courtModelEditor.savedVersion', { version: saved.version }));
       await onSaved();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Lưu cấu hình model sân thất bại.');
+      setError(err instanceof Error ? err.message : t('courtModelEditor.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -277,10 +256,10 @@ export const CourtModelEditorModal: React.FC<CourtModelEditorModalProps> = ({
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
         <View style={styles.topBar}>
           <Pressable onPress={onClose}>
-            <Text style={styles.backText}>← Đóng</Text>
+            <Text style={styles.backText}>{t('courtModelEditor.backClose')}</Text>
           </Pressable>
           <Text style={styles.topTitle} numberOfLines={1}>
-            Model Sân: {listing?.groupName ?? ''}
+            {t('courtModelEditor.topTitle', { name: listing?.groupName ?? '' })}
           </Text>
           <View style={{ width: 52 }} />
         </View>
@@ -291,14 +270,14 @@ export const CourtModelEditorModal: React.FC<CourtModelEditorModalProps> = ({
           style={styles.tabBar}
           contentContainerStyle={styles.tabContent}
         >
-          <PillChip label="Model tổng thể" active={subTab === 'MODEL'} onPress={() => setSubTab('MODEL')} />
+          <PillChip label={t('courtModelEditor.tabModel')} active={subTab === 'MODEL'} onPress={() => setSubTab('MODEL')} />
           <PillChip
-            label={`Từng sân (${units.length})`}
+            label={t('courtModelEditor.tabCourts', { count: units.length })}
             active={subTab === 'COURTS'}
             onPress={() => setSubTab('COURTS')}
           />
           <PillChip
-            label={`Khu vực (${draft?.landmarks?.length ?? 0})`}
+            label={t('courtModelEditor.tabLandmarks', { count: draft?.landmarks?.length ?? 0 })}
             active={subTab === 'LANDMARKS'}
             onPress={() => setSubTab('LANDMARKS')}
           />
@@ -319,54 +298,54 @@ export const CourtModelEditorModal: React.FC<CourtModelEditorModalProps> = ({
 
           {draft && subTab === 'MODEL' ? (
             <View style={styles.card}>
-              <Text style={styles.cardTitle}>Kiến trúc &amp; Hạ tầng cụm sân</Text>
-              <Text style={styles.label}>Mẫu bố cục sơ đồ</Text>
+              <Text style={styles.cardTitle}>{t('courtModelEditor.infraHeading')}</Text>
+              <Text style={styles.label}>{t('courtModelEditor.archetypeLabel')}</Text>
               <View style={styles.chipsWrap}>
-                {ARCHETYPES.map((arch) => (
+                {ARCHETYPE_IDS.map((archId) => (
                   <PillChip
-                    key={arch.id}
-                    label={arch.label}
-                    active={draft.archetype === arch.id}
+                    key={archId}
+                    label={t(`courtModelEditor.archetypes.${archId}`)}
+                    active={draft.archetype === archId}
                     onPress={() => {
-                      const rebuilt = buildPresetPlacements(units, arch.id, draft.placements);
-                      setDraft({ ...draft, ...rebuilt, archetype: arch.id });
+                      const rebuilt = buildPresetPlacements(units, archId, draft.placements);
+                      setDraft({ ...draft, ...rebuilt, archetype: archId });
                     }}
                   />
                 ))}
               </View>
 
-              <Text style={styles.label}>Không gian thi đấu</Text>
+              <Text style={styles.label}>{t('courtModelEditor.envLabel')}</Text>
               <View style={styles.chipsWrap}>
-                {ENV_OPTIONS.map((env) => (
+                {ENV_IDS.map((envId) => (
                   <PillChip
-                    key={env.id}
-                    label={env.label}
-                    active={(draft.venueModel?.environmentType ?? 'COVERED_DOME') === env.id}
-                    onPress={() => updateModel({ environmentType: env.id })}
+                    key={envId}
+                    label={t(`courtModelEditor.env.${envId}`)}
+                    active={(draft.venueModel?.environmentType ?? 'COVERED_DOME') === envId}
+                    onPress={() => updateModel({ environmentType: envId })}
                   />
                 ))}
               </View>
 
-              <Text style={styles.label}>Chất liệu mặt sân chuẩn</Text>
+              <Text style={styles.label}>{t('courtModelEditor.surfaceLabel')}</Text>
               <TextInput
                 value={draft.venueModel?.surfaceType ?? ''}
                 onChangeText={(v) => updateModel({ surfaceType: v })}
-                placeholder="VD: Acrylic 7 lớp USAPA / Thảm BWF"
+                placeholder={t('courtModelEditor.surfacePlaceholder')}
                 style={styles.input}
               />
 
               <View style={styles.row2}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.label}>Hệ thống đèn</Text>
+                  <Text style={styles.label}>{t('courtModelEditor.lightingLabel')}</Text>
                   <TextInput
                     value={draft.venueModel?.lightingType ?? ''}
                     onChangeText={(v) => updateModel({ lightingType: v })}
-                    placeholder="LED chống lóa"
+                    placeholder={t('courtModelEditor.lightingPlaceholder')}
                     style={styles.input}
                   />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.label}>Chiều cao trần (m)</Text>
+                  <Text style={styles.label}>{t('courtModelEditor.ceilingLabel')}</Text>
                   <TextInput
                     value={draft.venueModel?.ceilingHeightM ?? ''}
                     onChangeText={(v) => updateModel({ ceilingHeightM: v })}
@@ -376,9 +355,9 @@ export const CourtModelEditorModal: React.FC<CourtModelEditorModalProps> = ({
                 </View>
               </View>
 
-              <Text style={styles.label}>Tiện ích cơ sở</Text>
+              <Text style={styles.label}>{t('courtModelEditor.amenitiesLabel')}</Text>
               <View style={styles.chipsWrap}>
-                {VENUE_AMENITIES.map((am) => (
+                {venueAmenities.map((am) => (
                   <PillChip
                     key={am}
                     label={am}
@@ -388,11 +367,11 @@ export const CourtModelEditorModal: React.FC<CourtModelEditorModalProps> = ({
                 ))}
               </View>
 
-              <Text style={styles.label}>Mô tả cho khách trước khi chọn chỗ</Text>
+              <Text style={styles.label}>{t('courtModelEditor.overviewNoteLabel')}</Text>
               <TextInput
                 value={draft.venueModel?.overviewNote ?? ''}
                 onChangeText={(v) => updateModel({ overviewNote: v })}
-                placeholder="Mô tả lối vào, dãy sân, khoảng thoáng..."
+                placeholder={t('courtModelEditor.overviewNotePlaceholder')}
                 multiline
                 style={[styles.input, { minHeight: 68 }]}
               />
@@ -401,7 +380,7 @@ export const CourtModelEditorModal: React.FC<CourtModelEditorModalProps> = ({
 
           {draft && subTab === 'COURTS' ? (
             <View style={styles.card}>
-              <Text style={styles.cardTitle}>Chi tiết từng sân vật lý</Text>
+              <Text style={styles.cardTitle}>{t('courtModelEditor.courtsHeading')}</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                 {units.map((u) => (
                   <PillChip
@@ -415,29 +394,29 @@ export const CourtModelEditorModal: React.FC<CourtModelEditorModalProps> = ({
 
               {selectedCourt ? (
                 <>
-                  <Text style={styles.label}>Tên hiển thị trên sơ đồ</Text>
+                  <Text style={styles.label}>{t('courtModelEditor.displayNameLabel')}</Text>
                   <TextInput
                     value={selectedCourt.label}
                     onChangeText={(v) => editCourt(selectedCourt.unitId, { label: v })}
                     style={styles.input}
                   />
-                  <Text style={styles.label}>Khu vực / Dãy</Text>
+                  <Text style={styles.label}>{t('courtModelEditor.zoneLabel')}</Text>
                   <TextInput
                     value={selectedCourt.zoneName ?? ''}
                     onChangeText={(v) => editCourt(selectedCourt.unitId, { zoneName: v })}
-                    placeholder="VD: Khu VIP Mặt tiền"
+                    placeholder={t('courtModelEditor.zonePlaceholder')}
                     style={styles.input}
                   />
-                  <Text style={styles.label}>Mặt sân riêng</Text>
+                  <Text style={styles.label}>{t('courtModelEditor.surfaceSpecLabel')}</Text>
                   <TextInput
                     value={selectedCourt.surfaceSpec ?? ''}
                     onChangeText={(v) => editCourt(selectedCourt.unitId, { surfaceSpec: v })}
-                    placeholder="VD: Thảm Yonex 5mm"
+                    placeholder={t('courtModelEditor.surfaceSpecPlaceholder')}
                     style={styles.input}
                   />
-                  <Text style={styles.label}>Trang bị nổi bật</Text>
+                  <Text style={styles.label}>{t('courtModelEditor.featuresLabel')}</Text>
                   <View style={styles.chipsWrap}>
-                    {COURT_FEATURES.map((f) => (
+                    {courtFeatures.map((f) => (
                       <PillChip
                         key={f}
                         label={f}
@@ -446,11 +425,11 @@ export const CourtModelEditorModal: React.FC<CourtModelEditorModalProps> = ({
                       />
                     ))}
                   </View>
-                  <Text style={styles.label}>Ghi chú vị trí cho người mua</Text>
+                  <Text style={styles.label}>{t('courtModelEditor.posNoteLabel')}</Text>
                   <TextInput
                     value={selectedCourt.positionNote ?? ''}
                     onChangeText={(v) => editCourt(selectedCourt.unitId, { positionNote: v })}
-                    placeholder="VD: Ngay cạnh quầy nước, thoáng gió"
+                    placeholder={t('courtModelEditor.posNotePlaceholder')}
                     style={styles.input}
                   />
                 </>
@@ -460,16 +439,19 @@ export const CourtModelEditorModal: React.FC<CourtModelEditorModalProps> = ({
 
           {draft && subTab === 'LANDMARKS' ? (
             <View style={styles.card}>
-              <Text style={styles.cardTitle}>Khu vực tiện ích trên bản đồ</Text>
+              <Text style={styles.cardTitle}>{t('courtModelEditor.landmarksHeading')}</Text>
               <View style={styles.chipsWrap}>
-                {LANDMARK_PRESETS.map((p) => (
-                  <PillChip
-                    key={p.type}
-                    label={`+ ${p.label}`}
-                    active={false}
-                    onPress={() => addLandmark(p)}
-                  />
-                ))}
+                {LANDMARK_PRESETS.map((p) => {
+                  const lmLabel = t(`courtModelEditor.landmarks.${p.type}`);
+                  return (
+                    <PillChip
+                      key={p.type}
+                      label={`+ ${lmLabel}`}
+                      active={false}
+                      onPress={() => addLandmark({ ...p, label: lmLabel })}
+                    />
+                  );
+                })}
               </View>
               {(draft.landmarks ?? []).map((lm) => (
                 <View key={lm.id} style={styles.lmRow}>
@@ -480,7 +462,7 @@ export const CourtModelEditorModal: React.FC<CourtModelEditorModalProps> = ({
                     </Text>
                   </View>
                   <Pressable onPress={() => removeLandmark(lm.id)} style={styles.removeBtn}>
-                    <Text style={styles.removeText}>Xóa</Text>
+                    <Text style={styles.removeText}>{t('courtModelEditor.removeBtn')}</Text>
                   </Pressable>
                 </View>
               ))}
@@ -490,7 +472,7 @@ export const CourtModelEditorModal: React.FC<CourtModelEditorModalProps> = ({
 
         <SafeAreaView edges={['bottom']} style={styles.footer}>
           <PrimaryButton
-            label={saving ? 'Đang lưu…' : 'Lưu cấu hình Model & Sơ đồ'}
+            label={saving ? t('courtModelEditor.savingBtn') : t('courtModelEditor.saveBtn')}
             onPress={() => void handleSave()}
             variant="forest"
             disabled={saving || !draft}
