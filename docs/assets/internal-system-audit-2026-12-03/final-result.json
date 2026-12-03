@@ -1,0 +1,183 @@
+{
+  "completedAt": "2026-12-03T14:43:58.113913+07:00",
+  "conclusion": "NOT_FULLY_ACCEPTED",
+  "report": "docs/internal-system-audit-2026-12-03.md",
+  "deployedJarSha256": "0ec0fe5150a73de310256033fdd3b880df23b89825737801fb3b0615770a1990",
+  "release": "arena-registration-20261203-135704",
+  "schemaVersion": 55,
+  "verifiedGroups": [
+    {
+      "phase": "deployed-payos-isolated",
+      "exitCode": 0,
+      "tests": 35,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "phase": "deployed-contact-isolated",
+      "exitCode": 0,
+      "tests": 18,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "phase": "deployed-roleplay-isolated",
+      "exitCode": 0,
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    {
+      "phase": "deployed-lifecycle-isolated",
+      "exitCode": 0,
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "phase": "deployed-aggregation-current-contract",
+      "exitCode": 0,
+      "tests": 22,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "phase": "deployed-staff-isolated",
+      "exitCode": 0,
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "phase": "deployed-multihour-fixture-corrected",
+      "exitCode": 0,
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "phase": "deployed-paid-cancellation",
+      "exitCode": 0,
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "phase": "deployed-role-matrix",
+      "exitCode": 0,
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "phase": "deployed-channel-identity",
+      "exitCode": 0,
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "phase": "source-units",
+      "exitCode": 0,
+      "tests": 36,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ],
+  "roleEndpointChecksPassed": 72,
+  "foreignTenantChecksPassed": 8,
+  "confirmedDataDiscrepancies": [
+    {
+      "id": "NEW-MOD-01",
+      "actual": 2,
+      "metric": "author approved post count after repeated approval of one post",
+      "role": "MODERATOR/ADMIN",
+      "result": "FAIL",
+      "expected": 1
+    },
+    {
+      "id": "NEW-ACC-02",
+      "actual": 90000,
+      "metric": "gateway collected without gateway proof",
+      "role": "ACCOUNTANT",
+      "result": "FAIL",
+      "expected": 0
+    },
+    {
+      "id": "NEW-ACC-01",
+      "actual": 0,
+      "metric": "gateway FULL_SETTLEMENT collection vs verified total",
+      "role": "ACCOUNTANT",
+      "result": "FAIL",
+      "expected": 300000
+    },
+    {
+      "id": "NEW-ACC-03",
+      "actual": 10000,
+      "metric": "gateway refund without gateway proof",
+      "role": "ACCOUNTANT",
+      "result": "FAIL",
+      "expected": 0
+    },
+    {
+      "id": "NEW-ADM-01",
+      "actual": 200,
+      "metric": "filtered account directory rows with 205 matching accounts",
+      "role": "ADMIN/ACCOUNTANT",
+      "result": "FAIL",
+      "expected": 205
+    }
+  ],
+  "additionalGaps": [
+    {
+      "id": "FLOW-REFUND",
+      "status": "INCOMPLETE",
+      "finding": "Paid cancellation records correct pending refund obligation; no application execution/confirmation path for paying that refund found in source/deployed class references."
+    },
+    {
+      "id": "SOURCE-OTP",
+      "status": "BLOCKED",
+      "finding": "Default/test source context has two OtpSmsSender beans; three legacy adapter test constructors also incompatible. Deployed OTP delivery differs from source."
+    }
+  ],
+  "excludedAsProductDefects": [
+    "Initial STAFF own-tenant inventory read expected403 incorrectly; corrected final matrix passes72/72.",
+    "Mixed-provider channel labels are i18n keys.",
+    "Combined-suite opening-hour fixture contamination.",
+    "Historical multihour fixed seed slot missing; final isolated fixture corrected.",
+    "Invoice issuance intentionally withheld without approved tax configuration."
+  ],
+  "productionReadOnly": {
+    "scope": "Read-only production aggregate invariants; no identifiers, contacts or individual amounts read; no business writes.",
+    "observations": {
+      "unbalancedJournals": 0,
+      "duplicateCheckinReservations": 0,
+      "reservationTenantMismatches": 0,
+      "counterReceiptTenantMismatches": 0,
+      "payosSuccessWithoutGatewayProof": 0,
+      "legacyPendingPayments": 6,
+      "enabledMeteredGroups": 0,
+      "schemaVersion": 55,
+      "failedMigrations": 0
+    }
+  },
+  "limitations": [
+    "MockMvc and isolated PostgreSQL exercise exact deployed application classes with local test harness/dependencies, not original process configuration.",
+    "No public booking/OTP/payment/refund/payout writes or fake callbacks.",
+    "No real bank/OTP delivery, physical camera, authenticated production internal-portal browser or complete KYC/no-show acceptance.",
+    "Source integration not green; production behavior and source candidate are separate.",
+    "No new application implementation edits or deployment; audit scripts and report only."
+  ],
+  "grandTotalNotReported": "Groups include overlapping endpoint coverage; reruns and corrected expectations are not added as independent system-wide acceptance."
+}

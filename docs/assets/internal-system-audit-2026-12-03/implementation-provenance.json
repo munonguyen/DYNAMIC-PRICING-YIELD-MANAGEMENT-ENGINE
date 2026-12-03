@@ -1,0 +1,42 @@
+{
+  "deployedJarSha256": "0ec0fe5150a73de310256033fdd3b880df23b89825737801fb3b0615770a1990",
+  "baselineJarMatches": true,
+  "classes": [
+    {
+      "class": "com/yieldengine/repository/custom/AccountantRevenueRepositoryCustomImpl.class",
+      "frozenCompiledSourceSha256": "3b0438bed7f8046bff04308b8210a4da3a838bcd5af0ec14747c22478f298333",
+      "deployedClassSha256": "3b0438bed7f8046bff04308b8210a4da3a838bcd5af0ec14747c22478f298333",
+      "identical": true
+    },
+    {
+      "class": "com/yieldengine/repository/custom/AdminGovernanceRepositoryCustomImpl.class",
+      "frozenCompiledSourceSha256": "c48fbd938acbc33e6f84648a5d36488ebf301ad0db506765b2722dc8e3370e0d",
+      "deployedClassSha256": "c48fbd938acbc33e6f84648a5d36488ebf301ad0db506765b2722dc8e3370e0d",
+      "identical": true
+    },
+    {
+      "class": "com/yieldengine/service/ModerationService.class",
+      "frozenCompiledSourceSha256": "a47fea208dc9ce6a7b0410b8653ad524a9954e7746212d67635dbcade6d1b2f9",
+      "deployedClassSha256": "a47fea208dc9ce6a7b0410b8653ad524a9954e7746212d67635dbcade6d1b2f9",
+      "identical": true
+    },
+    {
+      "class": "com/yieldengine/service/BookingOrchestratorService.class",
+      "frozenCompiledSourceSha256": "dc41056faac93e76dccbd3cd936f9b684d4a562f81919cac2e6bf1fb4f6b69df",
+      "deployedClassSha256": "dc41056faac93e76dccbd3cd936f9b684d4a562f81919cac2e6bf1fb4f6b69df",
+      "identical": true
+    },
+    {
+      "class": "com/yieldengine/service/CheckInService.class",
+      "frozenCompiledSourceSha256": "429f385996982d1dcdf83c37f6f74fd50d0fa2e0ead840b0caac9a77c69d3968",
+      "deployedClassSha256": "429f385996982d1dcdf83c37f6f74fd50d0fa2e0ead840b0caac9a77c69d3968",
+      "identical": true
+    },
+    {
+      "class": "com/yieldengine/service/ContactOtpDeliveryService.class",
+      "frozenCompiledSourceSha256": "263099aa8614ae1ea211fdf27e2ae56f0d78304689f0463128a717f452b1bc54",
+      "deployedClassSha256": "b5193ff7ecf6a69bc7faa1c314b2517cb2ef97506747407610db000ba70ac6ce",
+      "identical": false
+    }
+  ]
+}
