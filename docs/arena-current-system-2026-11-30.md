@@ -1,5 +1,11 @@
 # ArenaPulse — hiện trạng hệ thống và ghi nhớ thanh toán
 
+> **Production 02/12/2026, verified 16:48 UTC+7:** Web S3/CloudFront and the complete tested backend JAR are now deployed with schema V54. Read [the release report](deployment-web-2026-12-02.md) and section 27 before historical not-deployed notes. SMTP/SMS delivery remains unconfigured; payOS is configured but real collection/settlement is unverified.
+
+
+> **Cập nhật nghiệp vụ mới nhất, 02/12/2026:** đọc mục 25 trước mục 23/24. Source mới dùng OTP SMS ở checkout, miễn OTP khi cả email và SĐT hồ sơ đã xác thực và đúng số nhận sân; email xác thực độc lập ở hồ sơ. Chưa phát hành thay đổi này.
+
+
 > Frontend production được xác minh lúc **21:42 ngày 30/11/2026 (UTC+7)** tại mục 21. Thay đổi source mới nhất là **email bắt buộc xác thực trước khi đặt sân** ở mục 23; thay đổi này chưa phát hành. Phần trả trực tiếp hiển thị đủ giá thuê ở mục 20 vẫn được giữ. Backend/Flyway, OTP và gateway tham chiếu [biên bản backend trước](deployment-2026-11-30.md), không suy ra trạng thái live từ source local.
 
 Ngày rà soát: **30/11/2026, giờ Việt Nam (UTC+7)**. Tài liệu tiếp nối yêu cầu đọc lại hệ thống và ghi nhớ 5 sơ đồ thanh toán của chủ dự án. Đây là mốc quan sát; cần đọc code và kiểm tra cấu hình mới khi tiếp tục triển khai.
@@ -425,3 +431,37 @@ Audit role ở mục 22 và [báo cáo internal-role audit](internal-role-data-a
 Thay đổi chưa phát hành khác: yêu cầu email xác thực bắt buộc ở mục 23. Cả sửa role và yêu cầu email cần được đọc lại cùng diff/kiểm thử khi triển khai tiếp. Bằng chứng acceptance payment cũ cũng là fixture cô lập; không thay thế giao dịch ngân hàng, email OTP, merchant contract, camera vật lý hoặc xác minh quyền giữ tiền production.
 
 Khi nhận việc tiếp theo, giữ nguyên toàn bộ thay đổi chưa commit, đọc diff liên quan, và chốt rõ phần source/test/deploy nào nằm trong yêu cầu. Duy trì các quy tắc callback, snapshot, biên nhận, nợ phí, hold/dispute/payout ở trên; không thiết kế lại payment từ đầu.
+
+## 25. Tách xác thực hồ sơ và checkout SĐT — source local 02/12/2026, chưa phát hành
+
+Yêu cầu mới của chủ dự án thay thế mục 23: email và SĐT xác thực riêng ở hồ sơ; khi thanh toán dùng OTP SMS cho số nhận sân. **Nếu cả hai liên hệ hiện tại của hồ sơ đã xác thực thật và SĐT checkout trùng số hồ sơ chuẩn E.164, không yêu cầu OTP lại.** Chỉ một thông tin verified, đổi số nhận sân, chứng cứ legacy/sandbox hoặc cờ verified do client gửi không đủ để miễn OTP. Nếu thiếu điều kiện hồ sơ thì dùng OTP PHONE thật gắn đúng user/reservation/số nhận và còn hiệu lực. Backend áp dụng cùng guard trước VietQR/MoMo/VNPAY/trả tại sân; email chưa verified không thay thế hoặc chặn bước SMS này.
+
+Đổi email/SĐT cần mật khẩu hiện tại hoặc một phiên Google được backend chứng thực mới đăng nhập trong 5 phút; lưu giá trị khác xoá dấu xác thực và hết hạn OTP còn chờ của đúng kênh. Mật khẩu đổi phải reauthenticate và thu hồi session cũ như trước. Đăng ký password mới tạo `PENDING_VERIFICATION`, xác thực email đăng ký thật rồi mới `ACTIVE` và cấp session. Các API kích hoạt email mới không cấp session khi OTP sai/chưa gửi/chưa xác thực/dùng lại.
+
+Email nhận QR chỉ lấy từ email **hiện tại đã xác thực của chủ đơn**. Backend bỏ qua email tuỳ ý gửi từ checkout; không có email phù hợp thì không xếp hàng gửi, nhưng không biến email thành điều kiện thanh toán. Job gửi lại đọc lại hồ sơ; không gửi sang email mới chưa verified. Migration `V48__separate_profile_email_and_checkout_phone_verification.sql` thêm nguồn chứng cứ email và mục đích challenge `REGISTRATION`; không backfill timestamp cũ thành chứng cứ thật. OTP vẫn 5 phút, resend 60 giây, rate limit/attempt limit, BCrypt, single use và PHONE proof checkout 30 phút.
+
+Chống đặt trùng nằm ở transaction/backend/PostgreSQL và idempotency. Kiểm thử đồng thời nhiều người cùng chọn một sân xác nhận chỉ một lượt thành công; retry cùng idempotency key dùng lại reservation và không tăng tồn lần hai. UI dùng trạng thái khả dụng/đặt sân, không trình bày lock kỹ thuật như hành động khách. Không thay đổi thu tiền, ký quỹ pháp lý, commission, callback, staff receipt, QR nonce/tenant binding hay payout.
+
+Kiểm chứng và phạm vi: [chính sách/API](checkout-contact-verification.md), kết quả cuối tại `docs/assets/contact-policy-2026-12-02/validation.json`; dữ liệu PostgreSQL tạm, SMS fixture và SMTP GreenMail cục bộ. Antigravity được giao thiết kế UI chạy song song bằng bridge; lượt edit headless bị chặn Bash, chuyển sang thiết kế bản vá từ source cung cấp và Codex review/tích hợp, không đổi quyền toàn cục. **Chưa push/deploy S3/EC2 cho chính sách mới, chưa chứng minh OTP SMS/SMTP production hoạt động.** Các biên bản V45, email-only và browser fixture cũ không được coi là acceptance của thay đổi này.
+
+
+## 26. Quên mật khẩu, payOS-only và kiểm chứng METERED — source local 02/12/2026, chưa phát hành
+
+Báo cáo chặn biên dịch lúc 15:09 đã được thay thế bởi source payOS-only: phụ thuộc `VietQrBalanceService` chuyển sang `PayOsBalanceService`; không khôi phục cổng VietQR/VNPAY/MoMo cũ. Các bảng/lịch sử tài chính giữ nguyên. Xem [hướng dẫn payOS](payos-integration-2026-12-02.md); V52/V53 là source chưa deploy, không chứng minh thu tiền thật.
+
+Quên mật khẩu Web/Mobile dùng EMAIL OTP qua `/auth/password-reset/request` và `/complete`, không tự đăng nhập sau reset. Kiểm thử PostgreSQL mới tái hiện một OTP được dùng tám lần khi hoàn tất đồng thời; đã sửa bằng scalar owner lookup rồi khóa user/challenge trước khi đọc entity. Mã chỉ dùng một lần, giới hạn thử sai lưu đúng vào DB và phản hồi từ chối challenge thật/giả được thống nhất. Thu hồi session cũ và thay BCrypt được xác minh bằng API/DB với fixture cục bộ; không gửi email production. UI thêm đổi email, giữ mật khẩu đang nhập khi resend, chặn toàn khoảng trắng và xóa mật khẩu login cũ khi quay lại.
+
+Backend METERED đã chạy được test thật. Bổ sung V54 cho `METERED_START` trong ràng buộc `check_ins`, giữ nonce bắt buộc cho QR/METERED và tương thích PIN_COUNTER. Đã kiểm chứng cap trả trước, QR/tenant/actor binding, START/STOP đồng thời/idempotent, snapshot phí, hard cap và giải phóng lock/capacity sau STOP. **UI metered vẫn là preview, chưa nối cổng production; quyết toán/voucher/worker hoàn tiền và xử lý thiếu STOP còn thiếu. Không tuyên bố thuê theo giờ hoàn tất hoặc phát hành METERED từ build/migration.**
+
+[Kết quả/bàn giao](password-reset-metered-handoff-2026-12-02.md), [bằng chứng](assets/auth-metered-2026-12-02/verification.json): 127 ca backend mục tiêu đạt trên PostgreSQL 18 tạm, đóng gói backend, Web build và native TypeScript đạt. Đây là source local, **chưa push/deploy, chưa xác minh SMTP/SMS/ngân hàng production**; V49/scoped deployment vẫn phải đối chiếu bằng manifest riêng trước bất kỳ release nào.
+
+
+## 27. Web S3 + backend đã triển khai — 02/12/2026, xác minh 16:48 UTC+7
+
+Theo lựa chọn trực tiếp của chủ dự án, đã phát hành Web S3 **kèm backend cần thiết**, release `arena-web-20261202-162826`. Phần source-only/chưa deploy ở mục 25/26 và ghi chú social-profile-only trước đó không còn là trạng thái artifact hiện tại. Đây là toàn bộ JAR đã kiểm chứng, không phải overlay profile; backend SHA-256 `02d0e64a8959fd0e46ec000ccaf8eb9e77fa3248c46aa550a505fde94b18f224`, Flyway V49 → V54, 47 migration trước giữ nguyên. Web HTML SHA-256 `33f3457719d737850fb7df736aa618a3921133fdb8ac71cb14fc70954119ef55`, index phát hành lúc 16:42:26, CloudFront `I533RE6URGM1EWX08WBJZJI3J7` Completed. Không xuất bản native binary/OTA.
+
+Bằng chứng: [biên bản phát hành](deployment-web-2026-12-02.md), [manifest](assets/deployment-web-2026-12-02/release-manifest.json). 127 test backend mục tiêu đã đạt trên đúng source/JAR; 8 nhóm runtime bằng JAR thật xác minh nâng cấp V49→V54 với tài khoản/hồ sơ cũ, SMTP cục bộ/reset/thu hồi phiên/đăng ký kích hoạt email và lỗi không có mail; 31 kiểm tra trình duyệt công khai VI/EN/desktop/mobile đạt, không có lỗi JS hoặc HTTP; 48 file công khai khớp hash. Production chỉ đọc nghiệp vụ, không tạo tài khoản/đặt sân/OTP/giao dịch/callback giả.
+
+Backend active, Google vẫn enabled và provider công khai nay là `PAYOS`. Chuyển riêng khóa payOS local qua SSH vào file cấu hình server quyền 600 và bật provider; không echo key, không sửa `.env`/Google cũ. Đã sao lưu JAR, DB dump và frontend rollback bền vững trên server. Cả 39 dòng payment giữ nguyên ID/status/provider/amount qua rollout; còn 6 payment legacy PENDING cần đối soát, không relabel hay đánh dấu đã thu.
+
+**Giới hạn kích hoạt còn nguyên:** thiếu SMTP nên quên mật khẩu và email kích hoạt tài khoản mới chưa gửi được mã thật; reset 202 cố ý chung chung và không chứng minh mail đã gửi. Thiếu SMS nên khách chưa đủ điều kiện miễn OTP vẫn không xác thực checkout thật được. Không bypass proof. Chưa xác thực merchant/webhook hoặc thanh toán/hoàn/payout thật qua payOS. METERED mới có schema/endpoints, 0 nhóm bật; UI sản phẩm, quyết toán/voucher/thiếu STOP/hoàn tiền chưa hoàn tất. Không mô tả build/deploy này là đã vận hành đầy đủ các luồng đó.
