@@ -15,6 +15,39 @@ const BACKEND_BASE = (process.env.CHAT_BACKEND_BASE?.trim() || 'http://127.0.0.1
 const BACKEND_TIMEOUT_MS = positiveIntegerSetting('CHAT_BACKEND_TIMEOUT_MS', 2500, 2_147_483_647);
 const INTERNAL_SECRET = process.env.ARENAPULSE_CHAT_SOCKET_SECRET || 'arenapulse-local-socket-bridge';
 const deliveredMessageIds = new Set();
+let isDraining = false;
+let lastEventLoopLagMs = 0;
+
+// Measure Node.js event loop lag once per second for liveness/readiness diagnostics.
+let lastLagTick = process.hrtime.bigint();
+const lagInterval = setInterval(() => {
+  const now = process.hrtime.bigint();
+  const elapsedMs = Number(now - lastLagTick) / 1e6;
+  lastEventLoopLagMs = Math.max(0, Math.round(elapsedMs - 1000));
+  lastLagTick = now;
+}, 1000);
+lagInterval.unref();
+
+async function checkBackendReadiness() {
+  const startedAt = Date.now();
+  try {
+    const res = await fetch(`${BACKEND_BASE}/actuator/health/readiness`, {
+      signal: AbortSignal.timeout(1000),
+    });
+    return {
+      up: res.ok,
+      httpStatus: res.status,
+      latencyMs: Date.now() - startedAt,
+    };
+  } catch (error) {
+    return {
+      up: false,
+      httpStatus: 0,
+      latencyMs: Date.now() - startedAt,
+      reason: error?.cause?.code || error?.name || 'Error',
+    };
+  }
+}
 
 // Bounded SHA-256 Token Auth Cache + Single-Flight Coalescing (protects Spring Boot during 1,000+ CCU bursts)
 const tokenVerifyCache = new Map();
@@ -113,14 +146,50 @@ async function canAccessConversation(token, conversationId) {
 }
 
 const server = http.createServer(async (req, res) => {
-  if (req.method === 'GET' && req.url === '/health') {
-    const feedRoom = io.of('/').adapter.rooms.get('community:feed');
-    res.writeHead(200, { 'Content-Type': 'application/json' });
+  if (req.method === 'GET' && req.url === '/health/live') {
+    const status = lastEventLoopLagMs < 2000 ? 200 : 503;
+    res.writeHead(status, { 'Content-Type': 'application/json' });
     res.end(
       JSON.stringify({
-        ok: true,
+        status: status === 200 ? 'UP' : 'DOWN',
+        uptimeSeconds: Math.floor(process.uptime()),
+        eventLoopLagMs: lastEventLoopLagMs,
+        memoryRssMb: Math.round(process.memoryUsage().rss / (1024 * 1024)),
+      })
+    );
+    return;
+  }
+
+  if (req.method === 'GET' && req.url === '/health/ready') {
+    if (isDraining) {
+      res.writeHead(503, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ status: 'OUT_OF_SERVICE', reason: 'DRAINING' }));
+      return;
+    }
+    const backend = await checkBackendReadiness();
+    const ready = backend.up && lastEventLoopLagMs < 2000;
+    res.writeHead(ready ? 200 : 503, { 'Content-Type': 'application/json' });
+    res.end(
+      JSON.stringify({
+        status: ready ? 'UP' : 'DOWN',
+        eventLoopLagMs: lastEventLoopLagMs,
+        connectedSockets: io.of('/').sockets.size,
+        backend,
+      })
+    );
+    return;
+  }
+
+  if (req.method === 'GET' && req.url === '/health') {
+    const feedRoom = io.of('/').adapter.rooms.get('community:feed');
+    res.writeHead(isDraining ? 503 : 200, { 'Content-Type': 'application/json' });
+    res.end(
+      JSON.stringify({
+        ok: !isDraining,
+        status: isDraining ? 'OUT_OF_SERVICE' : 'UP',
         connectedSockets: io.of('/').sockets.size,
         communityFeedListeners: feedRoom ? feedRoom.size : 0,
+        eventLoopLagMs: lastEventLoopLagMs,
       })
     );
     return;
@@ -367,3 +436,16 @@ io.on('connection', (socket) => {
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`[realtime-socket] Socket.IO gateway listening on http://127.0.0.1:${PORT} (auth -> ${BACKEND_BASE})`);
 });
+
+function beginGracefulShutdown(signal) {
+  if (isDraining) return;
+  isDraining = true;
+  console.log(`[realtime-socket] Received ${signal}, draining connections (/health/ready -> 503)...`);
+  io.close(() => {
+    server.close(() => process.exit(0));
+  });
+  setTimeout(() => process.exit(0), 5000).unref();
+}
+
+process.on('SIGTERM', () => beginGracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => beginGracefulShutdown('SIGINT'));

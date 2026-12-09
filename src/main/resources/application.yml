@@ -153,6 +153,50 @@ springdoc:
     tags-sorter: alpha
     operations-sorter: alpha
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      status:
+        order: down,out-of-service,degraded,up,unknown
+        http-mapping:
+          down: 503
+          out-of-service: 503
+          degraded: 200
+      group:
+        liveness:
+          include: livenessState
+          show-details: never
+        readiness:
+          include: readinessState,db,diskSpace
+          show-details: never
+        dependencies:
+          include: db,diskSpace,redisSoft,socketGateway,mailSoft
+          show-details: always
+          status:
+            order: down,out-of-service,degraded,up,unknown
+            http-mapping:
+              down: 503
+              out-of-service: 503
+              degraded: 200
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+    mail:
+      enabled: false
+    redis:
+      enabled: false
+    mongo:
+      enabled: ${APP_MONGODB_ENABLED:false}
+
 logging:
   level:
     com.yieldengine: INFO
