@@ -51,6 +51,14 @@ spring:
       database: ${SPRING_DATA_MONGODB_DATABASE:arenapulse}
       auto-index-creation: true
 
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    admin:
+      auto-create: ${APP_KAFKA_ENABLED:false}
+      fail-fast: false
+    listener:
+      auto-startup: ${APP_KAFKA_ENABLED:false}
+
   threads:
     virtual:
       enabled: false # Set to true when running on Java 21+
@@ -207,6 +215,19 @@ app:
   mongodb:
     enabled: ${APP_MONGODB_ENABLED:false}
     migrate-from-postgres: ${APP_MONGODB_MIGRATE_FROM_POSTGRES:true}
+  kafka:
+    enabled: ${APP_KAFKA_ENABLED:false}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer-group: ${KAFKA_CONSUMER_GROUP:arenapulse-core-cg}
+    concurrency: ${KAFKA_CONCURRENCY:2}
+    max-poll-records: ${KAFKA_MAX_POLL_RECORDS:25}
+    max-poll-interval-ms: ${KAFKA_MAX_POLL_INTERVAL_MS:300000}
+    retry-max-attempts: ${KAFKA_RETRY_MAX_ATTEMPTS:4}
+    retry-initial-interval-ms: ${KAFKA_RETRY_INITIAL_INTERVAL_MS:1000}
+    retry-max-interval-ms: ${KAFKA_RETRY_MAX_INTERVAL_MS:8000}
+    topics:
+      payment-events: ${KAFKA_TOPIC_PAYMENT_EVENTS:arenapulse.payment.events}
+      booking-events: ${KAFKA_TOPIC_BOOKING_EVENTS:arenapulse.booking.events}
 
 google:
   oauth:
