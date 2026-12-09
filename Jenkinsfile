@@ -41,25 +41,88 @@ pipeline {
             }
         }
 
-        stage('Approve Deploy') {
+        stage('Deploy Frontend (S3 + CloudFront)') {
+            steps {
+                withCredentials([
+                    string(credentialsId: 'aws-access-key-id', variable: 'AWS_ACCESS_KEY_ID'),
+                    string(credentialsId: 'aws-secret-access-key', variable: 'AWS_SECRET_ACCESS_KEY')
+                ]) {
+                    sh '''
+                        set -e
+                        # 1. Upload hashed assets (immutable, KHONG dung --delete de tranh 404 chunk dang chay)
+                        aws s3 sync frontend/dist/assets "s3://${S3_BUCKET}/assets" \
+                          --cache-control "public, max-age=31536000, immutable"
+
+                        # 2. Sync static media/brand/auth dirs (dung --size-only de tranh tai lai file khong doi)
+                        if [ -d "frontend/dist/images" ]; then
+                          aws s3 sync frontend/dist/images "s3://${S3_BUCKET}/images" \
+                            --size-only \
+                            --cache-control "public, max-age=86400"
+                        fi
+                        if [ -d "frontend/dist/brand" ]; then
+                          aws s3 sync frontend/dist/brand "s3://${S3_BUCKET}/brand" \
+                            --size-only \
+                            --cache-control "public, max-age=86400"
+                        fi
+                        if [ -d "frontend/dist/auth" ]; then
+                          aws s3 sync frontend/dist/auth "s3://${S3_BUCKET}/auth" \
+                            --size-only \
+                            --cache-control "no-cache,no-store,must-revalidate"
+                        fi
+                        if [ -d "frontend/dist/videos" ]; then
+                          aws s3 sync frontend/dist/videos "s3://${S3_BUCKET}/videos" \
+                            --size-only \
+                            --cache-control "public, max-age=604800"
+                        fi
+
+                        # 3. Upload static HTML & root icon files neu co
+                        for f in privacy.html terms.html; do
+                          if [ -f "frontend/dist/${f}" ]; then
+                            aws s3 cp "frontend/dist/${f}" "s3://${S3_BUCKET}/${f}" \
+                              --cache-control "no-cache,no-store,must-revalidate" \
+                              --content-type "text/html; charset=utf-8"
+                          fi
+                        done
+                        for f in favicon.svg apple-touch-icon.png; do
+                          if [ -f "frontend/dist/${f}" ]; then
+                            aws s3 cp "frontend/dist/${f}" "s3://${S3_BUCKET}/${f}" \
+                              --cache-control "public, max-age=86400"
+                          fi
+                        done
+
+                        # 4. Cap nhat index.html (no-cache)
+                        aws s3 cp frontend/dist/index.html "s3://${S3_BUCKET}/index.html" \
+                          --cache-control "no-cache,no-store,must-revalidate" \
+                          --content-type "text/html; charset=utf-8"
+
+                        # 5. Invalidate CloudFront
+                        aws cloudfront create-invalidation \
+                          --distribution-id "${CLOUDFRONT_ID}" \
+                          --paths "/" "/index.html" "/images/rankings/*"
+                    '''
+                }
+            }
+        }
+
+        stage('Approve Backend Deploy') {
             steps {
                 script {
                     try {
-                        timeout(time: 10, unit: 'MINUTES') {
+                        timeout(time: 5, unit: 'MINUTES') {
                             env.DEPLOY_TARGET = input(
-                                message: 'Chon che do deploy (mac dinh SKIP, nen chay DRY_RUN_CHECK truoc):',
+                                message: 'Frontend da duoc tu dong deploy S3+CloudFront. Chon thao tac tiep theo cho Backend EC2 (mac dinh SKIP):',
                                 ok: 'Tiep tuc',
                                 parameters: [
                                     choice(
                                         name: 'TARGET',
-                                        choices: ['SKIP', 'DRY_RUN_CHECK', 'FRONTEND_S3', 'BACKEND_EC2'],
-                                        description: 'SKIP = chi build CI | DRY_RUN_CHECK = test SSH EC2 + S3 khong ghi de | FRONTEND_S3 = deploy Web | BACKEND_EC2 = deploy JAR'
+                                        choices: ['SKIP', 'DRY_RUN_CHECK', 'BACKEND_EC2'],
+                                        description: 'SKIP = ket thuc sau deploy Web | DRY_RUN_CHECK = test SSH EC2 + S3 | BACKEND_EC2 = deploy JAR len EC2'
                                     )
                                 ]
                             )
                         }
                     } catch (err) {
-                        echo 'Het 10 phut khong duyet (hoac da huy) -> tu dong bo qua deploy.'
+                        echo 'Het 5 phut khong duyet Backend (hoac da huy) -> giu nguyen Backend EC2.'
                         env.DEPLOY_TARGET = 'SKIP'
                     }
                 }
@@ -88,42 +151,6 @@ pipeline {
                           systemctl cat ${EC2_SERVICE} | grep -E 'ExecStart|WorkingDirectory' || true
                           ls -la ${EC2_APP_DIR}
                         "
-                    '''
-                }
-            }
-        }
-
-        stage('Deploy Frontend (S3 + CloudFront)') {
-            when { expression { env.DEPLOY_TARGET == 'FRONTEND_S3' } }
-            steps {
-                withCredentials([
-                    string(credentialsId: 'aws-access-key-id', variable: 'AWS_ACCESS_KEY_ID'),
-                    string(credentialsId: 'aws-secret-access-key', variable: 'AWS_SECRET_ACCESS_KEY')
-                ]) {
-                    sh '''
-                        set -e
-                        # 1. Upload hashed assets (immutable, KHONG dung --delete)
-                        aws s3 sync frontend/dist/assets "s3://${S3_BUCKET}/assets" \
-                          --cache-control "public, max-age=31536000, immutable"
-
-                        # 2. Upload static HTML pages neu co
-                        for f in privacy.html terms.html; do
-                          if [ -f "frontend/dist/${f}" ]; then
-                            aws s3 cp "frontend/dist/${f}" "s3://${S3_BUCKET}/${f}" \
-                              --cache-control "no-cache,no-store,must-revalidate" \
-                              --content-type "text/html; charset=utf-8"
-                          fi
-                        done
-
-                        # 3. Cap nhat index.html (no-cache)
-                        aws s3 cp frontend/dist/index.html "s3://${S3_BUCKET}/index.html" \
-                          --cache-control "no-cache,no-store,must-revalidate" \
-                          --content-type "text/html; charset=utf-8"
-
-                        # 4. Invalidate CloudFront
-                        aws cloudfront create-invalidation \
-                          --distribution-id "${CLOUDFRONT_ID}" \
-                          --paths "/" "/index.html"
                     '''
                 }
             }
