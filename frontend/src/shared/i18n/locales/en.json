@@ -262,17 +262,17 @@
       "rateLimitWait": "Please wait a moment before retrying."
     },
     "statusPages": {
-      "404": {
-        "badge": "HTTP 404 · Page Not Found",
-        "title": "This ArenaPulse page could not be found",
-        "message": "The link may have moved, been mistyped, or is no longer available.",
-        "hint": "Check the URL or return to Home / Book Courts to continue."
-      },
       "403": {
         "badge": "HTTP 403 · Access Forbidden",
         "title": "Your account does not have permission for this area",
         "message": "This workspace is restricted to authorized partner or platform roles.",
         "hint": "Sign in with an authorized account or return to the main marketplace."
+      },
+      "404": {
+        "badge": "HTTP 404 · Page Not Found",
+        "title": "This ArenaPulse page could not be found",
+        "message": "The link may have moved, been mistyped, or is no longer available.",
+        "hint": "Check the URL or return to Home / Book Courts to continue."
       },
       "503": {
         "badge": "HTTP 503 · Service Unavailable",
@@ -6150,7 +6150,64 @@
       "awaitingRankSlot": "Open #{{rank}} spot",
       "emptyPeriodHint": "Book a court and complete QR check-in at the desk to claim the top spot.",
       "milestoneBanner": "Book courts and complete verified QR check-ins to log your play sessions and climb into the ArenaPulse Top 10!",
-      "clearSearch": "Clear search"
+      "clearSearch": "Clear search",
+      "statTotalCheckIns": "Total check-ins",
+      "statActivePlayers": "Active players",
+      "statActiveVenues": "Active venues",
+      "statTotalHours": "Total court hours",
+      "statTotalBookings": "Total bookings",
+      "leadingCrownLabel": "Period leader",
+      "claimSpotCta": "Book to claim",
+      "gapToNextRank": "{{count}} more check-ins to pass #{{rank}}",
+      "holdingTopSpot": "You are holding the #1 spot!",
+      "colPerformance": "Performance",
+      "colConsistency": "Check-in rate",
+      "resultsCount": "{{count}} entries",
+      "tiers": {
+        "legend": "Legend",
+        "pro": "Gold Pro",
+        "rising": "Rising Star",
+        "challenger": "Challenger"
+      },
+      "tiersGuideTitle": "ArenaPulse Season Tiers",
+      "tiersGuideSubtitle": "Complete verified QR court check-ins to unlock higher rank emblems",
+      "tierRequirement": "{{count}}+ check-ins",
+      "openChallengerHint": "Complete a QR check-in today to claim this pedestal!",
+      "avgSessionUnit": "Avg {{value}}h/slot",
+      "rewards": {
+        "eyebrow": "Season Rewards",
+        "title": "Honors & Champion Perks",
+        "subtitle": "Recognition for players with the highest verified QR check-ins each period",
+        "rank1Title": "Champion #1",
+        "rank1Desc": "ArenaPulse Honor Cup · Exclusive Gold Emblem · Prime-hour priority perks",
+        "rank2Title": "Runner-up #2",
+        "rank2Desc": "Season Silver Medal · Runner-up Emblem · Priority court hold perks",
+        "rank3Title": "Third Place #3",
+        "rank3Desc": "Bronze Medal · Top 3 Emblem · Recurring session perks",
+        "top10Title": "Top 10 Honor Roll",
+        "top10Desc": "Featured Top 10 badge showcased on profile & community hub",
+        "ruleTitle": "Verified Fair Play",
+        "ruleDesc": "Only sessions with real on-site QR check-ins at the venue counter count.",
+        "cta": "Book & Climb Now"
+      },
+      "poster": {
+        "liveTag": "ARENAPULSE CUP",
+        "playAria": "Play poster video",
+        "pauseAria": "Pause poster video",
+        "nextAria": "Next highlight reel",
+        "reel1Tag": "Pickleball",
+        "reel1Title": "Claim the Court Throne",
+        "reel1Sub": "Every verified QR check-in brings you closer to the #1 title.",
+        "reel2Tag": "Badminton",
+        "reel2Title": "Own Prime-Time Rallies",
+        "reel2Sub": "Play consistently and keep a high check-in rate to unlock Legend tier.",
+        "reel3Tag": "Multi-Sport",
+        "reel3Title": "Premier Venues Nationwide",
+        "reel3Sub": "Discover top-ranked sports clubs and lock your favorite time slot.",
+        "leadingNow": "Current leader",
+        "cta": "Join the Race",
+        "switchReelLabel": "Highlight Reels"
+      }
     },
     "booking": {
       "providers": {

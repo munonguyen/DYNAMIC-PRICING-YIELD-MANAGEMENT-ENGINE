@@ -262,17 +262,17 @@
       "rateLimitWait": "Vui lòng đợi giây lát rồi thử lại."
     },
     "statusPages": {
-      "404": {
-        "badge": "HTTP 404 · Không tìm thấy trang",
-        "title": "Đường dẫn này không tồn tại trên ArenaPulse",
-        "message": "Liên kết có thể đã thay đổi, bị nhập nhầm hoặc nội dung không còn khả dụng.",
-        "hint": "Kiểm tra lại địa chỉ URL hoặc quay về Trang chủ / Thuê sân để tiếp tục."
-      },
       "403": {
         "badge": "HTTP 403 · Từ chối truy cập",
         "title": "Tài khoản chưa được cấp quyền vào khu vực này",
         "message": "Khu vực này dành riêng cho vai trò vận hành hoặc chủ sở hữu hợp lệ.",
         "hint": "Nếu bạn cần chuyển sang cổng đối tác hoặc đăng nhập tài khoản khác, hãy chọn bên dưới."
+      },
+      "404": {
+        "badge": "HTTP 404 · Không tìm thấy trang",
+        "title": "Đường dẫn này không tồn tại trên ArenaPulse",
+        "message": "Liên kết có thể đã thay đổi, bị nhập nhầm hoặc nội dung không còn khả dụng.",
+        "hint": "Kiểm tra lại địa chỉ URL hoặc quay về Trang chủ / Thuê sân để tiếp tục."
       },
       "503": {
         "badge": "HTTP 503 · Dịch vụ tạm gián đoạn",
@@ -6150,7 +6150,64 @@
       "awaitingRankSlot": "Đang chờ chủ nhân #{{rank}}",
       "emptyPeriodHint": "Đặt sân và hoàn tất check-in QR tại quầy để mở khóa vị trí dẫn đầu.",
       "milestoneBanner": "Hoàn thành đặt lịch và check-in QR thực tế tại sân để ghi nhận số ca thi đấu và tiến vào Top 10 ArenaPulse!",
-      "clearSearch": "Xóa tìm kiếm"
+      "clearSearch": "Xóa tìm kiếm",
+      "statTotalCheckIns": "Tổng ca check-in",
+      "statActivePlayers": "Người chơi tích cực",
+      "statActiveVenues": "Cơ sở hoạt động",
+      "statTotalHours": "Tổng giờ trên sân",
+      "statTotalBookings": "Tổng lượt đặt",
+      "leadingCrownLabel": "Dẫn đầu kỳ",
+      "claimSpotCta": "Đặt sân chiếm hạng",
+      "gapToNextRank": "Cần thêm {{count}} ca check-in để vượt hạng #{{rank}}",
+      "holdingTopSpot": "Bạn đang giữ ngôi đầu bảng xếp hạng!",
+      "colPerformance": "Thành tích",
+      "colConsistency": "Tỷ lệ check-in",
+      "resultsCount": "{{count}} mục",
+      "tiers": {
+        "legend": "Huyền thoại",
+        "pro": "Chiến binh Vàng",
+        "rising": "Tay vợt Năng nổ",
+        "challenger": "Tân binh"
+      },
+      "tiersGuideTitle": "Hệ thống danh hiệu ArenaPulse",
+      "tiersGuideSubtitle": "Tích lũy ca check-in QR thực tế tại sân để mở khóa huy hiệu cao hơn",
+      "tierRequirement": "Từ {{count}}+ ca",
+      "openChallengerHint": "Check-in QR ngay hôm nay để ghi tên lên bục!",
+      "avgSessionUnit": "TB {{value}}g/ca",
+      "rewards": {
+        "eyebrow": "Giải thưởng mùa giải",
+        "title": "Vinh danh & Đặc quyền",
+        "subtitle": "Phần thưởng dành cho người chơi tích lũy ca check-in QR xác thực cao nhất kỳ",
+        "rank1Title": "Quán quân #1",
+        "rank1Desc": "Cúp Danh dự ArenaPulse · Huy hiệu Vàng độc quyền · Ưu tiên đặt sân giờ vàng",
+        "rank2Title": "Á quân #2",
+        "rank2Desc": "Huy chương Bạc mùa giải · Huy hiệu Á quân · Ưu đãi giữ khung giờ đẹp",
+        "rank3Title": "Hạng Ba #3",
+        "rank3Desc": "Huy chương Đồng · Huy hiệu Top 3 · Ưu đãi ca đặt sân định kỳ",
+        "top10Title": "Bảng Vàng Top 10",
+        "top10Desc": "Huy hiệu Top 10 hiển thị nổi bật trên hồ sơ & cộng đồng",
+        "ruleTitle": "Tính điểm minh bạch",
+        "ruleDesc": "Chỉ tính các ca đã quét mã QR check-in thực tế tại quầy của cơ sở.",
+        "cta": "Đặt sân tích lũy ngay"
+      },
+      "poster": {
+        "liveTag": "ARENAPULSE CUP",
+        "playAria": "Phát video poster",
+        "pauseAria": "Tạm dừng video poster",
+        "nextAria": "Chuyển video tiếp theo",
+        "reel1Tag": "Pickleball",
+        "reel1Title": "Chinh phục ngôi vương sân đấu",
+        "reel1Sub": "Mỗi ca check-in QR là một bước tiến tới Top 1 mùa giải.",
+        "reel2Tag": "Cầu lông",
+        "reel2Title": "Bùng nổ nhịp độ giờ vàng",
+        "reel2Sub": "Thi đấu đều đặn, giữ tỷ lệ check-in chuẩn để thăng hạng Huyền thoại.",
+        "reel3Tag": "Đa môn",
+        "reel3Title": "Hệ thống sân đạt chuẩn toàn quốc",
+        "reel3Sub": "Khám phá các cơ sở dẫn đầu và khóa khung giờ yêu thích ngay.",
+        "leadingNow": "Đang dẫn đầu",
+        "cta": "Đặt sân tranh hạng",
+        "switchReelLabel": "Chọn góc quay sân đấu"
+      }
     },
     "booking": {
       "providers": {
