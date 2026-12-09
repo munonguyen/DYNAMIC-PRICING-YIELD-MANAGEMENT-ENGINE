@@ -148,7 +148,7 @@ pipeline {
                         ssh -i "$EC2_KEY" -o StrictHostKeyChecking=accept-new "$EC2_USER@$EC2_HOST" \
                           "EC2_SERVICE='${EC2_SERVICE}' EC2_APP_DIR='${EC2_APP_DIR}' TS='${TS}' bash -s" <<'EOF'
 set -e
-TARGET_JAR=$(systemctl cat "$EC2_SERVICE" | grep -oE '/[^ ]+\.jar' | head -n 1)
+TARGET_JAR=$(systemctl cat "$EC2_SERVICE" | grep -oE '/[^ ]+[.]jar' | head -n 1)
 if [ -z "$TARGET_JAR" ]; then
   echo "ERROR: Khong tim thay duong dan .jar trong systemd unit $EC2_SERVICE"
   exit 1
