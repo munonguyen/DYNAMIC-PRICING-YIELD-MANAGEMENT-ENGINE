@@ -15,7 +15,7 @@ import { HourlyRentalSample } from '@shared/components/court-discovery/HourlyRen
 import '@shared/i18n/courtDiscovery';
 import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Users, ChevronDown } from 'lucide-react';
+import { Users, ChevronDown, LayoutGrid, Wallet, Info, RotateCcw } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import type {
   PriceQuote,
@@ -718,18 +718,99 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
 
               <div id="court-advanced-filters" className={`${showAdvancedFilters ? 'block' : 'hidden'} min-w-0 space-y-4 lg:block`}>
                 <div className="grid min-w-0 gap-3 border-t border-neutral-200/70 pt-4 sm:grid-cols-3">
-                  <label className="min-w-0 text-[11px] font-semibold text-[#16422C]">{dc('formatFilter')}
-                    <select aria-label={dc('formatFilter')} value={formatFilter} onChange={e => { const code = e.target.value; setFormatFilter(code); if (code !== 'ALL') { const f = COURT_FORMATS.find(f => f.code === code); if (f) setPlayersFilter(String(f.simultaneousPlayers)); } }} className="mt-1.5 min-h-11 w-full min-w-0 max-w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm sm:text-xs font-normal text-[#0F172A]">
-                      <option value="ALL">{dc('allFormats')}</option>{availableFormats.map(f => <option key={f.code} value={f.code}>{courtFormatLabel(f, currentLang)} · {dc('playersOption', { count: f.simultaneousPlayers })}</option>)}
-                    </select>
-                  </label>
-                  <label className="min-w-0 text-[11px] font-semibold text-[#16422C]">{dc('playersFilter')}
-                    <select aria-label={dc('playersFilter')} value={playersFilter} onChange={e => { setPlayersFilter(e.target.value); setFormatFilter('ALL'); }} className="mt-1.5 min-h-11 w-full min-w-0 max-w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm sm:text-xs font-normal text-[#0F172A]"><option value="ALL">{dc('allPlayers')}</option>{availablePlayerCounts.map(n => <option key={n} value={n}>{dc('playersOption', { count: n })}</option>)}</select>
-                  </label>
-                  <label className="min-w-0 text-[11px] font-semibold text-[#16422C]">{dc('rentalFilter')}
-                    <select aria-label={dc('rentalFilter')} value={rentalFilter} onChange={e => setRentalFilter(e.target.value as typeof rentalFilter)} className="mt-1.5 min-h-11 w-full min-w-0 max-w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm sm:text-xs font-normal text-[#0F172A]"><option value="ALL">{dc('allRentals')}</option><option value="FIXED_SLOT">{dc('fixedSlot')}</option><option value="METERED">{dc('metered')}</option></select>
-                  </label>
-                  <p className="text-[11px] font-normal leading-relaxed text-neutral-500 sm:col-span-3">{dc('filterHint')} {dc('playersHelp')}</p>
+                  <div className="min-w-0">
+                    <span className="mb-1.5 block text-[11px] font-bold tracking-wide text-[#16422C]">
+                      {dc('formatFilter')}
+                    </span>
+                    <PillSelect
+                      variant="field"
+                      menuAlign="full"
+                      ariaLabel={dc('formatFilter')}
+                      icon={<LayoutGrid className="h-3.5 w-3.5" />}
+                      active={formatFilter !== 'ALL'}
+                      value={formatFilter}
+                      onChange={(code) => {
+                        setFormatFilter(code);
+                        if (code !== 'ALL') {
+                          const f = COURT_FORMATS.find((item) => item.code === code);
+                          if (f) setPlayersFilter(String(f.simultaneousPlayers));
+                        }
+                      }}
+                      options={[
+                        { value: 'ALL', label: dc('allFormats') },
+                        ...availableFormats.map((f) => ({
+                          value: f.code,
+                          label: `${courtFormatLabel(f, currentLang)} · ${dc('playersOption', { count: f.simultaneousPlayers })}`,
+                        })),
+                      ]}
+                    />
+                  </div>
+
+                  <div className="min-w-0">
+                    <span className="mb-1.5 block text-[11px] font-bold tracking-wide text-[#16422C]">
+                      {dc('playersFilter')}
+                    </span>
+                    <PillSelect
+                      variant="field"
+                      menuAlign="full"
+                      ariaLabel={dc('playersFilter')}
+                      icon={<Users className="h-3.5 w-3.5" />}
+                      active={playersFilter !== 'ALL'}
+                      value={playersFilter}
+                      onChange={(val) => {
+                        setPlayersFilter(val);
+                        setFormatFilter('ALL');
+                      }}
+                      options={[
+                        { value: 'ALL', label: dc('allPlayers') },
+                        ...availablePlayerCounts.map((n) => ({
+                          value: String(n),
+                          label: dc('playersOption', { count: n }),
+                        })),
+                      ]}
+                    />
+                  </div>
+
+                  <div className="min-w-0">
+                    <span className="mb-1.5 block text-[11px] font-bold tracking-wide text-[#16422C]">
+                      {dc('rentalFilter')}
+                    </span>
+                    <PillSelect
+                      variant="field"
+                      menuAlign="full"
+                      ariaLabel={dc('rentalFilter')}
+                      icon={<Wallet className="h-3.5 w-3.5" />}
+                      active={rentalFilter !== 'ALL'}
+                      value={rentalFilter}
+                      onChange={(val) => setRentalFilter(val as typeof rentalFilter)}
+                      options={[
+                        { value: 'ALL', label: dc('allRentals') },
+                        { value: 'FIXED_SLOT', label: dc('fixedSlot') },
+                        { value: 'METERED', label: dc('metered') },
+                      ]}
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-3">
+                    <p className="flex items-start gap-1.5 text-[11px] font-normal leading-relaxed text-neutral-500">
+                      <Info aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#5D7B6A]" />
+                      <span>{dc('filterHint')} {dc('playersHelp')}</span>
+                    </p>
+                    {(formatFilter !== 'ALL' || playersFilter !== 'ALL' || rentalFilter !== 'ALL') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFormatFilter('ALL');
+                          setPlayersFilter('ALL');
+                          setRentalFilter('ALL');
+                        }}
+                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-[#D4E3D8] bg-[#F3F8F5] px-2.5 py-1 text-[11px] font-semibold text-[#16422C] transition-colors hover:bg-[#E6F2EA]"
+                      >
+                        <RotateCcw aria-hidden="true" className="h-3 w-3" />
+                        <span>{currentLang.toLowerCase().startsWith('en') ? 'Reset filters' : 'Đặt lại'}</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-neutral-200/70 pt-4">
@@ -737,6 +818,7 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                     <PillSelect
                       prefix={t('marketplace.locPrefix')}
                       menuAlign="full"
+                      active={selectedLocationId !== 'ALL'}
                       className="w-full min-w-0 [&>button]:min-h-11 [&>button]:w-full sm:w-auto sm:[&>button]:min-h-0"
                       ariaLabel={t('marketplace.locAria')}
                       value={selectedLocationId}
@@ -753,6 +835,7 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                     <PillSelect
                       prefix={t('marketplace.periodPrefix')}
                       menuAlign="full"
+                      active={timePeriodFilter !== 'ALL'}
                       className="w-full min-w-0 [&>button]:min-h-11 [&>button]:w-full sm:w-auto sm:[&>button]:min-h-0"
                       ariaLabel={t('marketplace.periodAria')}
                       value={timePeriodFilter}
@@ -768,6 +851,7 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                     <PillSelect
                       prefix={t('marketplace.durationPrefix')}
                       menuAlign="full"
+                      active={durationFilter !== 'ALL'}
                       className="w-full min-w-0 [&>button]:min-h-11 [&>button]:w-full sm:w-auto sm:[&>button]:min-h-0"
                       ariaLabel={t('marketplace.durationAria')}
                       value={durationFilter}

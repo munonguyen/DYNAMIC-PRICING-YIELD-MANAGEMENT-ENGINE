@@ -139,6 +139,8 @@ interface PillSelectProps {
   onChange: (value: string) => void;
   options: SelectOption[];
   prefix?: string;
+  icon?: React.ReactNode;
+  active?: boolean;
   ariaLabel?: string;
   id?: string;
   variant?: 'pill' | 'field' | 'soft' | 'compact' | 'hero' | 'dark';
@@ -152,6 +154,8 @@ export const PillSelect: React.FC<PillSelectProps> = ({
   onChange,
   options,
   prefix,
+  icon,
+  active = false,
   ariaLabel,
   id,
   variant = 'pill',
@@ -187,14 +191,18 @@ export const PillSelect: React.FC<PillSelectProps> = ({
     variant === 'dark'
       ? 'w-full justify-between rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-sm font-semibold text-white hover:bg-white/16'
       : variant === 'field'
-        ? 'w-full justify-between rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-xs font-medium text-[#0F172A] hover:border-[#16422C]'
+        ? active
+          ? 'min-h-11 w-full justify-between gap-2 rounded-xl border border-[#16422C] bg-[#F1F8F3] px-3.5 py-2.5 text-xs font-semibold text-[#16422C] shadow-[0_2px_8px_rgba(22,66,44,0.08)] hover:bg-[#E8F4EC]'
+          : 'min-h-11 w-full justify-between gap-2 rounded-xl border border-[#D7E3DA] bg-white px-3.5 py-2.5 text-xs font-medium text-[#0F172A] shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:border-[#16422C]/60 hover:bg-[#FAFDFB]'
         : variant === 'soft'
-          ? 'w-full justify-between rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3.5 py-2.5 text-xs font-semibold text-[#0F172A] hover:border-[#16422C] hover:bg-white'
+          ? 'w-full justify-between gap-2 rounded-xl border border-[#D7E3DA] bg-[#F8FAFC] px-3.5 py-2.5 text-xs font-semibold text-[#0F172A] hover:border-[#16422C] hover:bg-white'
           : variant === 'compact'
             ? 'justify-between gap-1.5 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-neutral-700 hover:border-[#16422C]'
             : variant === 'hero'
               ? 'w-full justify-between gap-2 bg-transparent py-0.5 text-xs sm:text-[13px] font-semibold text-[#0F172A]'
-              : 'justify-between gap-2.5 rounded-full border border-neutral-200/90 bg-white px-4 py-2 text-xs font-semibold text-[#0F172A] shadow-[0_2px_10px_rgba(15,23,42,0.04)] hover:border-[#16422C]';
+              : active
+                ? 'justify-between gap-2.5 rounded-full border border-[#16422C] bg-[#F1F8F3] px-4 py-2 text-xs font-semibold text-[#16422C] shadow-[0_2px_10px_rgba(22,66,44,0.08)]'
+                : 'justify-between gap-2.5 rounded-full border border-neutral-200/90 bg-white px-4 py-2 text-xs font-semibold text-[#0F172A] shadow-[0_2px_10px_rgba(15,23,42,0.04)] hover:border-[#16422C]';
 
   const isFullWidth =
     variant === 'field' || variant === 'soft' || variant === 'dark' || variant === 'hero';
@@ -219,9 +227,23 @@ export const PillSelect: React.FC<PillSelectProps> = ({
         onClick={() => {
           if (!disabled) setOpen((v) => !v);
         }}
-        className={`fairway-interactive inline-flex items-center transition-colors focus:outline-none disabled:cursor-not-allowed disabled:opacity-55 ${triggerStyles}`}
+        className={`fairway-interactive inline-flex cursor-pointer items-center transition-colors focus-visible:outline-none focus-visible:border-[#16422C] focus-visible:ring-3 focus-visible:ring-[#16422C]/15 disabled:cursor-not-allowed disabled:opacity-55 ${triggerStyles}`}
       >
-        <span className="flex items-center gap-1.5 truncate">
+        <span className="flex min-w-0 items-center gap-2 truncate">
+          {icon && (
+            <span
+              aria-hidden="true"
+              className={`shrink-0 ${
+                variant === 'dark'
+                  ? 'text-white/75'
+                  : active
+                    ? 'text-[#16422C]'
+                    : 'text-[#527361]'
+              }`}
+            >
+              {icon}
+            </span>
+          )}
           {prefix && (
             <span className={variant === 'dark' ? 'text-white/65 font-normal' : 'text-neutral-400 font-normal'}>
               {prefix}
@@ -233,10 +255,10 @@ export const PillSelect: React.FC<PillSelectProps> = ({
           viewBox="0 0 16 16"
           className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${
             open ? 'rotate-180' : ''
-          } ${variant === 'dark' ? 'text-white/75' : 'text-neutral-500'}`}
+          } ${variant === 'dark' ? 'text-white/75' : active ? 'text-[#16422C]' : 'text-neutral-500'}`}
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.8"
+          strokeWidth="1.9"
           aria-hidden="true"
         >
           <path d="M4 6l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
@@ -253,7 +275,7 @@ export const PillSelect: React.FC<PillSelectProps> = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.97 }}
             transition={{ duration: 0.16, ease: EXPO_EASE }}
-            className={`absolute z-[80] mt-2 min-w-[min(200px,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] max-h-64 overflow-y-auto rounded-2xl border border-neutral-200/90 bg-white/98 p-1.5 text-left shadow-[0_18px_48px_rgba(15,23,42,0.16)] backdrop-blur-xl ${menuAlignClass}`}
+            className={`absolute z-[80] mt-2 min-w-[min(200px,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] max-h-64 overflow-y-auto overscroll-contain rounded-2xl border border-[#DCE7DE] bg-white/98 p-1.5 text-left shadow-[0_18px_48px_rgba(15,23,42,0.16)] backdrop-blur-xl ${menuAlignClass}`}
           >
             {options.map((opt) => {
               const selected = opt.value === value;
