@@ -2,22 +2,21 @@ import {
   CalendarDays,
   Check,
   CheckCircle2,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronUp,
   Clock3,
   Copy,
   CreditCard,
   ExternalLink,
   LayoutGrid,
   List,
+  LogIn,
   MapPin,
   Plus,
+  Printer,
   QrCode,
   RefreshCw,
   Search,
   Sparkles,
+  Table2,
   Ticket,
   Timer,
   X,
@@ -26,12 +25,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QRCodeSVG } from 'qrcode.react';
 import { formatVnd, marketplaceApi } from '@shared/api/marketplaceApi';
-import { ActionButton } from '@shared/components/ui/FairwayControls';
+import { ActionButton, PillSelect } from '@shared/components/ui/FairwayControls';
 import type { CustomerSchedule, MyTicketRecord } from '@shared/types/marketplace';
 import { resolveTicketPassDisplay } from '@shared/utils/checkinMode';
 import {
   asCalendarDate,
-  calendarDay,
   dateInVietnam,
   formatScheduleUnit,
   formatSlotDuration,
@@ -50,10 +48,17 @@ import {
   MobileScheduleAgenda,
   MobileScheduleWeek,
 } from '@mobile/roles/user/CustomerScheduleMobile';
+import {
+  isoWeekNumber,
+  SessionMatrixTimetable,
+  TimetableSidebar,
+  WeeklyHourlyTimetable,
+  type ScheduleBooking,
+  type ScheduleFilterId,
+} from '../components/ScheduleTimetableViews';
 
-type Booking = CustomerSchedule['bookings'][number];
-type ScheduleFilterId = 'ALL' | 'ACTIVE' | 'CONFIRMED' | 'HELD' | 'COMPLETED' | 'INACTIVE';
-type ScheduleViewMode = 'GRID' | 'AGENDA';
+type Booking = ScheduleBooking;
+type ScheduleViewMode = 'TIMETABLE' | 'SESSIONS' | 'AGENDA';
 
 interface CustomerSchedulePageProps {
   userId?: string;
@@ -77,9 +82,9 @@ export function CustomerSchedulePage({
   const [activeDay, setActiveDay] = useState(() => today);
   const [selection, setSelection] = useState<{ id: string; showTicket: boolean } | null>(null);
   const [filter, setFilter] = useState<ScheduleFilterId>('ALL');
-  const [viewMode, setViewMode] = useState<ScheduleViewMode>('GRID');
+  const [viewMode, setViewMode] = useState<ScheduleViewMode>('TIMETABLE');
+  const [showEvening, setShowEvening] = useState(true);
   const [collapseInactive, setCollapseInactive] = useState(true);
-  const [expandedInactiveDays, setExpandedInactiveDays] = useState<Record<string, boolean>>({});
   const [searchQuery, setSearchQuery] = useState('');
 
   const activeBookingId = selection?.id;
@@ -128,6 +133,7 @@ export function CustomerSchedulePage({
   }, [userId, weekStart, revision]);
 
   const data = snapshot?.userId === userId && snapshot?.data.weekStart === weekStart ? snapshot.data : null;
+  const scheduleReady = !userId || data !== null;
   const allBookings = useMemo(
     () =>
       [...(data?.bookings ?? [])].sort(
@@ -226,12 +232,7 @@ export function CustomerSchedulePage({
 
   const goToWeek = (week: string) => {
     setWeekStart(week);
-    setExpandedInactiveDays({});
     goToDay(week === thisWeek ? today : week);
-  };
-
-  const toggleDayInactive = (day: string) => {
-    setExpandedInactiveDays((prev) => ({ ...prev, [day]: !prev[day] }));
   };
 
   const filterTabs: { id: ScheduleFilterId; label: string; count: number }[] = [
@@ -256,9 +257,32 @@ export function CustomerSchedulePage({
     [locale]
   );
 
+  const weekOptions = useMemo(() => {
+    const mondays = new Set<string>();
+    for (let offset = -6; offset <= 12; offset += 1) {
+      mondays.add(offsetDate(thisWeek, offset * 7));
+    }
+    mondays.add(weekStart);
+    return Array.from(mondays)
+      .sort()
+      .map((mon) => {
+        const sun = offsetDate(mon, 6);
+        const startFmt = fullDate.format(asCalendarDate(mon));
+        const endFmt = fullDate.format(asCalendarDate(sun));
+        return {
+          value: mon,
+          label: t('userExtra.schedulePage.weekSelectOption', {
+            num: isoWeekNumber(mon),
+            start: startFmt,
+            end: endFmt,
+          }),
+        };
+      });
+  }, [t, thisWeek, weekStart]);
+
   return (
-    <div className="min-h-[78vh] bg-[#F5F8F6] px-4 pb-28 pt-24 sm:px-7 sm:pt-28">
-      <div className="mx-auto max-w-[1400px] space-y-5">
+    <div className="min-h-[78vh] bg-[#F5F8F6] px-4 pb-28 pt-28 sm:px-7 sm:pt-32">
+      <div className="mx-auto max-w-[1440px] space-y-5">
         {/* 1. Executive Header */}
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3 sm:gap-3.5">
@@ -281,705 +305,631 @@ export function CustomerSchedulePage({
             </div>
           </div>
 
-          {userId && (
-            <div className={`grid w-full ${onCheckout ? 'grid-cols-2' : 'grid-cols-1'} gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center`}>
-              {onCheckout && (
+          <div className="ap-no-print grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+            {userId ? (
+              onCheckout && (
                 <ActionButton variant="outline" size="sm" className="min-h-11 px-3" onClick={onCheckout}>
                   <span className="inline-flex items-center gap-1.5">
                     <Ticket aria-hidden="true" className="h-3.5 w-3.5" />
                     {t('userExtra.schedulePage.checkoutPassesBtn')}
                   </span>
                 </ActionButton>
-              )}
-              <ActionButton variant="forest" size="sm" className="min-h-11 px-3" onClick={onBrowse}>
+              )
+            ) : (
+              <ActionButton variant="outline" size="sm" className="min-h-11 px-3" onClick={onLogin}>
                 <span className="inline-flex items-center gap-1.5">
-                  <Plus aria-hidden="true" className="h-3.5 w-3.5" />
-                  {t('userExtra.schedulePage.findCourtsBtn')}
+                  <LogIn aria-hidden="true" className="h-3.5 w-3.5" />
+                  {t('userExtra.schedulePage.loginBtn')}
                 </span>
               </ActionButton>
-            </div>
-          )}
+            )}
+            <ActionButton variant="forest" size="sm" className="min-h-11 px-3" onClick={onBrowse}>
+              <span className="inline-flex items-center gap-1.5">
+                <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+                {t('userExtra.schedulePage.findCourtsBtn')}
+              </span>
+            </ActionButton>
+          </div>
         </header>
 
-        {!userId ? (
-          <section className="rounded-[26px] border border-[#DCE7DE] bg-white px-6 py-14 text-center shadow-xs">
-            <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#EAF4ED] text-[#16422C]">
-              <CalendarDays aria-hidden="true" className="h-7 w-7" />
-            </div>
-            <p className="mx-auto mt-4 max-w-md text-sm leading-relaxed text-neutral-700">
-              {t('userExtra.schedulePage.loginPrompt')}
-            </p>
-            <ActionButton variant="forest" size="sm" className="mt-5" onClick={onLogin}>
-              {t('userExtra.schedulePage.loginBtn')}
-            </ActionButton>
-          </section>
-        ) : (
-          <>
-            {/* 2. KPI Summary Bento Strip */}
-            {data && (
-              <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
-                <button
-                  type="button"
-                  onClick={() => setFilter((f) => (f === 'CONFIRMED' ? 'ALL' : 'CONFIRMED'))}
-                  className={`group min-w-0 rounded-2xl border p-3 sm:p-4 text-left transition cursor-pointer ${filter === 'CONFIRMED'
-                    ? 'border-[#16422C] bg-[#F1F8F3] ring-1 ring-[#16422C]/25'
-                    : 'border-[#DCE7DE] bg-white hover:border-[#9CC0AA]'
-                    }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-neutral-600">
-                      {t('userExtra.schedulePage.kpiConfirmedLabel')}
-                    </span>
-                    <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#E7F7D4] text-[#16422C]">
-                      <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
-                    </span>
-                  </div>
-                  <div className="mt-2 text-2xl font-bold tabular-nums text-[#0F241A]">
-                    {stats.confirmed}
-                  </div>
-                  <div className="mt-0.5 text-[11px] text-[#3B624E]">
-                    {t('userExtra.schedulePage.kpiConfirmedSub')}
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setFilter((f) => (f === 'HELD' ? 'ALL' : 'HELD'))}
-                  className={`group min-w-0 rounded-2xl border p-3 sm:p-4 text-left transition cursor-pointer ${filter === 'HELD'
-                    ? 'border-amber-500 bg-amber-50/60 ring-1 ring-amber-400/40'
-                    : 'border-[#DCE7DE] bg-white hover:border-amber-300'
-                    }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-neutral-600">
-                      {t('userExtra.schedulePage.kpiHeldLabel')}
-                    </span>
-                    <span className="grid h-7 w-7 place-items-center rounded-lg bg-amber-100 text-amber-800">
-                      <Timer aria-hidden="true" className="h-4 w-4" />
-                    </span>
-                  </div>
-                  <div className="mt-2 flex items-center gap-2 text-2xl font-bold tabular-nums text-[#0F241A]">
-                    <span>{stats.held}</span>
-                    {stats.held > 0 && (
-                      <span className="h-2 w-2 rounded-full bg-amber-500 animate-ping" aria-hidden="true" />
-                    )}
-                  </div>
-                  <div className="mt-0.5 text-[11px] text-amber-800">
-                    {t('userExtra.schedulePage.kpiHeldSub')}
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setFilter((f) => (f === 'COMPLETED' ? 'ALL' : 'COMPLETED'))}
-                  className={`group min-w-0 rounded-2xl border p-3 sm:p-4 text-left transition cursor-pointer ${filter === 'COMPLETED'
-                    ? 'border-sky-500 bg-sky-50/50 ring-1 ring-sky-400/35'
-                    : 'border-[#DCE7DE] bg-white hover:border-sky-300'
-                    }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-neutral-600">
-                      {t('userExtra.schedulePage.kpiCompletedLabel')}
-                    </span>
-                    <span className="grid h-7 w-7 place-items-center rounded-lg bg-sky-100 text-sky-800">
-                      <Sparkles aria-hidden="true" className="h-4 w-4" />
-                    </span>
-                  </div>
-                  <div className="mt-2 text-2xl font-bold tabular-nums text-[#0F241A]">
-                    {stats.completed}
-                  </div>
-                  <div className="mt-0.5 text-[11px] text-sky-800 tabular-nums">
-                    {t('userExtra.schedulePage.kpiCompletedSub', { hours: stats.totalHours })}
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setFilter((f) => (f === 'INACTIVE' ? 'ALL' : 'INACTIVE'))}
-                  className={`group min-w-0 rounded-2xl border p-3 sm:p-4 text-left transition cursor-pointer ${filter === 'INACTIVE'
-                    ? 'border-neutral-500 bg-neutral-100 ring-1 ring-neutral-400/35'
-                    : 'border-[#DCE7DE] bg-white hover:border-neutral-300'
-                    }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-neutral-600">
-                      {t('userExtra.schedulePage.kpiInactiveLabel')}
-                    </span>
-                    <span className="grid h-7 w-7 place-items-center rounded-lg bg-neutral-100 text-neutral-600">
-                      <Clock3 aria-hidden="true" className="h-4 w-4" />
-                    </span>
-                  </div>
-                  <div className="mt-2 text-2xl font-bold tabular-nums text-neutral-700">
-                    {stats.inactive}
-                  </div>
-                  <div className="mt-0.5 text-[11px] text-neutral-500">
-                    {t('userExtra.schedulePage.kpiInactiveSub')}
-                  </div>
-                </button>
+        {/* Non-blocking Guest Preview Banner (Timetable remains 100% visible & interactive!) */}
+        {!userId && (
+          <div className="ap-no-print flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-[#CBE0D1] bg-gradient-to-r from-[#EFF8F2] via-white to-[#F7FBF8] px-5 py-3.5 shadow-[0_6px_20px_rgba(22,66,44,0.05)]">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#16422C] text-[#E7F7D4]">
+                <CalendarDays aria-hidden="true" className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-extrabold text-[#12291E]">
+                  {t('userExtra.schedulePage.guestBannerTitle')}
+                </p>
+                <p className="mt-0.5 text-xs text-[#4C6658]">
+                  {t('userExtra.schedulePage.guestBannerSub')}
+                </p>
               </div>
-            )}
+            </div>
+            <ActionButton variant="forest" size="sm" onClick={onLogin}>
+              <span className="inline-flex items-center gap-1.5">
+                <LogIn aria-hidden="true" className="h-3.5 w-3.5" />
+                {t('userExtra.schedulePage.loginBtn')}
+              </span>
+            </ActionButton>
+          </div>
+        )}
 
-            {/* 3. Next-Up / Active-Hold Spotlight Banner */}
-            {spotlightBooking && (
-              <NextSessionSpotlight
-                booking={spotlightBooking}
-                nowMs={nowMs}
-                onOpenDetail={(showTicket) => openBooking(spotlightBooking.reservationId, showTicket)}
-                onCheckout={onCheckout}
-              />
-            )}
-
-            {/* 4. Main Schedule Surface */}
-            <section
-              aria-label={t('userExtra.schedulePage.sectionAria')}
-              className="lg:overflow-hidden lg:rounded-[26px] lg:border lg:border-[#DCE7DE] lg:bg-white lg:shadow-[0_12px_34px_rgba(15,36,26,0.04)]"
+        {/* 2. KPI Summary Bento Strip */}
+        {scheduleReady && (
+          <div className="ap-no-print grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+            <button
+              type="button"
+              onClick={() => setFilter((f) => (f === 'CONFIRMED' ? 'ALL' : 'CONFIRMED'))}
+              className={`group min-w-0 rounded-2xl border p-3 sm:p-4 text-left transition-colors cursor-pointer ${filter === 'CONFIRMED'
+                ? 'border-[#16422C] bg-[#F1F8F3] ring-1 ring-[#16422C]/25'
+                : 'border-[#DCE7DE] bg-white hover:border-[#9CC0AA]'
+                }`}
             >
-              {/* Mobile Week Picker */}
-              <MobileScheduleWeek
-                days={days}
-                today={today}
-                activeDay={activeDay}
-                byDay={byDay}
-                loaded={data !== null}
-                onDayChange={goToDay}
-                onPreviousWeek={() => goToWeek(offsetDate(weekStart, -7))}
-                onNextWeek={() => goToWeek(offsetDate(weekStart, 7))}
-              />
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-neutral-600">
+                  {t('userExtra.schedulePage.kpiConfirmedLabel')}
+                </span>
+                <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#E7F7D4] text-[#16422C]">
+                  <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
+                </span>
+              </div>
+              <div className="mt-2 text-2xl font-bold tabular-nums text-[#0F241A]">
+                {stats.confirmed}
+              </div>
+              <div className="mt-0.5 text-[11px] text-[#3B624E]">
+                {t('userExtra.schedulePage.kpiConfirmedSub')}
+              </div>
+            </button>
 
-              {/* Desktop Top Control Bar */}
-              <div className="hidden flex-wrap items-center justify-between gap-3 border-b border-[#E8EFEA] bg-[#FBFCFB] px-5 py-4 lg:flex">
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      aria-label={t('schedule.prevWeek')}
-                      title={t('schedule.prevWeek')}
-                      onClick={() => goToWeek(offsetDate(weekStart, -7))}
-                      className="grid h-9 w-9 place-items-center rounded-xl border border-[#DCE7DE] bg-white text-[#16422C] transition hover:bg-emerald-50 cursor-pointer"
-                    >
-                      <ChevronLeft aria-hidden="true" className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => goToWeek(thisWeek)}
-                      className={`h-9 rounded-xl border px-3 text-xs font-semibold transition cursor-pointer ${weekStart === thisWeek
-                        ? 'border-[#16422C] bg-[#16422C] text-white'
-                        : 'border-[#DCE7DE] bg-white text-[#16422C] hover:bg-emerald-50'
-                        }`}
-                    >
-                      {t('userExtra.schedulePage.thisWeekBtn')}
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={t('schedule.nextWeek')}
-                      title={t('schedule.nextWeek')}
-                      onClick={() => goToWeek(offsetDate(weekStart, 7))}
-                      className="grid h-9 w-9 place-items-center rounded-xl border border-[#DCE7DE] bg-white text-[#16422C] transition hover:bg-emerald-50 cursor-pointer"
-                    >
-                      <ChevronRight aria-hidden="true" className="h-4 w-4" />
-                    </button>
-                  </div>
+            <button
+              type="button"
+              onClick={() => setFilter((f) => (f === 'HELD' ? 'ALL' : 'HELD'))}
+              className={`group min-w-0 rounded-2xl border p-3 sm:p-4 text-left transition-colors cursor-pointer ${filter === 'HELD'
+                ? 'border-amber-500 bg-amber-50/60 ring-1 ring-amber-400/40'
+                : 'border-[#DCE7DE] bg-white hover:border-amber-300'
+                }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-neutral-600">
+                  {t('userExtra.schedulePage.kpiHeldLabel')}
+                </span>
+                <span className="grid h-7 w-7 place-items-center rounded-lg bg-amber-100 text-amber-800">
+                  <Timer aria-hidden="true" className="h-4 w-4" />
+                </span>
+              </div>
+              <div className="mt-2 flex items-center gap-2 text-2xl font-bold tabular-nums text-[#0F241A]">
+                <span>{stats.held}</span>
+                {stats.held > 0 && (
+                  <span className="h-2 w-2 rounded-full bg-amber-500 animate-ping" aria-hidden="true" />
+                )}
+              </div>
+              <div className="mt-0.5 text-[11px] text-amber-800">
+                {t('userExtra.schedulePage.kpiHeldSub')}
+              </div>
+            </button>
 
-                  <h2 className="text-base font-bold tabular-nums text-[#152B22]">
-                    {shortDate.format(asCalendarDate(weekStart))} – {fullDate.format(asCalendarDate(days[6]))}
-                  </h2>
+            <button
+              type="button"
+              onClick={() => setFilter((f) => (f === 'COMPLETED' ? 'ALL' : 'COMPLETED'))}
+              className={`group min-w-0 rounded-2xl border p-3 sm:p-4 text-left transition-colors cursor-pointer ${filter === 'COMPLETED'
+                ? 'border-sky-500 bg-sky-50/50 ring-1 ring-sky-400/35'
+                : 'border-[#DCE7DE] bg-white hover:border-sky-300'
+                }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-neutral-600">
+                  {t('userExtra.schedulePage.kpiCompletedLabel')}
+                </span>
+                <span className="grid h-7 w-7 place-items-center rounded-lg bg-sky-100 text-sky-800">
+                  <Sparkles aria-hidden="true" className="h-4 w-4" />
+                </span>
+              </div>
+              <div className="mt-2 text-2xl font-bold tabular-nums text-[#0F241A]">
+                {stats.completed}
+              </div>
+              <div className="mt-0.5 text-[11px] text-sky-800 tabular-nums">
+                {t('userExtra.schedulePage.kpiCompletedSub', { hours: stats.totalHours })}
+              </div>
+            </button>
 
+            <button
+              type="button"
+              onClick={() => setFilter((f) => (f === 'INACTIVE' ? 'ALL' : 'INACTIVE'))}
+              className={`group min-w-0 rounded-2xl border p-3 sm:p-4 text-left transition-colors cursor-pointer ${filter === 'INACTIVE'
+                ? 'border-neutral-500 bg-neutral-100 ring-1 ring-neutral-400/35'
+                : 'border-[#DCE7DE] bg-white hover:border-neutral-300'
+                }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-neutral-600">
+                  {t('userExtra.schedulePage.kpiInactiveLabel')}
+                </span>
+                <span className="grid h-7 w-7 place-items-center rounded-lg bg-neutral-100 text-neutral-600">
+                  <Clock3 aria-hidden="true" className="h-4 w-4" />
+                </span>
+              </div>
+              <div className="mt-2 text-2xl font-bold tabular-nums text-neutral-700">
+                {stats.inactive}
+              </div>
+              <div className="mt-0.5 text-[11px] text-neutral-500">
+                {t('userExtra.schedulePage.kpiInactiveSub')}
+              </div>
+            </button>
+          </div>
+        )}
+
+        {/* 3. Next-Up / Active-Hold Spotlight Banner */}
+        {spotlightBooking && (
+          <NextSessionSpotlight
+            booking={spotlightBooking}
+            nowMs={nowMs}
+            onOpenDetail={(showTicket) => openBooking(spotlightBooking.reservationId, showTicket)}
+            onCheckout={onCheckout}
+          />
+        )}
+
+        {/* 4. Main Enterprise Timetable Workspace (Left Mini-Calendar + Holidays + Right Dual-Axis Timetable) */}
+        <div className="xl:flex xl:items-start xl:gap-5">
+          <TimetableSidebar
+            weekStart={weekStart}
+            today={today}
+            byDay={byDay}
+            filter={filter}
+            stats={stats}
+            onSelectWeek={goToWeek}
+            onSelectFilter={setFilter}
+            onBrowse={onBrowse}
+          />
+
+          <section
+            aria-label={t('userExtra.schedulePage.sectionAria')}
+            className="ap-timetable-print-area min-w-0 flex-1 lg:overflow-hidden lg:rounded-[26px] lg:border lg:border-[#DCE7DE] lg:bg-white lg:shadow-[0_12px_34px_rgba(15,36,26,0.04)]"
+          >
+            {/* Mobile Week Picker */}
+            <MobileScheduleWeek
+              days={days}
+              today={today}
+              activeDay={activeDay}
+              byDay={byDay}
+              loaded={scheduleReady}
+              onDayChange={goToDay}
+              onPreviousWeek={() => goToWeek(offsetDate(weekStart, -7))}
+              onNextWeek={() => goToWeek(offsetDate(weekStart, 7))}
+            />
+
+            {/* Desktop Top Control Bar (HANU-inspired Week Selector + Print + Evening Toggle + View Switcher) */}
+            <div className="ap-no-print hidden flex-wrap items-center justify-between gap-2 border-b border-[#E5EFE8] bg-[#FBFCFB] px-4 py-3 lg:flex">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="w-[266px] max-w-full">
+                  <PillSelect
+                    variant="field"
+                    value={weekStart}
+                    options={weekOptions}
+                    onChange={goToWeek}
+                    icon={<CalendarDays aria-hidden="true" className="h-3.5 w-3.5" />}
+                    ariaLabel={t('userExtra.schedulePage.weeklyGridAria')}
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => goToWeek(thisWeek)}
+                  className={`h-9 rounded-xl border px-2.5 text-xs font-bold transition-colors cursor-pointer ${
+                    weekStart === thisWeek
+                      ? 'border-[#16422C] bg-[#16422C] text-white'
+                      : 'border-[#DCE7DE] bg-white text-[#16422C] hover:bg-emerald-50'
+                  }`}
+                >
+                  {t('userExtra.schedulePage.thisWeekBtn')}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#DCE7DE] bg-white px-2.5 text-xs font-bold text-[#16422C] transition-colors hover:border-[#9EC2AC] hover:bg-[#F1F8F3] cursor-pointer"
+                >
+                  <Printer aria-hidden="true" className="h-3.5 w-3.5" />
+                  <span>{t('userExtra.schedulePage.printBtn')}</span>
+                </button>
+
+                {viewMode === 'TIMETABLE' && (
+                  <label className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#DCE7DE] bg-white px-2.5 text-xs font-semibold text-[#1E3B2D] select-none cursor-pointer hover:border-[#9EC2AC]">
+                    <input
+                      type="checkbox"
+                      checked={showEvening}
+                      onChange={(e) => setShowEvening(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded border-[#B7D0BF] accent-[#16422C] cursor-pointer"
+                    />
+                    <span>{t('userExtra.schedulePage.eveningToggle')}</span>
+                  </label>
+                )}
+
+                {userId && (
                   <button
                     type="button"
                     aria-label={t('schedule.refreshAria')}
                     title={t('schedule.refreshAria')}
                     onClick={refreshSchedule}
-                    className="grid h-9 w-9 place-items-center rounded-xl border border-[#DCE7DE] bg-white text-[#16422C] transition hover:bg-emerald-50 cursor-pointer"
+                    className="grid h-9 w-9 place-items-center rounded-xl border border-[#DCE7DE] bg-white text-[#16422C] transition-colors hover:bg-emerald-50 cursor-pointer"
                   >
                     <RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
                   </button>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2.5">
-                  {stats.inactive > 0 && filter === 'ALL' && (
-                    <button
-                      type="button"
-                      aria-pressed={collapseInactive}
-                      onClick={() => setCollapseInactive((v) => !v)}
-                      className={`inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-xs font-semibold transition cursor-pointer ${collapseInactive
-                        ? 'border-[#16422C]/25 bg-[#EEF6F0] text-[#16422C]'
-                        : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300'
-                        }`}
-                    >
-                      <span
-                        className={`h-2 w-2 rounded-full ${collapseInactive ? 'bg-[#16422C]' : 'bg-neutral-300'
-                          }`}
-                        aria-hidden="true"
-                      />
-                      {t('userExtra.schedulePage.hideInactiveLabel')}
-                    </button>
-                  )}
-
-                  <div className="inline-flex rounded-xl border border-[#DCE7DE] bg-[#F2F6F3] p-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setViewMode('GRID')}
-                      className={`inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${viewMode === 'GRID'
-                        ? 'bg-white text-[#16422C] shadow-2xs'
-                        : 'text-neutral-600 hover:text-[#16422C]'
-                        }`}
-                    >
-                      <LayoutGrid aria-hidden="true" className="h-3.5 w-3.5" />
-                      {t('userExtra.schedulePage.viewGrid')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setViewMode('AGENDA')}
-                      className={`inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${viewMode === 'AGENDA'
-                        ? 'bg-white text-[#16422C] shadow-2xs'
-                        : 'text-neutral-600 hover:text-[#16422C]'
-                        }`}
-                    >
-                      <List aria-hidden="true" className="h-3.5 w-3.5" />
-                      {t('userExtra.schedulePage.viewAgenda')}
-                    </button>
-                  </div>
-                </div>
+                )}
               </div>
 
-              {/* Filter Tabs + Search Row (Responsive for both Mobile & Desktop) */}
-              {data && allBookings.length > 0 && (
-                <div className="mt-3 flex flex-col gap-2.5 rounded-2xl border border-[#DCE7DE] bg-white p-3 lg:mt-0 lg:flex-row lg:items-center lg:justify-between lg:rounded-none lg:border-x-0 lg:border-t-0 lg:border-b lg:border-[#E8EFEA] lg:px-5 lg:py-3">
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 lg:pb-0">
-                    {filterTabs.map((tab) => {
-                      const active = filter === tab.id;
-                      return (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          onClick={() => setFilter(tab.id)}
-                          className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${active
+              <div className="flex flex-wrap items-center gap-2">
+                {stats.inactive > 0 && filter === 'ALL' && (
+                  <button
+                    type="button"
+                    aria-pressed={collapseInactive}
+                    onClick={() => setCollapseInactive((v) => !v)}
+                    className={`inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                      collapseInactive
+                        ? 'border-[#16422C]/25 bg-[#EEF6F0] text-[#16422C]'
+                        : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300'
+                    }`}
+                  >
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        collapseInactive ? 'bg-[#16422C]' : 'bg-neutral-300'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    {t('userExtra.schedulePage.hideInactiveLabel')}
+                  </button>
+                )}
+
+                {/* 3-Way Pro Timetable View Switcher */}
+                <div
+                  role="group"
+                  aria-label={t('userExtra.schedulePage.sectionAria')}
+                  className="inline-flex rounded-xl border border-[#DCE7DE] bg-[#F2F6F3] p-0.5"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={viewMode === 'TIMETABLE'}
+                    onClick={() => setViewMode('TIMETABLE')}
+                    className={`inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                      viewMode === 'TIMETABLE'
+                        ? 'bg-white text-[#16422C] shadow-2xs'
+                        : 'text-neutral-600 hover:text-[#16422C]'
+                    }`}
+                  >
+                    <LayoutGrid aria-hidden="true" className="h-3.5 w-3.5" />
+                    {t('userExtra.schedulePage.viewTimetable')}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={viewMode === 'SESSIONS'}
+                    onClick={() => setViewMode('SESSIONS')}
+                    className={`inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                      viewMode === 'SESSIONS'
+                        ? 'bg-white text-[#16422C] shadow-2xs'
+                        : 'text-neutral-600 hover:text-[#16422C]'
+                    }`}
+                  >
+                    <Table2 aria-hidden="true" className="h-3.5 w-3.5" />
+                    {t('userExtra.schedulePage.viewSessions')}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={viewMode === 'AGENDA'}
+                    onClick={() => setViewMode('AGENDA')}
+                    className={`inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                      viewMode === 'AGENDA'
+                        ? 'bg-white text-[#16422C] shadow-2xs'
+                        : 'text-neutral-600 hover:text-[#16422C]'
+                    }`}
+                  >
+                    <List aria-hidden="true" className="h-3.5 w-3.5" />
+                    {t('userExtra.schedulePage.viewAgenda')}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Filter Tabs + Inline Color Legend + Search Row */}
+            {scheduleReady && (
+              <div className="ap-no-print mt-3 flex flex-col gap-2.5 rounded-2xl border border-[#DCE7DE] bg-white p-3 lg:mt-0 lg:flex-row lg:items-center lg:justify-between lg:rounded-none lg:border-x-0 lg:border-t-0 lg:border-b lg:border-[#E8EFEA] lg:px-5 lg:py-2.5">
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 lg:pb-0">
+                  {filterTabs.map((tab) => {
+                    const active = filter === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setFilter(tab.id)}
+                        className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                          active
                             ? 'bg-[#16422C] text-white shadow-2xs'
                             : 'bg-[#F3F7F4] text-[#355243] hover:bg-[#E6EFE9]'
-                            }`}
+                        }`}
+                      >
+                        <span>{tab.label}</span>
+                        <span
+                          className={`rounded-full px-1.5 py-0.2 text-[10px] tabular-nums ${
+                            active ? 'bg-white/20 text-white' : 'bg-white text-[#16422C]'
+                          }`}
                         >
-                          <span>{tab.label}</span>
-                          <span
-                            className={`rounded-full px-1.5 py-0.2 text-[10px] tabular-nums ${active ? 'bg-white/20 text-white' : 'bg-white text-[#16422C]'
-                              }`}
-                          >
-                            {tab.count}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="relative w-full lg:w-64">
-                    <Search
-                      aria-hidden="true"
-                      className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400"
-                    />
-                    <input
-                      type="search"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder={t('userExtra.schedulePage.searchPlaceholder')}
-                      className="h-11 w-full rounded-xl border border-[#DCE7DE] bg-[#F8FAF8] pl-8 pr-8 text-xs text-[#0F172A] placeholder:text-neutral-400 focus:border-[#16422C] focus:bg-white focus:outline-none"
-                    />
-                    {searchQuery && (
-                      <button
-                        type="button"
-                        aria-label={t('userExtra.schedulePage.clearSearchAria')}
-                        onClick={() => setSearchQuery('')}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 cursor-pointer"
-                      >
-                        <X aria-hidden="true" className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {loadError && (
-                <p
-                  role="alert"
-                  className="mt-2 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-800 lg:mt-0 lg:rounded-none lg:border-x-0 lg:border-t-0"
-                >
-                  {t('userExtra.schedulePage.loadErrorPrefix')}{' '}
-                  {data ? t('userExtra.schedulePage.showingPrevious') : t('userExtra.schedulePage.refreshToRetry')}
-                </p>
-              )}
-
-              {!data && !loadError && (
-                <div role="status" className="hidden grid-cols-7 divide-x divide-[#E9EFEA] lg:grid">
-                  {days.map((d) => (
-                    <div key={d} className="space-y-3 p-3.5">
-                      <div className="h-5 w-20 animate-pulse rounded bg-neutral-200/70" />
-                      <div className="h-24 animate-pulse rounded-xl bg-neutral-100" />
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Mobile Agenda */}
-              <MobileScheduleAgenda
-                activeDay={activeDay}
-                today={today}
-                bookings={byDay.get(activeDay) ?? []}
-                busy={!data && !loadError}
-                error={loadError}
-                onToday={() => goToWeek(thisWeek)}
-                onRefresh={refreshSchedule}
-                onDayChange={goToDay}
-                onOpenBooking={openBooking}
-                onBrowse={onBrowse}
-                collapseInactive={collapseInactive && filter === 'ALL'}
-                upcomingDay={findUpcomingScheduleDay(allBookings, activeDay, nowMs)}
-              />
-
-              {/* Desktop Content */}
-              {data && (
-                <div className="hidden lg:block">
-                  {allBookings.length === 0 ? (
-                    <div className="px-6 py-16 text-center">
-                      <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#EEF6F0] text-[#16422C]">
-                        <CalendarDays aria-hidden="true" className="h-7 w-7" />
-                      </div>
-                      <h3 className="mt-4 text-base font-bold text-[#152B22]">
-                        {t('userExtra.schedulePage.emptyWeekTitle')}
-                      </h3>
-                      <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-neutral-600">
-                        {t('userExtra.schedulePage.emptyWeekSub')}
-                      </p>
-                      <ActionButton variant="forest" size="sm" className="mt-5" onClick={onBrowse}>
-                        <span className="inline-flex items-center gap-1.5">
-                          <Plus aria-hidden="true" className="h-4 w-4" />
-                          {t('userExtra.schedulePage.emptyWeekCta')}
+                          {tab.count}
                         </span>
-                      </ActionButton>
-                    </div>
-                  ) : filteredBookings.length === 0 ? (
-                    <div className="px-6 py-14 text-center">
-                      <p className="text-sm font-semibold text-[#152B22]">
-                        {t('userExtra.schedulePage.filteredEmptyTitle')}
-                      </p>
-                      <p className="mt-1 text-xs text-neutral-500">
-                        {t('userExtra.schedulePage.filteredEmptySub')}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFilter('ALL');
-                          setSearchQuery('');
-                        }}
-                        className="mt-4 inline-flex items-center rounded-full border border-[#16422C]/30 bg-[#F3F8F5] px-4 py-2 text-xs font-semibold text-[#16422C] hover:bg-[#E7F2EB] cursor-pointer"
-                      >
-                        {t('userExtra.schedulePage.resetFilterBtn')}
                       </button>
-                    </div>
-                  ) : viewMode === 'GRID' ? (
-                    <ol
-                      aria-label={t('userExtra.schedulePage.weeklyGridAria')}
-                      className="grid grid-cols-7 divide-x divide-[#E9EFEA]"
+                    );
+                  })}
+
+                  <span className="ml-1 hidden items-center gap-1.5 rounded-full border border-[#FCD34D] bg-[#FFFBEB] px-2.5 py-1 text-[11px] font-bold text-[#92400E] 2xl:inline-flex">
+                    <span aria-hidden="true">✨</span>
+                    <span>{t('userExtra.schedulePage.holidayLegend')}</span>
+                  </span>
+                </div>
+
+                <div className="relative w-full lg:w-56">
+                  <Search
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400"
+                  />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={t('userExtra.schedulePage.searchPlaceholder')}
+                    className="h-9 w-full rounded-xl border border-[#DCE7DE] bg-[#F8FAF8] pl-8 pr-8 text-xs text-[#0F172A] placeholder:text-neutral-400 focus:border-[#16422C] focus:bg-white"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      aria-label={t('userExtra.schedulePage.clearSearchAria')}
+                      onClick={() => setSearchQuery('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 cursor-pointer"
                     >
-                      {days.map((day) => {
-                        const date = asCalendarDate(day);
-                        const dayBookings = byDay.get(day) ?? [];
-                        const isToday = day === today;
-                        const isFutureOrToday = day >= today;
-                        const shouldSplitInactive = collapseInactive && filter === 'ALL';
-                        const visibleMain = shouldSplitInactive
-                          ? dayBookings.filter((b) => !isInactiveScheduleStatus(b.status))
-                          : dayBookings;
-                        const collapsedList = shouldSplitInactive
-                          ? dayBookings.filter((b) => isInactiveScheduleStatus(b.status))
-                          : [];
-                        const isDayExpanded = Boolean(expandedInactiveDays[day]);
-
-                        const renderGridCard = (booking: Booking) => {
-                          const meta = statuses[booking.status];
-                          const isSelected = booking.reservationId === activeBookingId;
-                          const duration = formatSlotDuration(slotDurationMinutes(booking));
-                          const unitLabel = formatScheduleUnit(booking.unitNumber);
-                          return (
-                            <div
-                              key={booking.reservationId}
-                              className={`group relative overflow-hidden rounded-2xl border transition-all ${isSelected
-                                ? 'border-[#16422C] bg-[#ECF6F0] shadow-[0_6px_18px_rgba(22,66,44,0.12)] ring-1 ring-[#16422C]/30'
-                                : `${meta.cardBg} shadow-[0_2px_6px_rgba(15,23,42,0.03)] hover:shadow-sm`
-                                }`}
-                            >
-                              <span
-                                aria-hidden="true"
-                                className={`absolute inset-y-0 left-0 w-1 ${meta.accent}`}
-                              />
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (isSelected) setSelection(null);
-                                  else openBooking(booking.reservationId);
-                                }}
-                                aria-expanded={isSelected}
-                                aria-controls={isSelected ? 'schedule-booking-detail' : undefined}
-                                className="block w-full py-2.5 pl-3.5 pr-2.5 text-left cursor-pointer focus-visible:outline-[#16422C]"
-                              >
-                                <div className="flex items-center justify-between gap-1">
-                                  <span className="text-xs font-bold tabular-nums text-[#16422C]">
-                                    {slotTime(booking)}
-                                  </span>
-                                  <span className="rounded bg-white/90 px-1.5 py-0.2 text-[10px] font-semibold tabular-nums text-neutral-600 ring-1 ring-neutral-200/70">
-                                    {duration}
-                                  </span>
-                                </div>
-                                <span className="mt-1.5 line-clamp-2 text-xs font-semibold leading-snug text-[#13291F]">
-                                  {booking.groupName}
-                                </span>
-                                <span className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-neutral-600">
-                                  <span className="line-clamp-1">{booking.venueName}</span>
-                                </span>
-                                <div className="mt-2 flex flex-wrap items-center justify-between gap-1">
-                                  <span
-                                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${meta.color}`}
-                                  >
-                                    <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} aria-hidden="true" />
-                                    {meta.label}
-                                  </span>
-                                  <span className="rounded bg-[#EFF5F1] px-1.5 py-0.5 text-[10px] font-semibold text-[#16422C]">
-                                    {unitLabel}
-                                  </span>
-                                </div>
-                              </button>
-
-                              {booking.status === 'CONFIRMED' && (
-                                <div className="border-t border-[#DCEADF] bg-white/70 px-2.5 py-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => openBooking(booking.reservationId, true)}
-                                    className="flex w-full items-center justify-center gap-1 rounded-lg bg-[#16422C] py-1 text-[10px] font-semibold text-[#E7F7D4] transition hover:bg-[#0F261A] cursor-pointer"
-                                  >
-                                    <QrCode aria-hidden="true" className="h-3 w-3" />
-                                    {t('userExtra.schedulePage.qrReadyBadge')}
-                                  </button>
-                                </div>
-                              )}
-                            </div>
-                          );
-                        };
-
-                        return (
-                          <li
-                            key={day}
-                            className={`flex min-w-0 flex-col ${isToday ? 'bg-[#F5FAF7]/80' : 'bg-white'}`}
-                          >
-                            <div
-                              className={`relative border-b border-[#E9EFEA] px-3 py-3 ${isToday ? 'bg-[#E9F5EE]' : 'bg-[#F8FAF8]'
-                                }`}
-                            >
-                              {isToday && (
-                                <span
-                                  aria-hidden="true"
-                                  className="absolute inset-x-0 top-0 h-0.5 bg-[#16422C]"
-                                />
-                              )}
-                              <div className="flex items-center justify-between gap-1">
-                                <time
-                                  dateTime={day}
-                                  className={`text-xs font-bold tabular-nums ${isToday ? 'text-[#16422C]' : 'text-[#254437]'
-                                    }`}
-                                >
-                                  {calendarDay.format(date)} · {shortDate.format(date)}
-                                </time>
-                                {isToday ? (
-                                  <span className="rounded-full bg-[#16422C] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#E7F7D4]">
-                                    {t('userExtra.schedulePage.todayBadge')}
-                                  </span>
-                                ) : (
-                                  visibleMain.length > 0 && (
-                                    <span className="shrink-0 rounded-full bg-[#E6F1EA] px-2 py-0.5 text-[10px] font-semibold tabular-nums text-[#16422C]">
-                                      {t('schedule.slotCount', { count: visibleMain.length })}
-                                    </span>
-                                  )
-                                )}
-                              </div>
-                            </div>
-
-                            <div className="flex flex-1 flex-col justify-between space-y-2 p-2.5 min-h-[290px]">
-                              <div className="space-y-2">
-                                {visibleMain.map(renderGridCard)}
-
-                                {collapsedList.length > 0 && (
-                                  <div className="pt-0.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => toggleDayInactive(day)}
-                                      className="flex w-full items-center justify-between gap-1 rounded-xl border border-dashed border-neutral-300 bg-neutral-50/90 px-2.5 py-2 text-left text-[11px] font-semibold text-neutral-600 transition hover:border-neutral-400 hover:bg-neutral-100 cursor-pointer"
-                                    >
-                                      <span className="truncate">
-                                        {isDayExpanded
-                                          ? t('userExtra.schedulePage.collapseInactiveHideBtn')
-                                          : t('userExtra.schedulePage.collapsedInactiveBtn', {
-                                            count: collapsedList.length,
-                                          })}
-                                      </span>
-                                      {isDayExpanded ? (
-                                        <ChevronUp aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-                                      ) : (
-                                        <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-                                      )}
-                                    </button>
-                                    {isDayExpanded && (
-                                      <div className="mt-2 space-y-2">
-                                        {collapsedList.map(renderGridCard)}
-                                      </div>
-                                    )}
-                                  </div>
-                                )}
-
-                                {dayBookings.length === 0 && (
-                                  <div className="py-4 text-center">
-                                    {isFutureOrToday ? (
-                                      <button
-                                        type="button"
-                                        onClick={onBrowse}
-                                        className="group mx-auto flex w-full flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-[#D3E2D8] bg-[#FAFDFB] px-2 py-5 text-xs font-medium text-[#4A6B59] transition hover:border-[#16422C]/50 hover:bg-[#EFF7F2] hover:text-[#16422C] cursor-pointer"
-                                      >
-                                        <span className="grid h-7 w-7 place-items-center rounded-full bg-[#E8F2EC] text-[#16422C] transition group-hover:scale-105 group-hover:bg-[#16422C] group-hover:text-white">
-                                          <Plus aria-hidden="true" className="h-3.5 w-3.5" />
-                                        </span>
-                                        <span>{t('userExtra.schedulePage.bookDayCta')}</span>
-                                      </button>
-                                    ) : (
-                                      <span className="text-xs text-neutral-300">
-                                        {t('userExtra.schedulePage.pastEmptyDay')}
-                                      </span>
-                                    )}
-                                  </div>
-                                )}
-                              </div>
-
-                              {dayBookings.length > 0 && isFutureOrToday && (
-                                <button
-                                  type="button"
-                                  onClick={onBrowse}
-                                  className="inline-flex w-full items-center justify-center gap-1 rounded-xl border border-transparent py-1.5 text-[11px] font-semibold text-[#3C644F] opacity-70 transition hover:border-[#D4E4DA] hover:bg-[#F3F8F5] hover:opacity-100 cursor-pointer"
-                                >
-                                  <Plus aria-hidden="true" className="h-3 w-3" />
-                                  {t('userExtra.schedulePage.bookDayCta')}
-                                </button>
-                              )}
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ol>
-                  ) : (
-                    /* Desktop Agenda List View */
-                    <div className="divide-y divide-[#E9EFEA]">
-                      {days
-                        .filter((day) => (byDay.get(day)?.length ?? 0) > 0)
-                        .map((day) => {
-                          const dayItems = byDay.get(day) ?? [];
-                          const isToday = day === today;
-                          return (
-                            <div key={day} className="px-6 py-5">
-                              <div className="mb-3 flex items-center gap-2.5">
-                                <h3 className="text-sm font-bold capitalize text-[#152B22]">
-                                  {longDayFormatter.format(asCalendarDate(day))}
-                                </h3>
-                                {isToday && (
-                                  <span className="rounded-full bg-[#16422C] px-2.5 py-0.5 text-[10px] font-bold text-[#E7F7D4]">
-                                    {t('userExtra.schedulePage.todayBadge')}
-                                  </span>
-                                )}
-                                <span className="text-xs text-neutral-500">
-                                  · {t('schedule.slotCount', { count: dayItems.length })}
-                                </span>
-                              </div>
-
-                              <div className="space-y-2.5">
-                                {dayItems.map((booking) => {
-                                  const meta = statuses[booking.status];
-                                  const duration = formatSlotDuration(slotDurationMinutes(booking));
-                                  const unitLabel = formatScheduleUnit(booking.unitNumber);
-                                  const isSelected = booking.reservationId === activeBookingId;
-                                  return (
-                                    <div
-                                      key={booking.reservationId}
-                                      className={`relative flex items-center justify-between gap-4 overflow-hidden rounded-2xl border px-5 py-3.5 transition ${isSelected
-                                        ? 'border-[#16422C] bg-[#ECF6F0] ring-1 ring-[#16422C]/25'
-                                        : `${meta.cardBg}`
-                                        }`}
-                                    >
-                                      <span
-                                        aria-hidden="true"
-                                        className={`absolute inset-y-0 left-0 w-1.5 ${meta.accent}`}
-                                      />
-                                      <div className="flex min-w-0 items-center gap-5 pl-1">
-                                        <div className="w-28 shrink-0">
-                                          <div className="text-sm font-bold tabular-nums text-[#16422C]">
-                                            {slotTime(booking)}
-                                          </div>
-                                          <div className="mt-0.5 text-[11px] font-medium text-neutral-500">
-                                            {duration}
-                                          </div>
-                                        </div>
-
-                                        <div className="min-w-0">
-                                          <div className="flex flex-wrap items-center gap-2">
-                                            <span className="text-sm font-bold text-[#13291F]">
-                                              {booking.groupName}
-                                            </span>
-                                            <span className="rounded-md bg-[#EAF3ED] px-2 py-0.5 text-xs font-semibold text-[#16422C]">
-                                              {unitLabel}
-                                            </span>
-                                          </div>
-                                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-neutral-600">
-                                            <MapPin aria-hidden="true" className="h-3.5 w-3.5 text-[#16422C]" />
-                                            <span>{booking.venueName}</span>
-                                            {booking.venueAddress && (
-                                              <span className="text-neutral-400">· {booking.venueAddress}</span>
-                                            )}
-                                          </div>
-                                        </div>
-                                      </div>
-
-                                      <div className="flex shrink-0 items-center gap-2.5">
-                                        <span
-                                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${meta.color}`}
-                                        >
-                                          <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} aria-hidden="true" />
-                                          {meta.label}
-                                        </span>
-
-                                        {booking.status === 'CONFIRMED' && (
-                                          <button
-                                            type="button"
-                                            onClick={() => openBooking(booking.reservationId, true)}
-                                            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#16422C] px-3.5 text-xs font-semibold text-[#E7F7D4] transition hover:bg-[#0F261A] cursor-pointer"
-                                          >
-                                            <QrCode aria-hidden="true" className="h-3.5 w-3.5" />
-                                            {t('schedule.openTicketBtn')}
-                                          </button>
-                                        )}
-
-                                        <button
-                                          type="button"
-                                          onClick={() => openBooking(booking.reservationId)}
-                                          className="inline-flex h-9 items-center rounded-xl border border-[#DCE7DE] bg-white px-3 text-xs font-semibold text-[#16422C] transition hover:bg-emerald-50 cursor-pointer"
-                                        >
-                                          {t('userExtra.schedulePage.spotlightViewDetailBtn')}
-                                        </button>
-                                      </div>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          );
-                        })}
-                    </div>
+                      <X aria-hidden="true" className="h-3.5 w-3.5" />
+                    </button>
                   )}
                 </div>
-              )}
-            </section>
-          </>
-        )}
+              </div>
+            )}
+
+            {loadError && (
+              <p
+                role="alert"
+                className="mt-2 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-800 lg:mt-0 lg:rounded-none lg:border-x-0 lg:border-t-0"
+              >
+                {t('userExtra.schedulePage.loadErrorPrefix')}{' '}
+                {data ? t('userExtra.schedulePage.showingPrevious') : t('userExtra.schedulePage.refreshToRetry')}
+              </p>
+            )}
+
+            {!scheduleReady && !loadError && (
+              <div role="status" className="hidden grid-cols-7 divide-x divide-[#E9EFEA] lg:grid">
+                {days.map((d) => (
+                  <div key={d} className="space-y-3 p-3.5">
+                    <div className="h-5 w-20 animate-pulse rounded bg-neutral-200/70" />
+                    <div className="h-24 animate-pulse rounded-xl bg-neutral-100" />
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Mobile Agenda */}
+            <MobileScheduleAgenda
+              activeDay={activeDay}
+              today={today}
+              bookings={byDay.get(activeDay) ?? []}
+              busy={!scheduleReady && !loadError}
+              error={loadError}
+              onToday={() => goToWeek(thisWeek)}
+              onRefresh={refreshSchedule}
+              onDayChange={goToDay}
+              onOpenBooking={openBooking}
+              onBrowse={onBrowse}
+              collapseInactive={collapseInactive && filter === 'ALL'}
+              upcomingDay={findUpcomingScheduleDay(allBookings, activeDay, nowMs)}
+            />
+
+            {/* Desktop Timetable Views (ALWAYS visible for both signed-in users & guests, even on empty weeks!) */}
+            {scheduleReady && (
+              <div className="hidden lg:block">
+                {/* Slim non-blocking notice banner when signed-in week has 0 bookings */}
+                {userId && allBookings.length === 0 && viewMode !== 'AGENDA' && (
+                  <div className="ap-no-print flex items-center justify-between gap-3 border-b border-[#E5EFE8] bg-[#F2F9F4] px-5 py-2.5 text-xs">
+                    <div className="flex items-center gap-2 text-[#1E4731]">
+                      <CalendarDays aria-hidden="true" className="h-4 w-4 shrink-0 text-[#16422C]" />
+                      <span className="font-semibold">
+                        {t('userExtra.schedulePage.emptyStripNotice')}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onBrowse}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#16422C] px-3 py-1 text-[11px] font-bold text-[#E7F7D4] transition-colors hover:bg-[#0E2B1D] cursor-pointer"
+                    >
+                      <Plus aria-hidden="true" className="h-3 w-3" />
+                      <span>{t('userExtra.schedulePage.bookDayCta')}</span>
+                    </button>
+                  </div>
+                )}
+
+                {allBookings.length > 0 && filteredBookings.length === 0 && (
+                  <div className="ap-no-print flex items-center justify-between gap-3 border-b border-amber-200/70 bg-amber-50/70 px-5 py-2.5 text-xs">
+                    <span className="font-semibold text-amber-950">
+                      {t('userExtra.schedulePage.filteredEmptyTitle')} — {t('userExtra.schedulePage.filteredEmptySub')}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFilter('ALL');
+                        setSearchQuery('');
+                      }}
+                      className="shrink-0 rounded-full border border-amber-300 bg-white px-3 py-1 text-[11px] font-bold text-amber-900 hover:bg-amber-100 cursor-pointer"
+                    >
+                      {t('userExtra.schedulePage.resetFilterBtn')}
+                    </button>
+                  </div>
+                )}
+
+                {viewMode === 'TIMETABLE' ? (
+                  <WeeklyHourlyTimetable
+                    days={days}
+                    today={today}
+                    nowMs={nowMs}
+                    byDay={byDay}
+                    activeBookingId={activeBookingId}
+                    collapseInactive={collapseInactive}
+                    filter={filter}
+                    showEvening={showEvening}
+                    onPreviousWeek={() => goToWeek(offsetDate(weekStart, -7))}
+                    onNextWeek={() => goToWeek(offsetDate(weekStart, 7))}
+                    onOpenBooking={openBooking}
+                    onBrowse={onBrowse}
+                  />
+                ) : viewMode === 'SESSIONS' ? (
+                  <SessionMatrixTimetable
+                    days={days}
+                    today={today}
+                    byDay={byDay}
+                    activeBookingId={activeBookingId}
+                    collapseInactive={collapseInactive}
+                    filter={filter}
+                    onOpenBooking={openBooking}
+                    onBrowse={onBrowse}
+                  />
+                ) : filteredBookings.length === 0 ? (
+                  <div className="px-6 py-16 text-center">
+                    <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#EEF6F0] text-[#16422C]">
+                      <CalendarDays aria-hidden="true" className="h-7 w-7" />
+                    </div>
+                    <h3 className="mt-4 text-base font-bold text-[#152B22]">
+                      {allBookings.length === 0
+                        ? t('userExtra.schedulePage.emptyWeekTitle')
+                        : t('userExtra.schedulePage.filteredEmptyTitle')}
+                    </h3>
+                    <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-neutral-600">
+                      {allBookings.length === 0
+                        ? t('userExtra.schedulePage.emptyWeekSub')
+                        : t('userExtra.schedulePage.filteredEmptySub')}
+                    </p>
+                    <ActionButton variant="forest" size="sm" className="mt-5" onClick={onBrowse}>
+                      <span className="inline-flex items-center gap-1.5">
+                        <Plus aria-hidden="true" className="h-4 w-4" />
+                        {t('userExtra.schedulePage.emptyWeekCta')}
+                      </span>
+                    </ActionButton>
+                  </div>
+                ) : (
+                  /* Desktop Agenda List View */
+                  <div className="divide-y divide-[#E9EFEA]">
+                    {days
+                      .filter((day) => (byDay.get(day)?.length ?? 0) > 0)
+                      .map((day) => {
+                        const dayItems = byDay.get(day) ?? [];
+                        const isToday = day === today;
+                        return (
+                          <div key={day} className="px-6 py-5">
+                            <div className="mb-3 flex items-center gap-2.5">
+                              <h3 className="text-sm font-bold capitalize text-[#152B22]">
+                                {longDayFormatter.format(asCalendarDate(day))}
+                              </h3>
+                              {isToday && (
+                                <span className="rounded-full bg-[#16422C] px-2.5 py-0.5 text-[10px] font-bold text-[#E7F7D4]">
+                                  {t('userExtra.schedulePage.todayBadge')}
+                                </span>
+                              )}
+                              <span className="text-xs text-neutral-500">
+                                · {t('schedule.slotCount', { count: dayItems.length })}
+                              </span>
+                            </div>
+
+                            <div className="space-y-2.5">
+                              {dayItems.map((booking) => {
+                                const meta = statuses[booking.status];
+                                const duration = formatSlotDuration(slotDurationMinutes(booking));
+                                const unitLabel = formatScheduleUnit(booking.unitNumber);
+                                const isSelected = booking.reservationId === activeBookingId;
+                                return (
+                                  <div
+                                    key={booking.reservationId}
+                                    className={`relative flex items-center justify-between gap-4 overflow-hidden rounded-2xl border px-5 py-3.5 transition-colors ${
+                                      isSelected
+                                        ? 'border-[#16422C] bg-[#ECF6F0] ring-1 ring-[#16422C]/25'
+                                        : `${meta.cardBg}`
+                                    }`}
+                                  >
+                                    <span
+                                      aria-hidden="true"
+                                      className={`absolute inset-y-0 left-0 w-1.5 ${meta.accent}`}
+                                    />
+                                    <div className="flex min-w-0 items-center gap-5 pl-1">
+                                      <div className="w-28 shrink-0">
+                                        <div className="text-sm font-bold tabular-nums text-[#16422C]">
+                                          {slotTime(booking)}
+                                        </div>
+                                        <div className="mt-0.5 text-[11px] font-medium text-neutral-500">
+                                          {duration}
+                                        </div>
+                                      </div>
+
+                                      <div className="min-w-0">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          <span className="text-sm font-bold text-[#13291F]">
+                                            {booking.groupName}
+                                          </span>
+                                          <span className="rounded-md bg-[#EAF3ED] px-2 py-0.5 text-xs font-semibold text-[#16422C]">
+                                            {unitLabel}
+                                          </span>
+                                        </div>
+                                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-neutral-600">
+                                          <MapPin aria-hidden="true" className="h-3.5 w-3.5 text-[#16422C]" />
+                                          <span>{booking.venueName}</span>
+                                          {booking.venueAddress && (
+                                            <span className="text-neutral-400">· {booking.venueAddress}</span>
+                                          )}
+                                        </div>
+                                      </div>
+                                    </div>
+
+                                    <div className="flex shrink-0 items-center gap-2.5">
+                                      <span
+                                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${meta.color}`}
+                                      >
+                                        <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} aria-hidden="true" />
+                                        {meta.label}
+                                      </span>
+
+                                      {booking.status === 'CONFIRMED' && (
+                                        <button
+                                          type="button"
+                                          onClick={() => openBooking(booking.reservationId, true)}
+                                          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#16422C] px-3.5 text-xs font-semibold text-[#E7F7D4] transition-colors hover:bg-[#0F261A] cursor-pointer"
+                                        >
+                                          <QrCode aria-hidden="true" className="h-3.5 w-3.5" />
+                                          {t('schedule.openTicketBtn')}
+                                        </button>
+                                      )}
+
+                                      <button
+                                        type="button"
+                                        onClick={() => openBooking(booking.reservationId)}
+                                        className="inline-flex h-9 items-center rounded-xl border border-[#DCE7DE] bg-white px-3 text-xs font-semibold text-[#16422C] transition-colors hover:bg-emerald-50 cursor-pointer"
+                                      >
+                                        {t('userExtra.schedulePage.spotlightViewDetailBtn')}
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+        </div>
 
         {activeBooking && selection && (
           <ScheduleBookingDetail
@@ -1408,38 +1358,38 @@ function ScheduleBookingDetail({
                     );
                     if (!passDisplay.showQr && !passDisplay.showPin) return null;
                     return (
-                    <div className="flex flex-col items-center rounded-2xl bg-[#F5F9F6] p-4 text-center">
-                      {passDisplay.isMeteredQr && (
-                        <span className="mb-2.5 inline-flex items-center rounded-full border border-[#16422C]/25 bg-[#E7F7D4] px-3 py-0.5 text-[10.5px] font-bold text-[#16422C]">
-                          {t('courtDetail.meteredQrBadge')}
-                        </span>
-                      )}
-                      {passDisplay.showQr && ticket.qrToken && (
-                        <div className="rounded-2xl border border-[#DCE7DE] bg-white p-3 shadow-2xs">
-                          <QRCodeSVG
-                            value={ticket.qrToken}
-                            size={196}
-                            marginSize={4}
-                            title={t('userExtra.schedulePage.qrTicketTitle')}
-                            className="h-auto max-w-full"
-                          />
-                        </div>
-                      )}
+                      <div className="flex flex-col items-center rounded-2xl bg-[#F5F9F6] p-4 text-center">
+                        {passDisplay.isMeteredQr && (
+                          <span className="mb-2.5 inline-flex items-center rounded-full border border-[#16422C]/25 bg-[#E7F7D4] px-3 py-0.5 text-[10.5px] font-bold text-[#16422C]">
+                            {t('courtDetail.meteredQrBadge')}
+                          </span>
+                        )}
+                        {passDisplay.showQr && ticket.qrToken && (
+                          <div className="rounded-2xl border border-[#DCE7DE] bg-white p-3 shadow-2xs">
+                            <QRCodeSVG
+                              value={ticket.qrToken}
+                              size={196}
+                              marginSize={4}
+                              title={t('userExtra.schedulePage.qrTicketTitle')}
+                              className="h-auto max-w-full"
+                            />
+                          </div>
+                        )}
 
-                      {passDisplay.isMeteredQr && (
-                        <div className="mt-3 w-full space-y-1.5 rounded-xl border border-[#CBE0D2] bg-white px-3.5 py-2.5 text-left text-[11.5px] text-neutral-700">
-                          <p className="font-semibold text-[#16422C]">1. {t('courtDetail.meteredQrStep1')}</p>
-                          <p className="font-semibold text-[#0E4F7E]">2. {t('courtDetail.meteredQrStep2')}</p>
-                          {ticket.meteredBillingIncrementMinutes && ticket.meteredMinimumBillableMinutes && (
-                            <p className="text-[11px] text-neutral-500">
-                              {t('courtDetail.meteredQrRule', {
-                                inc: ticket.meteredBillingIncrementMinutes,
-                                min: ticket.meteredMinimumBillableMinutes,
-                              })}
-                            </p>
-                          )}
-                        </div>
-                      )}
+                        {passDisplay.isMeteredQr && (
+                          <div className="mt-3 w-full space-y-1.5 rounded-xl border border-[#CBE0D2] bg-white px-3.5 py-2.5 text-left text-[11.5px] text-neutral-700">
+                            <p className="font-semibold text-[#16422C]">1. {t('courtDetail.meteredQrStep1')}</p>
+                            <p className="font-semibold text-[#0E4F7E]">2. {t('courtDetail.meteredQrStep2')}</p>
+                            {ticket.meteredBillingIncrementMinutes && ticket.meteredMinimumBillableMinutes && (
+                              <p className="text-[11px] text-neutral-500">
+                                {t('courtDetail.meteredQrRule', {
+                                  inc: ticket.meteredBillingIncrementMinutes,
+                                  min: ticket.meteredMinimumBillableMinutes,
+                                })}
+                              </p>
+                            )}
+                          </div>
+                        )}
 
                         {passDisplay.showPin && ticket.checkinPinCode && (
                           <div className="mt-3 flex max-w-full flex-wrap items-center justify-center gap-2 rounded-xl border border-[#DCE7DE] bg-white px-3 py-2">

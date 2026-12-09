@@ -130,6 +130,75 @@ select:not([multiple]):not([size]):not(.opacity-0):disabled {
   scrollbar-width: none;
 }
 
+/* Festive holiday effects on ArenaPulse timetable columns (GPU-only, honors reduced-motion). */
+@keyframes ap-holiday-drift {
+  0% {
+    transform: translate3d(0, -14px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.56;
+  }
+  50% {
+    transform: translate3d(9px, 420px, 0) rotate(120deg);
+    opacity: 0.44;
+  }
+  88% {
+    opacity: 0.34;
+  }
+  100% {
+    transform: translate3d(-7px, 860px, 0) rotate(240deg);
+    opacity: 0;
+  }
+}
+
+@keyframes ap-holiday-shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.ap-holiday-particle {
+  animation-name: ap-holiday-drift;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+.ap-holiday-bar-shimmer {
+  background-size: 200% 200%;
+  animation: ap-holiday-shimmer 6s ease-in-out infinite;
+}
+
+@media print {
+  header.fixed,
+  nav,
+  aside.ap-no-print,
+  .ap-no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+  }
+
+  .ap-timetable-print-area {
+    box-shadow: none !important;
+    border-color: #cbd5e1 !important;
+  }
+
+  .ap-timetable-scroll {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
