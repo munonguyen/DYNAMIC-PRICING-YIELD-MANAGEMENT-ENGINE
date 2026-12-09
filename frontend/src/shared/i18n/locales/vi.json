@@ -6121,14 +6121,19 @@
       "eveningToggle": "Thời khóa biểu tối",
       "holidayLegend": "Ngày lễ",
       "upcomingHolidaysTitle": "Ngày lễ sắp tới",
-      "upcomingHolidaysHint": "Bấm để nhảy nhanh đến tuần lễ",
+      "upcomingHolidaysHint": "Chọn mốc lễ để mở trực tiếp tuần tương ứng",
       "holidayWeekTag": "Tuần lễ đặc biệt",
       "holidayBannerNote": "Khung giờ ngày lễ thường kín sân sớm — đặt trước để khóa mức giá tốt nhất.",
       "holidayBookCta": "Đặt sân giữ chỗ lễ",
       "guestBannerTitle": "Đang xem trước thời khóa biểu hệ thống",
       "guestBannerSub": "Bạn vẫn có thể tra cứu lịch tuần và ngày lễ. Đăng nhập để đồng bộ lịch đặt sân, giữ chỗ và vé QR của riêng bạn.",
       "slotAxisHeader": "Ca",
-      "hourAxisHeader": "Giờ"
+      "hourAxisHeader": "Giờ",
+      "allDayAxisLabel": "Ngày lễ",
+      "allDayRightLabel": "Cả ngày",
+      "holidayCountdownDays": "Còn {{days}} ngày",
+      "holidayCountdownToday": "Hôm nay",
+      "holidayMonthShort": "TH{{month}}"
     },
     "rankings": {
       "periods": {

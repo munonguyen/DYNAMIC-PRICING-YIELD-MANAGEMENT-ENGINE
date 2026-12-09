@@ -517,11 +517,10 @@ export function CustomerSchedulePage({
                 <button
                   type="button"
                   onClick={() => goToWeek(thisWeek)}
-                  className={`h-9 rounded-xl border px-2.5 text-xs font-bold transition-colors cursor-pointer ${
-                    weekStart === thisWeek
-                      ? 'border-[#16422C] bg-[#16422C] text-white'
-                      : 'border-[#DCE7DE] bg-white text-[#16422C] hover:bg-emerald-50'
-                  }`}
+                  className={`h-9 rounded-xl border px-2.5 text-xs font-bold transition-colors cursor-pointer ${weekStart === thisWeek
+                    ? 'border-[#16422C] bg-[#16422C] text-white'
+                    : 'border-[#DCE7DE] bg-white text-[#16422C] hover:bg-emerald-50'
+                    }`}
                 >
                   {t('userExtra.schedulePage.thisWeekBtn')}
                 </button>
@@ -566,16 +565,14 @@ export function CustomerSchedulePage({
                     type="button"
                     aria-pressed={collapseInactive}
                     onClick={() => setCollapseInactive((v) => !v)}
-                    className={`inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-xs font-semibold transition-colors cursor-pointer ${
-                      collapseInactive
-                        ? 'border-[#16422C]/25 bg-[#EEF6F0] text-[#16422C]'
-                        : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300'
-                    }`}
+                    className={`inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-xs font-semibold transition-colors cursor-pointer ${collapseInactive
+                      ? 'border-[#16422C]/25 bg-[#EEF6F0] text-[#16422C]'
+                      : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300'
+                      }`}
                   >
                     <span
-                      className={`h-2 w-2 rounded-full ${
-                        collapseInactive ? 'bg-[#16422C]' : 'bg-neutral-300'
-                      }`}
+                      className={`h-2 w-2 rounded-full ${collapseInactive ? 'bg-[#16422C]' : 'bg-neutral-300'
+                        }`}
                       aria-hidden="true"
                     />
                     {t('userExtra.schedulePage.hideInactiveLabel')}
@@ -592,11 +589,10 @@ export function CustomerSchedulePage({
                     type="button"
                     aria-pressed={viewMode === 'TIMETABLE'}
                     onClick={() => setViewMode('TIMETABLE')}
-                    className={`inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
-                      viewMode === 'TIMETABLE'
-                        ? 'bg-white text-[#16422C] shadow-2xs'
-                        : 'text-neutral-600 hover:text-[#16422C]'
-                    }`}
+                    className={`inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${viewMode === 'TIMETABLE'
+                      ? 'bg-white text-[#16422C] shadow-2xs'
+                      : 'text-neutral-600 hover:text-[#16422C]'
+                      }`}
                   >
                     <LayoutGrid aria-hidden="true" className="h-3.5 w-3.5" />
                     {t('userExtra.schedulePage.viewTimetable')}
@@ -605,11 +601,10 @@ export function CustomerSchedulePage({
                     type="button"
                     aria-pressed={viewMode === 'SESSIONS'}
                     onClick={() => setViewMode('SESSIONS')}
-                    className={`inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
-                      viewMode === 'SESSIONS'
-                        ? 'bg-white text-[#16422C] shadow-2xs'
-                        : 'text-neutral-600 hover:text-[#16422C]'
-                    }`}
+                    className={`inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${viewMode === 'SESSIONS'
+                      ? 'bg-white text-[#16422C] shadow-2xs'
+                      : 'text-neutral-600 hover:text-[#16422C]'
+                      }`}
                   >
                     <Table2 aria-hidden="true" className="h-3.5 w-3.5" />
                     {t('userExtra.schedulePage.viewSessions')}
@@ -618,11 +613,10 @@ export function CustomerSchedulePage({
                     type="button"
                     aria-pressed={viewMode === 'AGENDA'}
                     onClick={() => setViewMode('AGENDA')}
-                    className={`inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
-                      viewMode === 'AGENDA'
-                        ? 'bg-white text-[#16422C] shadow-2xs'
-                        : 'text-neutral-600 hover:text-[#16422C]'
-                    }`}
+                    className={`inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${viewMode === 'AGENDA'
+                      ? 'bg-white text-[#16422C] shadow-2xs'
+                      : 'text-neutral-600 hover:text-[#16422C]'
+                      }`}
                   >
                     <List aria-hidden="true" className="h-3.5 w-3.5" />
                     {t('userExtra.schedulePage.viewAgenda')}
@@ -642,17 +636,15 @@ export function CustomerSchedulePage({
                         key={tab.id}
                         type="button"
                         onClick={() => setFilter(tab.id)}
-                        className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
-                          active
-                            ? 'bg-[#16422C] text-white shadow-2xs'
-                            : 'bg-[#F3F7F4] text-[#355243] hover:bg-[#E6EFE9]'
-                        }`}
+                        className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${active
+                          ? 'bg-[#16422C] text-white shadow-2xs'
+                          : 'bg-[#F3F7F4] text-[#355243] hover:bg-[#E6EFE9]'
+                          }`}
                       >
                         <span>{tab.label}</span>
                         <span
-                          className={`rounded-full px-1.5 py-0.2 text-[10px] tabular-nums ${
-                            active ? 'bg-white/20 text-white' : 'bg-white text-[#16422C]'
-                          }`}
+                          className={`rounded-full px-1.5 py-0.2 text-[10px] tabular-nums ${active ? 'bg-white/20 text-white' : 'bg-white text-[#16422C]'
+                            }`}
                         >
                           {tab.count}
                         </span>
@@ -660,8 +652,11 @@ export function CustomerSchedulePage({
                     );
                   })}
 
-                  <span className="ml-1 hidden items-center gap-1.5 rounded-full border border-[#FCD34D] bg-[#FFFBEB] px-2.5 py-1 text-[11px] font-bold text-[#92400E] 2xl:inline-flex">
-                    <span aria-hidden="true">✨</span>
+                  <span className="ml-1 hidden items-center gap-1.5 rounded-full border border-[#E5D39E] bg-[#FDF9EC] px-2.5 py-1 text-[11px] font-bold text-[#78350F] 2xl:inline-flex">
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 rotate-45 rounded-[1px] bg-[#C26A0A]"
+                    />
                     <span>{t('userExtra.schedulePage.holidayLegend')}</span>
                   </span>
                 </div>
@@ -851,11 +846,10 @@ export function CustomerSchedulePage({
                                 return (
                                   <div
                                     key={booking.reservationId}
-                                    className={`relative flex items-center justify-between gap-4 overflow-hidden rounded-2xl border px-5 py-3.5 transition-colors ${
-                                      isSelected
-                                        ? 'border-[#16422C] bg-[#ECF6F0] ring-1 ring-[#16422C]/25'
-                                        : `${meta.cardBg}`
-                                    }`}
+                                    className={`relative flex items-center justify-between gap-4 overflow-hidden rounded-2xl border px-5 py-3.5 transition-colors ${isSelected
+                                      ? 'border-[#16422C] bg-[#ECF6F0] ring-1 ring-[#16422C]/25'
+                                      : `${meta.cardBg}`
+                                      }`}
                                   >
                                     <span
                                       aria-hidden="true"

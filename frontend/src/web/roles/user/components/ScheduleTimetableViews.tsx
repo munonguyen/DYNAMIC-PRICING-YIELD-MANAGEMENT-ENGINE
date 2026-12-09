@@ -8,14 +8,12 @@ import {
   Moon,
   Plus,
   QrCode,
-  Sparkles,
   Sun,
   Sunset,
 } from 'lucide-react';
 import type { CustomerSchedule } from '@shared/types/marketplace';
 import {
   asCalendarDate,
-  dateInVietnam,
   formatScheduleUnit,
   formatSlotDuration,
   isInactiveScheduleStatus,
@@ -31,6 +29,7 @@ import {
   getUpcomingHolidays,
   HOLIDAY_THEMES,
   type HolidayDefinition,
+  type HolidayMotifId,
 } from '@shared/utils/vietnamHolidays';
 
 export type ScheduleBooking = CustomerSchedule['bookings'][number];
@@ -42,15 +41,12 @@ const FULL_END_HOUR = 23; // Ca 1..Ca 17 (06:00..22:00)
 const HOUR_HEIGHT = 54; // px per hour slot — crisp compact rhythm
 
 const HOLIDAY_PARTICLES = [
-  { left: '8%', size: 14, delay: '-1.2s', duration: '9.5s' },
-  { left: '24%', size: 18, delay: '-4.2s', duration: '11.2s' },
-  { left: '42%', size: 13, delay: '-2.6s', duration: '8.8s' },
-  { left: '62%', size: 17, delay: '-6.0s', duration: '12.0s' },
-  { left: '82%', size: 14, delay: '-3.1s', duration: '10.2s' },
-  { left: '16%', size: 12, delay: '-7.5s', duration: '12.8s' },
-  { left: '54%', size: 15, delay: '-0.5s', duration: '10.6s' },
-  { left: '74%', size: 13, delay: '-5.2s', duration: '9.6s' },
-  { left: '34%', size: 16, delay: '-8.4s', duration: '11.8s' },
+  { left: '12%', size: 13, delay: '-1.4s', duration: '11.5s' },
+  { left: '36%', size: 16, delay: '-5.2s', duration: '13.2s' },
+  { left: '64%', size: 12, delay: '-2.8s', duration: '10.6s' },
+  { left: '82%', size: 15, delay: '-7.1s', duration: '12.8s' },
+  { left: '22%', size: 11, delay: '-8.9s', duration: '14.0s' },
+  { left: '52%', size: 14, delay: '-4.0s', duration: '11.8s' },
 ] as const;
 
 const vnTimePartsFormatter = new Intl.DateTimeFormat('en-GB', {
@@ -98,6 +94,73 @@ function getSlotBandClass(hour: number): string {
   if (hour < 12) return 'bg-[#175136] text-white border-b border-white/15';
   if (hour < 18) return 'bg-[#13422C] text-white border-b border-white/15';
   return 'bg-[#0D2E1F] text-[#E7F7D4] border-b border-white/12';
+}
+
+/* ============================================================================
+ * Bespoke Minimal Geometric SVG Holiday Marks (Zero Unicode Emojis)
+ * ============================================================================ */
+function HolidayVectorMark({
+  motif,
+  className = 'h-3.5 w-3.5',
+}: {
+  motif: HolidayMotifId;
+  className?: string;
+}) {
+  switch (motif) {
+    case 'crystal':
+      // Architectural 6-point winter crystal
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+          <path d="M12 2.5v19M3.77 7.25l16.46 9.5M20.23 7.25l-16.46 9.5" />
+          <path d="M9.5 4.8L12 7l2.5-2.2M9.5 19.2L12 17l2.5 2.2" />
+          <circle cx="12" cy="12" r="2.2" />
+        </svg>
+      );
+    case 'starburst':
+      // Crisp 4-point celestial starburst
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+          <path d="M12 2.5l2.2 7.3L21.5 12l-7.3 2.2L12 21.5l-2.2-7.3L2.5 12l7.3-2.2L12 2.5z" />
+        </svg>
+      );
+    case 'lantern':
+      // Minimal architectural heritage lantern
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+          <path d="M9 4h6M12 2v2M9 20h6M12 20v2" />
+          <rect x="6" y="6" width="12" height="12" rx="5" />
+          <path d="M12 6v12" />
+        </svg>
+      );
+    case 'crest':
+      // Clean geometric 5-point emblem star
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+          <path d="M12 3l2.6 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.3 2.9 1.1-6.1-4.5-4.2 6.1-.8L12 3z" />
+        </svg>
+      );
+    case 'crescent':
+      // Refined crescent moon
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+          <path d="M19.5 14.5A8 8 0 1 1 9.5 4.5a6.5 6.5 0 0 0 10 10z" />
+        </svg>
+      );
+    case 'petal':
+      // Minimal 4-petal botanical emblem
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+          <path d="M12 12c0-4 2.5-7 0-9-2.5 2 0 5 0 9zm0 0c4 0 7-2.5 9 0-2 2.5-5 0-9 0zm0 0c0 4-2.5 7 0 9 2.5-2 0-5 0-9zm0 0c-4 0-7 2.5-9 0 2-2.5 5 0 9 0z" />
+        </svg>
+      );
+    case 'diamond':
+    default:
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+          <path d="M12 3l8 9-8 9-8-9 8-9z" />
+        </svg>
+      );
+  }
 }
 
 interface PositionedEvent {
@@ -151,7 +214,7 @@ function layoutDayEvents(dayBookings: ScheduleBooking[]): PositionedEvent[] {
 }
 
 /* ============================================================================
- * Shared Festive Week Banner (shown when displayed week includes 1+ holidays)
+ * Shared Executive Holiday Week Banner (Zero Emojis — Architectural Framing)
  * ============================================================================ */
 function WeekHolidayBanner({
   days,
@@ -179,34 +242,31 @@ function WeekHolidayBanner({
   const theme = HOLIDAY_THEMES[primary.theme];
 
   return (
-    <div
-      className={`relative overflow-hidden border-b px-5 py-3 ${theme.bannerClass}`}
-    >
+    <div className={`relative overflow-hidden border-b px-5 py-3 ${theme.bannerClass}`}>
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-white/10 blur-2xl"
+        className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-white/[0.08] blur-2xl"
       />
       <div className="relative flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/15 text-xl shadow-inner backdrop-blur-xs ring-1 ring-white/25">
-            {primary.emoji}
+        <div className="flex min-w-0 items-center gap-3.5">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/12 text-white ring-1 ring-white/20">
+            <HolidayVectorMark motif={primary.motif} className="h-4 w-4" />
           </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/18 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white ring-1 ring-white/25">
-                <Sparkles aria-hidden="true" className="h-3 w-3" />
+              <span className="inline-flex items-center rounded-md bg-white/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-white/95 ring-1 ring-white/20">
                 {t('userExtra.schedulePage.holidayWeekTag')}
               </span>
-              <span className="text-sm font-extrabold tracking-tight text-white">
+              <span className="text-[13.5px] font-bold tracking-tight text-white">
                 {weekHolidays
                   .map(
                     ({ day, holiday }) =>
-                      `${holiday.emoji} ${isEn ? holiday.nameEn : holiday.nameVi} (${formatDdMm(day)})`
+                      `${isEn ? holiday.nameEn : holiday.nameVi} (${formatDdMm(day)})`
                   )
-                  .join(' · ')}
+                  .join('  ·  ')}
               </span>
             </div>
-            <p className="mt-0.5 text-xs text-white/85">
+            <p className="mt-0.5 text-xs text-white/80">
               {t('userExtra.schedulePage.holidayBannerNote')}
             </p>
           </div>
@@ -226,7 +286,7 @@ function WeekHolidayBanner({
 }
 
 /* ============================================================================
- * 1. Compact Internal Sidebar: Mini Month Calendar + Upcoming Holidays + Legend
+ * 1. Compact Internal Sidebar: Mini Month Calendar + Editorial Holiday Plaques
  * ============================================================================ */
 interface MiniCalendarSidebarProps {
   weekStart: string;
@@ -306,6 +366,15 @@ export function TimetableSidebar({
     });
   }, [byDay, today, viewMonth.month, viewMonth.year, weekStart]);
 
+  /** Holidays inside the currently displayed month for quick inline footer reference. */
+  const monthHolidays = useMemo(
+    () =>
+      calendarCells.filter((cell) => cell.inMonth && cell.holiday !== null) as Array<
+        (typeof calendarCells)[number] & { holiday: HolidayDefinition }
+      >,
+    [calendarCells]
+  );
+
   const upcomingHolidays = useMemo(() => getUpcomingHolidays(today, 4), [today]);
 
   const shiftMonth = (delta: number) => {
@@ -353,8 +422,8 @@ export function TimetableSidebar({
   ];
 
   return (
-    <aside className="ap-no-print hidden w-[262px] shrink-0 space-y-4 xl:block">
-      {/* Mini Month Calendar */}
+    <aside className="ap-no-print hidden w-[268px] shrink-0 space-y-4 xl:block">
+      {/* Mini Month Calendar with Direct Holiday Date-Cell Accents */}
       <div className="rounded-[22px] border border-[#DCE7DE] bg-white p-4 shadow-[0_8px_24px_rgba(15,36,26,0.03)]">
         <div className="flex items-center justify-between gap-1">
           <h3 className="text-xs font-extrabold capitalize tracking-tight text-[#12291E]">
@@ -390,10 +459,9 @@ export function TimetableSidebar({
             </span>
           ))}
           {calendarCells.map((cell) => {
+            const holidayTheme = cell.holiday ? HOLIDAY_THEMES[cell.holiday.theme] : null;
             const holidayName = cell.holiday
-              ? isEn
-                ? cell.holiday.nameEn
-                : cell.holiday.nameVi
+              ? `${formatDdMm(cell.dayStr)} · ${isEn ? cell.holiday.nameEn : cell.holiday.nameVi}`
               : undefined;
             return (
               <button
@@ -401,28 +469,31 @@ export function TimetableSidebar({
                 type="button"
                 title={holidayName}
                 onClick={() => onSelectWeek(mondayOf(cell.dayStr))}
-                className={`relative mx-auto flex h-7 w-7 flex-col items-center justify-center rounded-lg text-[11px] font-semibold tabular-nums transition-colors cursor-pointer ${
+                className={`relative mx-auto flex h-7 w-7 flex-col items-center justify-center overflow-hidden rounded-lg text-[11px] font-semibold tabular-nums transition-colors cursor-pointer ${
                   cell.isToday
                     ? 'bg-[#16422C] font-extrabold text-white shadow-xs'
-                    : cell.inSelectedWeek
-                      ? cell.holiday
-                        ? 'bg-[#FEE2E2] font-extrabold text-[#991B1B] ring-1 ring-[#FCA5A5]'
-                        : 'bg-[#E5F4EA] font-bold text-[#16422C]'
-                      : cell.holiday && cell.inMonth
-                        ? 'bg-[#FFF1F2] font-bold text-[#BE123C] hover:bg-[#FFE4E6]'
+                    : cell.holiday && holidayTheme && cell.inMonth
+                      ? `${holidayTheme.miniCellBg} font-extrabold ${
+                          cell.inSelectedWeek ? 'ring-1 ring-[#16422C]/45' : ''
+                        }`
+                      : cell.inSelectedWeek
+                        ? 'bg-[#E5F4EA] font-bold text-[#16422C]'
                         : cell.inMonth
                           ? 'text-[#1E293B] hover:bg-[#F1F7F3]'
                           : 'text-neutral-300 hover:bg-neutral-50'
                 }`}
               >
-                <span>{cell.dayNum}</span>
-                {cell.holiday && !cell.isToday && (
+                <span className={cell.holiday && !cell.isToday ? '-translate-y-[1px]' : ''}>
+                  {cell.dayNum}
+                </span>
+                {/* Architectural hairline bar directly at bottom of holiday cell */}
+                {cell.holiday && holidayTheme && !cell.isToday && (
                   <span
                     aria-hidden="true"
-                    className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-rose-500"
+                    className={`absolute inset-x-1.5 bottom-[2px] h-[2.5px] rounded-full ${holidayTheme.miniCellBar}`}
                   />
                 )}
-                {cell.hasBooking && (
+                {cell.hasBooking && !cell.holiday && (
                   <span
                     aria-hidden="true"
                     className={`absolute bottom-0.5 h-1 w-1 rounded-full ${
@@ -435,6 +506,39 @@ export function TimetableSidebar({
           })}
         </div>
 
+        {/* Month Holiday Index Strip (directly tied to the mini-calendar cells above) */}
+        {monthHolidays.length > 0 && (
+          <div className="mt-3 space-y-1 border-t border-[#EDF3EF] pt-2.5">
+            {monthHolidays.map((cell) => {
+              const theme = HOLIDAY_THEMES[cell.holiday.theme];
+              const isSelected = mondayOf(cell.dayStr) === weekStart;
+              return (
+                <button
+                  key={cell.dayStr}
+                  type="button"
+                  onClick={() => onSelectWeek(mondayOf(cell.dayStr))}
+                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1 text-left transition-colors cursor-pointer ${
+                    isSelected ? 'bg-[#EEF7F1]' : 'hover:bg-[#F6FAF7]'
+                  }`}
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span
+                      aria-hidden="true"
+                      className={`h-2 w-2 shrink-0 rounded-[2px] ${theme.miniCellBar}`}
+                    />
+                    <span className="truncate text-[11px] font-semibold text-[#1E3A2D]">
+                      {isEn ? cell.holiday.nameEn : cell.holiday.nameVi}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-[10.5px] font-bold tabular-nums text-[#526B5E]">
+                    {formatDdMm(cell.dayStr)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         <button
           type="button"
           onClick={() => onSelectWeek(mondayOf(today))}
@@ -444,52 +548,71 @@ export function TimetableSidebar({
         </button>
       </div>
 
-      {/* Upcoming Holidays Quick Jump Card */}
+      {/* Upcoming Holidays — Editorial Architectural Date Plaques (Zero Emojis) */}
       <div className="rounded-[22px] border border-[#DCE7DE] bg-white p-4 shadow-[0_8px_24px_rgba(15,36,26,0.03)]">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#526B5E]">
-            <Sparkles aria-hidden="true" className="h-3.5 w-3.5 text-amber-500" />
-            <span>{t('userExtra.schedulePage.upcomingHolidaysTitle')}</span>
+          <h3 className="text-[11px] font-extrabold uppercase tracking-[0.09em] text-[#456254]">
+            {t('userExtra.schedulePage.upcomingHolidaysTitle')}
           </h3>
+          <span className="h-[1px] flex-1 bg-[#E7EFEA]" aria-hidden="true" />
         </div>
-        <p className="mt-1 text-[10.5px] text-[#64748B]">
+        <p className="mt-1 text-[11px] text-[#64748B]">
           {t('userExtra.schedulePage.upcomingHolidaysHint')}
         </p>
 
-        <div className="mt-2.5 space-y-1.5">
+        <div className="mt-3 space-y-2">
           {upcomingHolidays.map((entry) => {
             const targetWeek = mondayOf(entry.date);
             const active = targetWeek === weekStart;
             const theme = HOLIDAY_THEMES[entry.holiday.theme];
+            const dayNum = entry.date.slice(8, 10);
+            const monthNum = String(Number(entry.date.slice(5, 7)));
+            const countdownLabel =
+              entry.daysUntil <= 0
+                ? t('userExtra.schedulePage.holidayCountdownToday')
+                : t('userExtra.schedulePage.holidayCountdownDays', { days: entry.daysUntil });
+
             return (
               <button
                 key={`${entry.date}-${entry.holiday.key}`}
                 type="button"
                 onClick={() => onSelectWeek(targetWeek)}
-                className={`flex w-full items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left transition-colors cursor-pointer ${
+                className={`group flex w-full items-center gap-3 rounded-2xl border p-2 text-left transition-colors cursor-pointer ${
                   active
-                    ? 'border-[#16422C] bg-[#EFF8F2] ring-1 ring-[#16422C]/20'
-                    : 'border-[#EBF1EC] bg-[#FAFDFB] hover:border-[#C9DDD0] hover:bg-white'
+                    ? 'border-[#16422C] bg-[#F1F8F3] ring-1 ring-[#16422C]/20'
+                    : 'border-[#E8F0EB] bg-[#FCFDFC] hover:border-[#C5DACD] hover:bg-white'
                 }`}
               >
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className="text-base leading-none" aria-hidden="true">
-                    {entry.holiday.emoji}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-[11.5px] font-bold text-[#12291E]">
-                      {isEn ? entry.holiday.nameEn : entry.holiday.nameVi}
-                    </span>
-                    <span className="block text-[10px] font-semibold tabular-nums text-[#64748B]">
-                      {formatDdMm(entry.date)}/{entry.date.slice(0, 4)}
-                    </span>
-                  </span>
-                </span>
-                <span
-                  className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[9.5px] font-bold ${theme.badgeClass}`}
+                {/* Architectural Calendar Date Tile */}
+                <div
+                  className={`flex h-11 w-11 shrink-0 flex-col overflow-hidden rounded-xl border text-center ${theme.dateTileBg}`}
                 >
-                  {isEn ? entry.holiday.shortEn : entry.holiday.shortVi}
-                </span>
+                  <span
+                    className={`py-[2px] text-[8.5px] font-extrabold uppercase tracking-wider text-white ${theme.dateTileTop}`}
+                  >
+                    {t('userExtra.schedulePage.holidayMonthShort', { month: monthNum })}
+                  </span>
+                  <span
+                    className={`flex flex-1 items-center justify-center text-[15px] font-extrabold leading-none tabular-nums ${theme.dateTileText}`}
+                  >
+                    {dayNum}
+                  </span>
+                </div>
+
+                {/* Holiday Name + Category + Countdown */}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[12.5px] font-bold leading-snug text-[#11261C]">
+                    {isEn ? entry.holiday.nameEn : entry.holiday.nameVi}
+                  </p>
+                  <div className="mt-0.5 flex items-center justify-between gap-1.5">
+                    <span className="truncate text-[10.5px] font-medium text-[#64748B]">
+                      {isEn ? entry.holiday.categoryEn : entry.holiday.categoryVi}
+                    </span>
+                    <span className="shrink-0 rounded-md bg-[#F1F6F3] px-1.5 py-0.5 text-[9.5px] font-bold tabular-nums text-[#294F3D]">
+                      {countdownLabel}
+                    </span>
+                  </div>
+                </div>
               </button>
             );
           })}
@@ -499,7 +622,7 @@ export function TimetableSidebar({
       {/* Status Legend & Quick Filter */}
       <div className="rounded-[22px] border border-[#DCE7DE] bg-white p-4 shadow-[0_8px_24px_rgba(15,36,26,0.03)]">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#526B5E]">
+          <h3 className="text-[11px] font-extrabold uppercase tracking-[0.09em] text-[#456254]">
             {t('userExtra.schedulePage.legendTitle')}
           </h3>
           {filter !== 'ALL' && (
@@ -568,6 +691,7 @@ export function TimetableSidebar({
 
 /* ============================================================================
  * 2. HANU-Inspired Dual-Axis Pro Timetable (Ca 1..17 | Mon..Sun | 06:00..22:00)
+ *    with Direct Holiday Day-Cell Plaques & Architectural Column Accents
  * ============================================================================ */
 interface WeeklyHourlyTimetableProps {
   days: string[];
@@ -608,6 +732,9 @@ export function WeeklyHourlyTimetable({
     [endHour]
   );
 
+  const dayHolidays = useMemo(() => days.map((day) => getHolidayForDate(day)), [days]);
+  const hasAnyHolidayInWeek = useMemo(() => dayHolidays.some(Boolean), [dayHolidays]);
+
   const nowMinutes = minutesInVietnam(new Date(nowMs));
   const nowInRange = nowMinutes >= START_HOUR * 60 && nowMinutes <= endHour * 60;
   const nowTopPx = ((nowMinutes - START_HOUR * 60) / 60) * HOUR_HEIGHT;
@@ -635,7 +762,7 @@ export function WeeklyHourlyTimetable({
 
   return (
     <div className="flex flex-col">
-      {/* Festive Holiday Week Announcement Banner */}
+      {/* Executive Holiday Week Banner */}
       <WeekHolidayBanner days={days} isEn={isEn} onBrowse={onBrowse} />
 
       {/* Dual-Axis Bookend Header: [←] | Thứ 2 (07/12) .. Chủ Nhật (13/12) | [→] */}
@@ -656,9 +783,9 @@ export function WeeklyHourlyTimetable({
           </span>
         </button>
 
-        {days.map((day) => {
+        {days.map((day, idx) => {
           const isToday = day === today;
-          const holiday = getHolidayForDate(day);
+          const holiday = dayHolidays[idx];
           const holidayTheme = holiday ? HOLIDAY_THEMES[holiday.theme] : null;
           const rawDayBookings = byDay.get(day) ?? [];
           const visibleCount =
@@ -678,7 +805,7 @@ export function WeeklyHourlyTimetable({
                     : 'bg-[#F8FBF9]'
               }`}
             >
-              {/* Top Accent Bar (Shimmering Festive Gradient or Today Emerald) */}
+              {/* Top Accent Bar */}
               {holidayTheme ? (
                 <span
                   aria-hidden="true"
@@ -691,11 +818,15 @@ export function WeeklyHourlyTimetable({
                 />
               ) : null}
 
-              {/* HANU-style Weekday + (dd/mm) */}
+              {/* Weekday + (dd/mm) */}
               <div className="flex flex-wrap items-baseline justify-center gap-1 leading-tight">
                 <span
                   className={`text-[12.5px] font-extrabold tracking-tight ${
-                    isToday ? 'text-[#16422C]' : 'text-[#13291F]'
+                    holidayTheme
+                      ? holidayTheme.plaqueText
+                      : isToday
+                        ? 'text-[#16422C]'
+                        : 'text-[#13291F]'
                   }`}
                 >
                   {formatWeekdayTitle(day, isEn)}
@@ -705,22 +836,24 @@ export function WeeklyHourlyTimetable({
                   className={`text-[11px] font-bold tabular-nums ${
                     isToday
                       ? 'rounded-full bg-[#16422C] px-1.5 py-0.5 text-[10px] text-white'
-                      : 'text-[#60796B]'
+                      : holidayTheme
+                        ? holidayTheme.plaqueSubText
+                        : 'text-[#60796B]'
                   }`}
                 >
                   ({formatDdMm(day)})
                 </time>
               </div>
 
-              {/* Holiday Pill / Booking Count / Today Tag */}
-              <div className="mt-1 flex min-h-[20px] flex-wrap items-center justify-center gap-1">
+              {/* Sub-meta row (Count / Today / Holiday Category Label) */}
+              <div className="mt-1 flex min-h-[18px] items-center justify-center gap-1">
                 {holiday && holidayTheme ? (
                   <span
-                    className={`inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-extrabold leading-none shadow-2xs ${holidayTheme.badgeClass}`}
+                    className={`inline-flex items-center gap-1 text-[9.5px] font-extrabold uppercase tracking-[0.06em] ${holidayTheme.plaqueSubText}`}
                   >
-                    <span aria-hidden="true">{holiday.emoji}</span>
+                    <HolidayVectorMark motif={holiday.motif} className="h-3 w-3 shrink-0" />
                     <span className="truncate">
-                      {isEn ? holiday.shortEn : holiday.shortVi}
+                      {isEn ? holiday.categoryEn : holiday.categoryVi}
                     </span>
                   </span>
                 ) : visibleCount > 0 ? (
@@ -753,6 +886,55 @@ export function WeeklyHourlyTimetable({
           </span>
         </button>
       </div>
+
+      {/* Dedicated All-Day Holiday Strip — Marked Directly Inside the Exact Holiday Day Cell */}
+      {hasAnyHolidayInWeek && (
+        <div className="grid grid-cols-[76px_repeat(7,minmax(0,1fr))_70px] border-b border-[#CFE0D5] bg-[#FAFDFB]">
+          <div className="flex items-center justify-center border-r border-white/15 bg-[#0F3523] px-1.5 py-2 text-center">
+            <span className="text-[9.5px] font-extrabold uppercase tracking-[0.08em] text-[#E7F7D4]">
+              {t('userExtra.schedulePage.allDayAxisLabel')}
+            </span>
+          </div>
+
+          {days.map((day, idx) => {
+            const holiday = dayHolidays[idx];
+            const theme = holiday ? HOLIDAY_THEMES[holiday.theme] : null;
+            return (
+              <div
+                key={`allday-${day}`}
+                className={`border-r border-[#DCE7DE] p-1.5 ${
+                  theme ? theme.headerBg : 'bg-[#FAFDFB]'
+                }`}
+              >
+                {holiday && theme ? (
+                  <div
+                    className={`relative flex h-full flex-col justify-center overflow-hidden rounded-xl border py-2 pl-3 pr-2 shadow-[0_2px_8px_rgba(15,23,42,0.05)] ${theme.plaqueBg} ${theme.plaqueBorder}`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`absolute inset-y-0 left-0 w-[3.5px] ${theme.plaqueBar}`}
+                    />
+                    <p className={`text-[11px] font-extrabold leading-tight tracking-tight ${theme.plaqueText}`}>
+                      {isEn ? holiday.shortEn : holiday.shortVi}
+                    </p>
+                    <p className={`mt-0.5 text-[9.5px] font-semibold tabular-nums ${theme.plaqueSubText}`}>
+                      {formatDdMm(day)}/{day.slice(0, 4)}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="h-full min-h-[42px]" aria-hidden="true" />
+                )}
+              </div>
+            );
+          })}
+
+          <div className="flex items-center justify-center bg-[#0F3523] px-1 py-2 text-center">
+            <span className="text-[9.5px] font-bold tracking-tight text-[#C7E4D1]">
+              {t('userExtra.schedulePage.allDayRightLabel')}
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* Scrollable Dual-Axis Grid Body */}
       <div
@@ -798,10 +980,10 @@ export function WeeklyHourlyTimetable({
           </div>
 
           {/* CENTER 7 DAY COLUMNS */}
-          {days.map((day) => {
+          {days.map((day, dayIdx) => {
             const isToday = day === today;
             const isFutureOrToday = day >= today;
-            const holiday = getHolidayForDate(day);
+            const holiday = dayHolidays[dayIdx];
             const holidayTheme = holiday ? HOLIDAY_THEMES[holiday.theme] : null;
             const rawBookings = byDay.get(day) ?? [];
             const visibleBookings =
@@ -815,36 +997,34 @@ export function WeeklyHourlyTimetable({
                 key={day}
                 className={`relative overflow-hidden border-r border-[#DCE7DE] ${
                   holidayTheme
-                    ? holidayTheme.columnTint
+                    ? `ap-holiday-column-pattern ${holidayTheme.columnTint}`
                     : isToday
                       ? 'bg-[#F3FAF5]/60'
                       : 'bg-white'
                 }`}
               >
-                {/* Gentle GPU-Animated Festive Particles on Holiday Columns */}
+                {/* Delicate Vector-Line Festive Motifs Drifting Inside Holiday Columns (Zero Emojis) */}
                 {holiday && holidayTheme && (
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-0 z-[1] overflow-hidden select-none"
+                    style={{ color: holidayTheme.accentHex }}
                   >
                     {HOLIDAY_PARTICLES.map((p, idx) => (
                       <span
                         key={idx}
-                        className="ap-holiday-particle absolute -top-4 leading-none"
+                        className="ap-holiday-particle absolute -top-5 opacity-35"
                         style={{
                           left: p.left,
-                          fontSize: `${p.size}px`,
-                          color: holidayTheme.particleColor,
+                          width: `${p.size}px`,
+                          height: `${p.size}px`,
                           animationDelay: p.delay,
                           animationDuration: p.duration,
                         }}
                       >
-                        {holidayTheme.particleGlyph}
+                        <HolidayVectorMark motif={holiday.motif} className="h-full w-full" />
                       </span>
                     ))}
-                    <div className="absolute bottom-3 right-2 text-[28px] opacity-[0.14]">
-                      {holiday.emoji}
-                    </div>
                   </div>
                 )}
 
@@ -1110,7 +1290,11 @@ export function SessionMatrixTimetable({
                     ) : null}
                     <div
                       className={`text-[12px] font-extrabold ${
-                        isToday ? 'text-[#16422C]' : 'text-[#13291F]'
+                        holidayTheme
+                          ? holidayTheme.plaqueText
+                          : isToday
+                            ? 'text-[#16422C]'
+                            : 'text-[#13291F]'
                       }`}
                     >
                       {formatWeekdayTitle(day, isEn)}{' '}
@@ -1119,12 +1303,12 @@ export function SessionMatrixTimetable({
                       </span>
                     </div>
                     {holiday && holidayTheme && (
-                      <div className="mt-1">
+                      <div className="mt-1.5 px-1">
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-extrabold leading-none ${holidayTheme.badgeClass}`}
+                          className={`inline-flex max-w-full items-center gap-1 rounded-lg border px-2 py-0.5 text-[10px] font-bold leading-none ${holidayTheme.plaqueBg} ${holidayTheme.plaqueBorder} ${holidayTheme.plaqueText}`}
                         >
-                          <span aria-hidden="true">{holiday.emoji}</span>
-                          <span>{isEn ? holiday.shortEn : holiday.shortVi}</span>
+                          <HolidayVectorMark motif={holiday.motif} className="h-3 w-3 shrink-0" />
+                          <span className="truncate">{isEn ? holiday.shortEn : holiday.shortVi}</span>
                         </span>
                       </div>
                     )}
@@ -1175,7 +1359,7 @@ export function SessionMatrixTimetable({
                         key={`${session.id}-${day}`}
                         className={`h-[146px] border-r border-[#E6EFE9] p-2 align-top last:border-r-0 ${
                           holidayTheme
-                            ? holidayTheme.columnTint
+                            ? `ap-holiday-column-pattern ${holidayTheme.columnTint}`
                             : isToday
                               ? 'bg-[#F3FAF5]/55'
                               : 'bg-white'

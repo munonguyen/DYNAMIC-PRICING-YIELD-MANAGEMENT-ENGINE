@@ -176,6 +176,16 @@ select:not([multiple]):not([size]):not(.opacity-0):disabled {
   animation: ap-holiday-shimmer 6s ease-in-out infinite;
 }
 
+.ap-holiday-column-pattern {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(15, 36, 26, 0.018) 0px,
+    rgba(15, 36, 26, 0.018) 1px,
+    transparent 1px,
+    transparent 14px
+  );
+}
+
 @media print {
   header.fixed,
   nav,

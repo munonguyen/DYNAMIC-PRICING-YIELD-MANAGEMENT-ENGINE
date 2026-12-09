@@ -6121,14 +6121,19 @@
       "eveningToggle": "Evening timetable",
       "holidayLegend": "Holiday",
       "upcomingHolidaysTitle": "Upcoming holidays",
-      "upcomingHolidaysHint": "Click to jump to holiday week",
+      "upcomingHolidaysHint": "Select any holiday to jump directly to its week",
       "holidayWeekTag": "Festive Week",
       "holidayBannerNote": "Holiday peak slots fill quickly — book ahead to lock the best court rate.",
       "holidayBookCta": "Reserve holiday slot",
       "guestBannerTitle": "Previewing ArenaPulse Timetable",
       "guestBannerSub": "Browse weekly slots and upcoming holidays freely. Sign in to sync your personal bookings, holds, and QR passes.",
       "slotAxisHeader": "Slot",
-      "hourAxisHeader": "Time"
+      "hourAxisHeader": "Time",
+      "allDayAxisLabel": "Holiday",
+      "allDayRightLabel": "All day",
+      "holidayCountdownDays": "In {{days}}d",
+      "holidayCountdownToday": "Today",
+      "holidayMonthShort": "M{{month}}"
     },
     "rankings": {
       "periods": {
