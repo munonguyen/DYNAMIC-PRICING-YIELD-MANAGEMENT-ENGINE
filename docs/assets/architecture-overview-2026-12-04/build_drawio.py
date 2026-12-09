@@ -11,38 +11,12 @@ def svg_uri(svg: str) -> str:
  compact = ' '.join(svg.strip().split())
  return 'data:image/svg+xml,' + quote(compact, safe=':/(),-._')
 
-GITHUB_ICON = svg_uri('''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-<circle cx="32" cy="32" r="30" fill="#181717"/>
-<path fill="#FFFFFF" fill-rule="evenodd" clip-rule="evenodd" d="M32 12C20.95 12 12 20.95 12 32c0 8.84 5.73 16.34 13.68 18.98 1 .18 1.37-.43 1.37-.96 0-.47-.02-2.05-.03-3.71-5.56 1.21-6.74-2.36-6.74-2.36-.91-2.31-2.22-2.93-2.22-2.93-1.82-1.24.14-1.22.14-1.22 2.01.14 3.07 2.06 3.07 2.06 1.78 3.06 4.68 2.18 5.82 1.66.18-1.29.7-2.18 1.27-2.68-4.44-.5-9.11-2.22-9.11-9.88 0-2.18.78-3.97 2.06-5.37-.21-.51-.89-2.54.2-5.29 0 0 1.68-.54 5.5 2.05A19.1 19.1 0 0 1 32 21.68c1.7.01 3.41.23 5.01.67 3.82-2.59 5.5-2.05 5.5-2.05 1.09 2.75.4 4.78.2 5.29 1.28 1.4 2.06 3.19 2.06 5.37 0 7.68-4.68 9.37-9.14 9.87.72.62 1.36 1.84 1.36 3.71 0 2.68-.02 4.84-.02 5.5 0 .53.36 1.15 1.38.96A20.01 20.01 0 0 0 52 32c0-11.05-8.95-20-20-20Z"/>
-</svg>''')
+def icon_uri(filename: str) -> str:
+ return svg_uri((OUT / 'icons' / filename).read_text(encoding='utf-8'))
 
-JENKINS_ICON = svg_uri('''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-<circle cx="32" cy="32" r="30" fill="#D33833"/>
-<circle cx="32" cy="32" r="24" fill="#F0D6B7"/>
-<path d="M18 46c2-9 8-13 14-13s12 4 14 13a24 24 0 0 1-28 0Z" fill="#232F3E"/>
-<path d="M27 33l5 7 5-7Z" fill="#FFFFFF"/>
-<polygon points="32,37 25,34 25,40" fill="#D33833"/>
-<polygon points="32,37 39,34 39,40" fill="#D33833"/>
-<circle cx="32" cy="23" r="9" fill="#FCE5CD" stroke="#232F3E" stroke-width="1.8"/>
-<path d="M23 22c1-6 17-6 18 0-3-3-15-3-18 0Z" fill="#232F3E"/>
-<circle cx="29" cy="23" r="1.4" fill="#232F3E"/>
-<circle cx="35" cy="23" r="1.4" fill="#232F3E"/>
-<path d="M29 27.5c2 1.6 4 1.6 6 0" stroke="#232F3E" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-</svg>''')
-
-DOCKER_ICON = svg_uri('''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 56">
-<rect x="28" y="8" width="9" height="8" rx="1" fill="#2496ED"/>
-<rect x="17" y="18" width="9" height="8" rx="1" fill="#2496ED"/>
-<rect x="28" y="18" width="9" height="8" rx="1" fill="#2496ED"/>
-<rect x="39" y="18" width="9" height="8" rx="1" fill="#2496ED"/>
-<rect x="6" y="28" width="9" height="8" rx="1" fill="#2496ED"/>
-<rect x="17" y="28" width="9" height="8" rx="1" fill="#2496ED"/>
-<rect x="28" y="28" width="9" height="8" rx="1" fill="#2496ED"/>
-<rect x="39" y="28" width="9" height="8" rx="1" fill="#2496ED"/>
-<rect x="50" y="28" width="9" height="8" rx="1" fill="#2496ED"/>
-<path d="M62 29c2-4 6-5 9-3-1 3-2 5-5 6 4 0 7 1 10 0-2 8-12 19-33 19C20 51 6 44 4 38h58Z" fill="#2496ED"/>
-<circle cx="21" cy="43" r="2.2" fill="#FFFFFF"/>
-</svg>''')
+GITHUB_ICON = icon_uri('github.svg')
+JENKINS_ICON = icon_uri('jenkins.svg')
+DOCKER_ICON = icon_uri('docker.svg')
 
 AWS_CLOUD_BADGE = svg_uri('''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
 <rect width="40" height="40" fill="#16835D"/>
@@ -148,18 +122,18 @@ aws.edge([(200,382),(200,450)],color=GRAY,stroke_w=2)
 aws.step('2',152,398,color=GRAY,size=32)
 aws.text('Poll SCM (H/5)\nSSH Deploy Key',212,394,132,42,13.5,bold=True,color=INK)
 
-aws.svg_icon(JENKINS_ICON,166,450,68,68,'Jenkins LTS (Docker)\nJDK 21 · Maven 3.9 · Node 22',label_w=260,label_h=46,font_size=15)
+aws.svg_icon(JENKINS_ICON,160,442,80,80,'Jenkins LTS (Docker)\nJDK 21 · Maven 3.9 · Node 22',label_w=260,label_h=44,font_size=14.5)
 
 # Step 3: Build & Package -> Docker / Artifacts
-aws.edge([(200,568),(200,632)],color=GRAY,stroke_w=2)
-aws.step('3',152,583,color=GRAY,size=32)
-aws.text('Build & Package',212,586,132,26,14,bold=True,color=INK)
+aws.edge([(200,568),(200,624)],color=GRAY,stroke_w=2)
+aws.step('3',152,579,color=GRAY,size=32)
+aws.text('Build & Package',212,582,132,26,14,bold=True,color=INK)
 
-aws.box('',72,632,256,120,color='#94A3B8',fill='#FFFFFF',rounded=True)
-aws.svg_icon(DOCKER_ICON,170,642,60,42,'Build Artifacts · Runtime\nSpring Boot JAR + Vite dist\nAWS CLI v2 · SSH/SCP',label_w=240,label_h=60,font_size=13.5)
+aws.box('',72,624,256,134,color='#94A3B8',fill='#FFFFFF',rounded=True)
+aws.svg_icon(DOCKER_ICON,165,628,70,70,'Spring Boot JAR + Vite dist\nAWS CLI v2 · SSH/SCP',label_w=240,label_h=44,font_size=13.5)
 
 # Arrow -> Manual Release Gate
-aws.edge([(200,752),(200,796)],color=PINK,stroke_w=2)
+aws.edge([(200,758),(200,796)],color=PINK,stroke_w=2)
 aws.box('Manual Release Gate\nApprove Deploy (10m timeout)\nSKIP · DRY_RUN_CHECK\nFRONTEND_S3 · BACKEND_EC2',72,796,256,144,color=PINK,fill='#FFF5F8',rounded=True,size=14)
 
 aws.text('Development & CI/CD module',44,980,312,30,17,bold=True,color=INK,align='center')
