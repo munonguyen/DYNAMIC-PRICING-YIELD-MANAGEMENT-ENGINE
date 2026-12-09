@@ -1,5 +1,6 @@
 package com.yieldengine.service;
 
+import com.yieldengine.exception.ErrorCode;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -178,8 +179,7 @@ public class CourtFloorPlanService {
             floorPlanValidator.validateDraft(draft, revision, normalized, normalizedLandmarks, activeUnits);
         } else {
             if (draft.version() != revision) {
-                throw new BusinessConflictException("FLOORPLAN_VERSION_CONFLICT",
-                        Messages.get("booking.floorplan_stale"));
+                throw new BusinessConflictException(ErrorCode.FLOORPLAN_VERSION_CONFLICT);
             }
             CourtFloorPlanValidator.validatePlacements(draft, normalized, activeUnits);
             CourtFloorPlanValidator.validateLandmarks(draft, normalizedLandmarks);

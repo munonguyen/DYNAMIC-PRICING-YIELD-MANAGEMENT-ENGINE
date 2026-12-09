@@ -1,0 +1,15 @@
+{
+  "ok": true,
+  "project": {
+    "id": 44,
+    "name": "ArenaPulse",
+    "status": "approved",
+    "default_channel": "sms",
+    "otp_ttl": 300,
+    "free_left": 99,
+    "today_used": 1,
+    "currency": "VND",
+    "balance_minor": 0
+  },
+  "smsSentByThisRead": false
+}

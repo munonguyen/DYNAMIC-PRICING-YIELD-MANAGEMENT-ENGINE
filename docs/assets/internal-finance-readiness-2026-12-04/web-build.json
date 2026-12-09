@@ -1,0 +1,31 @@
+{
+  "checks": [
+    {
+      "command": [
+        "/opt/homebrew/opt/node@24/bin/node",
+        "node_modules/typescript/bin/tsc",
+        "-b"
+      ],
+      "exitCode": 0
+    },
+    {
+      "command": [
+        "/opt/homebrew/opt/node@24/bin/node",
+        "node_modules/vite/bin/vite.js",
+        "build"
+      ],
+      "exitCode": 0
+    }
+  ],
+  "files": {
+    "frontend/src/web/roles/accountant/components/AccountantAuditPortal.tsx": "4d4109dd4fc66a443d10e50246e4503317bff815070048ef50d39ea2f7d564ca",
+    "frontend/src/web/roles/accountant/components/PayOsReviewPanel.tsx": "89e725bcf02d7974221b3041ffce1c72e2b564f75f64af22ccb20c0cb2abb5e0",
+    "frontend/src/web/roles/admin/components/AdminPlatformDashboard.tsx": "52295dc32f371baf70a6bb7755795bae36c1e6568916f706f7d19f056a15c971",
+    "frontend/src/web/roles/admin/components/AdminExecutivePortal.tsx": "b8c699c9ccf1644707fdd94a0f5314a7439d2fc5972f6991142db8c25fa54678",
+    "frontend/src/web/roles/staff/components/VenueOperationsDashboard.tsx": "e009713e11639a601f9a828ba6e9d1c0fa8024bdc9ef8d384aeb904d75af1d75",
+    "frontend/src/web/roles/staff/components/BookingOrderDetailModal.tsx": "eb62e2fbf7f287fd85d968038798c0fbc634daef68cad4124bef0030d9a049e7",
+    "frontend/src/web/roles/lessor/components/LessorPartnerPortal.tsx": "3befe36b5da9fad330d7c014bb7d3d49b65674a3a5290c82a143ac79d8da1eae"
+  },
+  "deployed": false,
+  "note": "System Node25 has missing simdjson dylib. Used existing Node24 without changing installation."
+}

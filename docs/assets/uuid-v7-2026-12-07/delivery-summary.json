@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "tests": 115,
+  "suites": 12,
+  "newUuidTests": 6,
+  "payOsTests": 37,
+  "sourceDrift": [],
+  "existingFilesChanged": 41,
+  "entityGeneratorMappings": 14,
+  "legacyJpaUuidGeneratorsRemaining": 0,
+  "existingMigrationsEdited": false,
+  "migration": "V64__uuid_v7_generation.sql",
+  "concurrentJavaIds": 40000,
+  "singleStatementSqlIds": 2000,
+  "legacyUuidV4ReadWrite": "PASS",
+  "baselineTests": 109,
+  "baselineFailures": 3,
+  "baselineDiagnosis": "Same obsolete provider and shared-slot counter fixture assumptions reproduced before UUID changes; test-only corrections preserve product logic",
+  "saga": "Plan delivered; runtime not implemented",
+  "deployment": "Not performed"
+}

@@ -1,0 +1,57 @@
+{
+  "phase": "final-contact-localization-and-production-release",
+  "date": "2026-12-03",
+  "catalogEntries": 123,
+  "namedCallSitesMigratedTotal": 137,
+  "migratedCallerFilesTotal": 32,
+  "namedCallSitesMigratedInFinalContactPhase": 6,
+  "pendingScopeHandoffs": {},
+  "contactScopeReassignment": "final-release/contact-scope-reassignment.json",
+  "formerContactOwnerAcknowledgmentClaimed": false,
+  "unitHttpFinal": {
+    "tests": 271,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "postgresRegressionFinal": {
+    "tests": 68,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "distinctTestsInThisPhase": 339,
+  "sourceSnapshot": "final-release/source-localized/source-snapshot.json",
+  "sourceSnapshotFiles": 683,
+  "sourceSnapshotMatchesWorkingTree": true,
+  "contactBusinessLogicPreserved": {
+    "namedCallsMigrated": 6,
+    "onlyCatalogArgumentsAndHttpImportChanged": true,
+    "transactionAnnotationsUnchanged": true
+  },
+  "additiveLocalizationFallbackKeys": 19,
+  "actualJarPassedGroups": 16,
+  "initialActualJarHarnessPassedInFull": false,
+  "baselineLimitationComparedBeforeAndAfter": true,
+  "knownBaselineLimitations": [
+    "A credential-bound email continuation can remain for up to300s after a failed database INSERT. Reproduced unchanged before/after; no account/session exists and email challenge still rejects credentials with401, sending no OTP. Separate cleanup follow-up; not introduced by ErrorCode."
+  ],
+  "deploymentPerformed": true,
+  "release": "arena-errorcode-20261203-213532",
+  "backendSha256": "28751ac0538bfc03730943edf8014a7707e230b932222adca957d2d43d45d183",
+  "verifiedAt": "2026-12-03T21:43:48.516604+07:00",
+  "publicErrorContractChecks": 12,
+  "configurationHashesPreserved": true,
+  "schemaHistoryChecksumPreserved": true,
+  "schemaVersion": 55,
+  "productionBusinessWrites": false,
+  "entireDirtyWorktreeDeployed": false,
+  "productionSourceVariants": [
+    "src/main/java/com/yieldengine/service/CheckoutPaymentService.java",
+    "src/main/java/com/yieldengine/service/ContactVerificationService.java",
+    "src/main/java/com/yieldengine/service/ModerationService.java"
+  ],
+  "initialPhaseEvidence": "initial-verification.json",
+  "handoffPhaseEvidence": "final-release/verification-before-contact.json",
+  "note": "339 current source tests and16 actual-JAR groups are distinct validation layers; do not sum historical reruns or call the stopped initial runtime harness a full pass. Three staged variants retain deployed business behavior, leaving unrelated current source local."
+}

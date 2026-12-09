@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="{{language}}">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <meta name="supported-color-schemes" content="light" />
+    <title>{{passHeading}}</title>
+  </head>
+  <body style="margin:0; padding:0; background-color:#EFF3F0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color:#0F172A; -webkit-font-smoothing:antialiased;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#EFF3F0;">
+      <tr>
+        <td align="center" style="padding:24px 12px 36px;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:580px; background-color:#FFFFFF; border-radius:24px; border:1px solid #DCE5DF; overflow:hidden; box-shadow:0 14px 36px rgba(15, 36, 26, 0.08);">
+            <!-- TOP BRAND & METERED HERO -->
+            <tr>
+              <td style="background-color:#0F2E20; background-image:linear-gradient(135deg,#081D13 0%,#133B27 55%,#1D563A 100%); padding:24px 24px 22px; color:#FFFFFF;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                  <tr>
+                    <td align="left" valign="middle">
+                      <img src="cid:arenapulseBrand" alt="ArenaPulse" width="164" height="31" style="display:block; max-width:100%; height:auto; border:0;" />
+                    </td>
+                    <td align="right" valign="middle" style="padding-left:8px;">
+                      <span style="display:inline-block; padding:5px 10px; border-radius:999px; background-color:rgba(231,247,212,0.18); border:1px solid rgba(231,247,212,0.42); font-size:10.5px; font-weight:700; letter-spacing:0.5px; color:#E7F7D4; text-transform:uppercase; white-space:nowrap;">
+                        &#9201; {{meteredBadge}}
+                      </span>
+                    </td>
+                  </tr>
+                </table>
+                <h1 style="margin:18px 0 0; font-size:21px; line-height:1.3; font-weight:800; letter-spacing:-0.02em; color:#FFFFFF;">
+                  {{passHeading}}
+                </h1>
+                <p style="margin:8px 0 0; font-size:13.5px; line-height:1.55; color:#D5E8DC;">
+                  {{greetingPrefix}} <strong style="color:#FFFFFF;">{{customerName}}</strong>{{greetingSuffix}}
+                </p>
+              </td>
+            </tr>
+
+            <!-- QUICK BOARDING-PASS STRIP (COURT + METERED WINDOW) -->
+            <tr>
+              <td style="padding:20px 24px 0;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F4F8F5; border:1px solid #D5E4DA; border-radius:16px;">
+                  <tr>
+                    <td style="padding:15px 16px; width:52%; vertical-align:top; border-right:1px solid #DDE9E1;">
+                      <div style="font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.7px; color:#4D6B59;">
+                        {{labelGroup}}
+                      </div>
+                      <div style="margin-top:4px; font-size:14.5px; font-weight:800; color:#0F172A; line-height:1.35;">
+                        {{groupName}}
+                      </div>
+                      <div style="margin-top:6px;">
+                        <span style="display:inline-block; padding:3px 10px; border-radius:999px; background-color:#16422C; font-size:11px; font-weight:700; color:#E7F7D4;">
+                          {{labelUnit}}: {{unitNumber}}
+                        </span>
+                      </div>
+                    </td>
+                    <td style="padding:15px 16px; width:48%; vertical-align:top;">
+                      <div style="font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.7px; color:#4D6B59;">
+                        {{labelSlotTime}}
+                      </div>
+                      <div style="margin-top:4px; font-size:14px; font-weight:800; color:#16422C; line-height:1.35; font-variant-numeric:tabular-nums;">
+                        {{slotLabel}}
+                      </div>
+                      <div style="margin-top:6px; font-size:11px; font-weight:600; color:#0E4F7E;">
+                        {{hourlyRateShort}}
+                      </div>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <!-- CENTERPIECE: 2-SCAN METERED QR BLOCK (START & STOP CLOCK) -->
+            <tr>
+              <td style="padding:18px 24px 0;">
+                <div style="padding:20px 18px; border-radius:18px; background-color:#FFFFFF; border:1.5px dashed #16422C; text-align:center;">
+                  <div style="display:inline-block; padding:4px 12px; border-radius:999px; background-color:#E7F7D4; font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.8px; color:#16422C;">
+                    {{qrCardBadge}}
+                  </div>
+                  <div style="margin-top:8px; font-size:12px; line-height:1.5; color:#475569;">
+                    {{qrCardSubtitle}}
+                  </div>
+
+                  <div style="margin:14px auto 0; display:inline-block; padding:10px; border-radius:14px; border:1px solid #E2E8F0; background-color:#FFFFFF;">
+                    <img src="cid:arenapulseTicketQr" alt="ArenaPulse Metered QR Check-in/Check-out" width="204" height="204" style="display:block; margin:0 auto;" />
+                  </div>
+
+                  <div style="margin-top:8px; font-size:11px; font-family:'SFMono-Regular',Consolas,'Courier New',monospace; color:#64748B;">
+                    {{ticketIdLine}}
+                  </div>
+
+                  <!-- 2-STEP SCAN TIMELINE (START -> STOP) -->
+                  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:16px; text-align:left; background-color:#F8FAF9; border:1px solid #DDE7E0; border-radius:12px;">
+                    <tr>
+                      <td style="padding:12px 14px; border-bottom:1px solid #E2EAE5;">
+                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                          <tr>
+                            <td width="28" valign="top" style="padding-right:10px;">
+                              <div style="width:24px; height:24px; border-radius:999px; background-color:#16422C; color:#E7F7D4; font-size:11px; font-weight:800; line-height:24px; text-align:center;">1</div>
+                            </td>
+                            <td valign="top">
+                              <div style="font-size:12px; font-weight:800; color:#16422C;">{{step1Title}}</div>
+                              <div style="margin-top:2px; font-size:11.5px; line-height:1.45; color:#475569;">{{step1Desc}}</div>
+                            </td>
+                          </tr>
+                        </table>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td style="padding:12px 14px;">
+                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                          <tr>
+                            <td width="28" valign="top" style="padding-right:10px;">
+                              <div style="width:24px; height:24px; border-radius:999px; background-color:#0E4F7E; color:#E0F2FE; font-size:11px; font-weight:800; line-height:24px; text-align:center;">2</div>
+                            </td>
+                            <td valign="top">
+                              <div style="font-size:12px; font-weight:800; color:#0E4F7E;">{{step2Title}}</div>
+                              <div style="margin-top:2px; font-size:11.5px; line-height:1.45; color:#475569;">{{step2Desc}}</div>
+                            </td>
+                          </tr>
+                        </table>
+                      </td>
+                    </tr>
+                  </table>
+                </div>
+              </td>
+            </tr>
+
+            <!-- BOARDING-PASS PERFORATED DIVIDER -->
+            <tr>
+              <td style="padding:18px 24px 0;">
+                <div style="border-top:1px dashed #CBD5E1; height:1px; line-height:1px; font-size:1px;">&nbsp;</div>
+              </td>
+            </tr>
+
+            <!-- VENUE DETAILS CARD -->
+            <tr>
+              <td style="padding:16px 24px 0;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#FFFFFF; border:1px solid #E2E8F0; border-radius:14px;">
+                  <tr>
+                    <td style="padding:11px 15px; border-bottom:1px solid #F1F5F9; font-size:12px; color:#64748B; width:38%; vertical-align:top;">
+                      {{labelVenue}}
+                    </td>
+                    <td style="padding:11px 15px; border-bottom:1px solid #F1F5F9; font-size:12.5px; font-weight:700; color:#0F172A; text-align:right; vertical-align:top;">
+                      {{venueName}}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding:11px 15px; border-bottom:1px solid #F1F5F9; font-size:12px; color:#64748B; vertical-align:top;">
+                      {{labelAddress}}
+                    </td>
+                    <td style="padding:11px 15px; border-bottom:1px solid #F1F5F9; font-size:12px; font-weight:500; color:#334155; text-align:right; line-height:1.45; vertical-align:top;">
+                      {{venueAddress}}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding:11px 15px; font-size:12px; color:#64748B; vertical-align:top;">
+                      {{labelBillingRule}}
+                    </td>
+                    <td style="padding:11px 15px; font-size:12px; font-weight:700; color:#16422C; text-align:right; vertical-align:top;">
+                      {{billingRuleValue}}
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <!-- METERED RATE & PREPAYMENT BREAKDOWN -->
+            <tr>
+              <td style="padding:14px 24px 0;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F8FAFC; border:1px solid #E2E8F0; border-radius:14px;">
+                  <tr>
+                    <td style="padding:11px 15px; border-bottom:1px solid #E2E8F0; font-size:12px; color:#475569;">
+                      {{labelHourlyRate}}
+                    </td>
+                    <td style="padding:11px 15px; border-bottom:1px solid #E2E8F0; font-size:13px; font-weight:700; color:#0F172A; text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap;">
+                      {{hourlyRateFormatted}}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding:11px 15px; border-bottom:1px solid #E2E8F0; font-size:12px; color:#475569;">
+                      {{labelPrepaidCap}}
+                    </td>
+                    <td style="padding:11px 15px; border-bottom:1px solid #E2E8F0; font-size:13px; font-weight:800; color:#15803D; text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap;">
+                      {{paidAmount}}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding:12px 15px; font-size:12px; font-weight:600; color:#0F172A;">
+                      {{labelSettlement}}
+                    </td>
+                    <td style="padding:12px 15px; font-size:12px; font-weight:700; color:#0E4F7E; text-align:right;">
+                      {{settlementNote}}
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <!-- REMINDER NOTICE (KEEP EMAIL UNTIL STOP SCAN) -->
+            <tr>
+              <td style="padding:16px 24px 22px;">
+                <div style="padding:12px 14px; border-radius:12px; background-color:#FFFBEB; border:1px solid #FDE68A; font-size:12px; line-height:1.55; color:#78350F;">
+                  {{footerReminder}}
+                </div>
+              </td>
+            </tr>
+
+            <!-- FOOTER (NO-WRAP DOMAIN FOR 390px MOBILE MAIL) -->
+            <tr>
+              <td style="padding:15px 24px 18px; border-top:1px solid #E2E8F0; background-color:#F8FAF9;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                  <tr>
+                    <td style="font-size:11.5px; line-height:1.45; color:#64748B; vertical-align:middle;">
+                      <strong style="color:#16422C;">ArenaPulse</strong> &bull; {{brandTagline}}
+                    </td>
+                    <td align="right" style="padding-left:12px; font-size:11.5px; white-space:nowrap; vertical-align:middle;">
+                      <a href="https://arenapulse.online/schedule" style="color:#16422C; font-weight:700; text-decoration:none; white-space:nowrap;">arenapulse.online</a>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
+<!--
+=== CODEX INTEGRATION GUIDE FOR METERED (HOURLY) QR TICKET PASS ===
+1. Domain rule: MeteredRentalService.start(qrToken, key) and stop(qrToken, key) BOTH require scanning the SAME reservation-bound QR token twice:
+   - Scan 1 (START): transitions READY -> ACTIVE, records CheckIn(method=METERED_START), starts billing clock.
+   - Scan 2 (STOP): transitions ACTIVE -> STOPPED, calculates billableMinutes (rounded up by billingIncrementMinutes, >= minimumBillableMinutes), computes grossRentalAmountVnd, amountDueVnd / refundDueVnd, and releases unused future slot blocks.
+2. Backend contract updates needed:
+   - Enforce QR availability for METERED groups: InventoryAndPolicyValidator should reject PIN_COUNTER/MANUAL without QR on METERED groups (require QR_STAFF or QR_AND_PIN), and TicketPassService / CustomerTicketReadService must ALWAYS issue qrToken for METERED reservations.
+   - Expose rentalMode, meteredHourlyRateVnd, meteredBillingIncrementMinutes, meteredMinimumBillableMinutes on TicketPassSnapshot, CustomerTicketRow, and MyTicketResponse.
+   - In TicketEmailTemplateRenderer.java: when rentalMode == METERED, render this dedicated 2-scan START/STOP template (or metered verificationBlock + metered rate/prepayment table) instead of the 1-scan fixed-slot wording.
+   - Keep MimeMessageHelper.MULTIPART_MODE_RELATED with ONLY helper.addInline("arenapulseTicketQr", ...) and NO helper.addAttachment(...) so iOS Apple Mail never renders a duplicate QR below the card.
+-->

@@ -1,5 +1,8 @@
 package com.yieldengine.service;
 
+import com.yieldengine.id.UuidV7;
+
+import com.yieldengine.exception.ErrorCode;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yieldengine.builder.CommunityAndReviewBuilder;
@@ -126,20 +129,18 @@ public class CourtReviewService {
         // Verify booking ownership & completion/check-in eligibility on partitioned
         // reservations table
         EligibleReservationRow booking = courtReviewRepository.findReservationForReview(req.reservationId(), userId)
-                .orElseThrow(() -> new ResourceNotFoundException("REVIEW_BOOKING_NOT_FOUND",
-                        Messages.get("review.booking_not_found")));
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorCode.REVIEW_BOOKING_NOT_FOUND));
 
         if (!groupId.equals(booking.groupId())) {
             throw new IllegalArgumentException(Messages.get("review.booking_group_mismatch"));
         }
 
         if (!"COMPLETED".equalsIgnoreCase(booking.status()) && booking.checkedInAt() == null) {
-            throw new BusinessConflictException("REVIEW_BOOKING_NOT_ELIGIBLE",
-                    Messages.get("review.reservation_not_eligible"));
+            throw new BusinessConflictException(ErrorCode.REVIEW_BOOKING_NOT_ELIGIBLE);
         }
 
         if (courtReviewRepository.reviewExistsForReservation(req.reservationId())) {
-            throw new BusinessConflictException("REVIEW_ALREADY_EXISTS", Messages.get("review.already_submitted"));
+            throw new BusinessConflictException(ErrorCode.REVIEW_ALREADY_EXISTS);
         }
 
         UUID tenantId = booking.tenantId();
@@ -148,7 +149,7 @@ public class CourtReviewService {
         String authorName = courtReviewRepository.resolveAuthorName(userId);
         boolean isAnon = Boolean.TRUE.equals(req.anonymous());
 
-        UUID reviewId = UUID.randomUUID();
+        UUID reviewId = UuidV7.next();
         int surf = req.surfaceRating() != null ? req.surfaceRating() : req.overallRating();
         int light = req.lightingRating() != null ? req.lightingRating() : req.overallRating();
         int serv = req.serviceRating() != null ? req.serviceRating() : req.overallRating();
@@ -185,14 +186,13 @@ public class CourtReviewService {
         validator.validateReviewSubmission(req, scan);
 
         ReviewEditTargetRow existing = courtReviewRepository.findReviewForEdit(reviewId)
-                .orElseThrow(() -> new ResourceNotFoundException("REVIEW_NOT_FOUND", Messages.get("review.not_found")));
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorCode.REVIEW_NOT_FOUND));
 
         if (!userId.equals(existing.userId())) {
-            throw new ForbiddenAccessException("AUTH_FORBIDDEN_REVIEW",
-                    Messages.get("review.edit_forbidden"));
+            throw new ForbiddenAccessException(ErrorCode.AUTH_FORBIDDEN_REVIEW);
         }
         if (existing.editCount() >= 2) {
-            throw new BusinessConflictException("REVIEW_EDIT_LIMIT", Messages.get("review.edit_limit_2"));
+            throw new BusinessConflictException(ErrorCode.REVIEW_EDIT_LIMIT);
         }
 
         UUID groupId = existing.groupId();
@@ -217,7 +217,7 @@ public class CourtReviewService {
     public Map<String, Object> toggleHelpful(UUID userId, UUID reviewId) {
         rateLimiter.checkAllowed(userId, "review_helpful", 60, Duration.ofMinutes(1));
         UUID groupId = courtReviewRepository.findVisibleReviewGroupId(reviewId)
-                .orElseThrow(() -> new ResourceNotFoundException("REVIEW_NOT_FOUND", Messages.get("review.not_found")));
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorCode.REVIEW_NOT_FOUND));
 
         int deleted = courtReviewRepository.deleteHelpfulVote(reviewId, userId);
         boolean helpful;
@@ -245,10 +245,10 @@ public class CourtReviewService {
         validator.validateLessorReply(replyText, scan);
 
         ReviewReplyTargetRow target = courtReviewRepository.findReviewReplyTarget(reviewId)
-                .orElseThrow(() -> new ResourceNotFoundException("REVIEW_NOT_FOUND", Messages.get("review.not_found")));
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorCode.REVIEW_NOT_FOUND));
 
         if (!tenantId.equals(target.tenantId())) {
-            throw new ForbiddenAccessException("AUTH_FORBIDDEN_TENANT", Messages.get("review.reply_tenant_mismatch"));
+            throw new ForbiddenAccessException(ErrorCode.AUTH_FORBIDDEN_TENANT, Messages.get("review.reply_tenant_mismatch"));
         }
 
         UUID groupId = target.groupId();
@@ -340,7 +340,7 @@ public class CourtReviewService {
 
     private CourtReviewItemDto getSingleReview(UUID reviewId, UUID viewerId) {
         return courtReviewRepository.findReviewById(reviewId, viewerId)
-                .orElseThrow(() -> new ResourceNotFoundException("REVIEW_NOT_FOUND", Messages.get("review.not_found")));
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorCode.REVIEW_NOT_FOUND));
     }
 
     private List<String> sanitizeList(List<String> items, int max) {

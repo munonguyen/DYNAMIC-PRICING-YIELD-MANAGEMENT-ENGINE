@@ -7,7 +7,10 @@ import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
+import java.text.MessageFormat;
 import java.util.Locale;
+import java.util.MissingResourceException;
+import java.util.ResourceBundle;
 
 /**
  * Central locale-aware message resolver backed by Spring's MessageSource,
@@ -54,7 +57,7 @@ public class Messages {
     }
 
     public static String get(String code, Object... args) {
-        return activeSource.getMessage(code, args, code, currentLocale());
+        return resolve(code, args, currentLocale());
     }
 
     public static String getOrDefault(String code, String defaultMsg, Object... args) {
@@ -62,7 +65,7 @@ public class Messages {
     }
 
     public static String getForLocale(Locale locale, String code, Object... args) {
-        return activeSource.getMessage(code, args, code, normalizeLocale(locale));
+        return resolve(code, args, normalizeLocale(locale));
     }
 
     public static String getOrDefaultForLocale(Locale locale, String code, String defaultMsg, Object... args) {
@@ -70,11 +73,28 @@ public class Messages {
     }
 
     public static String vi(String code, Object... args) {
-        return activeSource.getMessage(code, args, code, VI_LOCALE);
+        return resolve(code, args, VI_LOCALE);
     }
 
     public static String en(String code, Object... args) {
-        return activeSource.getMessage(code, args, code, Locale.ENGLISH);
+        return resolve(code, args, Locale.ENGLISH);
+    }
+
+    /** Existing DB/bundle translations win; only missing ErrorCode keys use this fallback. */
+    private static String resolve(String code, Object[] args, Locale locale) {
+        String resolved = activeSource.getMessage(code, args, code, locale);
+        if (code == null || !code.equals(resolved)) return resolved;
+        try {
+            ResourceBundle errors = ResourceBundle.getBundle("error-codes", locale,
+                    ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_PROPERTIES));
+            if (errors.containsKey(code)) {
+                return new MessageFormat(errors.getString(code), locale)
+                        .format(args == null ? new Object[0] : args);
+            }
+        } catch (MissingResourceException ignored) {
+            // Preserve the established raw-key fallback if the optional catalog is unavailable.
+        }
+        return resolved;
     }
 
     public static String fieldLabel(String fieldName) {

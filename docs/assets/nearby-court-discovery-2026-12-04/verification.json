@@ -1,0 +1,71 @@
+{
+  "date": "2026-12-04",
+  "status": "local-only",
+  "sourceHashes": {
+    "README.md": "460269dd5d24d9b4f8371631bf24c89121a18f0b3cb125e46800cc7313aafb70",
+    "docs/nearby-court-discovery-2026-12-04.md": "578cfebd967a98c92530ca6d054788f1aa918e5a4356a2ac26ca838fff769e7f",
+    "frontend/src/shared/api/nearbyCourtsApi.ts": "bf4547af488a51caa9302737de3098a63ac54c25f88a731986568876108211ea",
+    "frontend/src/shared/types/nearbyCourts.ts": "3df49f2e96dad1d6fcd8ae25f8c1c326ca0ac39f68f8a052e441c5c58f70265a",
+    "frontend/src/web/roles/user/components/MarketplaceExplorerSection.tsx": "0e242b6c3430ced0447cd7ae5147fce8c5db83b67797f694fb8b31f5abc99707",
+    "frontend/src/web/roles/user/components/nearby/useNearbyCourts.ts": "bb9b268636055a45734cb2f882eb7056ce8a697f73d7b8d03ef60c09f0deff97",
+    "frontend/src/web/roles/user/components/nearby/NearbyControls.tsx": "4a05ad33f3e81c6339cad737d7eebb12f10ab639491316f091f70805ca868509",
+    "scripts/qa/nearby-court-discovery/run.py": "2a491dc8ed91a54f4ba3ce484efb90f282b0c30923de652303ac721f493f1d16",
+    "scripts/qa/nearby-court-discovery/browser.mjs": "1730b41c6586960e3f7b28778739d6a8c17f27b5d5cf2730a8b49c60c7e7c33e",
+    "scripts/qa/nearby-court-discovery/fixture.tsx": "3960490a1a91e558bfcfba9002c800426d26bc6d11109dbcf3cd67d127482928",
+    "scripts/qa/nearby-court-discovery/browser.py": "24d2ecc046bbb9b31216ab168dfdc462d4be9f6f943e8f4c41511497acd5ddce",
+    "src/main/java/com/yieldengine/controller/publicapi/PublicCatalogueController.java": "d9cbf00ffb503a0a165b47efa1e380b821e09c5b4dcddffeec5b0813db7e60ff",
+    "src/main/java/com/yieldengine/record/discovery/GeoSearchArea.java": "68eb66a508d9a9b1363e5cf105f2e480d6cbcded583a0f9954bdc9d2267f6384",
+    "src/main/java/com/yieldengine/record/discovery/NearbyCourtSearchRequest.java": "428c2494523d5cf058ec12ac9a92a031993b513a58d6d7e0337dfdf453810ed4",
+    "src/main/java/com/yieldengine/record/discovery/NearbyCourtSearchResponse.java": "ce56eeeecdecbd39c5fcf95e83f0482c16450f0fd40563e3c079e64838a0ce92",
+    "src/main/java/com/yieldengine/repository/CourtDiscoveryRepository.java": "0986cf720c12b1ee2ad2b11782541c870c8d9b87a52337414e5d1e2bceb307ec",
+    "src/main/java/com/yieldengine/service/CourtDiscoveryService.java": "aa7a8e99cdffbb20ed0103163eae72997b15a5ac0dbe5b77a9d94929a0b8887e",
+    "src/test/java/com/yieldengine/controller/NearbyCourtDiscoveryIntegrationTest.java": "0c0859c26b929ef8d457d5b4ed29243c48383217138651fc025382eebf525ff4",
+    "src/test/java/com/yieldengine/service/GeoSearchAreaTest.java": "e253cd74f247751b351d5e810a5385e9833f28139c7b1c9fa110e7285c3ba1a7"
+  },
+  "backendPostgres16": {
+    "tests": 29,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "backendPostgres18": {
+    "tests": 29,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "browser": {
+    "passed": 15,
+    "checks": [
+      "Opt-in GPS, nearest cards, privacy and destination-only directions",
+      "GPS denied clears results and offers a manual exit",
+      "GPS timeout clears results and offers a manual exit",
+      "GPS unavailable clears results and offers a manual exit",
+      "GPS expired clears results and offers a manual exit",
+      "A late GPS callback after clear cannot re-enable nearby mode",
+      "Changed radius ignores stale HTTP replies and resets pagination",
+      "API errors never masquerade as an empty successful scan or all-list fallback",
+      "Low accuracy warning, missing catalogue disclosure and English desktop layout",
+      "Explicit second page loads all 110 matches without repeating GPS",
+      "Canonical search and sport filters refetch without another GPS prompt",
+      "Unsupported location and insecure contexts offer useful error states",
+      "Five-minute position expiry blocks subsequent filter searches",
+      "Slow API times out instead of leaving scanning controls disabled indefinitely",
+      "Second page failure preserves identified results and supports retry"
+    ],
+    "runtimeErrors": [],
+    "syntheticFixtures": true,
+    "productionRequests": false,
+    "widths": [
+      390,
+      1440
+    ]
+  },
+  "webBuild": "PASS: TypeScript + Vite",
+  "scopedDiffCheck": "PASS",
+  "documentationLinks": "PASS",
+  "existingCourtDiscoveryErrorCodeMigration": "Preserved the pre-existing ErrorCode import and COURT_PROFILE_VERSION_CONFLICT call.",
+  "productionDeploy": false,
+  "awsResourcesCreated": false,
+  "realDeviceGpsVerified": false
+}

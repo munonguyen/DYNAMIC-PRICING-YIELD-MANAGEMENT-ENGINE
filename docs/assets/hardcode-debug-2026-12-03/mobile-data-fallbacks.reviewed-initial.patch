@@ -1,0 +1,117 @@
+--- a/mobile/src/services/apiClient.ts
++++ b/mobile/src/services/apiClient.ts
+@@ -134,13 +134,8 @@
+ }
+ 
+ function normalizeReviewItem(raw: Partial<CourtReviewItem> & { id: string; createdAt: string }): CourtReviewItem {
+-  const author = raw.authorDisplayName || raw.authorName || i18n.t('common.verifiedPlayer');
+-  const score =
+-    typeof raw.overallRating === 'number' && raw.overallRating > 0
+-      ? raw.overallRating
+-      : typeof raw.rating === 'number' && raw.rating > 0
+-        ? raw.rating
+-        : 5;
++  const author = raw.authorDisplayName || raw.authorName || '';
++  const score = raw.overallRating ?? raw.rating ?? 0;
+   const body = raw.commentText ?? raw.comment ?? '';
+   return {
+     ...raw,
+@@ -157,26 +152,21 @@
+   const slots: SlotListingQuote[] = (raw.upcomingSlots || []).map(enrichSlotQuoteItem);
+ 
+   const { city, district } = inferAddressLocation(raw);
+-  const resolvedRating =
+-    typeof raw.avgRating === 'number' && raw.avgRating > 0
+-      ? raw.avgRating
+-      : typeof raw.rating === 'number' && raw.rating > 0
+-        ? raw.rating
+-        : 4.9;
++  const resolvedRating = raw.avgRating ?? raw.rating ?? 0;
+ 
+   const provider = raw.provider ?? {
+     providerId: raw.tenantId,
+     providerName: raw.venueName,
+-    badge: i18n.t('common.kycPartner'),
++    badge: '',
+     city,
+     district,
+-    verified: true,
+-    yearsPartner: 2,
+-    responseRatePct: 98,
+-    responseTimeLabel: i18n.t('common.replyWithinMinutes'),
+-    totalManagedCourts: raw.totalUnits ?? 6,
+-    commissionRatePct: 10,
+-    platformGuarantee: i18n.t('common.escrowTransparency'),
++    verified: false,
++    yearsPartner: 0,
++    responseRatePct: 0,
++    responseTimeLabel: '',
++    totalManagedCourts: raw.totalUnits ?? 0,
++    commissionRatePct: 0,
++    platformGuarantee: '',
+   };
+ 
+   const galleryMedia = (raw.galleryMedia || []).map((m) => ({
+--- a/mobile/src/components/courts/CourtCard.tsx
++++ b/mobile/src/components/courts/CourtCard.tsx
+@@ -36,7 +36,7 @@
+   const maxAvailable = Math.max(0, ...listing.upcomingSlots.map((s) => s.availableCourts));
+   const coverUri = resolveMediaUrl(listing.imageUrl, listing.sportCode);
+   const ratingValue =
+-    typeof listing.rating === 'number' && listing.rating > 0 ? listing.rating : 4.9;
++    typeof listing.rating === 'number' && listing.rating > 0 ? listing.rating : null;
+   const locationLabel =
+     [listing.district, listing.city].filter(Boolean).join(', ') || listing.venueAddress;
+   const policyText =
+@@ -102,14 +102,14 @@
+                 hitSlop={6}
+                 style={styles.venueOverlayRow}
+               >
+-                <Ionicons name="checkmark-circle" size={13} color={COLORS.mint} />
++                <Ionicons name={listing.provider.verified ? "checkmark-circle" : "business-outline"} size={13} color={COLORS.mint} />
+                 <Text style={styles.venueOverlayText} numberOfLines={1}>
+                   {listing.provider.providerName}
+                 </Text>
+               </Pressable>
+             ) : (
+               <View style={styles.venueOverlayRow}>
+-                <Ionicons name="checkmark-circle" size={13} color={COLORS.mint} />
++                <Ionicons name={listing.provider.verified ? "checkmark-circle" : "business-outline"} size={13} color={COLORS.mint} />
+                 <Text style={styles.venueOverlayText} numberOfLines={1}>
+                   {listing.provider.providerName}
+                 </Text>
+@@ -118,7 +118,7 @@
+ 
+             <View style={styles.ratingBadge}>
+               <Ionicons name="star" size={11} color="#F59E0B" />
+-              <Text style={styles.ratingBadgeText}>{ratingValue.toFixed(1)}</Text>
++              <Text style={styles.ratingBadgeText}>{ratingValue === null ? '—' : ratingValue.toFixed(1)}</Text>
+             </View>
+           </View>
+         </LinearGradient>
+--- a/mobile/src/screens/CourtDetailScreen.tsx
++++ b/mobile/src/screens/CourtDetailScreen.tsx
+@@ -466,12 +466,12 @@
+             <View style={styles.identityCard}>
+               <View style={styles.eyebrowRow}>
+                 <View style={styles.verifiedPill}>
+-                  <Ionicons name="checkmark-circle" size={12} color={COLORS.forest} />
++                  <Ionicons name={listing.provider.verified ? "checkmark-circle" : "business-outline"} size={12} color={COLORS.forest} />
+                   <Text style={styles.verifiedPillText}>{listing.provider.providerName}</Text>
+                 </View>
+                 <View style={styles.ratingBadge}>
+                   <Ionicons name="star" size={12} color="#F59E0B" />
+-                  <Text style={styles.ratingBadgeText}>{(listing.rating ?? 4.9).toFixed(1)}</Text>
++                  <Text style={styles.ratingBadgeText}>{listing.rating != null && listing.rating > 0 ? listing.rating.toFixed(1) : '—'}</Text>
+                 </View>
+               </View>
+ 
+@@ -713,7 +713,7 @@
+                   <View style={styles.reviewTop}>
+                     <Text style={styles.reviewAuthor}>{rev.authorName}</Text>
+                     <Text style={styles.reviewStars}>
+-                      {'★'.repeat(Math.max(1, Math.min(5, Math.round(rev.rating || 5))))}
++                      {'★'.repeat(Math.max(0, Math.min(5, Math.round(rev.rating ?? 0)))) || '—'}
+                     </Text>
+                   </View>
+                   {rev.comment ? <Text style={styles.reviewComment}>{rev.comment}</Text> : null}

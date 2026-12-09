@@ -329,6 +329,8 @@ public class LessorOnboardingService {
                             .tenantId(tenant.getId())
                             .grantedBy(adminActor.userId())
                             .build());
+                    user.markInfoUpdated(adminActor.userId(), Instant.now());
+                    userRepository.save(user);
                 }
             }
         }

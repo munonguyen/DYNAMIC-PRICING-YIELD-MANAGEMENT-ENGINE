@@ -1,0 +1,101 @@
+{
+  "status": "PASS",
+  "mavenExit": 0,
+  "scope": "Full local main-source snapshot; disposable loopback Redis/PostgreSQL; selected tests; no production operations",
+  "redisVersion": "Redis server v=7.4.2 sha=00000000:1 malloc=libc bits=64 build=371d9fb3dfc4147b",
+  "postgresVersion": "postgres (PostgreSQL) 18.4",
+  "suites": [
+    {
+      "name": "com.yieldengine.controller.BankAndIdentityKycIntegrationTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.yieldengine.controller.CustomerComplaintIntegrationTest",
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.yieldengine.controller.CustomerRefundIntegrationTest",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.yieldengine.controller.MeteredRentalPostgresIntegrationTest",
+      "tests": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.yieldengine.controller.MultiHourBookingAndHorizonIntegrationTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.yieldengine.controller.PayOsCollectionIntegrationTest",
+      "tests": 37,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.yieldengine.id.UuidV7PersistenceIntegrationTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.yieldengine.id.UuidV7Test",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.yieldengine.pagination.PaginationIntegrationTest",
+      "tests": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.yieldengine.service.AccountCenterServiceTest",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.yieldengine.service.OutboxRelayIntegrationTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.yieldengine.service.PaymentWorkflowValidationTest",
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ],
+  "tests": 115,
+  "sourceDrift": [],
+  "baselineSourceRestored": false,
+  "legacyReviewFixture": {
+    "path": "scripts/qa/pagination/V9000__isolated_legacy_review_fixture.sql",
+    "sha256": "890091b84081826191a7dd367347e14a263337b51de06f8bf3a6e38ecec7176a",
+    "purpose": "Synthetic user required by the historical review HTTP test; disposable DB only; no application migrations changed"
+  }
+}

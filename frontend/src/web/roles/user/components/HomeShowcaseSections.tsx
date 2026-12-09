@@ -13,6 +13,7 @@ import { formatSlotWindow, formatVnd } from '@shared/api/marketplaceApi';
 import { EXPO_EASE, ScrollReveal } from '@shared/components/ui/motionPrimitives';
 import { ActionButton } from '@shared/components/ui/FairwayControls';
 import { AmbientVideoLayer } from '@shared/components/ui/AmbientVideoLayer';
+import { CourtPlayBadges } from '@shared/components/court-discovery/CourtPlayBadges';
 
 interface HomeShowcaseSectionsProps {
   sports: SportTypeItem[];
@@ -539,6 +540,7 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = ({
                         <p className="mt-1 truncate text-xs text-neutral-500">
                           {listing.district}, {listing.city} • {t('home.featuredPerSlot', { minutes: listing.slotMinutes })}
                         </p>
+                        <CourtPlayBadges listing={listing} compact />
 
                         {openSlot && (
                           <div className="mt-3.5 flex items-center justify-between rounded-xl border border-neutral-200/80 bg-[#F8FAF8] px-3.5 py-2.5 text-xs">

@@ -1,0 +1,22 @@
+{
+  "reviewedOn": "2026-12-07",
+  "method": "TinyFish search and fetch of primary documentation",
+  "sources": [
+    {
+      "url": "https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/LinkedHashMap.html",
+      "title": "LinkedHashMap (Java SE 17 & JDK 17)"
+    },
+    {
+      "url": "https://redis.io/docs/latest/develop/data-types/sorted-sets/",
+      "title": "Redis sorted sets"
+    },
+    {
+      "url": "https://redis.io/docs/latest/develop/programmability/eval-intro/",
+      "title": "Scripting with Lua"
+    },
+    {
+      "url": "https://redis.io/docs/latest/develop/reference/eviction/",
+      "title": "Key eviction"
+    }
+  ]
+}

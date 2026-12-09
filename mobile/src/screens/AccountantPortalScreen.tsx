@@ -125,7 +125,11 @@ export const AccountantPortalScreen: React.FC<AccountantPortalScreenProps> = ({ 
     tenantName: string,
     requestId?: string,
   ) => {
-    const ref = payoutRef.trim() || `UNC-${Date.now().toString().slice(-6)}`;
+    const ref = payoutRef.trim();
+    if (!ref) {
+      setError(t('accountantPortal.uncPlaceholder'));
+      return;
+    }
     setError(null);
     try {
       const res = await mobileApiClient.recordPartnerPayout({

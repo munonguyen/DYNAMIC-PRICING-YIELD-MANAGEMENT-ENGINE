@@ -1,5 +1,7 @@
 package com.yieldengine.mongo.store;
 
+import com.yieldengine.id.UuidV7;
+
 import com.yieldengine.entity.Conversation;
 import com.yieldengine.entity.Message;
 import com.yieldengine.entity.MessageId;
@@ -81,7 +83,7 @@ public class MongoChatStore {
             String body,
             Instant now
     ) {
-        UUID msgUuid = UUID.randomUUID();
+        UUID msgUuid = UuidV7.next();
         Instant ts = now != null ? now : Instant.now();
         ChatMessageDocument msgDoc = ChatMessageDocument.builder()
                 .id(msgUuid.toString())
@@ -177,7 +179,7 @@ public class MongoChatStore {
     ) {
         Instant now = Instant.now();
         ChatConversationDocument created = ChatConversationDocument.builder()
-                .id(UUID.randomUUID().toString())
+                .id(UuidV7.next().toString())
                 .tenantId(tenantId)
                 .venueName(venueName)
                 .userId(userId)

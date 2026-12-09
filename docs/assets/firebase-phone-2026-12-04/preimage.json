@@ -1,0 +1,11 @@
+{
+  "directory": "/var/folders/l6/2k48kj0x05lb8v9w0ds80z0c0000gn/T/arena-firebase-preimage-tv35wmzb",
+  "sha256": {
+    "frontend/package.json": "f3999b13b76ffb793b43eed8a03a3495d600e75d7f73f215ac402b0ef3ce9850",
+    "frontend/package-lock.json": "8915f58712dcc914e21d977e8d085fca7b63b7a676785a4ea7263eff31b5b5a3",
+    "frontend/src/web/roles/user/components/CheckoutContactFields.tsx": "f9dc4439128284145483a7576d1d85a7ffdca2645b5c1df4a16ed91b40c1a29a",
+    "frontend/src/web/roles/user/components/ContactVerificationCards.tsx": "4d7e8f1ca054884fe81365532ac1a53c0009d0c082b72a16f5c5450eb3887fff"
+  },
+  "publicSmsRequests": 0,
+  "deployment": false
+}

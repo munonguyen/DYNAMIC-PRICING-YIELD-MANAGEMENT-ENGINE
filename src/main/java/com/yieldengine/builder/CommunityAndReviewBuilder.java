@@ -7,6 +7,9 @@ import com.yieldengine.record.community.CommunityPostDto;
 import com.yieldengine.record.review.CourtRatingSummaryDto;
 import com.yieldengine.record.review.CourtReviewItemDto;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -17,12 +20,10 @@ import java.util.UUID;
 /**
  * Centralized builders for Community Hub & Court Review DTOs.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class CommunityAndReviewBuilder {
 
     private static final TypeReference<List<String>> LIST_STRING_TYPE = new TypeReference<>() {};
-
-    private CommunityAndReviewBuilder() {
-    }
 
     public static CommunityPostDto fromPostResultSet(ResultSet rs, ObjectMapper objectMapper, String viewerReaction)
             throws SQLException {

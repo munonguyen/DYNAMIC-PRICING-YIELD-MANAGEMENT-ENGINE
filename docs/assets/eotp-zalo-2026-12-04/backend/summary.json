@@ -1,0 +1,60 @@
+{
+  "phase": "backend",
+  "exitCode": 0,
+  "classes": [
+    {
+      "name": "com.yieldengine.service.eotp.EotpClientTest",
+      "tests": "8",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.ContactVerificationServiceTest",
+      "tests": "29",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.CheckoutContactVerificationIntegrationTest",
+      "tests": "18",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.RegistrationControllerTest",
+      "tests": "7",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.PasswordResetServiceTest",
+      "tests": "9",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.EotpPhoneVerificationIntegrationTest",
+      "tests": "28",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    }
+  ],
+  "totals": {
+    "tests": 99,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  }
+}

@@ -208,5 +208,40 @@ class AccountCenterServiceTest {
         verify(sessionStore, never()).revokeAllUserSessions(any());
     }
 
+    @Test
+    @DisplayName("Profile info updates record profileUpdatedAt and updatedByScope without exposing admin identity")
+    void profileUpdatesRecordAccurateTimestampAndActorScope() {
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.lockForContactVerification(userId)).thenReturn(Optional.of(user));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(userRoleRepository.findActiveByUserId(userId)).thenReturn(List.of());
+
+        // Routine login metadata alone must not fabricate profileUpdatedAt / updatedByScope.
+        user.setLastLoginAt(Instant.now());
+        AccountProfileResponse beforeEdit = accountService.getProfile(userId);
+        assertNull(beforeEdit.profileUpdatedAt());
+        assertNull(beforeEdit.updatedByScope());
+
+        // Self name update marks profileUpdatedAt + SELF scope and logs USER_PROFILE_UPDATED.
+        AccountProfileResponse afterSelfEdit = accountService.updateProfile(
+                userId,
+                new UpdateAccountProfileRequest("Nguyễn Minh", "Quân", user.getEmail(), user.getPhone(), null),
+                actor
+        );
+        assertNotNull(afterSelfEdit.profileUpdatedAt());
+        assertEquals("SELF", afterSelfEdit.updatedByScope());
+        assertEquals(userId, user.getUpdatedBy());
+        verify(auditLogService).record(eq(userId), eq("USER"), isNull(), eq("USER_PROFILE_UPDATED"),
+                eq("USER"), eq(userId.toString()), any());
+
+        // Admin-originated modification marks ADMIN scope without leaking admin ID in AccountProfileResponse.
+        UUID adminId = UUID.randomUUID();
+        Instant adminActionAt = Instant.now().plusSeconds(10);
+        user.markInfoUpdated(adminId, adminActionAt);
+        AccountProfileResponse afterAdminAction = accountService.getProfile(userId);
+        assertEquals(adminActionAt, afterAdminAction.profileUpdatedAt());
+        assertEquals("ADMIN", afterAdminAction.updatedByScope());
+    }
+
 }
 

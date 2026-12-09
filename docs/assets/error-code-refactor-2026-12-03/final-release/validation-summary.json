@@ -1,0 +1,56 @@
+{
+  "sourceTests": 339,
+  "sourceUnit": {
+    "tests": 271,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "sourcePostgres": {
+    "tests": 68,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "actualJarPassedGroups": [
+    "production_baseline_boot_and_fixture_login",
+    "disabled_policy_preserves_existing_login_and_redis_sessions",
+    "actual_jar_missing_multipart_preserves_400_and_error_shape",
+    "actual_jar_contact_unavailable_503_in_vi_and_en",
+    "enabled_policy_blocks_password_and_email_oracle_preserves_existing_sessions",
+    "native_signed_challenge_wiring_and_atomic_single_use",
+    "legacy_pending_login_email_continuation_and_actual_fixture_SMTP_activation",
+    "protected_registration_rejects_missing_proof_before_database_write",
+    "single_registration_solve_to_fixture_SMTP_verification_without_login_or_replay",
+    "duplicate_registration_does_not_grant_continuation_to_existing_account",
+    "database_rejection_behavior_matches_exact_production_baseline",
+    "failed_registration_continuation_cannot_issue_otp_or_create_session",
+    "duplicate_does_not_mint_permission_for_other_credentials_actual_namespace",
+    "continuation_store_failure_rolls_back_pending_account",
+    "candidate_schema_checksums_google_provider_and_reset_contracts_unchanged",
+    "dedicated_redis_failure_blocks_login_without_provider_request"
+  ],
+  "initialRuntimeStoppedOnPreexistingExpectation": true,
+  "exactBaselineComparisonPassed": true,
+  "knownBaselineLimitations": [
+    "A credential-bound email continuation can remain for up to300s after a failed database INSERT. Reproduced unchanged before/after; no account/session exists and email challenge still rejects credentials with401, sending no OTP. Separate cleanup follow-up; not introduced by ErrorCode."
+  ],
+  "artifactLinkageAndMessages": {
+    "mainClassesScanned": 817,
+    "exceptionReferencesChecked": 1009,
+    "unresolvedExceptionReferences": [],
+    "catalogEntries": 123,
+    "localesChecked": [
+      "vi",
+      "en"
+    ],
+    "unresolvedMessages": []
+  },
+  "productionWriteState": "deployed-and-verified",
+  "release": "arena-errorcode-20261203-213532",
+  "verifiedAt": "2026-12-03T21:43:48.516604+07:00",
+  "backendSha256": "28751ac0538bfc03730943edf8014a7707e230b932222adca957d2d43d45d183",
+  "publicErrorChecks": 12,
+  "snapshotFilesReadBack": 683,
+  "snapshotMismatches": []
+}

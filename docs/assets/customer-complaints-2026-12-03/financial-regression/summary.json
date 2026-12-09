@@ -1,0 +1,26 @@
+{
+  "phase": "financial-regression",
+  "exitCode": 1,
+  "classes": [
+    {
+      "name": "com.yieldengine.InternalRoleAggregationAuditTest",
+      "tests": "22",
+      "failures": "1",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": [
+        {
+          "test": "mixedChannelsMustKeepExactAmounts",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "FIX-05 provider volumes remain exact ==> expected: <{VietQR Napas 247=90000, V\u00ed MoMo=210000}> but was: <{analytics.channel.momo=210000, analytics.channel.vietqr=90000}>"
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "tests": 22,
+    "failures": 1,
+    "errors": 0,
+    "skipped": 0
+  }
+}

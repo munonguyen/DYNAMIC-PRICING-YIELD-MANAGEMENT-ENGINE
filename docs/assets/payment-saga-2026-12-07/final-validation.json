@@ -1,0 +1,326 @@
+{
+  "status": "PASS",
+  "backendRepeatedRuns": [
+    {
+      "run": "edge-final-01",
+      "status": "PASS",
+      "tests": 141,
+      "sourceDrift": [],
+      "suites": [
+        {
+          "name": "com.yieldengine.controller.CustomerComplaintIntegrationTest",
+          "tests": 12,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "name": "com.yieldengine.controller.CustomerRefundIntegrationTest",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "name": "com.yieldengine.controller.MeteredRentalPostgresIntegrationTest",
+          "tests": 13,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "name": "com.yieldengine.controller.MultiHourBookingAndHorizonIntegrationTest",
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "name": "com.yieldengine.controller.PayOsCollectionIntegrationTest",
+          "tests": 37,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "name": "com.yieldengine.id.UuidV7PersistenceIntegrationTest",
+          "tests": 3,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "name": "com.yieldengine.saga.PaymentSagaIntegrationTest",
+          "tests": 52,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "name": "com.yieldengine.service.OutboxRelayIntegrationTest",
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "name": "com.yieldengine.service.PaymentWorkflowValidationTest",
+          "tests": 14,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        }
+      ]
+    },
+    {
+      "run": "edge-final-02",
+      "status": "PASS",
+      "tests": 141,
+      "sourceDrift": [],
+      "suites": [
+        {
+          "name": "com.yieldengine.controller.CustomerComplaintIntegrationTest",
+          "tests": 12,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "name": "com.yieldengine.controller.CustomerRefundIntegrationTest",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "name": "com.yieldengine.controller.MeteredRentalPostgresIntegrationTest",
+          "tests": 13,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "name": "com.yieldengine.controller.MultiHourBookingAndHorizonIntegrationTest",
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "name": "com.yieldengine.controller.PayOsCollectionIntegrationTest",
+          "tests": 37,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "name": "com.yieldengine.id.UuidV7PersistenceIntegrationTest",
+          "tests": 3,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "name": "com.yieldengine.saga.PaymentSagaIntegrationTest",
+          "tests": 52,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "name": "com.yieldengine.service.OutboxRelayIntegrationTest",
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "name": "com.yieldengine.service.PaymentWorkflowValidationTest",
+          "tests": 14,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        }
+      ]
+    },
+    {
+      "run": "edge-final-03",
+      "status": "PASS",
+      "tests": 141,
+      "sourceDrift": [],
+      "suites": [
+        {
+          "name": "com.yieldengine.controller.CustomerComplaintIntegrationTest",
+          "tests": 12,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "name": "com.yieldengine.controller.CustomerRefundIntegrationTest",
+          "tests": 8,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "name": "com.yieldengine.controller.MeteredRentalPostgresIntegrationTest",
+          "tests": 13,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "name": "com.yieldengine.controller.MultiHourBookingAndHorizonIntegrationTest",
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "name": "com.yieldengine.controller.PayOsCollectionIntegrationTest",
+          "tests": 37,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "name": "com.yieldengine.id.UuidV7PersistenceIntegrationTest",
+          "tests": 3,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "name": "com.yieldengine.saga.PaymentSagaIntegrationTest",
+          "tests": 52,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "name": "com.yieldengine.service.OutboxRelayIntegrationTest",
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "name": "com.yieldengine.service.PaymentWorkflowValidationTest",
+          "tests": 14,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        }
+      ]
+    }
+  ],
+  "processCrashRestart": {
+    "status": "PASS",
+    "mavenExit": 0,
+    "scope": "Full local main-source snapshot; disposable loopback Redis/PostgreSQL; selected tests; no production operations",
+    "redisVersion": "Redis server v=7.4.2 sha=00000000:1 malloc=libc bits=64 build=371d9fb3dfc4147b",
+    "postgresVersion": "postgres (PostgreSQL) 18.4",
+    "suites": [
+      {
+        "name": "com.yieldengine.saga.PaymentSagaIntegrationTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    ],
+    "tests": 1,
+    "sourceDrift": [],
+    "processCrash": {
+      "prepareMavenExit": 1,
+      "haltExit": 74,
+      "checkpoint": {
+        "order": 1000000000000,
+        "amount": 74800,
+        "reservation": "01a250f2-706d-7276-bb54-01f330c630aa"
+      },
+      "sameDatabase": true
+    }
+  },
+  "frontendBuild": {
+    "status": "PASS",
+    "exitCode": 0,
+    "sourceDrift": [],
+    "scope": "Isolated copy, tsc -b and Vite production build; no env files, no deployment"
+  },
+  "browser": {
+    "status": "PASS",
+    "passed": 50,
+    "checks": [
+      "390px vi LINK_CREATING: accessible, no overflow, no raw reason, refresh works",
+      "390px vi AWAITING_PAYMENT: accessible, no overflow, no raw reason, refresh works",
+      "390px vi PAYMENT_UNKNOWN: accessible, no overflow, no raw reason, refresh works",
+      "390px vi PAID_FINALIZING: accessible, no overflow, no raw reason, refresh works",
+      "390px vi BOOKING_CONFIRMED: accessible, no overflow, no raw reason, refresh works",
+      "390px vi REFUND_PENDING: accessible, no overflow, no raw reason, refresh works",
+      "390px vi REFUNDED: accessible, no overflow, no raw reason, refresh works",
+      "390px vi MANUAL_REVIEW: accessible, no overflow, no raw reason, refresh works",
+      "390px vi CANCEL_REQUESTED: accessible, no overflow, no raw reason, refresh works",
+      "390px vi CANCELLED_UNPAID: accessible, no overflow, no raw reason, refresh works",
+      "390px vi EXPIRED_UNPAID: accessible, no overflow, no raw reason, refresh works",
+      "390px vi FUTURE_UNKNOWN_STATE: accessible, no overflow, no raw reason, refresh works",
+      "390px en LINK_CREATING: accessible, no overflow, no raw reason, refresh works",
+      "390px en AWAITING_PAYMENT: accessible, no overflow, no raw reason, refresh works",
+      "390px en PAYMENT_UNKNOWN: accessible, no overflow, no raw reason, refresh works",
+      "390px en PAID_FINALIZING: accessible, no overflow, no raw reason, refresh works",
+      "390px en BOOKING_CONFIRMED: accessible, no overflow, no raw reason, refresh works",
+      "390px en REFUND_PENDING: accessible, no overflow, no raw reason, refresh works",
+      "390px en REFUNDED: accessible, no overflow, no raw reason, refresh works",
+      "390px en MANUAL_REVIEW: accessible, no overflow, no raw reason, refresh works",
+      "390px en CANCEL_REQUESTED: accessible, no overflow, no raw reason, refresh works",
+      "390px en CANCELLED_UNPAID: accessible, no overflow, no raw reason, refresh works",
+      "390px en EXPIRED_UNPAID: accessible, no overflow, no raw reason, refresh works",
+      "390px en FUTURE_UNKNOWN_STATE: accessible, no overflow, no raw reason, refresh works",
+      "1440px vi LINK_CREATING: accessible, no overflow, no raw reason, refresh works",
+      "1440px vi AWAITING_PAYMENT: accessible, no overflow, no raw reason, refresh works",
+      "1440px vi PAYMENT_UNKNOWN: accessible, no overflow, no raw reason, refresh works",
+      "1440px vi PAID_FINALIZING: accessible, no overflow, no raw reason, refresh works",
+      "1440px vi BOOKING_CONFIRMED: accessible, no overflow, no raw reason, refresh works",
+      "1440px vi REFUND_PENDING: accessible, no overflow, no raw reason, refresh works",
+      "1440px vi REFUNDED: accessible, no overflow, no raw reason, refresh works",
+      "1440px vi MANUAL_REVIEW: accessible, no overflow, no raw reason, refresh works",
+      "1440px vi CANCEL_REQUESTED: accessible, no overflow, no raw reason, refresh works",
+      "1440px vi CANCELLED_UNPAID: accessible, no overflow, no raw reason, refresh works",
+      "1440px vi EXPIRED_UNPAID: accessible, no overflow, no raw reason, refresh works",
+      "1440px vi FUTURE_UNKNOWN_STATE: accessible, no overflow, no raw reason, refresh works",
+      "1440px en LINK_CREATING: accessible, no overflow, no raw reason, refresh works",
+      "1440px en AWAITING_PAYMENT: accessible, no overflow, no raw reason, refresh works",
+      "1440px en PAYMENT_UNKNOWN: accessible, no overflow, no raw reason, refresh works",
+      "1440px en PAID_FINALIZING: accessible, no overflow, no raw reason, refresh works",
+      "1440px en BOOKING_CONFIRMED: accessible, no overflow, no raw reason, refresh works",
+      "1440px en REFUND_PENDING: accessible, no overflow, no raw reason, refresh works",
+      "1440px en REFUNDED: accessible, no overflow, no raw reason, refresh works",
+      "1440px en MANUAL_REVIEW: accessible, no overflow, no raw reason, refresh works",
+      "1440px en CANCEL_REQUESTED: accessible, no overflow, no raw reason, refresh works",
+      "1440px en CANCELLED_UNPAID: accessible, no overflow, no raw reason, refresh works",
+      "1440px en EXPIRED_UNPAID: accessible, no overflow, no raw reason, refresh works",
+      "1440px en FUTURE_UNKNOWN_STATE: accessible, no overflow, no raw reason, refresh works",
+      "Actual balance component renders unknown saga even when balancePayment is null",
+      "Actual balance component separates confirmed reservation from pending balance allocation"
+    ],
+    "errors": [],
+    "scope": "Actual saga notice and balance component; isolated synthetic fixtures; no production access"
+  },
+  "workingTreeSourceSha256": {
+    "src/main/resources/db/migration/V65__durable_payment_saga.sql": "836c53fae6f716f0485c4f82253dc4f8e79c5689516f72d4bcea6c10c433636b",
+    "src/main/java/com/yieldengine/service/saga/PaymentSagaWorker.java": "18ba87e000b48067e901c5de356404134f240346e45b1837df7c993450ac08a1",
+    "src/main/java/com/yieldengine/service/saga/PaymentReceiptTransactions.java": "9388962cde1c1e96272006a080ad0076b41c6960d3816d1962fb930936f5fc23",
+    "src/main/java/com/yieldengine/service/saga/PaymentInboxService.java": "b651493f5b4abcda8d41caf528d0779500318042e0a0cf8571eb627720cd0dc0",
+    "src/main/java/com/yieldengine/service/saga/PaymentSagaStatusService.java": "07272924758fcdfc271ae4f7e938a463953a528240a76323ad31ec728c20d1d3",
+    "src/test/java/com/yieldengine/saga/PaymentSagaIntegrationTest.java": "3a9bda4f4a8c1b8f2dbbb161ab62ee3f9fa72a59f1fcbca349dd1054afc16f72",
+    "frontend/src/shared/components/ui/PaymentSagaNotice.tsx": "056157bcbd4ec9c1132ece815d607f038bcd6a8551f9a7f03d6fb1e5934b4810",
+    "frontend/src/shared/types/paymentSaga.ts": "25114cbe25fb4c905a6d1997295cf9bb65f108eea21458ec146b982a47304607",
+    "frontend/src/web/roles/user/components/BookingPipelineAndQrSection.tsx": "3944df83ebf23a7bdd95bf6602a14acb825c6c0760534e79215ee6102cc68f14",
+    "frontend/src/web/roles/user/components/CustomerBalancePayment.tsx": "2aa199d5eda0e0efc8b0b392e62442dd3446c141ae2e8b63a32676cc17b20e02",
+    "scripts/qa/payment-saga/run.py": "06cad5082e87eb7f994df6f24054b55f34fa6e0c9589bdb69c9ef9b122c9cf1f",
+    "scripts/qa/payment-saga/browser.mjs": "1e19c147414c52a81532708af5f58854aa699e2a593ee18025c3afad76e17784",
+    "docs/payment-saga-implementation-2026-12-07.md": "87737ab6145d673104d9c8bb627774aca90351a26ac43f4bf4b1057753945584"
+  },
+  "scope": "Local source and isolated fixtures only; disposable PostgreSQL/Redis; payOS HTTP in-process signed fixture; no deployment or real collections/refunds"
+}

@@ -1,5 +1,6 @@
 package com.yieldengine.validate;
 
+import com.yieldengine.exception.ErrorCode;
 import com.yieldengine.dto.request.HoldSlotRequest;
 import com.yieldengine.entity.Conversation;
 import com.yieldengine.entity.Reservation;
@@ -56,7 +57,7 @@ public class BookingAndOpsValidator {
             return;
         }
         if (reservation.getUserId() != null && !reservation.getUserId().equals(actor.userId())) {
-            throw new ForbiddenAccessException("BOOKING_CANCEL_FORBIDDEN", Messages.get("booking.cancel_forbidden"));
+            throw new ForbiddenAccessException(ErrorCode.BOOKING_CANCEL_FORBIDDEN);
         }
     }
 
@@ -64,41 +65,41 @@ public class BookingAndOpsValidator {
         if (reservation.getUserId() != null
                 && !reservation.getUserId().equals(actor.userId())
                 && !actor.hasPlatformRole("ADMIN")) {
-            throw new ForbiddenAccessException("BOOKING_QR_FORBIDDEN", Messages.get("booking.qr_issue_forbidden"));
+            throw new ForbiddenAccessException(ErrorCode.BOOKING_QR_FORBIDDEN);
         }
         if (!ReservationStatus.CONFIRMED.name().equals(reservation.getStatus())) {
-            throw new BusinessConflictException("BOOKING_QR_NOT_CONFIRMED", Messages.get("booking.qr_issue_requires_confirmed"));
+            throw new BusinessConflictException(ErrorCode.BOOKING_QR_NOT_CONFIRMED);
         }
     }
 
     public void validateQrScan(PriceLockTokenService.QrTokenPayload payload, SessionPrincipal scanner) {
         if (!scanner.hasTenantRole(payload.getTenantId(), "STAFF", "MANAGER")) {
-            throw new ForbiddenAccessException("BOOKING_QR_TENANT_MISMATCH", Messages.get("booking.qr_scan_forbidden"));
+            throw new ForbiddenAccessException(ErrorCode.BOOKING_QR_TENANT_MISMATCH);
         }
         if (checkInRepository.existsByReservationId(payload.getReservationId())
                 || checkInRepository.existsByQrJti(payload.getQrJti())) {
-            throw new BusinessConflictException("BOOKING_QR_ALREADY_USED", Messages.get("booking.qr_already_used"));
+            throw new BusinessConflictException(ErrorCode.BOOKING_QR_ALREADY_USED);
         }
     }
 
     public void validateManualCheckIn(Reservation reservation, SessionPrincipal actor) {
         if (!actor.hasTenantRole(reservation.getTenantId(), "MANAGER") && !actor.hasPlatformRole("ADMIN")) {
-            throw new ForbiddenAccessException("BOOKING_MANUAL_CHECKIN_FORBIDDEN", Messages.get("booking.manual_checkin_forbidden"));
+            throw new ForbiddenAccessException(ErrorCode.BOOKING_MANUAL_CHECKIN_FORBIDDEN);
         }
         if (checkInRepository.existsByReservationId(reservation.getReservationId())) {
-            throw new BusinessConflictException("BOOKING_ALREADY_CHECKED_IN", Messages.get("booking.manual_checkin_duplicate"));
+            throw new BusinessConflictException(ErrorCode.BOOKING_ALREADY_CHECKED_IN);
         }
     }
 
     public void validateNoShowEligibility(Reservation reservation, SessionPrincipal actor, int graceMinutes, Instant dbNow) {
         if (!actor.hasTenantRole(reservation.getTenantId(), "MANAGER", "STAFF") && !actor.hasPlatformRole("ADMIN")) {
-            throw new ForbiddenAccessException("BOOKING_VENUE_FORBIDDEN", Messages.get("booking.venue_ops_forbidden"));
+            throw new ForbiddenAccessException(ErrorCode.BOOKING_VENUE_FORBIDDEN);
         }
         ReservationStatus.valueOf(reservation.getStatus()).assertCanTransitionTo(ReservationStatus.NO_SHOW);
 
         Instant graceCutoff = reservation.getSlotStart().plus(Duration.ofMinutes(graceMinutes));
         if (dbNow.isBefore(graceCutoff)) {
-            throw new BusinessConflictException("BOOKING_NOSHOW_TOO_EARLY", Messages.get("booking.noshow_grace_not_elapsed", graceMinutes));
+            throw new BusinessConflictException(ErrorCode.BOOKING_NOSHOW_TOO_EARLY, Messages.get("booking.noshow_grace_not_elapsed", graceMinutes));
         }
     }
 
@@ -108,19 +109,19 @@ public class BookingAndOpsValidator {
         }
         if (actor.hasTenantRole(conv.getTenantId(), "STAFF")) {
             if (!Boolean.TRUE.equals(tenant.getIsStaffChatEnabled())) {
-                throw new ForbiddenAccessException("CHAT_STAFF_DISABLED", Messages.get("booking.chat_staff_disabled"));
+                throw new ForbiddenAccessException(ErrorCode.CHAT_STAFF_DISABLED);
             }
             return "STAFF";
         }
         if (conv.getUserId().equals(actor.userId())) {
             return "USER";
         }
-        throw new ForbiddenAccessException("CHAT_FORBIDDEN", Messages.get("booking.chat_forbidden_user"));
+        throw new ForbiddenAccessException(ErrorCode.CHAT_FORBIDDEN);
     }
 
     public void validateVenueConversationListAccess(SessionPrincipal actor, UUID venueTenantId) {
         if (!actor.hasTenantRole(venueTenantId, "MANAGER", "STAFF") && !actor.hasPlatformRole("ADMIN")) {
-            throw new ForbiddenAccessException("CHAT_LIST_FORBIDDEN", Messages.get("booking.chat_list_forbidden"));
+            throw new ForbiddenAccessException(ErrorCode.CHAT_LIST_FORBIDDEN);
         }
     }
 }

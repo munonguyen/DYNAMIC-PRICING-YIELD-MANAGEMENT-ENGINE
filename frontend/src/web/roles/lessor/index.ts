@@ -1,9 +1,13 @@
+export * from './layouts/LessorSystemLayout';
+export * from './layouts/lessorNav';
+export * from './pages/LessorWorkspacePage';
 export * from './pages/PricingPage';
 export * from './components/LessorPartnerPortal';
 export * from './components/LessorAnalyticsDashboard';
 export * from './components/LessorAddOnServicesManager';
 export * from './components/LessorOnboardingSection';
+export * from './components/KycDocumentUploadCard';
+export * from './components/VenueLocationPickerCard';
 export * from './components/CreateCourtGroupModal';
 export * from './components/CourtFloorEditor';
 export * from './components/YieldTelemetryBentoSection';
-

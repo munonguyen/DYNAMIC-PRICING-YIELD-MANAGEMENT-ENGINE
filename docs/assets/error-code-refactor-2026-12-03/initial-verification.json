@@ -1,0 +1,77 @@
+{
+  "date": "2026-12-03",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "scope": "BookShop-style typed ErrorCode catalog within existing monolith",
+  "catalogEntries": 123,
+  "namedCallSitesMigrated": 125,
+  "migratedCallerFiles": 29,
+  "unitHttpFinal": {
+    "tests": 258,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "postgresCombinedAfter": {
+    "tests": 142,
+    "failures": 3,
+    "errors": 0,
+    "skipped": 0
+  },
+  "postgresCombinedBefore": {
+    "tests": 142,
+    "failures": 3,
+    "errors": 0,
+    "skipped": 0
+  },
+  "identicalPreexistingCombinedFailures": [
+    {
+      "class": "com.yieldengine.controller.MeteredRentalPostgresIntegrationTest",
+      "test": "onlyTheOwnerCanReadAndOnlyCorrectTenantStaffCanStart",
+      "type": "org.opentest4j.AssertionFailedError",
+      "message": "expected: <[1, 1, 1]> but was: <[1, 1, 2]>"
+    },
+    {
+      "class": "com.yieldengine.controller.MeteredRentalPostgresIntegrationTest",
+      "test": "serverCapPreventsBillingBeyondTheReservedWindow",
+      "type": "org.opentest4j.AssertionFailedError",
+      "message": "expected: <[1, 1, 1]> but was: <[2, 1, 1]>"
+    },
+    {
+      "class": "com.yieldengine.controller.MeteredRentalPostgresIntegrationTest",
+      "test": "startOutsideTheWindowAndStopBeforeStartDoNotConsumeThePass",
+      "type": "org.opentest4j.AssertionFailedError",
+      "message": "expected: <[1, 1, 1]> but was: <[2, 1, 2]>"
+    }
+  ],
+  "meteredFinalIsolated": {
+    "tests": 13,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "otherIntegrationClasses": {
+    "classes": 9,
+    "tests": 129,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "distinctTestsPassingWhenMeteredUsesOwnDatabase": 400,
+  "note": "400 distinct tests have passing class results using a separate database for MeteredRentalPostgresIntegrationTest. The combined142-test integration run is NOT green: the identical3 fixture failures reproduce before and after this refactor. Baseline comparison and reruns are not added to the distinct-test count.",
+  "sourceSnapshotMatchesWorkingTree": true,
+  "reservedFilesByteIdentical": {
+    "src/main/java/com/yieldengine/exception/GlobalExceptionHandler.java": true,
+    "src/main/java/com/yieldengine/service/CheckoutPaymentService.java": true,
+    "src/main/java/com/yieldengine/service/ContactVerificationService.java": true,
+    "src/main/java/com/yieldengine/service/ModerationService.java": true
+  },
+  "pendingScopeHandoffs": {
+    "src/main/java/com/yieldengine/exception/GlobalExceptionHandler.java": "codex-internal-fix-01a23ad2",
+    "src/main/java/com/yieldengine/service/CheckoutPaymentService.java": "codex-internal-fix-01a23ad2",
+    "src/main/java/com/yieldengine/service/ContactVerificationService.java": "codex-payos-01a2351e",
+    "src/main/java/com/yieldengine/service/ModerationService.java": "codex-internal-fix-01a23ad2"
+  },
+  "productionBusinessWrites": false,
+  "deploymentPerformed": false,
+  "gitDiffCheck": 0
+}

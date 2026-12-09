@@ -1,5 +1,7 @@
 package com.yieldengine.service;
 
+import com.yieldengine.id.UuidV7;
+
 import com.yieldengine.builder.AccountAndNotificationBuilder;
 import com.yieldengine.entity.AnnouncementRead;
 import com.yieldengine.entity.AnnouncementReadId;
@@ -159,7 +161,7 @@ public class AnnouncementService {
                 .activeFrom(now)
                 .expiresAt(req.expiresAt())
                 .build();
-        entity.setId(UUID.randomUUID());
+        entity.setId(UuidV7.next());
         entity.setCreatedAt(now);
 
         PlatformAnnouncement saved = mongoStore != null

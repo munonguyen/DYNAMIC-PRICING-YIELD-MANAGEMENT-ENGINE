@@ -1,0 +1,44 @@
+diff --git a/src/test/java/com/yieldengine/controller/PayOsCollectionIntegrationTest.java b/src/test/java/com/yieldengine/controller/PayOsCollectionIntegrationTest.java
+index 0adc2ed..3179ba3 100644
+--- a/src/test/java/com/yieldengine/controller/PayOsCollectionIntegrationTest.java
++++ b/src/test/java/com/yieldengine/controller/PayOsCollectionIntegrationTest.java
+@@ -192,6 +192,39 @@ class PayOsCollectionIntegrationTest {
+                 (r, n) -> r.getLong(1), hold.getReservationId()).size());
+     }
+ 
++    @Test void collectedBookingCancellationComplaintApprovalAndRefundShareOneObligation() throws Exception {
++        start(hold.getLockedPrice());
++        hook(event(current(), "COMPLAINT-COLLECTION")).andExpect(status().isOk());
++        var cancellation=mvc.perform(post("/api/v1/bookings/"+hold.getReservationId()+"/cancel").header("Authorization",token)
++                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Fixture cancellation\"}"))
++                .andExpect(status().isOk()).andReturn().getResponse();
++        long due=json.readTree(cancellation.getContentAsByteArray()).path("refundAmount").asLong();
++        assertTrue(due>0);
++        String complaintBody=json.writeValueAsString(Map.of("reservationId",hold.getReservationId(),"category","REFUND_DELAY",
++                "subject","Follow up on cancelled reservation refund","description","Please review the outstanding refund for my cancelled reservation.",
++                "requestedAmount",due,"bankCode","VCB","recipientAccount","1234567890","recipientName","PAYOS FIXTURE"));
++        var opened=mvc.perform(post("/api/v1/complaints").header("Authorization",token).contentType(MediaType.APPLICATION_JSON).content(complaintBody))
++                .andExpect(status().isCreated()).andReturn().getResponse();
++        String id=json.readTree(opened.getContentAsByteArray()).path("complaint").path("id").asText();
++        String finance=actor(owner,"ACCOUNTANT");
++        var decision=mvc.perform(post("/api/v1/finance/complaints/"+id+"/decisions").header("Authorization",finance)
++                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("action","APPROVE_REFUND","approvedAmount",due,
++                        "version",0,"note","Verified collection, cancellation policy and recipient."))))
++                .andExpect(status().isOk()).andReturn().getResponse();
++        String obligation=json.readTree(decision.getContentAsByteArray()).path("complaint").path("refundObligationId").asText();
++        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM payments WHERE booking_id=? AND provider='PLATFORM_REFUND'",Integer.class,hold.getBookingId()));
++        assertEquals("REFUND_PENDING",paymentStatus().path("paymentStatus").asText());
++        var receipt=Map.of("amount",due,"bankCode","VCB","transferReference","RF-LIFECYCLE-"+UUID.randomUUID(),
++                "recipientAccount","1234567890","recipientName","PAYOS FIXTURE","evidenceReference","fixture/verified-bank-statement",
++                "evidenceSha256","b".repeat(64),"transferredAt",Instant.now().toString(),"reconciliationNote","Reconciled against completed bank transfer fixture.");
++        mvc.perform(post("/api/v1/finance/refunds/"+obligation+"/receipts").header("Authorization",finance).contentType(MediaType.APPLICATION_JSON)
++                .content(json.writeValueAsString(receipt))).andExpect(status().isOk());
++        assertEquals("REFUNDED",paymentStatus().path("paymentStatus").asText());
++        mvc.perform(get("/api/v1/complaints/"+id).header("Authorization",token)).andExpect(status().isOk())
++                .andExpect(jsonPath("$.complaint.status").value("REFUNDED")).andExpect(jsonPath("$.complaint.refundedAmount").value(due));
++        assertTrue(ledger.reconcile(TENANT,null,null).doubleEntryBalanced());
++    }
++
+     @Test void depositThenBalanceUsesTheExistingLedgerAndSettlementPath() throws Exception {
+         start(hold.getDepositAmount()); hook(event(current(), "DEPOSIT")).andExpect(status().isOk());
+         mvc.perform(post("/api/v1/payments/balance/" + hold.getReservationId() + "/payos").header("Authorization", token))

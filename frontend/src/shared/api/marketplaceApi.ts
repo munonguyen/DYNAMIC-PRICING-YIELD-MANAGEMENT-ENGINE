@@ -1189,12 +1189,33 @@ class MarketplaceApiClient {
     return this.fetchStrictJson<AdminVenueGroup[]>(`/api/v1/admin/resource-groups${qs}`);
   }
 
+  fetchCustomerRefunds(page = 0, pendingOnly = true): Promise<import('@shared/types/refunds').RefundObligation[]> {
+    return this.checkoutRequest(`/finance/refunds?page=${page}&size=50&pendingOnly=${pendingOnly}`);
+  }
+
+  fetchCustomerRefundReceipts(id: string): Promise<import('@shared/types/refunds').BankRefundReceipt[]> {
+    return this.checkoutRequest(`/finance/refunds/${encodeURIComponent(id)}/receipts`);
+  }
+
+  recordCustomerBankRefund(id: string, body: import('@shared/types/refunds').RecordBankRefund): Promise<import('@shared/types/refunds').BankRefundReceipt> {
+    return this.checkoutRequest(`/finance/refunds/${encodeURIComponent(id)}/receipts`, body);
+  }
+
   async fetchAdminUsersStrict(q?: string, status?: string): Promise<AdminUserAccount[]> {
     const params = new URLSearchParams();
     if (q?.trim()) params.set('q', q.trim());
     if (status && status !== 'ALL') params.set('status', status);
-    const qs = params.toString() ? `?${params.toString()}` : '';
-    return this.fetchStrictJson<AdminUserAccount[]>(`/api/v1/admin/users${qs}`);
+    const pageSize = 100;
+    params.set('size', String(pageSize));
+    const accounts = new Map<string, AdminUserAccount>();
+    for (let page = 0; ; page += 1) {
+      params.set('page', String(page));
+      const rows = await this.fetchStrictJson<AdminUserAccount[]>(`/api/v1/admin/users?${params}`);
+      const before = accounts.size;
+      for (const account of rows) accounts.set(account.id, account);
+      if (rows.length < pageSize) return [...accounts.values()];
+      if (accounts.size === before) throw new Error('Unable to load the complete account directory. Please reload.');
+    }
   }
 
   async updateAdminUserStatusStrict(

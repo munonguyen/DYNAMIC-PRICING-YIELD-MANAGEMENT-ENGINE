@@ -18,15 +18,26 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { marketplaceApi } from '@shared/api/marketplaceApi';
+import {
+  fetchLessorApplicationsPage,
+  fetchModerationFlaggedCommentsPage,
+  fetchModerationOpenReportsPage,
+  fetchModerationPendingPostsPage,
+} from '@shared/api/paginationApi';
+import { usePaginatedQuery } from '@shared/hooks/usePaginatedQuery';
 import type {
   AuthSession,
+  CommunityCommentItem,
+  CommunityPostItem,
   LessorApplicationRecord,
   ModerationDashboardOverview,
   ModerationKycOverview,
+  ModerationReportItem,
   ToxicKeywordRuleItem,
 } from '@shared/types/marketplace';
 import { useCommunitySocket } from '@shared/hooks/useCommunitySocket';
 import { ActionButton } from '@shared/components/ui/FairwayControls';
+import { PaginationBar } from '@shared/components/ui/PaginationBar';
 import { EXPO_EASE } from '@shared/components/ui/motionPrimitives';
 import { describeSystemError } from '@shared/utils/systemMessages';
 
@@ -70,7 +81,8 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
   onLogout,
 }) => {
   const { t, i18n } = useTranslation();
-  const locale = i18n.resolvedLanguage?.startsWith('en') ? 'en-US' : 'vi-VN';
+  const isVi = !i18n.resolvedLanguage?.startsWith('en');
+  const locale = isVi ? 'vi-VN' : 'en-US';
   const [activeTab, setActiveTab] = useState<ModTabId>('PENDING_POSTS');
 
   useEffect(() => {
@@ -80,10 +92,11 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
   }, [controlledAdminTab]);
   const [overview, setOverview] = useState<ModerationDashboardOverview | null>(null);
   const [kycOverview, setKycOverview] = useState<ModerationKycOverview | null>(null);
+  const [kycLoadError, setKycLoadError] = useState<string | null>(null);
   const [keywords, setKeywords] = useState<ToxicKeywordRuleItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
   const [noteById, setNoteById] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -93,33 +106,45 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
   const [newSeverity, setNewSeverity] = useState('BLOCK_IMMEDIATE');
   const [savingRule, setSavingRule] = useState(false);
 
-  const flashToast = (msg: string) => {
-    setToast(msg);
+  const flashToast = (message: string, kind: 'success' | 'error' = 'success') => {
+    setToast({ kind, message });
     window.setTimeout(() => setToast(null), 4000);
   };
 
   const loadData = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
+    setKycLoadError(null);
     try {
-      const [ov, rules, kyc] = await Promise.all([
+      const [ov, rules, kycResult] = await Promise.all([
         marketplaceApi.getModerationOverview(signal),
         marketplaceApi.listToxicKeywordRules(signal),
-        marketplaceApi.getModerationKycOverview(signal).catch(() => null),
+        marketplaceApi
+          .getModerationKycOverview(signal)
+          .then((data) => ({ data, error: null as string | null }))
+          .catch((kycErr) => ({
+            data: null,
+            error: describeSystemError(
+              kycErr,
+              isVi ? 'Không thể tải hàng chờ xác minh KYC.' : 'Unable to load KYC verification queue.'
+            ).message,
+          })),
       ]);
       if (!signal?.aborted) {
         setOverview(ov);
         setKeywords(rules);
-        if (kyc) setKycOverview(kyc);
+        setKycOverview(kycResult.data);
+        setKycLoadError(kycResult.error);
       }
     } catch (err) {
       if (!signal?.aborted) {
+        setOverview(null);
         setError(describeSystemError(err, t('opsExtra.moderator.trustCenter.errors.loadQueue')).message);
       }
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [t]);
+  }, [t, isVi]);
 
   useEffect(() => {
     const c = new AbortController();
@@ -127,11 +152,47 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
     return () => c.abort();
   }, [loadData]);
 
+  const pendingPostsQuery = usePaginatedQuery<CommunityPostItem, Record<string, never>>({
+    filters: {},
+    initialSize: 20,
+    enabled: activeTab === 'PENDING_POSTS',
+    fetcher: ({ page, size, signal }) => fetchModerationPendingPostsPage({ page, size, signal }),
+  });
+
+  const flaggedCommentsQuery = usePaginatedQuery<CommunityCommentItem, Record<string, never>>({
+    filters: {},
+    initialSize: 20,
+    enabled: activeTab === 'FLAGGED_COMMENTS',
+    fetcher: ({ page, size, signal }) => fetchModerationFlaggedCommentsPage({ page, size, signal }),
+  });
+
+  const openReportsQuery = usePaginatedQuery<ModerationReportItem, Record<string, never>>({
+    filters: {},
+    initialSize: 20,
+    enabled: activeTab === 'OPEN_REPORTS',
+    fetcher: ({ page, size, signal }) => fetchModerationOpenReportsPage({ page, size, signal }),
+  });
+
+  const partnerKycQuery = usePaginatedQuery<LessorApplicationRecord, Record<string, never>>({
+    filters: {},
+    initialSize: 20,
+    enabled: activeTab === 'IDENTITY_KYC',
+    fetcher: ({ page, size, signal }) => fetchLessorApplicationsPage({ page, size, signal }),
+  });
+
+  const refreshActiveQueue = useCallback(() => {
+    if (activeTab === 'PENDING_POSTS') pendingPostsQuery.refresh();
+    else if (activeTab === 'FLAGGED_COMMENTS') flaggedCommentsQuery.refresh();
+    else if (activeTab === 'OPEN_REPORTS') openReportsQuery.refresh();
+    else if (activeTab === 'IDENTITY_KYC') partnerKycQuery.refresh();
+  }, [activeTab, pendingPostsQuery, flaggedCommentsQuery, openReportsQuery, partnerKycQuery]);
+
   useCommunitySocket({
     token: session.accessToken,
     enabled: true,
     onModQueueUpdated: () => {
       void loadData();
+      refreshActiveQueue();
     },
   });
 
@@ -144,9 +205,10 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
           ? t('opsExtra.moderator.trustCenter.toasts.postApproved')
           : t('opsExtra.moderator.trustCenter.toasts.postRejected')
       );
+      pendingPostsQuery.handleRowsRemoved(1);
       await loadData();
     } catch (err) {
-      flashToast(describeSystemError(err, t('opsExtra.moderator.trustCenter.errors.actionFailed')).message);
+      flashToast(describeSystemError(err, t('opsExtra.moderator.trustCenter.errors.actionFailed')).message, 'error');
     } finally {
       setBusyId(null);
     }
@@ -158,12 +220,14 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
       await marketplaceApi.decideModerationBankKyc(requestId, action, noteById[requestId]);
       flashToast(
         action === 'APPROVE'
-          ? t('opsExtra.moderator.trustCenter.toasts.bankApproved')
+          ? isVi
+            ? 'Đã xác minh thông tin tài khoản ngân hàng đối tác (chưa phát sinh lệnh chuyển tiền).'
+            : 'Partner bank account details verified (does not trigger any bank transfer).'
           : t('opsExtra.moderator.trustCenter.toasts.bankRejected')
       );
       await loadData();
     } catch (err) {
-      flashToast(describeSystemError(err, t('opsExtra.moderator.trustCenter.errors.bankFailed')).message);
+      flashToast(describeSystemError(err, t('opsExtra.moderator.trustCenter.errors.bankFailed')).message, 'error');
     } finally {
       setBusyId(null);
     }
@@ -180,7 +244,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
       );
       await loadData();
     } catch (err) {
-      flashToast(describeSystemError(err, t('opsExtra.moderator.trustCenter.errors.identityFailed')).message);
+      flashToast(describeSystemError(err, t('opsExtra.moderator.trustCenter.errors.identityFailed')).message, 'error');
     } finally {
       setBusyId(null);
     }
@@ -195,9 +259,10 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
           ? t('opsExtra.moderator.trustCenter.toasts.commentApproved')
           : t('opsExtra.moderator.trustCenter.toasts.commentDeleted')
       );
+      flaggedCommentsQuery.handleRowsRemoved(1);
       await loadData();
     } catch (err) {
-      flashToast(describeSystemError(err, t('opsExtra.moderator.trustCenter.errors.actionFailed')).message);
+      flashToast(describeSystemError(err, t('opsExtra.moderator.trustCenter.errors.actionFailed')).message, 'error');
     } finally {
       setBusyId(null);
     }
@@ -212,9 +277,10 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
           ? t('opsExtra.moderator.trustCenter.toasts.reportActioned')
           : t('opsExtra.moderator.trustCenter.toasts.reportDismissed')
       );
+      openReportsQuery.handleRowsRemoved(1);
       await loadData();
     } catch (err) {
-      flashToast(describeSystemError(err, t('opsExtra.moderator.trustCenter.errors.reportFailed')).message);
+      flashToast(describeSystemError(err, t('opsExtra.moderator.trustCenter.errors.reportFailed')).message, 'error');
     } finally {
       setBusyId(null);
     }
@@ -231,7 +297,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
       flashToast(t('opsExtra.moderator.trustCenter.toasts.userMuted', { authorName, hours }));
       await loadData();
     } catch (err) {
-      flashToast(describeSystemError(err, t('opsExtra.moderator.trustCenter.errors.muteFailed')).message);
+      flashToast(describeSystemError(err, t('opsExtra.moderator.trustCenter.errors.muteFailed')).message, 'error');
     } finally {
       setBusyId(null);
     }
@@ -252,7 +318,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
       flashToast(t('opsExtra.moderator.trustCenter.toasts.ruleSaved'));
       await loadData();
     } catch (err) {
-      flashToast(describeSystemError(err, t('opsExtra.moderator.trustCenter.errors.ruleSaveFailed')).message);
+      flashToast(describeSystemError(err, t('opsExtra.moderator.trustCenter.errors.ruleSaveFailed')).message, 'error');
     } finally {
       setSavingRule(false);
     }
@@ -264,7 +330,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
       flashToast(t('opsExtra.moderator.trustCenter.toasts.ruleDeleted'));
       await loadData();
     } catch (err) {
-      flashToast(describeSystemError(err, t('opsExtra.moderator.trustCenter.errors.ruleDeleteFailed')).message);
+      flashToast(describeSystemError(err, t('opsExtra.moderator.trustCenter.errors.ruleDeleteFailed')).message, 'error');
     }
   };
 
@@ -297,7 +363,14 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                <ActionButton variant="glass" size="sm" onClick={() => void loadData()}>
+                <ActionButton
+                  variant="glass"
+                  size="sm"
+                  onClick={() => {
+                    void loadData();
+                    refreshActiveQueue();
+                  }}
+                >
                   <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
                   {t('opsExtra.moderator.trustCenter.actions.refreshQueue')}
                 </ActionButton>
@@ -316,28 +389,51 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
         )}
 
         {toast && (
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-900">
-            {toast}
+          <div
+            role={toast.kind === 'error' ? 'alert' : 'status'}
+            aria-live={toast.kind === 'error' ? 'assertive' : 'polite'}
+            className={`rounded-2xl border px-4 py-3 text-xs font-semibold ${
+              toast.kind === 'error'
+                ? 'border-rose-200 bg-rose-50 text-rose-900'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+            }`}
+          >
+            {toast.message}
           </div>
         )}
         {error && (
-          <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">{error}</div>
+          <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">{error}</div>
+        )}
+        {kycLoadError && !error && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900"
+          >
+            <span>{kycLoadError}</span>
+            <button
+              type="button"
+              onClick={() => void loadData()}
+              className="min-h-8 rounded-full border border-amber-300 bg-white px-3 py-1 font-bold text-amber-900 hover:bg-amber-100 cursor-pointer"
+            >
+              {isVi ? 'Thử tải lại' : 'Retry'}
+            </button>
+          </div>
         )}
 
         {/* KPI Grid */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
           {[
-            { label: t('opsExtra.moderator.trustCenter.kpis.pendingPosts'), val: overview?.pendingPostCount ?? 0, tone: 'text-amber-700 bg-amber-50' },
-            { label: t('opsExtra.moderator.trustCenter.kpis.pendingBank'), val: pendingBankCount, tone: 'text-emerald-700 bg-emerald-50' },
-            { label: t('opsExtra.moderator.trustCenter.kpis.pendingIdentity'), val: pendingIdentityCount, tone: 'text-sky-700 bg-sky-50' },
-            { label: t('opsExtra.moderator.trustCenter.kpis.heldComments'), val: overview?.heldCommentCount ?? 0, tone: 'text-rose-700 bg-rose-50' },
-            { label: t('opsExtra.moderator.trustCenter.kpis.openReports'), val: overview?.openReportCount ?? 0, tone: 'text-violet-700 bg-violet-50' },
-            { label: t('opsExtra.moderator.trustCenter.kpis.antiToxicRules'), val: overview?.activeKeywordCount ?? keywords.length, tone: 'text-slate-700 bg-slate-100' },
+            { label: t('opsExtra.moderator.trustCenter.kpis.pendingPosts'), val: error || !overview ? '—' : overview.pendingPostCount, tone: 'text-amber-700 bg-amber-50' },
+            { label: t('opsExtra.moderator.trustCenter.kpis.pendingBank'), val: error || kycLoadError || !kycOverview ? '—' : pendingBankCount, tone: 'text-emerald-700 bg-emerald-50' },
+            { label: t('opsExtra.moderator.trustCenter.kpis.pendingIdentity'), val: error || kycLoadError ? '—' : pendingIdentityCount, tone: 'text-sky-700 bg-sky-50' },
+            { label: t('opsExtra.moderator.trustCenter.kpis.heldComments'), val: error || !overview ? '—' : overview.heldCommentCount, tone: 'text-rose-700 bg-rose-50' },
+            { label: t('opsExtra.moderator.trustCenter.kpis.openReports'), val: error || !overview ? '—' : overview.openReportCount, tone: 'text-violet-700 bg-violet-50' },
+            { label: t('opsExtra.moderator.trustCenter.kpis.antiToxicRules'), val: error ? '—' : overview?.activeKeywordCount ?? keywords.length, tone: 'text-slate-700 bg-slate-100' },
           ].map((k) => (
             <div key={k.label} className="rounded-2xl border border-neutral-200/90 bg-white p-4 shadow-2xs">
               <div className="text-[11px] font-semibold text-neutral-500">{k.label}</div>
               <div className={`mt-1.5 inline-block rounded-xl px-2.5 py-0.5 text-2xl font-extrabold tabular-nums ${k.tone}`}>
-                {k.val}
+                {loading ? '—' : k.val}
               </div>
             </div>
           ))}
@@ -377,12 +473,20 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
             {/* Tab: Pending Community Posts */}
             {activeTab === 'PENDING_POSTS' && (
               <div className="space-y-3">
-                {(overview?.pendingPosts ?? []).length === 0 ? (
+                {pendingPostsQuery.loading ? (
+                  <div className="rounded-3xl border border-neutral-200 bg-white p-10 text-center text-xs text-neutral-500">
+                    {isVi ? 'Đang tải bài viết chờ duyệt…' : 'Loading pending posts…'}
+                  </div>
+                ) : pendingPostsQuery.errorMessage && pendingPostsQuery.items.length === 0 ? (
+                  <div role="alert" className="rounded-3xl border border-rose-200 bg-rose-50 p-6 text-xs text-rose-800">
+                    {pendingPostsQuery.errorMessage}
+                  </div>
+                ) : pendingPostsQuery.items.length === 0 ? (
                   <div className="rounded-3xl border border-dashed border-neutral-300 bg-white p-10 text-center text-xs text-neutral-500">
                     {t('opsExtra.moderator.trustCenter.pendingPosts.empty')}
                   </div>
                 ) : (
-                  overview!.pendingPosts.map((post, idx) => (
+                  pendingPostsQuery.items.map((post, idx) => (
                     <motion.div
                       key={post.id}
                       initial={{ opacity: 0, y: 8 }}
@@ -456,16 +560,31 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                             type="button"
                             disabled={busyId === post.authorId}
                             onClick={() => void handleMuteUser(post.authorId, post.authorName, 24)}
-                            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                            className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
                           >
                             <VolumeX className="h-3.5 w-3.5" />
-                            {t('opsExtra.moderator.trustCenter.common.mute24h')}
+                            {isVi ? 'Tạm khóa đăng bài 24h' : 'Mute posting 24h'}
                           </button>
                         </div>
                       </div>
                     </motion.div>
                   ))
                 )}
+                <PaginationBar
+                  page={pendingPostsQuery.page}
+                  size={pendingPostsQuery.size}
+                  totalElements={pendingPostsQuery.totalElements}
+                  totalPages={pendingPostsQuery.totalPages}
+                  itemCount={pendingPostsQuery.items.length}
+                  hasNext={pendingPostsQuery.hasNext}
+                  hasPrevious={pendingPostsQuery.hasPrevious}
+                  loading={pendingPostsQuery.isFetching}
+                  error={pendingPostsQuery.errorMessage}
+                  onRetry={pendingPostsQuery.refresh}
+                  onPageChange={pendingPostsQuery.setPage}
+                  onSizeChange={pendingPostsQuery.setSize}
+                  itemLabel={isVi ? 'bài viết' : 'posts'}
+                />
               </div>
             )}
 
@@ -582,7 +701,7 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                             onClick={() => void handleBankKycDecision(req.id, 'APPROVE')}
                           >
                             <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
-                            {t('opsExtra.moderator.trustCenter.bankKyc.approveBtn')}
+                            {isVi ? 'Xác nhận thông tin NH' : 'Verify bank account'}
                           </ActionButton>
                           <ActionButton
                             variant="outline"
@@ -661,14 +780,21 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
 
                         {sub.riskFlags.length > 0 && (
                           <div className="flex flex-wrap gap-1.5">
-                            {sub.riskFlags.map((flag) => (
-                              <span
-                                key={flag}
-                                className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-700"
-                              >
-                                {flag}
-                              </span>
-                            ))}
+                            {sub.riskFlags.map((flag) => {
+                              const isPositive = /CLEAN|VERIFIED|MATCH/i.test(flag) && !/MISMATCH/i.test(flag);
+                              return (
+                                <span
+                                  key={flag}
+                                  className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold ${
+                                    isPositive
+                                      ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                                      : 'bg-amber-50 border-amber-200 text-amber-800'
+                                  }`}
+                                >
+                                  {flag}
+                                </span>
+                              );
+                            })}
                           </div>
                         )}
 
@@ -708,14 +834,24 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                 <div className="space-y-3">
                   <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#16422C]">
                     <Building2 className="h-4 w-4" />
-                    {t('opsExtra.moderator.trustCenter.identityKyc.partnerTitle', { count: kycQueue.length })}
+                    {t('opsExtra.moderator.trustCenter.identityKyc.partnerTitle', {
+                      count: partnerKycQuery.totalElements,
+                    })}
                   </div>
-                  {kycQueue.length === 0 ? (
+                  {partnerKycQuery.loading ? (
+                    <div className="rounded-3xl border border-neutral-200 bg-white p-8 text-center text-xs text-neutral-500">
+                      {isVi ? 'Đang tải hồ sơ đối tác…' : 'Loading partner KYC applications…'}
+                    </div>
+                  ) : partnerKycQuery.errorMessage && partnerKycQuery.items.length === 0 ? (
+                    <div role="alert" className="rounded-3xl border border-rose-200 bg-rose-50 p-5 text-xs text-rose-800">
+                      {partnerKycQuery.errorMessage}
+                    </div>
+                  ) : partnerKycQuery.items.length === 0 ? (
                     <div className="rounded-3xl border border-dashed border-neutral-300 bg-white p-8 text-center text-xs text-neutral-500">
                       {t('opsExtra.moderator.trustCenter.identityKyc.partnerEmpty')}
                     </div>
                   ) : (
-                    kycQueue.map((app) => (
+                    partnerKycQuery.items.map((app) => (
                       <div
                         key={app.id}
                         className="rounded-3xl border border-neutral-200/90 bg-white p-5 shadow-2xs space-y-2.5 text-xs"
@@ -768,7 +904,11 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                               variant="forest"
                               size="sm"
                               disabled={reviewingId === app.id}
-                              onClick={() => onReviewPartnerApplication(app.id, 'APPROVED', noteById[app.id])}
+                              onClick={async () => {
+                                await Promise.resolve(onReviewPartnerApplication(app.id, 'APPROVED', noteById[app.id]));
+                                partnerKycQuery.refresh();
+                                await loadData();
+                              }}
                             >
                               {t('opsExtra.moderator.trustCenter.identityKyc.approveTenantBtn')}
                             </ActionButton>
@@ -776,7 +916,11 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                               variant="outline"
                               size="sm"
                               disabled={reviewingId === app.id}
-                              onClick={() => onReviewPartnerApplication(app.id, 'REJECTED', noteById[app.id])}
+                              onClick={async () => {
+                                await Promise.resolve(onReviewPartnerApplication(app.id, 'REJECTED', noteById[app.id]));
+                                partnerKycQuery.refresh();
+                                await loadData();
+                              }}
                             >
                               {t('opsExtra.moderator.trustCenter.common.reject')}
                             </ActionButton>
@@ -785,6 +929,21 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                       </div>
                     ))
                   )}
+                  <PaginationBar
+                    page={partnerKycQuery.page}
+                    size={partnerKycQuery.size}
+                    totalElements={partnerKycQuery.totalElements}
+                    totalPages={partnerKycQuery.totalPages}
+                    itemCount={partnerKycQuery.items.length}
+                    hasNext={partnerKycQuery.hasNext}
+                    hasPrevious={partnerKycQuery.hasPrevious}
+                    loading={partnerKycQuery.isFetching}
+                    error={partnerKycQuery.errorMessage}
+                    onRetry={partnerKycQuery.refresh}
+                    onPageChange={partnerKycQuery.setPage}
+                    onSizeChange={partnerKycQuery.setSize}
+                    itemLabel={isVi ? 'hồ sơ' : 'applications'}
+                  />
                 </div>
               </div>
             )}
@@ -792,12 +951,20 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
             {/* Tab: Flagged Comments */}
             {activeTab === 'FLAGGED_COMMENTS' && (
               <div className="space-y-3">
-                {(overview?.flaggedComments ?? []).length === 0 ? (
+                {flaggedCommentsQuery.loading ? (
+                  <div className="rounded-3xl border border-neutral-200 bg-white p-10 text-center text-xs text-neutral-500">
+                    {isVi ? 'Đang tải bình luận bị gắn cờ…' : 'Loading flagged comments…'}
+                  </div>
+                ) : flaggedCommentsQuery.errorMessage && flaggedCommentsQuery.items.length === 0 ? (
+                  <div role="alert" className="rounded-3xl border border-rose-200 bg-rose-50 p-6 text-xs text-rose-800">
+                    {flaggedCommentsQuery.errorMessage}
+                  </div>
+                ) : flaggedCommentsQuery.items.length === 0 ? (
                   <div className="rounded-3xl border border-dashed border-neutral-300 bg-white p-10 text-center text-xs text-neutral-500">
                     {t('opsExtra.moderator.trustCenter.flaggedComments.empty')}
                   </div>
                 ) : (
-                  overview!.flaggedComments.map((c) => (
+                  flaggedCommentsQuery.items.map((c) => (
                     <div
                       key={c.id}
                       className="rounded-3xl border border-neutral-200/90 bg-white p-5 shadow-2xs space-y-2.5"
@@ -817,47 +984,80 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                         <span className="text-neutral-400">{new Date(c.createdAt).toLocaleString(locale)}</span>
                       </div>
                       <p className="rounded-2xl bg-neutral-50 p-3 text-xs text-neutral-800">{c.body}</p>
-                      <div className="flex flex-wrap justify-end gap-2">
-                        <ActionButton
-                          variant="forest"
-                          size="sm"
-                          disabled={busyId === c.id}
-                          onClick={() => void handleCommentDecision(c.id, 'APPROVE')}
-                        >
-                          {t('opsExtra.moderator.trustCenter.flaggedComments.restoreBtn')}
-                        </ActionButton>
-                        <ActionButton
-                          variant="outline"
-                          size="sm"
-                          disabled={busyId === c.id}
-                          onClick={() => void handleCommentDecision(c.id, 'REJECT')}
-                        >
-                          {t('opsExtra.moderator.trustCenter.flaggedComments.deleteBtn')}
-                        </ActionButton>
-                        <button
-                          type="button"
-                          onClick={() => void handleMuteUser(c.authorId, c.authorName, 24)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700"
-                        >
-                          <VolumeX className="h-3.5 w-3.5" />
-                          {t('opsExtra.moderator.trustCenter.common.mute24h')}
-                        </button>
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
+                        <input
+                          type="text"
+                          value={noteById[c.id] ?? ''}
+                          onChange={(e) => setNoteById((prev) => ({ ...prev, [c.id]: e.target.value }))}
+                          placeholder={isVi ? 'Ghi chú kiểm duyệt (tùy chọn)…' : 'Moderation note (optional)…'}
+                          className="min-h-9 flex-1 rounded-xl border border-neutral-300 px-3 py-1.5 text-xs"
+                        />
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <ActionButton
+                            variant="forest"
+                            size="sm"
+                            disabled={busyId === c.id}
+                            onClick={() => void handleCommentDecision(c.id, 'APPROVE')}
+                          >
+                            {t('opsExtra.moderator.trustCenter.flaggedComments.restoreBtn')}
+                          </ActionButton>
+                          <ActionButton
+                            variant="outline"
+                            size="sm"
+                            disabled={busyId === c.id}
+                            onClick={() => void handleCommentDecision(c.id, 'REJECT')}
+                          >
+                            {t('opsExtra.moderator.trustCenter.flaggedComments.deleteBtn')}
+                          </ActionButton>
+                          <button
+                            type="button"
+                            disabled={busyId === c.authorId}
+                            onClick={() => void handleMuteUser(c.authorId, c.authorName, 24)}
+                            className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                          >
+                            <VolumeX className="h-3.5 w-3.5" />
+                            {isVi ? 'Tạm khóa đăng bài 24h' : 'Mute posting 24h'}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ))
                 )}
+                <PaginationBar
+                  page={flaggedCommentsQuery.page}
+                  size={flaggedCommentsQuery.size}
+                  totalElements={flaggedCommentsQuery.totalElements}
+                  totalPages={flaggedCommentsQuery.totalPages}
+                  itemCount={flaggedCommentsQuery.items.length}
+                  hasNext={flaggedCommentsQuery.hasNext}
+                  hasPrevious={flaggedCommentsQuery.hasPrevious}
+                  loading={flaggedCommentsQuery.isFetching}
+                  error={flaggedCommentsQuery.errorMessage}
+                  onRetry={flaggedCommentsQuery.refresh}
+                  onPageChange={flaggedCommentsQuery.setPage}
+                  onSizeChange={flaggedCommentsQuery.setSize}
+                  itemLabel={isVi ? 'bình luận' : 'comments'}
+                />
               </div>
             )}
 
             {/* Tab: Open Reports */}
             {activeTab === 'OPEN_REPORTS' && (
               <div className="space-y-3">
-                {(overview?.openReports ?? []).length === 0 ? (
+                {openReportsQuery.loading ? (
+                  <div className="rounded-3xl border border-neutral-200 bg-white p-10 text-center text-xs text-neutral-500">
+                    {isVi ? 'Đang tải báo cáo vi phạm…' : 'Loading open reports…'}
+                  </div>
+                ) : openReportsQuery.errorMessage && openReportsQuery.items.length === 0 ? (
+                  <div role="alert" className="rounded-3xl border border-rose-200 bg-rose-50 p-6 text-xs text-rose-800">
+                    {openReportsQuery.errorMessage}
+                  </div>
+                ) : openReportsQuery.items.length === 0 ? (
                   <div className="rounded-3xl border border-dashed border-neutral-300 bg-white p-10 text-center text-xs text-neutral-500">
                     {t('opsExtra.moderator.trustCenter.openReports.empty')}
                   </div>
                 ) : (
-                  overview!.openReports.map((rep) => (
+                  openReportsQuery.items.map((rep) => (
                     <div
                       key={rep.id}
                       className="rounded-3xl border border-neutral-200/90 bg-white p-5 shadow-2xs space-y-2.5"
@@ -887,28 +1087,52 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                           {t('opsExtra.moderator.trustCenter.openReports.details', { details: rep.details })}
                         </p>
                       )}
-                      <div className="flex flex-wrap justify-end gap-2">
-                        <ActionButton
-                          variant="ink"
-                          size="sm"
-                          disabled={busyId === rep.id}
-                          onClick={() => void handleResolveReport(rep.id, 'ACTION')}
-                        >
-                          <ShieldAlert className="mr-1 h-3.5 w-3.5" />
-                          {t('opsExtra.moderator.trustCenter.openReports.hideBtn')}
-                        </ActionButton>
-                        <ActionButton
-                          variant="outline"
-                          size="sm"
-                          disabled={busyId === rep.id}
-                          onClick={() => void handleResolveReport(rep.id, 'DISMISS')}
-                        >
-                          {t('opsExtra.moderator.trustCenter.openReports.dismissBtn')}
-                        </ActionButton>
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
+                        <input
+                          type="text"
+                          value={noteById[rep.id] ?? ''}
+                          onChange={(e) => setNoteById((prev) => ({ ...prev, [rep.id]: e.target.value }))}
+                          placeholder={isVi ? 'Ghi chú xử lý báo cáo (tùy chọn)…' : 'Resolution note (optional)…'}
+                          className="min-h-9 flex-1 rounded-xl border border-neutral-300 px-3 py-1.5 text-xs"
+                        />
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <ActionButton
+                            variant="ink"
+                            size="sm"
+                            disabled={busyId === rep.id}
+                            onClick={() => void handleResolveReport(rep.id, 'ACTION')}
+                          >
+                            <ShieldAlert className="mr-1 h-3.5 w-3.5" />
+                            {t('opsExtra.moderator.trustCenter.openReports.hideBtn')}
+                          </ActionButton>
+                          <ActionButton
+                            variant="outline"
+                            size="sm"
+                            disabled={busyId === rep.id}
+                            onClick={() => void handleResolveReport(rep.id, 'DISMISS')}
+                          >
+                            {t('opsExtra.moderator.trustCenter.openReports.dismissBtn')}
+                          </ActionButton>
+                        </div>
                       </div>
                     </div>
                   ))
                 )}
+                <PaginationBar
+                  page={openReportsQuery.page}
+                  size={openReportsQuery.size}
+                  totalElements={openReportsQuery.totalElements}
+                  totalPages={openReportsQuery.totalPages}
+                  itemCount={openReportsQuery.items.length}
+                  hasNext={openReportsQuery.hasNext}
+                  hasPrevious={openReportsQuery.hasPrevious}
+                  loading={openReportsQuery.isFetching}
+                  error={openReportsQuery.errorMessage}
+                  onRetry={openReportsQuery.refresh}
+                  onPageChange={openReportsQuery.setPage}
+                  onSizeChange={openReportsQuery.setSize}
+                  itemLabel={isVi ? 'báo cáo' : 'reports'}
+                />
               </div>
             )}
 
@@ -949,32 +1173,41 @@ export const ModeratorTrustCenter: React.FC<ModeratorTrustCenterProps> = ({
                   </ActionButton>
                 </form>
 
-                <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-                  {keywords.map((rule) => (
-                    <div
-                      key={rule.id}
-                      className="flex items-center justify-between rounded-2xl border border-neutral-200/80 bg-[#F8FAF9] px-4 py-2.5 text-xs"
-                    >
-                      <div>
-                        <span className="font-bold text-[#0F172A]">"{rule.pattern}"</span>
-                        <div className="mt-0.5 flex items-center gap-1.5 text-[10.5px]">
-                          <span className="font-semibold text-neutral-500">{rule.category}</span>
-                          <span>·</span>
-                          <span className={`font-bold ${rule.severity === 'BLOCK_IMMEDIATE' ? 'text-rose-700' : 'text-amber-700'}`}>
-                            {rule.severity}
-                          </span>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => void handleDeleteRule(rule.id)}
-                        className="cursor-pointer rounded-full p-1.5 text-neutral-400 hover:bg-rose-50 hover:text-rose-600"
+                {keywords.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-neutral-300 bg-[#F8FAF9] p-8 text-center text-xs text-neutral-500">
+                    {isVi
+                      ? 'Chưa có từ khóa lọc tự động nào. Thêm quy tắc ở biểu mẫu phía trên.'
+                      : 'No anti-toxic keyword rules yet. Add a rule using the form above.'}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                    {keywords.map((rule) => (
+                      <div
+                        key={rule.id}
+                        className="flex items-center justify-between rounded-2xl border border-neutral-200/80 bg-[#F8FAF9] px-4 py-2.5 text-xs"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
+                        <div>
+                          <span className="font-bold text-[#0F172A]">"{rule.pattern}"</span>
+                          <div className="mt-0.5 flex items-center gap-1.5 text-[10.5px]">
+                            <span className="font-semibold text-neutral-500">{rule.category}</span>
+                            <span>·</span>
+                            <span className={`font-bold ${rule.severity === 'BLOCK_IMMEDIATE' ? 'text-rose-700' : 'text-amber-700'}`}>
+                              {rule.severity}
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          aria-label={isVi ? `Xóa từ khóa ${rule.pattern}` : `Delete keyword rule ${rule.pattern}`}
+                          onClick={() => void handleDeleteRule(rule.id)}
+                          className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-full p-2 text-neutral-400 hover:bg-rose-50 hover:text-rose-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </>

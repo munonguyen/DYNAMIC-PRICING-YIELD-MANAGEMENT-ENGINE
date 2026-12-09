@@ -1,0 +1,20 @@
+{
+  "phase": "source-new-fix",
+  "exitCode": 0,
+  "classes": [
+    {
+      "name": "com.yieldengine.controller.InternalFinanceReadinessIntegrationTest",
+      "tests": "6",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    }
+  ],
+  "totals": {
+    "tests": 6,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  }
+}

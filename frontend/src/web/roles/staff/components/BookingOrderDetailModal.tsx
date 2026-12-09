@@ -40,6 +40,7 @@ interface BookingOrderDetailModalProps {
     nextAddOnTotal: number,
     nextQuantities: Record<string, number>
   ) => void;
+  allowEditAddOns?: boolean;
   onOpenManageCourtServices?: (groupId: string) => void;
 }
 
@@ -64,9 +65,11 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
   onStartCheckIn,
   onMarkNoShow,
   onUpdateOrderAddOns,
+  allowEditAddOns = true,
   onOpenManageCourtServices,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isVi = !i18n.resolvedLanguage?.startsWith('en');
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
@@ -117,6 +120,7 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
 
   const effectiveMode: CheckinVerificationMode =
     courtListing?.checkinMode ?? order.checkinMode ?? 'QR_STAFF';
+  const isDualMode = effectiveMode === 'QR_AND_PIN';
   const usesPinCounter = effectiveMode === 'PIN_COUNTER' || effectiveMode === 'MANUAL';
 
   const selectedList = courtServices
@@ -140,6 +144,7 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
     (effectiveSummary ?? '') !== (order.addOnSummary ?? '');
 
   const handleSaveServices = () => {
+    if (!allowEditAddOns) return;
     onUpdateOrderAddOns(order.orderId, effectiveSummary, effectiveAddOnTotal, quantities);
     setSavedNotice(t('opsExtra.staff.orderModal.savedAddOnsNotice'));
   };
@@ -189,21 +194,33 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
                     }`}
                   >
                     {order.status === 'CONFIRMED'
-                      ? usesPinCounter
-                        ? t('opsExtra.staff.orderModal.status.awaitingPin')
-                        : t('opsExtra.staff.orderModal.status.awaitingQr')
+                      ? isDualMode
+                        ? isVi
+                          ? 'Chờ check-in QR / PIN'
+                          : 'Awaiting QR / PIN check-in'
+                        : usesPinCounter
+                          ? t('opsExtra.staff.orderModal.status.awaitingPin')
+                          : t('opsExtra.staff.orderModal.status.awaitingQr')
                       : order.status === 'COMPLETED'
                         ? t('opsExtra.staff.orderModal.status.completed')
                         : t('opsExtra.staff.orderModal.status.noShow')}
                   </span>
                   <span
                     className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                      usesPinCounter
-                        ? 'bg-[#E6F1F8] text-[#0E4F7E]'
-                        : 'bg-[#F4F8F4] text-[#16422C]'
+                      isDualMode
+                        ? 'bg-emerald-50 text-emerald-900'
+                        : usesPinCounter
+                          ? 'bg-[#E6F1F8] text-[#0E4F7E]'
+                          : 'bg-[#F4F8F4] text-[#16422C]'
                     }`}
                   >
-                    {usesPinCounter ? (
+                    {isDualMode ? (
+                      <>
+                        <QrCode className="h-3 w-3" />
+                        <KeyRound className="h-3 w-3" />
+                        {isVi ? 'QR hoặc PIN 6 số' : 'QR or 6-digit PIN'}
+                      </>
+                    ) : usesPinCounter ? (
                       <>
                         <KeyRound className="h-3 w-3" /> {t('opsExtra.staff.orderModal.modePin6')}
                       </>
@@ -272,9 +289,13 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-neutral-500">{t('opsExtra.staff.orderModal.entryAuthLabel')}:</span>
                     <strong className="text-[#16422C]">
-                      {usesPinCounter
-                        ? t('opsExtra.staff.orderModal.verifyPin6Email')
-                        : t('opsExtra.staff.orderModal.ticketCodeValue', { code: order.qrCode })}
+                      {isDualMode
+                        ? isVi
+                          ? `Quét QR (${order.qrCode}) hoặc PIN 6 số`
+                          : `Scan QR (${order.qrCode}) or 6-digit PIN`
+                        : usesPinCounter
+                          ? t('opsExtra.staff.orderModal.verifyPin6Email')
+                          : t('opsExtra.staff.orderModal.ticketCodeValue', { code: order.qrCode })}
                     </strong>
                   </div>
                   <div className="flex items-center justify-between gap-2">
@@ -363,6 +384,13 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
                   {formatVnd(effectiveAddOnTotal)}
                 </span>
               </div>
+              {!allowEditAddOns && (
+                <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+                  {isVi
+                    ? 'Danh mục dịch vụ đi kèm chỉ hiển thị để đối chiếu tại quầy; không chỉnh sửa sau khi đơn đã xác nhận.'
+                    : 'Add-on items are read-only for counter reference after booking confirmation.'}
+                </p>
+              )}
 
               {courtServices.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-neutral-300 bg-[#F8FAFC] p-6 text-center space-y-2">
@@ -426,7 +454,7 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
                         <div className="flex shrink-0 items-center gap-1">
                           <button
                             type="button"
-                            disabled={qty <= 0 || order.status === 'NO_SHOW' || order.status === 'CANCELLED'}
+                            disabled={!allowEditAddOns || qty <= 0 || order.status === 'NO_SHOW' || order.status === 'CANCELLED'}
                             onClick={() =>
                               setQuantities((prev) => ({
                                 ...prev,
@@ -434,16 +462,17 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
                               }))
                             }
                             aria-label={t('opsExtra.staff.orderModal.decreaseItemAria', { name: svc.name })}
-                            className="flex h-7 w-7 items-center justify-center rounded-full border border-neutral-200 bg-white text-[#0F172A] hover:bg-neutral-100 disabled:opacity-40"
+                            className="flex h-10 w-10 items-center justify-center rounded-full border border-neutral-200 bg-white text-[#0F172A] hover:bg-neutral-100 disabled:opacity-40"
                           >
-                            <Minus className="h-3 w-3" />
+                            <Minus className="h-3.5 w-3.5" />
                           </button>
-                          <span className="min-w-[22px] text-center tabular-nums font-bold text-[#0F172A]">
+                          <span className="min-w-[24px] text-center tabular-nums font-bold text-[#0F172A]">
                             {qty}
                           </span>
                           <button
                             type="button"
                             disabled={
+                              !allowEditAddOns ||
                               qty >= maxAllowed ||
                               order.status === 'NO_SHOW' ||
                               order.status === 'CANCELLED'
@@ -455,9 +484,9 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
                               }))
                             }
                             aria-label={t('opsExtra.staff.orderModal.increaseItemAria', { name: svc.name })}
-                            className="flex h-7 w-7 items-center justify-center rounded-full border border-neutral-200 bg-white text-[#0F172A] hover:bg-neutral-100 disabled:opacity-40"
+                            className="flex h-10 w-10 items-center justify-center rounded-full border border-neutral-200 bg-white text-[#0F172A] hover:bg-neutral-100 disabled:opacity-40"
                           >
-                            <Plus className="h-3 w-3" />
+                            <Plus className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       </div>
@@ -482,7 +511,13 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
                       onStartCheckIn(order, effectiveMode);
                     }}
                   >
-                    {usesPinCounter ? (
+                    {isDualMode ? (
+                      <>
+                        <QrCode className="mr-1 h-3.5 w-3.5" />
+                        <KeyRound className="mr-1.5 h-3.5 w-3.5" />
+                        {isVi ? 'Quét QR hoặc nhập PIN' : 'Scan QR or enter PIN'}
+                      </>
+                    ) : usesPinCounter ? (
                       <>
                         <KeyRound className="mr-1.5 h-3.5 w-3.5" />
                         {t('opsExtra.staff.orderModal.enterPinCheckInBtn')}
@@ -509,7 +544,7 @@ export const BookingOrderDetailModal: React.FC<BookingOrderDetailModalProps> = (
             </div>
 
             <div className="flex items-center gap-2">
-              {hasUnsavedChanges && (
+              {allowEditAddOns && hasUnsavedChanges && (
                 <ActionButton variant="forest" size="sm" onClick={handleSaveServices}>
                   {t('opsExtra.staff.orderModal.saveAddOnsBtn')}
                 </ActionButton>

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Linking,
@@ -26,6 +26,7 @@ import { COLORS, RADII, SHADOWS, SPACING, TYPOGRAPHY } from '@/theme';
 import { formatDateTimeVi, getInitials } from '@/utils/formatters';
 import { detectPhoneCountry, normalizeE164Phone } from '@/utils/contactValidation';
 import { PrimaryButton } from '@/components/common/PrimaryButton';
+import { PhoneChannelChoice, usePhoneChannels, usePhoneCooldown, type PhoneDeliveryChannel } from '@/components/eotp/PhoneChannelChoice';
 import { PillChip } from '@/components/common/PillChip';
 import { UserSocialProfilePanel } from '@/components/profile/UserSocialProfilePanel';
 import type { PersonalUserProfile } from '@/types/socialProfile';
@@ -53,7 +54,7 @@ export const AccountCenterScreen: React.FC<AccountCenterScreenProps> = ({
   onNotificationsUpdated,
   onOpenCommunity,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const [deletionBusy, setDeletionBusy] = useState(false);
   function requestDeletion() {
@@ -106,6 +107,17 @@ export const AccountCenterScreen: React.FC<AccountCenterScreenProps> = ({
   const [emailChangePassword, setEmailChangePassword] = useState('');
   const [otpChallengeId, setOtpChallengeId] = useState<string | null>(null);
   const [otpCode, setOtpCode] = useState('');
+  const [otpBusy, setOtpBusy] = useState(false);
+  const [deliveryChannel, setDeliveryChannel] = useState<PhoneDeliveryChannel>('sms');
+  const phoneChannels = usePhoneChannels(session?.userId);
+  const phoneCooldown = usePhoneCooldown();
+  const zaloAvailable = phoneChannels.zalo && detectPhoneCountry(phone) === 'VN';
+  const otpEpoch = useRef(0);
+  useEffect(() => {
+    otpEpoch.current += 1; setOtpChallengeId(null); setOtpCode(''); setOtpBusy(false);
+    setNotice(null); setError(null);
+    return () => { otpEpoch.current += 1; };
+  }, [session?.userId, phone, email, deliveryChannel]);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -188,32 +200,39 @@ export const AccountCenterScreen: React.FC<AccountCenterScreenProps> = ({
   };
 
   const handleRequestOtp = async (channel: 'EMAIL' | 'PHONE') => {
+    if (otpBusy || (channel === 'PHONE' && (phoneCooldown.seconds > 0 || (deliveryChannel === 'zalo' && !zaloAvailable)))) return;
+    const epoch = otpEpoch.current; setOtpBusy(true);
+    if (channel === 'PHONE') phoneCooldown.start();
     setError(null);
     setNotice(null);
     try {
       const ch = await mobileApiClient.requestAccountVerification(
         channel,
-        channel === 'EMAIL' ? email : phone
+        channel === 'EMAIL' ? email : phone,
+        channel === 'PHONE' ? deliveryChannel : undefined
       );
+      if (epoch !== otpEpoch.current) return;
       setOtpChallengeId(ch.challengeId);
       setNotice(ch.deliveryMessage);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('account.otpSendFailed'));
-    }
+      if (epoch === otpEpoch.current) setError(err instanceof Error ? err.message : t('account.otpSendFailed'));
+    } finally { if (epoch === otpEpoch.current) setOtpBusy(false); }
   };
 
   const handleVerifyOtp = async () => {
-    if (!otpChallengeId || !otpCode.trim()) return;
+    if (otpBusy || !otpChallengeId || !otpCode.trim()) return;
+    const epoch = otpEpoch.current; setOtpBusy(true);
     setError(null);
     try {
       const updated = await mobileApiClient.verifyAccountOtp(otpChallengeId, otpCode);
+      if (epoch !== otpEpoch.current) return;
       setProfile(updated);
       setOtpChallengeId(null);
       setOtpCode('');
       setNotice(t('account.otpVerifySuccess'));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('account.otpVerifyFailed'));
-    }
+      if (epoch === otpEpoch.current) setError(err instanceof Error ? err.message : t('account.otpVerifyFailed'));
+    } finally { if (epoch === otpEpoch.current) setOtpBusy(false); }
   };
 
   const handleChangePassword = async () => {
@@ -486,6 +505,8 @@ export const AccountCenterScreen: React.FC<AccountCenterScreenProps> = ({
               variant="forest"
             />
 
+            {!verifiedPhoneIsCurrent && <PhoneChannelChoice value={deliveryChannel} onChange={setDeliveryChannel}
+              disabled={otpBusy} zaloAvailable={zaloAvailable} />}
             <View style={styles.btnRow}>
               {!verifiedEmailIsCurrent ? (
                 <View style={{ flex: 1 }}>
@@ -495,19 +516,19 @@ export const AccountCenterScreen: React.FC<AccountCenterScreenProps> = ({
                     onPress={() => void handleRequestOtp('EMAIL')}
                     variant="outline"
                     compact
-                    disabled={emailChangedFromSaved || !email.trim()}
+                    disabled={otpBusy || emailChangedFromSaved || !email.trim()}
                   />
                 </View>
               ) : null}
               {!verifiedPhoneIsCurrent && phone.trim().length > 0 ? (
                 <View style={{ flex: 1 }}>
                   <PrimaryButton
-                    label="OTP SMS"
+                    label={phoneCooldown.seconds > 0 ? `${i18n.language.startsWith('en') ? 'Resend in' : 'Gửi lại sau'} ${phoneCooldown.seconds}s` : `OTP ${deliveryChannel === 'zalo' ? 'Zalo' : 'SMS'}`}
                     icon="call-outline"
                     onPress={() => void handleRequestOtp('PHONE')}
                     variant="outline"
                     compact
-                    disabled={!phoneMatchesSaved}
+                    disabled={otpBusy || phoneCooldown.seconds > 0 || !phoneMatchesSaved || (deliveryChannel === 'zalo' && !zaloAvailable)}
                   />
                 </View>
               ) : null}
@@ -525,6 +546,7 @@ export const AccountCenterScreen: React.FC<AccountCenterScreenProps> = ({
                 />
                 <PrimaryButton
                   label={t('account.confirmOtpBtn')}
+                  disabled={otpBusy}
                   onPress={() => void handleVerifyOtp()}
                   variant="forest"
                   compact

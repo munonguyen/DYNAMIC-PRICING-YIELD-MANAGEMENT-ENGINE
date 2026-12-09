@@ -24,7 +24,6 @@ public final class DailyRevenueAccumulator {
             String status,
             long grossOrderAmount,
             long forfeitedAmount,
-            long depositAmount,
             long onlinePaid,
             long platformCommission,
             long orderPartnerNet,
@@ -32,7 +31,7 @@ public final class DailyRevenueAccumulator {
     ) {
         ordersCount++;
         if (!"CANCELLED".equals(status)) {
-            gmv += ("NO_SHOW".equals(status) ? Math.max(forfeitedAmount, depositAmount) : grossOrderAmount);
+            gmv += ("NO_SHOW".equals(status) ? forfeitedAmount : grossOrderAmount);
         }
         onlineCollected += onlinePaid;
         if ("CONFIRMED".equals(status)) {
@@ -56,6 +55,11 @@ public final class DailyRevenueAccumulator {
                 partnerNet,
                 refundAmount
         );
+    }
+
+    public void setCashflow(long collected, long refunded) {
+        onlineCollected = collected;
+        refundAmount = refunded;
     }
 }
 

@@ -1,0 +1,166 @@
+{
+  "src/main/java/com/yieldengine/entity/LedgerJournal.java": {
+    "before": "2586a474e31d1866779aff5e6f19f0bba9beb3e8365a10d850a397abc46254bf",
+    "after": "47a65e355c8894a2bb33255001c3d9dc6139f91b02f0e1302e1c86dd34e82395"
+  },
+  "src/main/java/com/yieldengine/entity/UnitTimeLock.java": {
+    "before": "59140c83afe1beeb292915a063db66352a9f19dbd832b1abec5bcd5ce79fd75d",
+    "after": "540f4ef10cf0457d3ef179575efa3f6feff1e829397b937d19f630f664156a62"
+  },
+  "src/main/java/com/yieldengine/entity/UserRole.java": {
+    "before": "8d5ee39ce019c7d5b89568094c3e574ef8002aa7ab93b6975b5b2df232cd3a4b",
+    "after": "97d571002c7453cfe059cef62d033b5bd095dbd8d0c1bb849ca2c1453caae0ab"
+  },
+  "src/main/java/com/yieldengine/entity/UserProfileMedia.java": {
+    "before": "af13b0048e93b69fb55dee5bae3a06c6659f1fdc6bbb2987ef5e63a593accc71",
+    "after": "d1b1c046c13ac3ba6a3a18a178b6f592186daeb41dca603033d8c9b0b7e1b245"
+  },
+  "src/main/java/com/yieldengine/entity/Unit.java": {
+    "before": "b3c54691e14f2970429e37e287b165b861391b6a380aec66928bc59eaac88778",
+    "after": "2baa2ea8d18224d4c96c29f9c9db007101ecfe1bfc1b3f79640c31ad48fbe538"
+  },
+  "src/main/java/com/yieldengine/entity/CheckIn.java": {
+    "before": "805e68eb150446f074be7d40a57c2ff33d210e92e76de392c1e7ff0719fc76a7",
+    "after": "f8cf587e249387e8b95e0f63ef69b5ecdfcaa09c2e1684d13e3a06545a5477a5"
+  },
+  "src/main/java/com/yieldengine/entity/BaseEntity.java": {
+    "before": "d5c3079ac38214bb5b1461f4fefd4e224bd56d362f018fb279b2e91ee4896f5c",
+    "after": "6b43e29dd74bd9052ef7db9eeddbcf9f51e8785092d267be4440fac195c534a9"
+  },
+  "src/main/java/com/yieldengine/entity/YieldMatrixRule.java": {
+    "before": "1c8842970c79ea0900963faaff3dfe1173f167b5ecc1d052f2591b2fbbcda43f",
+    "after": "9594d496c0fe2d067a35b9f98d2c2ff5b98228f4a5971a89b312fa5fc0808480"
+  },
+  "src/main/java/com/yieldengine/entity/TimeOfDayFactor.java": {
+    "before": "537cbc7a45c04735b688219e5d59c939c0d1afc00e47bdaef9ada4fb5f0e6964",
+    "after": "a428e8149edb233d29f486545f9722b8d0ab6ed6dee8f39c8e03d08d00ac1205"
+  },
+  "src/main/java/com/yieldengine/entity/Conversation.java": {
+    "before": "19d9f73143f682aa032042ce3f74e14e913d23df6f5503db8ae059c45ffa7041",
+    "after": "6ba2764ef67e6cd615a30ba2aa9964d84fcee70969cc60e44f8978a227db93ba"
+  },
+  "src/main/java/com/yieldengine/entity/CommissionRule.java": {
+    "before": "c6283430295ceb95fd65daf538ec9ff3ea190fb372f46284eb7487521271b736",
+    "after": "22fb3eebc8171ce30571da29d7ebb2a6dbbb0b3edc9a298f9caff3b7425ba8d6"
+  },
+  "src/main/java/com/yieldengine/entity/Tenant.java": {
+    "before": "fe2a2ba01a9e4b9c88ef34afe0d50428e8dc8fd604ca3ad71c1a21c497220de0",
+    "after": "dff2af2cb6e76247cb47daac1094ef04f002048fc35edfb756e315e9d61800f9"
+  },
+  "src/main/java/com/yieldengine/entity/YieldRuleSet.java": {
+    "before": "0ac23b21afbedd2fcbbb8cf4782d143dad45e945ba218efa64967ae05e474ea9",
+    "after": "736e6feef86ec87e93f1563e7340b3aa9296d8344aa61505e6c84c1e06cc1c8c"
+  },
+  "src/main/java/com/yieldengine/entity/ContextFactor.java": {
+    "before": "f65ab5b123e8b63e404d3173cccaa0cb6379cbd7b8a3c3992dca3006362f0f1d",
+    "after": "1035ac8044723949d7d66166867b82e317fc67b8947f930a2cbaa0515253ad5b"
+  },
+  "src/main/java/com/yieldengine/service/BookingOrchestratorService.java": {
+    "before": "d5c6e373bf25c2892df4909635f2d8c43c19e9f96ab4a25021ef3a0032925ce5",
+    "after": "d12e3086e4c809b74c0d0cea6c051f571eaeea85b4ee0a650bf7f6aaffb3937c"
+  },
+  "src/main/java/com/yieldengine/service/AuditLogService.java": {
+    "before": "6ca28e741bf4daa8efb7214b1d46761320f3e7282f0305256d716ae7a15ff31d",
+    "after": "4cede0a79c7bfa2073536780c73f6b173a50820dafc3fbaf27e8e2490744f67b"
+  },
+  "src/main/java/com/yieldengine/service/CourtReviewService.java": {
+    "before": "491e572b6bbf292cf392ad729a29b8abaac9084b045d9c5000d7f5338288e366",
+    "after": "280d7531742ecaab90669b4520442e3940448222ae28836076789f6c92c71782"
+  },
+  "src/main/java/com/yieldengine/service/CommunityHubService.java": {
+    "before": "201ee775ba5cfc4ec0f3f4de537f8e43ca874c2a11b81837d1143890bfad5c93",
+    "after": "25b9367910ea346e696eaa2ee4fd0e225961d1535ad622170ab97444dd517fe2"
+  },
+  "src/main/java/com/yieldengine/service/AnnouncementService.java": {
+    "before": "9d62a51af8aa8db4cef49f1e5be604edd5d50df971b3db0f174f77111b2432cc",
+    "after": "ccc2ded1bcc89b390a08eb49f4c2386eb349fa08505044db7db80f050f1db2af"
+  },
+  "src/main/java/com/yieldengine/service/EditorialArticleService.java": {
+    "before": "98b7922986dbaa4fad981344e08214d2bfe418310ba3176714f50cb359e9f38b",
+    "after": "c1a105a90460db25f08664671012323df8484842473bbfd3a10e541559f25f9d"
+  },
+  "src/main/java/com/yieldengine/service/BankAndIdentityKycService.java": {
+    "before": "af8951dc19fda49dd22a42f803bfb29084013880297e9b408e474dcd2843f2c2",
+    "after": "d61181454529556a8bc93c1a99a8db59a13e9415bf76221f378b3cd8e5750f44"
+  },
+  "src/main/java/com/yieldengine/service/MeteredRentalService.java": {
+    "before": "957e503efebe4cf0fabb48a34d0bdb5a41a02cadca87b22b2f9d626380bbd204",
+    "after": "4bd8b0bd5dcedf2c1a2115569341e62d2c50e52fdcd849c42d8404352b155526"
+  },
+  "src/main/java/com/yieldengine/service/CustomerComplaintService.java": {
+    "before": "5873c6e7e70b072633127725b1be083bcd276b0278a1a5b858f9b7469f220e66",
+    "after": "ef9c21aced0c194a8bd9f3f4fbe9f6916fe972e960fec578a6837752d4571626"
+  },
+  "src/main/java/com/yieldengine/service/CustomerRefundService.java": {
+    "before": "cb18a1be28fb138b189711474b905c8dee794737b20cd63e5029c66e2f1df0ea",
+    "after": "7dcff124319acd28cc66e20ec7d168e8fbcbf2003ce43d4d9a1248d162ebe763"
+  },
+  "src/main/java/com/yieldengine/service/FinanceLedgerService.java": {
+    "before": "3d615de43465723fa490e78e11dee86467764038950f803eae0b566ad49f8b35",
+    "after": "c8d7c51c9655f29ac2ef5296c8c7348d6a4829998c54bd1650e1160ced3a6b60"
+  },
+  "src/main/java/com/yieldengine/service/AccountantRevenueService.java": {
+    "before": "55c4b84fc885b9db3c0527e9b0841d58b5e748363d1dade8500bd16d0abb3b58",
+    "after": "a63afbc4bc9fea08ba1761b88f19daef0d3469627162fc7df2e22361310f993b"
+  },
+  "src/main/java/com/yieldengine/service/ChatService.java": {
+    "before": "5375e9bbaf754a7c399e4c2cc6be3781545e2c5a6608e091cae42900aa15fd85",
+    "after": "5a2f782dcda4977d5bf788cd702ecdcd8a5e45db31404fbee4e490172ca153ca"
+  },
+  "src/main/java/com/yieldengine/service/ContactVerificationService.java": {
+    "before": "bb488b6ea12b09707114b44a6e345e74a55077940db6432f52c246db5d5b0178",
+    "after": "02eca7cc605abe3d024a0edcf106d93e52e840b8f1b804a9d30b258bfa0f50e6"
+  },
+  "src/main/java/com/yieldengine/service/AntiToxicScannerService.java": {
+    "before": "b8c5e81aee87c9bd8e6ccdd8cf9bab9994733c6c0d8e9dac6313584cb273105c",
+    "after": "b8682d2dd404849729523aa129382fa2fca58e0feae04bf83541b7a9cd407148"
+  },
+  "src/main/java/com/yieldengine/service/payos/PayOsPaymentTransactions.java": {
+    "before": "20a9a8d82e9ce16763485181c5e72425421995bcd77a01fc7f035cebf18356e6",
+    "after": "0d192212e7db6e329d236c1d72a4116454edc15d0258e9fe87666004cd703422"
+  },
+  "src/main/java/com/yieldengine/service/eotp/EotpPhoneService.java": {
+    "before": "8ac6c99417bbafbe8dc0e06ce29dc4649c6444f566b9b2797a1fb66cd3ae036d",
+    "after": "54b939b910f4517aba689fec62a6d1fba8df04edd0c7ddbc8e81c6b1b853bc37"
+  },
+  "src/main/java/com/yieldengine/mongo/store/MongoChatStore.java": {
+    "before": "0a20696a4ad221d61f04ac450843e30e369b72e780068f2fdf24c8cd80866b69",
+    "after": "7dc4452484efa0a6d763a6dd5defac8eb4d0329a66c4870acc39339921bd8306"
+  },
+  "src/main/java/com/yieldengine/mongo/store/MongoAnnouncementStore.java": {
+    "before": "960192bef919060317cd14c00c0faa9d8f9c9643ed00b27f2f0fca91a29d1061",
+    "after": "c0524719f2b0d622702b82bc49557235b55351efb7be88e688f97ece4bd26672"
+  },
+  "src/main/java/com/yieldengine/mongo/store/MongoUserNotificationStore.java": {
+    "before": "0665a1b8b3a6a25e2594c2b1593c1e61e4162bfa5edb8326aeb4d0f3069e3cc7",
+    "after": "d3d60b4dda923b91fb901c95aecfa5c414cad5d6db93d2c2921f8c7e3cedf0f4"
+  },
+  "src/main/java/com/yieldengine/repository/CustomerComplaintRepository.java": {
+    "before": "2f7ed0abef912ba84f038ec882f6aefdf86d893f0f09073e820fd1f994ddb3ef",
+    "after": "5c6c58525074fc0f4d0eb79d7ebe3468874fac2ad092c369b02afc7b9f9020ed"
+  },
+  "src/main/java/com/yieldengine/repository/CustomerRefundRepository.java": {
+    "before": "c5f0103765db2b7c418519ae4bb83f138365e6cfcb0498b611ca9561fb32eaed",
+    "after": "77217fa9900b68a8f8e99fad88a2032e67803180050b1b1638ce6c2af758cbd7"
+  },
+  "src/main/java/com/yieldengine/repository/PartnerSettlementRepository.java": {
+    "before": "bfbac18c148bb1adcd372e41970c67408c35f5c9b69ddb7a7e6aeeb6246176c6",
+    "after": "c95059fdff8ac3a5ff71d488aa901df510e4eb2ab9becfaf888aa02dbb807025"
+  },
+  "pom.xml": {
+    "before": "6c11fb985937011bc17c60c243c6708951fb3fd2451115b4a4a4bfedaa23d5d5",
+    "after": "69ec67d2576d180e3681480b1537d8bbe8339759914717301c5b44f416852acb"
+  },
+  "src/main/java/com/yieldengine/service/ModerationService.java": {
+    "before": "ace211792ab9ab5fa7a850781ea784635d7b435c46f31399511d6846b987b789",
+    "after": "b322612d6c54cf028c1da5633c7f3db1e58625a6d04e1e5e9c61430b65a370af"
+  },
+  "src/test/java/com/yieldengine/controller/BankAndIdentityKycIntegrationTest.java": {
+    "before": "c41de94f4f968ec1ee4e1cb1e9f64b9098505e83cc596b5e3154d8bf7e855645",
+    "after": "e5ebd73d912223dbc5d01d8ec0c0c45d398f476183bc4592d23f16f70b3b8820"
+  },
+  "src/test/java/com/yieldengine/controller/MeteredRentalPostgresIntegrationTest.java": {
+    "before": "bfa458226e0e08b224c42cd0705dcdc7acce781b9fe76e96a589f4e2368d22d7",
+    "after": "9c53cad6b87cab290f52f61e78afd4acc78b219a90066084cdebdd273307457b"
+  }
+}

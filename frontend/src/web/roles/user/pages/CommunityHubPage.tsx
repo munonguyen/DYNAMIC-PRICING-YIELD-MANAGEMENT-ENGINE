@@ -43,6 +43,7 @@ import { useCommunitySocket } from '@shared/hooks/useCommunitySocket';
 import { ActionButton } from '@shared/components/ui/FairwayControls';
 import { EXPO_EASE, ScrollReveal } from '@shared/components/ui/motionPrimitives';
 import { describeSystemError } from '@shared/utils/systemMessages';
+import { useDynamicTranslatedLookup } from '@shared/i18n/dynamicTranslator';
 
 interface CommunityHubPageProps {
   session: AuthSession | null;
@@ -124,6 +125,19 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({
 
   const [openCommentsPostIds, setOpenCommentsPostIds] = useState<string[]>([]);
   const [commentsByPost, setCommentsByPost] = useState<Record<string, CommunityCommentItem[]>>({});
+  const dynamicCommunityTexts = useMemo(() => {
+    const out: Array<string | null | undefined> = [];
+    for (const post of posts) {
+      out.push(post.title, post.body, post.districtArea);
+    }
+    for (const list of Object.values(commentsByPost)) {
+      for (const item of list) {
+        out.push(item.body);
+      }
+    }
+    return out;
+  }, [posts, commentsByPost]);
+  const dynTr = useDynamicTranslatedLookup(dynamicCommunityTexts);
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [replyingToByPost, setReplyingToByPost] = useState<Record<string, CommunityCommentItem | null>>({});
   const [commentErrorByPost, setCommentErrorByPost] = useState<Record<string, string | null>>({});
@@ -1005,8 +1019,8 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({
                       </div>
 
                       <div className="space-y-1.5">
-                        {post.title && <h2 className="text-base font-bold text-[#0F172A]">{post.title}</h2>}
-                        <p className="whitespace-pre-line text-sm leading-relaxed text-neutral-800">{post.body}</p>
+                        {post.title && <h2 className="text-base font-bold text-[#0F172A]">{dynTr(post.title)}</h2>}
+                        <p className="whitespace-pre-line text-sm leading-relaxed text-neutral-800">{dynTr(post.body)}</p>
                       </div>
 
                       {post.slotsNeeded > 0 && (
@@ -1199,7 +1213,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({
                                             )}
                                           </div>
                                         </div>
-                                        <p className="mt-1 text-neutral-800">{c.body}</p>
+                                        <p className="mt-1 text-neutral-800">{dynTr(c.body)}</p>
                                       </div>
 
                                       {childReplies.map((rep) => (
@@ -1215,7 +1229,7 @@ export const CommunityHubPage: React.FC<CommunityHubPageProps> = ({
                                                 {formatRelativeTime(rep.createdAt)}
                                               </span>
                                             </div>
-                                            <p className="mt-0.5 text-neutral-700">{rep.body}</p>
+                                            <p className="mt-0.5 text-neutral-700">{dynTr(rep.body)}</p>
                                           </div>
                                         </div>
                                       ))}

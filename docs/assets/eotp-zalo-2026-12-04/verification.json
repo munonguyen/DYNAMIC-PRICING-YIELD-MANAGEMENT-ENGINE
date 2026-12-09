@@ -1,0 +1,86 @@
+{
+  "observedAt": "2026-12-04T06:12:32.134661+00:00",
+  "liveZalo": {
+    "phase": "verified",
+    "maskedTarget": "+84***169",
+    "manualProviderTest": true,
+    "arenaPulseProfileChanged": false,
+    "observedAt": "2026-12-04T05:45:34.937293+00:00",
+    "requestedChannel": "zalo",
+    "delivery": "sent",
+    "expiresIn": 300,
+    "channel": "zalo",
+    "testMode": false
+  },
+  "liveMessagesThisTask": {
+    "sms": 0,
+    "zalo": 1
+  },
+  "backend": {
+    "tests": 99,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "browser": {
+    "passed": 18,
+    "externalRequestsAllowed": false
+  },
+  "webBuild": {
+    "exitCode": 0,
+    "note": "Existing large-chunk warning remains"
+  },
+  "nativeTypecheck": {
+    "exitCode": 0
+  },
+  "nativeDeviceAcceptance": false,
+  "productionDeployed": false,
+  "productionDatabaseWrites": false,
+  "requiredMigration": "V61",
+  "automaticSmsFallback": false,
+  "secretIsolationCheckPassed": true,
+  "sourceHashes": {
+    "frontend/src/shared/eotp/PhoneChannelChoice.tsx": "528e9e072c17648eb3e1d0aa2732feb3040e80d62346bbb53255b2d1a2f0cf6b",
+    "frontend/src/shared/eotp/phoneApi.ts": "a10f13e13138f96ccc4cf4b0da0724ce2c764674b5fda80c00574d103954f48e",
+    "frontend/src/shared/eotp/useEotpDelivery.ts": "f27327a781b527cb0437cb9a47bcd04f72fac62d5dbe9d830427c07d6561d9f3",
+    "frontend/src/shared/i18n/locales/en.json": "33a537a3f024dd5b527f2ccfe9329433a4cb76c134c7efdedf977422c0870a75",
+    "frontend/src/shared/i18n/locales/vi.json": "26aa131e1ed5346ffea12c6b5b0e91f25c4f21123a79473da0ab5700e1e77581",
+    "frontend/src/web/roles/user/components/CheckoutContactFields.tsx": "97d5c22211c5a19f1c95cb4d801fa01a48f15a9c642e5026c5f369e986faf98c",
+    "frontend/src/web/roles/user/components/ContactVerificationCards.tsx": "988bd083ebf5a6b4bce41486fbefede92a5161f0180be6ff2e94058f5838b723",
+    "mobile/src/components/eotp/PhoneChannelChoice.tsx": "1a944c267d9271fb3840ae186f7ae44d27f701a7c4a8615473fd2c1c26c69e4e",
+    "mobile/src/i18n/locales/en.json": "f098da0237bba113b1253ba439abc9ff76eff112fba76ce162af596bdd5daf9a",
+    "mobile/src/i18n/locales/vi.json": "d8140b1b3881d76d50709599ec94da4e0be360d9475895d61a6f3d4357ee97f1",
+    "mobile/src/screens/AccountCenterScreen.tsx": "055cbd1518d93f709424d0fed762cfa3bcd254e0513af6ca80b3e64af81690a1",
+    "mobile/src/screens/CheckoutScreen.tsx": "c17c59aebc608e2e180fa5dfe524cadfdc8820192a13790294ac452d53fe446b",
+    "mobile/src/services/apiClient.ts": "5100d60fcf20bb49dcb63492574f8d580b7da580a0774033a23d13558011d3fc",
+    "scripts/qa/eotp/browser.mjs": "feb7ef9c516d2498785172763135ba348aa059587376c5f71f77785f39634d19",
+    "scripts/qa/eotp/browser.py": "756836e56bfccb76b9623d3d7d2c7ba0bb0dead4fd2b6bf5dcfaf22798f62dd1",
+    "scripts/qa/eotp/fixture.tsx": "b88306619c1718b99d5c757db864e327df4df58e9096c13835a86d827e125cd9",
+    "scripts/qa/eotp/live_smoke.py": "c0e6b7350be37d0252e1886ba19b5a5c34b232f5bbcee086957087b661a7f8a4",
+    "scripts/qa/eotp/run.py": "dcc777ce58edec72e4f12581e2b9be87885b0f49631474c8e5d7f562aa0b4cf9",
+    "src/main/java/com/yieldengine/controller/customer/EotpDeliveryController.java": "1b9a2019a4d34d05740d98baa1b581431c8748306f75e99246b45827cf236d37",
+    "src/main/java/com/yieldengine/record/account/AccountVerificationRequest.java": "5a9e717ccb21cd7c6f417921ff312068bc71494219bd75778e5200bd7e4cdfa9",
+    "src/main/java/com/yieldengine/record/account/CheckoutContactChallengeRequest.java": "a62a8cc0645838eb2fd9bdf2bed35f3bf3010b0d5aa6c18f20be25875b762f89",
+    "src/main/java/com/yieldengine/service/ContactVerificationService.java": "af5f6d723eec51fa30261fdae036dc910fcb4c48001af505ba786ff9a1735155",
+    "src/main/java/com/yieldengine/service/eotp/EotpCallbackService.java": "23ab61b137ef1632b5f754fcf6be44ff829b3ebefbeaacb5fc0177f455d4642e",
+    "src/main/java/com/yieldengine/service/eotp/EotpClient.java": "ad08cde15925eb5b76fc3b194db539504fabefc7dc1e8c2e6b6d83a31d67d151",
+    "src/main/java/com/yieldengine/service/eotp/EotpPhoneService.java": "3341b46d9143dca0003d04120fef5820f470225275e2abecb3a69d476fbd41f6",
+    "src/main/resources/db/migration/V61__eotp_delivery_channels.sql": "127663736e6b7f76ecc6a61352dbd8399a42c63b42fa158bf33d9298318ba965",
+    "src/test/java/com/yieldengine/controller/EotpPhoneVerificationIntegrationTest.java": "a2448ab2af662e955e83ea0286aa82dd2ec03530b56350c79709c2a2a49fafa3",
+    "src/test/java/com/yieldengine/service/eotp/EotpClientTest.java": "1084f4e7410866cc9a120f4e5287575390d0c368b961ce057bd004535c994462"
+  },
+  "evidenceHashes": {
+    "live-zalo-result.json": "c8960cc50bc75c7d2364c0533cfd5dd55f81c1193cb90a680dc00adef465b51f",
+    "web-build.log": "a16e15e7c083db7333c5f7a99449a96b9469b82a1f9af9eede5df354a846f725",
+    "source-snapshot.json": "81c94a69a35968d1d4d6a530e38d357e628ad17f4044dfffc313f1db984ad9b8",
+    "live-helper-cleanup.json": "d073684d5553734d91ca2c9457d5f97c97fb47270fcb03020088250b9623f687",
+    "mobile-typecheck.log": "8afe8d7f8cce53816fa1f3975dd2087bb8edf36d72f0531ddb3efe2fa2fd5cff",
+    "backend/summary.json": "755927fbae5605948f8c3a97a43312ca8e1301a6d872a754434e7cb081150c28",
+    "backend/maven.log": "aaef2461ecd15f75593d5f1cd21d85e134da2b2a8a965557ee3899fc0dce553d",
+    "browser/summary.json": "c447102adb51212a6912453fb3043b6d88ca7e12c2b7772b86560f71fbaa3d59",
+    "browser/profile-zalo-390.png": "e7f8f4e1cede74118944668f6962e7b5a6ca60cedbd3cdaff0415c97633652c3",
+    "browser/checkout-390.png": "09b65b42531b4248f922fd38f502e1a66e9e462c04bccbac9f3cf70ea75229c2",
+    "browser/checkout-zalo-390.png": "1ffca29c8b08c29451e6d7a193c3616e2277506c91ccec48a62d47882ef0a569",
+    "browser/vite.log": "d2d5b7b3dd29482dabbef458a9f6743dd402c5872a7119facaa0a4e76e2ad4e4"
+  }
+}

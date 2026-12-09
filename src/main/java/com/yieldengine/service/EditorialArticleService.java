@@ -1,5 +1,7 @@
 package com.yieldengine.service;
 
+import com.yieldengine.id.UuidV7;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.yieldengine.i18n.Messages;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -47,7 +49,7 @@ public class EditorialArticleService {
     @Transactional
     public Article publish(SessionPrincipal actor, Publish request) {
         Instant now = Instant.now();
-        UUID id = UUID.randomUUID();
+        UUID id = UuidV7.next();
         String title = request.title().strip();
         String sapo = request.sapo().strip();
         var paragraphs = request.body().lines().map(String::strip).filter(line -> !line.isEmpty()).toList();

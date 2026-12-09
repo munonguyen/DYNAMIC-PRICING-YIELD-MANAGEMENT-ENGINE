@@ -1,0 +1,313 @@
+{
+  "status": "PASS",
+  "scope": "Codex reserved files; frontend implementation authored by Antigravity with final integration by Codex. Existing uncommitted work preserved; patch preimages are local baselines, not a complete clean HEAD diff. No deployment.",
+  "backendTests": 42,
+  "browserChecks": 10,
+  "frontendBuildExit": 0,
+  "backendSourceDrift": [],
+  "frontendSourceDrift": [],
+  "files": [
+    {
+      "path": "docs/pagination-design-2026-12-07.md",
+      "sha256": "4cba4dd2cb38fafd6676ab26fc65ab1e429c3c2953ad8aaa73e97da47210501f",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "docs/pagination-frontend-2026-12-07.md",
+      "sha256": "8c7d90072e4132e21551fc76e7f29706a783b3af93eef0a3ce4b9f2a8fdde055",
+      "baselineSha256": "07334475cdaaaa9e469bbcdf458c070652763635233d8bf87a95373c13938026",
+      "comparison": "Saved preimage; frontend preimages precede final inline integration only"
+    },
+    {
+      "path": "frontend/src/shared/api/paginationApi.ts",
+      "sha256": "7af248c1538bfba34d10f5995bf309fbb368c3c335647035ecebbf75e515b1cf",
+      "baselineSha256": "976021fa44fb0ee596a1ab2c1ee1d2fe49df389bacb581d5c416023e31982b03",
+      "comparison": "Saved preimage; frontend preimages precede final inline integration only"
+    },
+    {
+      "path": "frontend/src/web/roles/accountant/components/ComplaintReviewPanel.tsx",
+      "sha256": "35246f64aa86af2c2bb0f188c54a17942ba6673c0468659ed560cb88a17a32e7",
+      "baselineSha256": "b5ae704f1dc36ed4613450d6d95aa4d80c546bf7d9365e7654b9c8c006963d8b",
+      "comparison": "Saved preimage; frontend preimages precede final inline integration only"
+    },
+    {
+      "path": "frontend/src/web/roles/accountant/components/CustomerRefundPanel.tsx",
+      "sha256": "70dec872ed2f705bb12243f8ac8ece2a7c2e494c55b9045bd2779ae700b3ad50",
+      "baselineSha256": "803bb4dfcce046e4e67149d9019ec89e0036269df07a87a8090d02ca290ff2b3",
+      "comparison": "Saved preimage; frontend preimages precede final inline integration only"
+    },
+    {
+      "path": "frontend/src/web/roles/user/components/MarketplaceExplorerSection.tsx",
+      "sha256": "4735b634dfb16e165975ee651d5ca4519002c7cfd07a2762ae1bdd19b3146cab",
+      "baselineSha256": "252c2058b6c5e4e2581c4353099bf35b3ab782d4777a8c791204c4c20f0cb364",
+      "comparison": "Saved preimage; frontend preimages precede final inline integration only"
+    },
+    {
+      "path": "scripts/qa/pagination/V9000__isolated_legacy_review_fixture.sql",
+      "sha256": "890091b84081826191a7dd367347e14a263337b51de06f8bf3a6e38ecec7176a",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "scripts/qa/pagination/browser.mjs",
+      "sha256": "78bbbb5bc7224dbf625e6a2893705b580d99732fbfb60559a50317aac0a1a05f",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "scripts/qa/pagination/browser.py",
+      "sha256": "2dd3856b62f3ae14e92caa72138098a0a98c4cfd64ce3e533f0df1309d0cd682",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "scripts/qa/pagination/run.py",
+      "sha256": "ab82c526283b4d7b10cc76aceb5eb9a97aac1afac78f150d067a89477b0aed46",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "scripts/qa/pagination/ui-fixture.tsx",
+      "sha256": "480364c59675291309e25b7c221bec7041861acbc1dcb34037fc99b2f3c948c5",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/controller/accountant/FinancePaginationController.java",
+      "sha256": "736d8054f6271a7aeadfa3459b8643e602927e931713342021fbacef268a1c80",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/controller/admin/AdminPaginationController.java",
+      "sha256": "2025fb2b04013e596bfd5e5b3e3ba7c9fcaf25e5459c8f0539d0c5e1d2c702d8",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/controller/admin/ModerationPaginationController.java",
+      "sha256": "12af5a50803a84edc08af7cc91b88251290453cf21635e584e6d2baa84213928",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/controller/customer/CustomerPaginationController.java",
+      "sha256": "18b5abcd02f1da35e63e54a156278bd57ee29196c1c860237fdf5d1aaaa35582",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/controller/publicapi/PublicPaginationController.java",
+      "sha256": "aaba9f3bf176cf3f164d18335a19c29ebdb4d9f94398eb1f93756932cb4abc0c",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/controller/staff/VenuePaginationController.java",
+      "sha256": "eebdbb3f7575e8a889f331c90d179f015565a2e8352480a311c049d4ca7e6c5e",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/mongo/store/MongoAuditLogStore.java",
+      "sha256": "88ff74e861a1dd3ba490ccf891084ea66af963c02a1e1f7495a02a8a69f84c77",
+      "baselineSha256": "230b7aed6322d07c8bcd34f01a839bfd0151c5325ffe9d0d7430fda62128d917",
+      "comparison": "Saved preimage; frontend preimages precede final inline integration only"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/mongo/store/MongoUserNotificationStore.java",
+      "sha256": "0665a1b8b3a6a25e2594c2b1593c1e61e4162bfa5edb8326aeb4d0f3069e3cc7",
+      "baselineSha256": "cded4980a23bfadd5cb22a8295c619d743228c9ed520386899add04d7c245e46",
+      "comparison": "Saved preimage; frontend preimages precede final inline integration only"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/record/pagination/PageResponse.java",
+      "sha256": "ac1cc2a0e36f8e6dba420edbf02a4ec8d5382b3fbacfbc6b205e8af6928454d7",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/record/pagination/PageWindow.java",
+      "sha256": "7d745129796b9b828fd09e50ed71dafeef023415587d1ee3b692f3ba4393d600",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/record/pagination/PublishedListingPageItem.java",
+      "sha256": "5bcfeb962a588759ca2f63edaef105ff3899b3d0c9056f192b744b2608b6d654",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/repository/CourtDiscoveryRepository.java",
+      "sha256": "79172d9ba59ed439d475a4339fd4f6295ce5ae2440225197cb2aa0ad5703462c",
+      "baselineSha256": "0986cf720c12b1ee2ad2b11782541c870c8d9b87a52337414e5d1e2bceb307ec",
+      "comparison": "Saved preimage; frontend preimages precede final inline integration only"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/repository/CustomerComplaintRepository.java",
+      "sha256": "2f7ed0abef912ba84f038ec882f6aefdf86d893f0f09073e820fd1f994ddb3ef",
+      "baselineSha256": "8f403ed3a95e4850e2ee5909f468a34ca41faf961f996a04073a0d5463c93b35",
+      "comparison": "Saved preimage; frontend preimages precede final inline integration only"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/repository/CustomerRefundRepository.java",
+      "sha256": "c5f0103765db2b7c418519ae4bb83f138365e6cfcb0498b611ca9561fb32eaed",
+      "baselineSha256": "a217469f6dc07d88a47d5fec97b1ea78fe684ed304b095eb4a056f651938b5ed",
+      "comparison": "Saved preimage; frontend preimages precede final inline integration only"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/repository/custom/AdminGovernanceRepositoryCustomImpl.java",
+      "sha256": "7bcd4a04550f9f519f1371a45de6ccb2905f4867d0ba6ec62663de8fb480effc",
+      "baselineSha256": "85524191e61ce61d3721f3c4134b1c4d2058838ab7acf6c9c48407dcbebd0ba7",
+      "comparison": "Saved preimage; frontend preimages precede final inline integration only"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/repository/custom/SearchAndAnalyticsRepositoryCustom.java",
+      "sha256": "fdbc933dfdedca0edee639316cd78936ce3190979f0d69e0e6d36a5847ae0c5e",
+      "baselineSha256": "66877dddc17d370e693fbe93ce698119387c6f14877bab6c324583ae8b108351",
+      "comparison": "Saved preimage; frontend preimages precede final inline integration only"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/repository/custom/SearchAndAnalyticsRepositoryCustomImpl.java",
+      "sha256": "f95602f85ce5cf3679237d0160742369448c633628c6242e0dc42bc58ad83cde",
+      "baselineSha256": "f0ed20ca99efcbc337a3bfee65a7cbe6451e17dfba57749ce4254a9ddcbd9198",
+      "comparison": "Saved preimage; frontend preimages precede final inline integration only"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/repository/pagination/AdminPageQueries.java",
+      "sha256": "0d445bd311db5d6f11daf5ebaef82ef593edbb6412ba1ca6f4fdc9ca70045a48",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/repository/pagination/AdminPageRepository.java",
+      "sha256": "68666a89b5a846d224021808f57282cfb4e2599b21c4013b24c6cb59e1902f9b",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/repository/pagination/AdminUserPagePort.java",
+      "sha256": "c258d3172ac0c0f372e299959493814f97263d91d65a84a9d71a66e023776a9a",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/repository/pagination/ApplicationPageRepository.java",
+      "sha256": "40127fb747d9075827336ed70edde9d9862c51921d7f2bee0fbce2dd5d5bc5a8",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/repository/pagination/CheckInPageRepository.java",
+      "sha256": "d8e12e490925f789f6e4cf038b75a17996160a2cbaced3fa8d3d3e7b2d46747b",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/repository/pagination/JdbcPageReader.java",
+      "sha256": "c2d9079c92518918aee35f71d78aaac0728be16eaf4c00609392451743c64eda",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/repository/pagination/ModerationPageRepository.java",
+      "sha256": "67654edfc79b12068e6d293c9295d9430dc905389cd3d1c93e2ee8ef130cd18a",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/repository/pagination/NotificationPageRepository.java",
+      "sha256": "9a2ae79b9f1029f25df0acc9f612e7526f0666c7753cce8e8aa7af79a7d7e231",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/repository/pagination/PageFilters.java",
+      "sha256": "2dae3d5e49a158ad163f871af4eb13804b9c02359be683c9aee15dc5cbd3ca03",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/repository/pagination/PageSql.java",
+      "sha256": "a9e3b7066d606cbbe925510de5119529bb8b69440e31d500c4013fd2079dad46",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/repository/pagination/PayOsReviewPageRepository.java",
+      "sha256": "f0055816be3d0f74d84dc7c8a0c92d63eb8f16d5c337c001e757a3c5e48d5640",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/repository/pagination/PublishedGroupPageReader.java",
+      "sha256": "6f3fde37c8b5f081be4e431d24faadb1f2679f8adb882922d32760435dce378b",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/repository/pagination/ReviewPageRepository.java",
+      "sha256": "28e9f9fa6f402bf7e2beb7297be3cd83978df0756006890f120bef3a4437f4ce",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/repository/pagination/TicketPageRepository.java",
+      "sha256": "6062c0208c902064bd04ae33a520c19f568011686dd8889fbb8ba3f1ddc4f881",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/CustomerComplaintService.java",
+      "sha256": "5873c6e7e70b072633127725b1be083bcd276b0278a1a5b858f9b7469f220e66",
+      "baselineSha256": "9a87c7609cf8215bc9626aaca060cd423e8b950470d79da65c0fb89c822d0fe7",
+      "comparison": "Saved preimage; frontend preimages precede final inline integration only"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/CustomerRefundService.java",
+      "sha256": "cb18a1be28fb138b189711474b905c8dee794737b20cd63e5029c66e2f1df0ea",
+      "baselineSha256": "06fe94f7088201cecef1c7e03214871514edcc6fd89fce2adb2f0ba4ab0573b4",
+      "comparison": "Saved preimage; frontend preimages precede final inline integration only"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/CustomerTicketReadService.java",
+      "sha256": "65d319f6975f5b096402f39a57b47b8dafabaa294707563d9be16e359c288b8d",
+      "comparison": "Existing dirty file without preimage; excluded from isolated patch"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/InventoryService.java",
+      "sha256": "bc3a36853b335c1649cf97d7d0f2547edfa77cd292a20b783f5e8eff165c30d9",
+      "baselineSha256": "8ae81c8fb73affffbe9b4d57202c7e847973fc58581cd6471e87d2b21ecb53f9",
+      "comparison": "Saved preimage; frontend preimages precede final inline integration only"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/PublishedCataloguePageService.java",
+      "sha256": "dc16bb3e19ee5ee1eacf5aec0a75a4acc8e319a042fefff07ef7b114ebb60c3b",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/UserNotificationService.java",
+      "sha256": "ac514509dcd28bec08f203de27ab9a193ce0cf316aaf886c1f1718afbd881b67",
+      "baselineSha256": "fc258beb9eeba37eaf7460e4ac41eb8b4b0f4afb0c0e7100f7e4f8624ce5fb79",
+      "comparison": "Saved preimage; frontend preimages precede final inline integration only"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/pagination/AdminPageService.java",
+      "sha256": "a418a13a3cf4a991ee3f79e8e79c5af5b4bfa150e3f885ac47f3b1d902327b4c",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/pagination/CustomerPageService.java",
+      "sha256": "603dcfc15cb45b49a87c376d9248ecdc4c568456dcfcb4c5219fd78f869333be",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/pagination/ModerationPageService.java",
+      "sha256": "c3035a66159690586687227a1d38422b869dbcb234c0a6bfb91550c45c6b68e6",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/pagination/NotificationPageService.java",
+      "sha256": "03fdc6075ff7cac6efbceb2bfcaf4cead7d88467339de2f70ed0e880ed31e5a9",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/pagination/PayOsReviewPageService.java",
+      "sha256": "60e08bbded018a34ab332fd7f814244e483f3fc8956826e67c66643518e09a52",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/pagination/VenuePageService.java",
+      "sha256": "1369e1b24ea42968bf7fa1035e6a79ffbfba924f78dd64f6ccc5ed5e81bde2a2",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/test/java/com/yieldengine/pagination/MongoPaginationTest.java",
+      "sha256": "ad06e77266d0323df0e54046b9a9332993242a82914ad1df7ec9c25d8b5cde3a",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/test/java/com/yieldengine/pagination/PageResponseTest.java",
+      "sha256": "10451f1a602beffff4945818e905855d504eaf8f0637478a0c40dc350b6dfc1b",
+      "comparison": "New local path; no tracked HEAD file"
+    },
+    {
+      "path": "src/test/java/com/yieldengine/pagination/PaginationIntegrationTest.java",
+      "sha256": "6529741abab144a8f8c780e3dbb131ae09f3818647c82ce6a8588bafe16e0426",
+      "comparison": "New local path; no tracked HEAD file"
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "date": "2026-12-04",
+  "surface": "local-source",
+  "backend": {
+    "tests": 40,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "browser": {
+    "passed": 11,
+    "total": 11,
+    "realSmsSent": false,
+    "externalRequestsAllowed": false
+  },
+  "webBuild": {
+    "exitCode": 0,
+    "nodeMajor": 24,
+    "log": "web-build.log",
+    "existingChunkSizeWarning": true
+  },
+  "gitDiffCheck": {
+    "exitCode": 0
+  },
+  "liveProviderAttempt": {
+    "observedAt": "2026-12-04T04:40:07.676Z",
+    "projectId": "se2-group02",
+    "maskedTarget": "+84***169",
+    "phase": "send-failed",
+    "firebaseErrorCode": "auth/billing-not-enabled",
+    "realSdk": true,
+    "smsRequestAccepted": false,
+    "smsDeliveryVerified": false,
+    "arenaPulseProfileChanged": false,
+    "deployed": false,
+    "preflight": {
+      "authorizedDomains": [
+        "localhost",
+        "se2-group02.firebaseapp.com",
+        "se2-group02.web.app",
+        "arenapulse.online"
+      ],
+      "projectNumberMatchesUserConfig": true,
+      "publicArenaPulseFirebaseStatusHttp": 404
+    }
+  },
+  "deploymentPerformed": false,
+  "productionDatabaseChanged": false,
+  "privateAdminKeyRequired": false,
+  "sha256": {
+    "frontend/package-lock.json": "4b36fc0f5eb48dd0ee46663d68fb044f696d22d5d51198ddb239dd52548b4581",
+    "frontend/package.json": "871ab00207dac3f2b1dd61cc0e549843cdae54d2a03a605f072add53ab99ddb2",
+    "frontend/src/shared/api/firebasePhoneApi.ts": "252911fec654681e7a3a7b0b200d2d28a8d2ef232f32e687b112f4ba55b01780",
+    "frontend/src/shared/firebase/phoneVerification.ts": "c953ff01a0cb843b75d5af681a6f557c27659c779395d973fa950a4b51352861",
+    "frontend/src/shared/firebase/useFirebasePhone.ts": "700a20db8021b6cfd624425509bbc864ebedd0ec18d4bcc524ac4c7f18da9ec5",
+    "frontend/src/web/roles/user/components/CheckoutContactFields.tsx": "3d73824311d5b6bcf65fb225310277830c2659c6067b0332dc2aa356ffb1e19d",
+    "frontend/src/web/roles/user/components/ContactVerificationCards.tsx": "dc8f5c35385d8dbd544d1f63d669b7537f4cd77edd116702d768a18c9af16a2a",
+    "scripts/qa/firebase-phone/browser.mjs": "86de3903ae1a97f420745516dd2a9f122f5685e05526d891ccb752fdf793ce25",
+    "scripts/qa/firebase-phone/browser.py": "18d91ad3404f5a61cc9dfb7932a3106e1d70be5fd263cbffe66735f6b2e5ab37",
+    "scripts/qa/firebase-phone/fixture.tsx": "b88306619c1718b99d5c757db864e327df4df58e9096c13835a86d827e125cd9",
+    "scripts/qa/firebase-phone/live-smoke.py": "f31e347dcc9b66a42f46d0066378be9be27b670a9dd4dafe28056b7d9db05f60",
+    "scripts/qa/firebase-phone/run.py": "efe56efaca61b81ef6429f7943352dedd002704c8db93717229bf3bdca616b27",
+    "scripts/qa/firebase-phone/sdk-fixture.ts": "4ec17fbd57cbc25b576504fac6722ad0bfef463d8d1b6a8aafbdfebd03ff98b4",
+    "src/main/java/com/yieldengine/config/FirebasePhoneProperties.java": "60022fed1cf57c5ac51cae124a9b4446abd24ff22c398497d5f4b9aacf389395",
+    "src/main/java/com/yieldengine/controller/customer/FirebasePhoneVerificationController.java": "28ce07a5e59a2ca68bcc2d34600a9ee4374ee5d8ae133b2d761a49cf715ecd5c",
+    "src/main/java/com/yieldengine/record/account/FirebasePhoneRecords.java": "8db64aa44fcca23395d28722ab5edf8ff66d8cfc0e1f4dace98998d9fd4a3b33",
+    "src/main/java/com/yieldengine/service/FirebasePhoneCodeExchange.java": "756790f05f0524eb67777148ab466c7df207eb1b3e6f789fa9cb2474f92cf650",
+    "src/main/java/com/yieldengine/service/FirebasePhoneTokenVerifier.java": "1e4731ef380296195c91782ef55df0d632cfca7053da44494e22ae5b2d7b9cd3",
+    "src/main/java/com/yieldengine/service/FirebasePhoneVerificationService.java": "82a7f029ac3e2d1782cf44f83068b9437e1aff6f8962c8bcc0ee208fa58b718d",
+    "src/main/resources/db/migration/V59__firebase_phone_verification_proofs.sql": "244f058d279dd82db71f0a1fb6714701c06578381900aeb68f7399e0b6d99257",
+    "src/test/java/com/yieldengine/controller/FirebasePhoneVerificationIntegrationTest.java": "b245d36d74ef91b826bd7398c56a7ebc7ca9b08d4e65670cf9f3657fe1b15561",
+    "src/test/java/com/yieldengine/service/FirebasePhoneCodeExchangeTest.java": "8960cc1b6f8b21f5195d1b3f038d9d1e12d77d1348910157a354ddadb11abe20",
+    "src/test/java/com/yieldengine/service/FirebasePhoneTokenVerifierTest.java": "e9c4397ea94519c7577ae9f48369275b66e4899915f4954e22bea910c8bb71db"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "namedCallSitesVerified": 125,
+  "comparison": "same exception subclass and ErrorCode mapping; exact contextual message expressions; static defaults match original keys/literals",
+  "reservedFilesByteIdentical": {
+    "src/main/java/com/yieldengine/exception/GlobalExceptionHandler.java": true,
+    "src/main/java/com/yieldengine/service/CheckoutPaymentService.java": true,
+    "src/main/java/com/yieldengine/service/ContactVerificationService.java": true,
+    "src/main/java/com/yieldengine/service/ModerationService.java": true
+  },
+  "gitDiffCheck": 0,
+  "unexpectedMigrationDiffs": []
+}

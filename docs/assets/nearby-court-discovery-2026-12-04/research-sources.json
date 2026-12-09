@@ -1,0 +1,25 @@
+[
+  {
+    "url": "https://www.w3.org/TR/geolocation/",
+    "title": "Geolocation",
+    "accessed": "2026-12-04",
+    "topicsChecked": [
+      "enableHighAccuracy",
+      "maximumAge",
+      "secure context",
+      "delete"
+    ],
+    "note": "Official primary documentation reviewed; no page text included."
+  },
+  {
+    "url": "https://developers.google.com/maps/documentation/urls/get-started",
+    "title": "Get Started \u00a0|\u00a0 Maps URLs \u00a0|\u00a0 Google for Developers",
+    "accessed": "2026-12-04",
+    "topicsChecked": [
+      "API key",
+      "origin",
+      "destination"
+    ],
+    "note": "Official primary documentation reviewed; no page text included."
+  }
+]

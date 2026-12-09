@@ -1,0 +1,61 @@
+{
+  "phase": "handoff-e0ce651f",
+  "date": "2026-12-03",
+  "handoffId": "e0ce651f-e7f5-4620-bb84-5423efc4da84",
+  "catalogEntries": 123,
+  "namedCallSitesMigratedTotal": 131,
+  "migratedCallerFilesTotal": 31,
+  "namedCallSitesMigratedInHandoff": 6,
+  "completedSourceScopes": [
+    "src/main/java/com/yieldengine/exception/GlobalExceptionHandler.java",
+    "src/main/java/com/yieldengine/service/CheckoutPaymentService.java",
+    "src/main/java/com/yieldengine/service/ModerationService.java"
+  ],
+  "unitHttpFinal": {
+    "tests": 266,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "postgresRegressionFinal": {
+    "tests": 81,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "distinctTestsInThisPhase": 347,
+  "sourceSnapshot": "handoff-e0ce651f/source-snapshot.json",
+  "sourceSnapshotMatchesWorkingTree": true,
+  "businessLogicPreservation": {
+    "src/main/java/com/yieldengine/service/CheckoutPaymentService.java": {
+      "onlyErrorCatalogArgumentsAndImportChanged": true,
+      "namedCallsMigrated": 1,
+      "beforeSha256": "5ccf096e3b1856147ee824124b497ca4c277c15a84ce10e8e9b82703fdbdb6df",
+      "afterSha256": "582cdb6a81c545cb80f7ee94c41e07685fb365169728962bd516a029c75bb5c9"
+    },
+    "src/main/java/com/yieldengine/service/ModerationService.java": {
+      "onlyErrorCatalogArgumentsAndImportChanged": true,
+      "namedCallsMigrated": 5,
+      "beforeSha256": "dfc83c411a31b032e86e3b1025ca8d06a46a47223699caa0b0e90620294daa68",
+      "afterSha256": "ace211792ab9ab5fa7a850781ea784635d7b435c46f31399511d6846b987b789"
+    },
+    "src/main/java/com/yieldengine/exception/GlobalExceptionHandler.java": {
+      "exceptionHandlerAnnotationsIdentical": true,
+      "missingMultipartMappingRetained": true,
+      "rawHttpStatusesRemoved": true
+    }
+  },
+  "contactVerificationSourceUnchanged": true,
+  "pendingScopeHandoffs": {
+    "src/main/java/com/yieldengine/service/ContactVerificationService.java": "codex-payos-01a2351e"
+  },
+  "initialPhaseEvidence": "initial-verification.json",
+  "note": "The initial combined METERED fixture failures and initial400-test per-class results are historical. This handoff verifies266 unit/HTTP plus81 PostgreSQL tests on the new snapshot, without adding historical reruns.",
+  "deploymentPerformed": false,
+  "productionBusinessWrites": false,
+  "sourceSha256": {
+    "src/main/java/com/yieldengine/exception/GlobalExceptionHandler.java": "4021f4ca018fb485d580df48a82e77fe0f35d47da1349eafad4c5207ead286dd",
+    "src/main/java/com/yieldengine/service/CheckoutPaymentService.java": "582cdb6a81c545cb80f7ee94c41e07685fb365169728962bd516a029c75bb5c9",
+    "src/main/java/com/yieldengine/service/ModerationService.java": "ace211792ab9ab5fa7a850781ea784635d7b435c46f31399511d6846b987b789"
+  }
+}

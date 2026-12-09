@@ -17,6 +17,15 @@ public interface UnitTimeLockRepository extends JpaRepository<UnitTimeLock, UUID
     Optional<UnitTimeLock> findByReservationId(UUID reservationId);
 
     @Modifying
+    @Query(value="""
+        UPDATE unit_time_locks SET kind='BOOKING',expires_at=NULL
+        WHERE reservation_id=:reservation AND tenant_id=:tenant AND unit_id=:unit AND kind='HOLD'
+          AND lower(period)=:start AND upper(period)=:end
+        """,nativeQuery=true)
+    int confirmCompleteHold(@Param("reservation") UUID reservation,@Param("tenant") UUID tenant,
+                            @Param("unit") UUID unit,@Param("start") Instant start,@Param("end") Instant end);
+
+    @Modifying
     @Query(value = """
         INSERT INTO unit_time_locks (id, tenant_id, unit_id, slot_start, period, kind, reservation_id)
         VALUES (:id, :tenantId, :unitId, :slotStart, CAST(:period AS tstzrange), 'BOOKING', :reservationId)

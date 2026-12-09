@@ -1,0 +1,50 @@
+{
+  "phase": "source-cashflow-repro-resumed",
+  "exitCode": 1,
+  "classes": [
+    {
+      "name": "com.yieldengine.controller.InternalFinanceReadinessIntegrationTest",
+      "tests": "12",
+      "failures": "2",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": [
+        {
+          "test": "cashflowUsesPaymentConfirmationDayAndIncludesDaysWithoutOrderEvents",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "expected: <90000> but was: <0>"
+        },
+        {
+          "test": "refundAttributionAndStaffCollectionsDoNotLeakAcrossSiblingRentals",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "expected: <90000> but was: <45000>"
+        }
+      ]
+    },
+    {
+      "name": "com.yieldengine.controller.PayOsCollectionIntegrationTest",
+      "tests": "37",
+      "failures": "1",
+      "errors": "1",
+      "skipped": "0",
+      "failedCases": [
+        {
+          "test": "aNoteCannotResolveAnUnallocatedFinancialReceipt",
+          "type": "java.lang.AssertionError",
+          "message": "Status expected:<409> but was:<204>"
+        },
+        {
+          "test": "additionalTransferStaysInReviewUntilFinanciallyResolved",
+          "type": "org.springframework.dao.EmptyResultDataAccessException",
+          "message": "Incorrect result size: expected 1, actual 0"
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "tests": 49,
+    "failures": 3,
+    "errors": 1,
+    "skipped": 0
+  }
+}

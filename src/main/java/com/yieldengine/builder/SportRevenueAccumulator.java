@@ -26,7 +26,6 @@ public final class SportRevenueAccumulator {
             String status,
             long grossOrderAmount,
             long forfeitedAmount,
-            long depositAmount,
             long onlinePaid,
             long platformCommission
     ) {
@@ -36,7 +35,7 @@ public final class SportRevenueAccumulator {
         if ("COMPLETED".equals(status) || "CONFIRMED".equals(status)) {
             grossGmv += grossOrderAmount;
         } else if ("NO_SHOW".equals(status)) {
-            grossGmv += Math.max(forfeitedAmount, depositAmount);
+            grossGmv += forfeitedAmount;
         }
         onlineCollected += onlinePaid;
         if ("CONFIRMED".equals(status)) {

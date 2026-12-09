@@ -1,0 +1,27 @@
+{
+  "passed": 15,
+  "checks": [
+    "Opt-in GPS, nearest cards, privacy and destination-only directions",
+    "GPS denied clears results and offers a manual exit",
+    "GPS timeout clears results and offers a manual exit",
+    "GPS unavailable clears results and offers a manual exit",
+    "GPS expired clears results and offers a manual exit",
+    "A late GPS callback after clear cannot re-enable nearby mode",
+    "Changed radius ignores stale HTTP replies and resets pagination",
+    "API errors never masquerade as an empty successful scan or all-list fallback",
+    "Low accuracy warning, missing catalogue disclosure and English desktop layout",
+    "Explicit second page loads all 110 matches without repeating GPS",
+    "Canonical search and sport filters refetch without another GPS prompt",
+    "Unsupported location and insecure contexts offer useful error states",
+    "Five-minute position expiry blocks subsequent filter searches",
+    "Slow API times out instead of leaving scanning controls disabled indefinitely",
+    "Second page failure preserves identified results and supports retry"
+  ],
+  "runtimeErrors": [],
+  "syntheticFixtures": true,
+  "productionRequests": false,
+  "widths": [
+    390,
+    1440
+  ]
+}

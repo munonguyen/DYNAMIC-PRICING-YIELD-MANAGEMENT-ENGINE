@@ -18,8 +18,15 @@ public record BookingPaymentStatus(
         BalancePayment balancePayment,
         String paymentUrl,
         Long lockedPrice,
-        long paidAtVenue
+        long paidAtVenue,
+        com.yieldengine.record.saga.PaymentSagaStatus saga
 ) {
+    public BookingPaymentStatus(UUID reservationId,String reservationStatus,State paymentStatus,long paidAmount,
+            long remainingAtVenue,Long requestedAmount,String provider,String providerReference,Instant verifiedAt,
+            PaymentQr paymentQr,BalancePayment balancePayment,String paymentUrl,Long lockedPrice,long paidAtVenue) {
+        this(reservationId,reservationStatus,paymentStatus,paidAmount,remainingAtVenue,requestedAmount,provider,
+                providerReference,verifiedAt,paymentQr,balancePayment,paymentUrl,lockedPrice,paidAtVenue,null);
+    }
     public BookingPaymentStatus(UUID reservationId, String reservationStatus, State paymentStatus,
                                 long paidAmount, long remainingAtVenue, Long requestedAmount, String provider,
                                 String providerReference, Instant verifiedAt, PaymentQr paymentQr,
@@ -31,7 +38,24 @@ public record BookingPaymentStatus(
     public BookingPaymentStatus withSettlement(long price, long counterCollected) {
         return new BookingPaymentStatus(reservationId, reservationStatus, paymentStatus, paidAmount,
                 remainingAtVenue, requestedAmount, provider, providerReference, verifiedAt, paymentQr,
-                balancePayment, paymentUrl, price, counterCollected);
+                balancePayment, paymentUrl, price, counterCollected,saga);
+    }
+
+    public BookingPaymentStatus withSaga(com.yieldengine.record.saga.PaymentSagaStatus value) {
+        if(value==null)return this;
+        boolean confirmed=java.util.Set.of("CONFIRMED","COMPLETED").contains(reservationStatus);
+        boolean uncertain=java.util.Set.of("LINK_CREATING","PAYMENT_UNKNOWN","CANCEL_REQUESTED").contains(value.state());
+        boolean unresolved=!confirmed && java.util.Set.of("PAID_FINALIZING","MANUAL_REVIEW","REFUND_PENDING","REFUNDED").contains(value.state());
+        State projected=unresolved?switch(value.state()) {
+            case "REFUND_PENDING" -> State.REFUND_PENDING;
+            case "REFUNDED" -> State.REFUNDED;
+            default -> State.REVIEW_REQUIRED;
+        }:uncertain&&!confirmed?State.PENDING:paymentStatus;
+        boolean hideCollection=uncertain||java.util.Set.of("PAID_FINALIZING","MANUAL_REVIEW","REFUND_PENDING","REFUNDED").contains(value.state());
+        return new BookingPaymentStatus(reservationId,reservationStatus,projected,
+                unresolved?value.receivedAmount():paidAmount,remainingAtVenue,requestedAmount,provider,providerReference,
+                unresolved?value.paidAt():verifiedAt,hideCollection?null:paymentQr,
+                hideCollection?null:balancePayment,hideCollection?null:paymentUrl,lockedPrice,paidAtVenue,value);
     }
 
     public BookingPaymentStatus(UUID reservationId, String reservationStatus, State paymentStatus,

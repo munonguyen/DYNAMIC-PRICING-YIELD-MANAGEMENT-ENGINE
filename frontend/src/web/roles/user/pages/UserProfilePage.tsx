@@ -553,15 +553,48 @@ export function UserProfilePage({
                   </div>
                 </div>
 
-                {accountProfile && (
+                {accountProfile && (() => {
+                  const joinedAt = accountProfile.createdAt ?? personalProfile?.joinedAt ?? null;
+                  const latestProfileUpdatedAt = (() => {
+                    const a = accountProfile.profileUpdatedAt ?? null;
+                    const b = personalProfile?.profileUpdatedAt ?? null;
+                    if (a && b) return new Date(a).getTime() >= new Date(b).getTime() ? a : b;
+                    return a ?? b;
+                  })();
+                  const updatedByLabel =
+                    accountProfile.updatedByScope === 'ADMIN'
+                      ? t('account.profile.updatedByAdminBadge')
+                      : accountProfile.updatedByScope === 'SELF' || personalProfile?.profileUpdatedAt
+                        ? t('account.profile.updatedBySelfBadge')
+                        : null;
+                  return (
                   <div className="rounded-2xl bg-[#F8FAFC] border border-neutral-200/70 p-3.5 text-xs text-neutral-600 space-y-1">
                     <div>
                       {t('account.profile.usernameLabel')}{' '}
                       <strong className="text-[#0F172A]">@{accountProfile.username}</strong>
                     </div>
+                    {joinedAt && (
+                      <div>
+                        {t('account.profile.joinedAtLabel')}{' '}
+                        <strong className="tabular-nums">{formatDateTime(joinedAt, dateLocale)}</strong>
+                      </div>
+                    )}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span>{t('account.profile.profileUpdatedAtLabel')}</span>
+                      <strong className="tabular-nums text-[#0F172A]">
+                        {latestProfileUpdatedAt
+                          ? formatDateTime(latestProfileUpdatedAt, dateLocale)
+                          : t('account.profile.notUpdatedYet')}
+                      </strong>
+                      {latestProfileUpdatedAt && updatedByLabel && (
+                        <span className="rounded-full bg-[#E6F1F8] px-2 py-0.5 text-[10.5px] font-semibold text-[#0E4F7E]">
+                          {updatedByLabel}
+                        </span>
+                      )}
+                    </div>
                     <div>
                       {t('account.profile.lastLoginLabel')}{' '}
-                      <strong>{formatDateTime(accountProfile.lastLoginAt, dateLocale)}</strong>
+                      <strong className="tabular-nums">{formatDateTime(accountProfile.lastLoginAt, dateLocale)}</strong>
                     </div>
                     <div>
                       {t('account.profile.rolesLabel')}{' '}
@@ -572,7 +605,8 @@ export function UserProfilePage({
                       </strong>
                     </div>
                   </div>
-                )}
+                  );
+                })()}
 
                 {profileError && (
                   <p role="alert" className="text-xs font-semibold text-rose-700">

@@ -1,0 +1,21 @@
+✔ Vite defaults match backend and OAuth ports without npm overriding them (293.45425ms)
+✔ Vite uses mode dotenv proxy/port settings and exported shell overrides (54.409833ms)
+failed to load config from /var/folders/l6/2k48kj0x05lb8v9w0ds80z0c0000gn/T/arenapulse-config-test-gNRgjL/vite.config.ts
+✔ Vite rejects invalid ports before starting (8.862ms)
+✔ Mobile socket follows local/staging API origin unless explicitly overridden (82.398042ms)
+✔ Realtime logs upstream failures without exposing token/body and still rejects access (219.580167ms)
+✔ Realtime separates normal rejected credentials from infrastructure failures (120.842666ms)
+✔ Realtime timeout can be configured for debugging slow backends (465.135209ms)
+✔ Realtime logs conversation upstream failure while preserving room access guard (123.323791ms)
+✔ Realtime rejects invalid timeout settings before opening a listener (71.828ms)
+✔ Mobile normalization removes fabricated ratings/trust while preserving real API data (65.958042ms)
+✔ Mobile rating presentation distinguishes missing/invalid values from real ratings (6.429208ms)
+✔ Mobile provider header renders only supplied trust, follower, online and voucher facts (18.123458ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2783.63725

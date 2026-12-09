@@ -1,0 +1,60 @@
+{
+  "phase": "source-regression-final",
+  "exitCode": 0,
+  "classes": [
+    {
+      "name": "com.yieldengine.InternalAccuracyRegressionTest",
+      "tests": "12",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.SmtpOtpEmailSenderTest",
+      "tests": "9",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.RoleHttpRegressionTest",
+      "tests": "13",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.SpeedSmsOtpSenderTest",
+      "tests": "19",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.ContactOtpDeliveryServiceTest",
+      "tests": "6",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.CustomerRefundIntegrationTest",
+      "tests": "8",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    }
+  ],
+  "totals": {
+    "tests": 67,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  }
+}

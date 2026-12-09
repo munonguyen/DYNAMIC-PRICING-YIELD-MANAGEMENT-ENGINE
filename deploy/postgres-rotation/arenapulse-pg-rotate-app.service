@@ -1,0 +1,33 @@
+[Unit]
+Description=ArenaPulse PostgreSQL App Dual-Slot Password 30-Day Rotation
+After=network-online.target docker.service arenapulse-backend.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+EnvironmentFile=-/opt/arenapulse/config/pg-rotate.env
+ExecStart=/usr/bin/python3 /opt/arenapulse/scripts/ops/postgres-rotation/rotate_pg_password.py \
+  --mode app-dual \
+  --app-slot-a arenapulse_app_a \
+  --app-slot-b arenapulse_app_b \
+  --docker-container yield_engine_postgres \
+  --admin-user postgres \
+  --admin-db yield_engine \
+  --app-db yield_engine \
+  --pg-host 127.0.0.1 \
+  --pg-port 5434 \
+  --cadence-days 30 \
+  --grace-days 5 \
+  --store file \
+  --secret-format env \
+  --secret-file /opt/arenapulse/config/postgres-app.env \
+  --state-file /opt/arenapulse/state/pg-rotate-app.json \
+  --lock-file /var/lock/arenapulse-pg-rotate-app.lock \
+  --reload-cmd "systemctl restart arenapulse-backend" \
+  --healthcheck-cmd "for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8080/api/v1/public/providers >/dev/null && exit 0; sleep 2; done; exit 1"
+StandardOutput=journal
+StandardError=journal
+NoNewPrivileges=true

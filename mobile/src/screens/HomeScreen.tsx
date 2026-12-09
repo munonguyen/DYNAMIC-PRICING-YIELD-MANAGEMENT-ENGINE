@@ -602,7 +602,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     <Text style={styles.lessorBadge}>{prov.badge || t('home.partnerBadge')}</Text>
                   </View>
                   <Text style={styles.lessorRate}>
-                    {t('home.responseRate', { pct: prov.responseRatePct })}
+                    {prov.responseRatePct == null ? '—' : t('home.responseRate', { pct: prov.responseRatePct })}
                   </Text>
                 </View>
 
@@ -615,7 +615,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <Text style={styles.lessorSub} numberOfLines={1}>
                     {t('home.venueMeta', {
                       courts: prov.totalManagedCourts,
-                      followers: formatCompactCount(prov.followersCount ?? 128),
+                      followers: prov.followersCount == null ? '—' : formatCompactCount(prov.followersCount),
                     })}
                   </Text>
                 </View>

@@ -67,6 +67,7 @@ public class OutboxRelayScheduler {
 
     private OutboxEvent leaseEvent(Long id) {
         return outbox.lockReadyEvent(id).map(event -> {
+            event.setLeaseToken(com.yieldengine.id.UuidV7.next());
             event.setNextAttemptAt(Instant.now().plusSeconds(CLAIM_LEASE_SECONDS));
             return outbox.save(event);
         }).orElse(null);
@@ -80,32 +81,35 @@ public class OutboxRelayScheduler {
                 // Email/external dispatch runs outside open DB locks so SMTP latency never stalls Hikari.
                 dispatch(event);
             }
-            tx.executeWithoutResult(status -> markPublished(event.getId()));
-            return true;
+            return Boolean.TRUE.equals(tx.execute(status -> markPublished(event.getId(),event.getLeaseToken())));
         } catch (RuntimeException error) {
-            String errorCode = error.getClass().getSimpleName();
-            int attemptNumber = tx.execute(status -> markFailedAttempt(event.getId(), errorCode));
+            boolean contactProofBlocked = "BOOKING_QR_EMAIL_REQUESTED".equals(event.getEventType())
+                    && error instanceof com.yieldengine.exception.AppException app
+                    && app.getError() == com.yieldengine.exception.ErrorCode.PROFILE_EMAIL_VERIFICATION_REQUIRED;
+            String errorCode = contactProofBlocked ? "PROFILE_EMAIL_VERIFICATION_REQUIRED" : error.getClass().getSimpleName();
+            int attemptNumber = tx.execute(status -> markFailedAttempt(event.getId(),event.getLeaseToken(), errorCode, contactProofBlocked));
             log.warn("Outbox delivery failed eventId={} type={} attempt={} terminal={} cause={}",
-                    event.getId(), event.getEventType(), attemptNumber, attemptNumber >= MAX_ATTEMPTS, errorCode);
+                    event.getId(), event.getEventType(), attemptNumber, contactProofBlocked || attemptNumber >= MAX_ATTEMPTS, errorCode);
             return false;
         }
     }
 
-    private void markPublished(Long id) {
-        outbox.findById(id).ifPresent(event -> {
+    private boolean markPublished(Long id,UUID token) {
+        return outbox.lockByLease(id,token).map(event -> {
             event.setPublishedAt(Instant.now());
             event.setLastErrorCode(null);
             outbox.save(event);
-        });
+            return true;
+        }).orElse(false);
     }
 
-    private int markFailedAttempt(Long id, String errorCode) {
-        return outbox.findById(id).map(event -> {
+    private int markFailedAttempt(Long id,UUID token, String errorCode, boolean terminal) {
+        return outbox.lockByLease(id,token).map(event -> {
             int attempts = event.getAttempts() + 1;
             event.setAttempts(attempts);
             event.setLastErrorCode(errorCode);
             Instant now = Instant.now();
-            if (attempts >= MAX_ATTEMPTS) {
+            if (terminal || attempts >= MAX_ATTEMPTS) {
                 event.setFailedAt(now);
             } else {
                 event.setNextAttemptAt(now.plusSeconds(5L << (attempts - 1)));

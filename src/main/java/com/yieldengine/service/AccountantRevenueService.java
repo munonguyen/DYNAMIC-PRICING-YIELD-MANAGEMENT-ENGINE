@@ -1,5 +1,8 @@
 package com.yieldengine.service;
 
+import com.yieldengine.id.UuidV7;
+
+import com.yieldengine.exception.ErrorCode;
 import com.yieldengine.builder.FinanceAndRevenueBuilder;
 import com.yieldengine.builder.RevenueReportAccumulator;
 import com.yieldengine.entity.Booking;
@@ -57,6 +60,7 @@ public class AccountantRevenueService {
         accumulator.seedPartners(accountantRevenueRepository.findPartnerSeeds(tenantId));
         accountantRevenueRepository.findRevenueOrderCalcInputs(tenantId, effectiveFrom, effectiveTo)
                 .forEach(accumulator::accept);
+        accumulator.acceptCashflows(accountantRevenueRepository.findDailyCashflows(tenantId, effectiveFrom, effectiveTo));
 
         return accumulator.buildReport(
                 tenantId,
@@ -157,9 +161,9 @@ public class AccountantRevenueService {
                             + wallet.available() + "₫).");
         }
 
-        UUID requestId = UUID.randomUUID();
+        UUID requestId = UuidV7.next();
         String requestCode = "REQ-" + LocalDate.now(VN_ZONE).format(DateTimeFormatter.ofPattern("yyyyMMdd"))
-                + "-" + requestId.toString().substring(0, 6).toUpperCase(Locale.ROOT);
+                + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT);
         String cleanNote = request.note() != null ? request.note().trim() : "";
 
         accountantRevenueRepository.insertPartnerPayoutRequest(
@@ -206,7 +210,8 @@ public class AccountantRevenueService {
     @Transactional
     public PartnerPayoutReceiptResponse recordPartnerPayout(RecordPartnerPayoutRequest request,
             SessionPrincipal actor) {
-        settlements.requireVerifiedBankAndLock(request.tenantId());
+        // Serialize balance checks and replay lookup before examining mutable bank/balance state.
+        settlements.lockTenant(request.tenantId());
         Tenant tenant = tenantRepository.findById(request.tenantId())
                 .orElseThrow(
                         () -> new ResourceNotFoundException("Không tìm thấy đối tác chủ sân: " + request.tenantId()));
@@ -216,6 +221,22 @@ public class AccountantRevenueService {
                 ? request.settlementPeriodLabel().trim()
                 : "Quyết toán kỳ hiện tại";
         String note = request.note() != null ? request.note().trim() : "";
+        String idemKey = "PARTNER_PAYOUT:" + tenant.getId() + ":" + normalizedRef;
+        var recorded = settlements.findRecordedPayout(tenant.getId(), idemKey);
+        if (recorded.isPresent()) {
+            var existing = recorded.get();
+            if (existing.receipt().disbursedAmount() != request.amount()
+                    || !existing.receipt().settlementPeriodLabel().equals(periodLabel)
+                    || !Objects.equals(existing.note(), note)
+                    || !Objects.equals(existing.requestId(), request.requestId())) {
+                throw new BusinessConflictException("Tham chiếu ngân hàng đã được ghi nhận với nội dung khác.");
+            }
+            return existing.receipt();
+        }
+        if (settlements.hasPayoutJournal(tenant.getId(), idemKey)) {
+            throw new BusinessConflictException("Bút toán chi trả thiếu biên nhận; cần đối soát trước khi tiếp tục.");
+        }
+        settlements.requireVerifiedBankAndLock(tenant.getId());
 
         PlatformRevenueReportResponse currentReport = buildRevenueReport(tenant.getId(), null, null);
         PartnerSettlementRow partnerSnap = currentReport.partnerSettlements().stream()
@@ -236,7 +257,6 @@ public class AccountantRevenueService {
                             + maxPayable + "₫).");
         }
 
-        String idemKey = "PARTNER_PAYOUT:" + tenant.getId() + ":" + normalizedRef;
         String desc = "Partner settlement payout [" + normalizedRef + "] - " + periodLabel
                 + (note.isBlank() ? "" : " (" + note + ")");
 
@@ -264,7 +284,7 @@ public class AccountantRevenueService {
                 ? tenant.getBankAccountHolder()
                 : tenant.getName();
 
-        UUID settlementId = UUID.randomUUID();
+        UUID settlementId = UuidV7.next();
         try {
             accountantRevenueRepository.insertPartnerSettlement(
                     settlementId,
@@ -323,21 +343,12 @@ public class AccountantRevenueService {
                         "journalId", journal.getId().toString(),
                         "note", note));
 
-        return new PartnerPayoutReceiptResponse(
-                journal.getId(),
-                tenant.getId(),
-                tenant.getName(),
-                request.amount(),
-                normalizedRef,
-                periodLabel,
-                Instant.now(),
-                remainingAfter);
+        return settlements.findRecordedPayout(tenant.getId(), idemKey).orElseThrow().receipt();
     }
 
     @Transactional
     public Map<String, Object> issueVatInvoice(UUID bookingId, IssueVatInvoiceRequest request, SessionPrincipal actor) {
-        throw new BusinessConflictException("TAX_TREATMENT_NOT_CONFIGURED",
-                "Chưa có hồ sơ phân loại thuế và mức thuế được phê duyệt; không thể phát hành hóa đơn với thuế suất mặc định.");
+        throw new BusinessConflictException(ErrorCode.TAX_TREATMENT_NOT_CONFIGURED);
     }
 
     private Map<UUID, TenantDisbursementAggregate> loadTenantDisbursements(UUID tenantId, Instant from, Instant to) {

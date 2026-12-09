@@ -1,0 +1,188 @@
+{
+  "phase": "unit-http-final",
+  "exitCode": 0,
+  "classes": [
+    {
+      "name": "com.yieldengine.exception.ErrorCodeContractTest",
+      "tests": "114",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.ContactVerificationServiceTest",
+      "tests": "29",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.security.turnstile.RegistrationProofIsolationTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.security.turnstile.TurnstileVerifierTest",
+      "tests": "8",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.MeteredRentalServiceTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.exception.ErrorCodeArchitectureTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.validate.InventoryAndPolicyValidatorTest",
+      "tests": "5",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.AccountCenterServiceTest",
+      "tests": "8",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.TurnstileControllerTest",
+      "tests": "10",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.ReviewAndCommunityValidationTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.i18n.I18nMessagesAndErrorsTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.RegistrationControllerTest",
+      "tests": "7",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.PaymentWorkflowValidationTest",
+      "tests": "14",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.CheckInPinSecurityTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.security.turnstile.TurnstileStateStoreTest",
+      "tests": "6",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.payos.PayOsSignatureTest",
+      "tests": "11",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.QrTicketEmailTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.PriceLockTokenServiceTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.GoogleOAuthServiceTest",
+      "tests": "20",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.PasswordResetServiceTest",
+      "tests": "9",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.security.turnstile.TurnstileNativeTicketsTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.ConflictAndReconciliationTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    }
+  ],
+  "totals": {
+    "tests": 266,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  }
+}

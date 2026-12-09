@@ -1,5 +1,8 @@
 package com.yieldengine.service;
 
+import com.yieldengine.id.UuidV7;
+
+import com.yieldengine.exception.ErrorCode;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yieldengine.builder.CommunityAndReviewBuilder;
@@ -115,7 +118,7 @@ public class CommunityHubService {
         validator.validatePostCreation(req, scan);
 
         UUID linkedGroupId = validateLinkedGroupIfPresent(req.linkedGroupId());
-        UUID postId = UUID.randomUUID();
+        UUID postId = UuidV7.next();
         String authorName = communityHubRepository.resolveAuthorName(actor.userId(), actor.username());
         String authorRole = actor.primaryRoleCode();
 
@@ -150,11 +153,11 @@ public class CommunityHubService {
     @Transactional
     public CommunityPostDto updateMatchStatus(SessionPrincipal actor, UUID postId, UpdatePostMatchStatusRequest req) {
         PostMatchRow row = communityHubRepository.findPostMatchInfo(postId)
-                .orElseThrow(() -> new ResourceNotFoundException("COMMUNITY_POST_NOT_FOUND", Messages.get("community.post_not_found")));
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorCode.COMMUNITY_POST_NOT_FOUND));
 
         boolean canManage = actor.userId().equals(row.authorId()) || actor.hasPlatformRole("ADMIN", "MODERATOR");
         if (!canManage) {
-            throw new ForbiddenAccessException("AUTH_FORBIDDEN_POST", Messages.get("community.post_manage_forbidden"));
+            throw new ForbiddenAccessException(ErrorCode.AUTH_FORBIDDEN_POST);
         }
 
         int slotsNeeded = row.slotsNeeded();
@@ -196,10 +199,10 @@ public class CommunityHubService {
         validator.validateUserNotMuted(safety.mutedUntil(), safety.muteReason());
 
         PostCommentTargetRow post = communityHubRepository.findPostForComment(postId)
-                .orElseThrow(() -> new ResourceNotFoundException("COMMUNITY_POST_NOT_FOUND", Messages.get("community.post_not_found")));
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorCode.COMMUNITY_POST_NOT_FOUND));
 
         if (!"APPROVED".equals(post.status())) {
-            throw new BusinessConflictException("COMMUNITY_POST_NOT_PUBLISHED", Messages.get("community.post_not_approved"));
+            throw new BusinessConflictException(ErrorCode.COMMUNITY_POST_NOT_PUBLISHED);
         }
 
         UUID parentId = req.parentCommentId();
@@ -211,7 +214,7 @@ public class CommunityHubService {
         validator.validateCommentCreation(req.body(), scan);
 
         String commentStatus = scan.holdForModeration() ? "PENDING_MODERATION" : "APPROVED";
-        UUID commentId = UUID.randomUUID();
+        UUID commentId = UuidV7.next();
         String authorName = communityHubRepository.resolveAuthorName(actor.userId(), actor.username());
 
         communityHubRepository.insertComment(
@@ -227,7 +230,7 @@ public class CommunityHubService {
         evictFeedCaches();
 
         CommunityCommentDto created = communityHubRepository.findCommentById(commentId)
-                .orElseThrow(() -> new ResourceNotFoundException("COMMUNITY_COMMENT_NOT_FOUND", Messages.get("community.comment_not_found")));
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorCode.COMMUNITY_COMMENT_NOT_FOUND));
 
         if ("APPROVED".equals(commentStatus)) {
             int totalComments = communityHubRepository.findPostCommentCount(postId);
@@ -276,7 +279,7 @@ public class CommunityHubService {
         String reactionType = validator.normalizeReactionType(rawReactionType);
 
         if (!communityHubRepository.isApprovedPost(postId)) {
-            throw new ResourceNotFoundException("COMMUNITY_POST_NOT_FOUND", Messages.get("community.post_not_found"));
+            throw new ResourceNotFoundException(ErrorCode.COMMUNITY_POST_NOT_FOUND);
         }
 
         Optional<String> existing = communityHubRepository.findViewerReactionForPost(postId, userId);
@@ -322,7 +325,7 @@ public class CommunityHubService {
         ensureReportTargetExists(type, targetId);
 
         int inserted = communityHubRepository.insertModerationReportIfAbsent(
-                UUID.randomUUID(),
+                UuidV7.next(),
                 type,
                 targetId,
                 reporterId,
@@ -336,7 +339,7 @@ public class CommunityHubService {
                 communityHubRepository.incrementPostReportCount(targetId);
             } else if ("COMMENT".equals(type)) {
                 CommentReportStateRow cRow = communityHubRepository.incrementAndFetchCommentReportState(targetId)
-                        .orElseThrow(() -> new ResourceNotFoundException("REPORT_TARGET_NOT_FOUND", Messages.get("community.report_target_not_found")));
+                        .orElseThrow(() -> new ResourceNotFoundException(ErrorCode.REPORT_TARGET_NOT_FOUND));
                 if (cRow.reportCount() >= 3 && "APPROVED".equals(cRow.status())) {
                     UUID postId = cRow.postId();
                     communityHubRepository.autoHideComment(targetId);
@@ -379,7 +382,7 @@ public class CommunityHubService {
 
     public CommunityPostDto getPostById(UUID postId, UUID viewerId) {
         CommunityPostDto base = communityHubRepository.findPostById(postId)
-                .orElseThrow(() -> new ResourceNotFoundException("COMMUNITY_POST_NOT_FOUND", Messages.get("community.post_not_found")));
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorCode.COMMUNITY_POST_NOT_FOUND));
         if (viewerId == null) return base;
         Map<UUID, String> reactions = loadViewerReactions(viewerId, List.of(base));
         return withViewerReaction(base, reactions.get(base.id()));
@@ -432,7 +435,7 @@ public class CommunityHubService {
 
     private void ensureReportTargetExists(String type, UUID targetId) {
         if (!communityHubRepository.reportTargetExists(type, targetId)) {
-            throw new ResourceNotFoundException("REPORT_TARGET_NOT_FOUND", Messages.get("community.report_target_not_found"));
+            throw new ResourceNotFoundException(ErrorCode.REPORT_TARGET_NOT_FOUND);
         }
     }
 

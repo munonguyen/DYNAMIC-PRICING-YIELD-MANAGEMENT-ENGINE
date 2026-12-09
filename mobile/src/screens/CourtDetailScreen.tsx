@@ -33,7 +33,8 @@ import {
   triggerHaptic,
 } from '@/components/common/MotionPrimitives';
 import { COLORS, RADII, SHADOWS, SPACING, TYPOGRAPHY } from '@/theme';
-import { formatDateTimeVi, formatVnd, getInitials } from '@/utils/formatters';
+import { formatDateTimeVi, formatRating, formatReviewStars, formatVnd, getInitials } from '@/utils/formatters';
+import { courtFormatLabel, formatsForSport, sportFormatBriefLabel } from '@/data/courtFormats';
 import { PillChip } from '@/components/common/PillChip';
 import { PrimaryButton } from '@/components/common/PrimaryButton';
 import { SlotPill } from '@/components/courts/SlotPill';
@@ -466,12 +467,12 @@ export const CourtDetailScreen: React.FC<CourtDetailScreenProps> = ({
             <View style={styles.identityCard}>
               <View style={styles.eyebrowRow}>
                 <View style={styles.verifiedPill}>
-                  <Ionicons name="checkmark-circle" size={12} color={COLORS.forest} />
+                  <Ionicons name={listing.provider.verified ? "checkmark-circle" : "business-outline"} size={12} color={COLORS.forest} />
                   <Text style={styles.verifiedPillText}>{listing.provider.providerName}</Text>
                 </View>
                 <View style={styles.ratingBadge}>
                   <Ionicons name="star" size={12} color="#F59E0B" />
-                  <Text style={styles.ratingBadgeText}>{(listing.rating ?? 4.9).toFixed(1)}</Text>
+                  <Text style={styles.ratingBadgeText}>{formatRating(listing.rating)}</Text>
                 </View>
               </View>
 
@@ -499,6 +500,44 @@ export const CourtDetailScreen: React.FC<CourtDetailScreenProps> = ({
                   ))}
                 </View>
               ) : null}
+
+              {/* Court Format & Player Capacity Breakdown */}
+              {(() => {
+                const declared = listing.playProfile?.configured ? listing.playProfile.formats : [];
+                const stdList = formatsForSport(listing.sportCode);
+                const langCode = isEn ? 'en' : 'vi';
+                if (!declared.length && !stdList.length) return null;
+                return (
+                  <View style={styles.capacityCard}>
+                    <View style={styles.capacityHeaderRow}>
+                      <Ionicons name="people-outline" size={14} color={COLORS.forest} />
+                      <Text style={styles.capacityTitle}>{t('courtDetail.formatSectionTitle')}</Text>
+                    </View>
+                    <View style={styles.capacityBadgesWrap}>
+                      {declared.length > 0
+                        ? declared.map((f) => (
+                            <View key={f.code} style={styles.capacityDeclaredChip}>
+                              <Text style={styles.capacityDeclaredText}>
+                                {courtFormatLabel(f, langCode)} · {t('courts.sideAndTotal', { side: f.playersPerSide, total: f.simultaneousPlayers })}
+                              </Text>
+                            </View>
+                          ))
+                        : stdList.map((f) => (
+                            <View key={f.code} style={styles.capacityStdChip}>
+                              <Text style={styles.capacityStdText}>
+                                {sportFormatBriefLabel(f, langCode)}
+                              </Text>
+                            </View>
+                          ))}
+                    </View>
+                    <Text style={styles.capacityHint}>
+                      {declared.length > 0
+                        ? t('courtDetail.formatDeclaredHint')
+                        : t('courtDetail.formatUndeclaredHint', { sport: listing.sportName })}
+                    </Text>
+                  </View>
+                );
+              })()}
 
               {/* Embedded Emerald Dynamic Price Lock Banner */}
               <LinearGradient
@@ -713,7 +752,7 @@ export const CourtDetailScreen: React.FC<CourtDetailScreenProps> = ({
                   <View style={styles.reviewTop}>
                     <Text style={styles.reviewAuthor}>{rev.authorName}</Text>
                     <Text style={styles.reviewStars}>
-                      {'★'.repeat(Math.max(1, Math.min(5, Math.round(rev.rating || 5))))}
+                      {formatReviewStars(rev.rating)}
                     </Text>
                   </View>
                   {rev.comment ? <Text style={styles.reviewComment}>{rev.comment}</Text> : null}
@@ -751,7 +790,7 @@ export const CourtDetailScreen: React.FC<CourtDetailScreenProps> = ({
             </View>
           ) : null}
 
-          {/* Verified Lessor Storefront Card */}
+          {/* Lessor Storefront Card */}
           <View style={styles.lessorCard}>
             <View style={styles.lessorHeader}>
               <View style={styles.avatar}>
@@ -759,15 +798,15 @@ export const CourtDetailScreen: React.FC<CourtDetailScreenProps> = ({
               </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <Ionicons name="shield-checkmark" size={13} color={COLORS.forest} />
+                  <Ionicons name={listing.provider.verified ? 'shield-checkmark' : 'business-outline'} size={13} color={COLORS.forest} />
                   <Text style={styles.lessorTag}>
-                    {t('courtDetail.verifiedPartner')}
+                    {t(listing.provider.verified ? 'courtDetail.verifiedPartner' : 'lessorHeader.partner')}
                   </Text>
                 </View>
                 <Text style={styles.lessorName}>{listing.provider.providerName}</Text>
                 <Text style={styles.lessorStats}>
                   {listing.provider.totalManagedCourts} {t('courtDetail.courtsManaged')} •{' '}
-                  {t('courtDetail.responseLabel')} {listing.provider.responseRatePct}%
+                  {t('courtDetail.responseLabel')} {listing.provider.responseRatePct == null ? '—' : `${listing.provider.responseRatePct}%`}
                 </Text>
               </View>
             </View>
@@ -1014,6 +1053,60 @@ const styles = StyleSheet.create({
     borderRadius: RADII.pill,
   },
   specChipText: { fontSize: 11, fontWeight: '600', color: COLORS.bodyInk },
+  capacityCard: {
+    borderRadius: RADII.lg,
+    borderWidth: 1,
+    borderColor: '#DCE7E0',
+    backgroundColor: '#F5F9F6',
+    padding: SPACING.sm + 4,
+    gap: 6,
+  },
+  capacityHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  capacityTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.forest,
+  },
+  capacityBadgesWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  capacityDeclaredChip: {
+    borderRadius: RADII.pill,
+    borderWidth: 1,
+    borderColor: '#CBE3D3',
+    backgroundColor: COLORS.white,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  capacityDeclaredText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: COLORS.forest,
+  },
+  capacityStdChip: {
+    borderRadius: RADII.pill,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.white,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  capacityStdText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.bodyInk,
+  },
+  capacityHint: {
+    fontSize: 11,
+    color: COLORS.muted,
+    lineHeight: 15,
+  },
   priceBanner: {
     marginTop: 4,
     borderRadius: RADII.xl,

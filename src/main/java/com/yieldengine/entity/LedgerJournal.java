@@ -1,5 +1,7 @@
 package com.yieldengine.entity;
 
+import com.yieldengine.id.UuidV7Generated;
+
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -19,7 +21,7 @@ import java.util.UUID;
 public class LedgerJournal {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
+    @UuidV7Generated
     private UUID id;
 
     @Column(name = "idempotency_key", nullable = false, unique = true, length = 120)

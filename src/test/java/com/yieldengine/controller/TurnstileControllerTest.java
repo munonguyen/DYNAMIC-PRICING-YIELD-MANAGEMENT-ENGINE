@@ -12,7 +12,6 @@ import com.yieldengine.security.turnstile.*;
 import com.yieldengine.service.*;
 import org.junit.jupiter.api.*;
 import org.springframework.http.MediaType;
-import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.time.Instant;
@@ -79,9 +78,21 @@ class TurnstileControllerTest {
         mvc.perform(post("/api/v1/auth/email/challenge").contentType(MediaType.APPLICATION_JSON).content("{\"username\":\"player\",\"password\":\"password\"}")).andExpect(status().isOk());verify(registration).request(any());
     }
     @Test void onlyProtectedPasswordVerifiedPendingLoginGrantsRegistrationResends() throws Exception {
-        when(auth.login(any())).thenThrow(new AppException("AUTH_EMAIL_VERIFICATION_REQUIRED","pending",HttpStatus.FORBIDDEN));
+        when(auth.login(any())).thenThrow(new AppException(com.yieldengine.exception.ErrorCode.AUTH_EMAIL_VERIFICATION_REQUIRED, "pending"));
         mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content("{\"username\":\"player\",\"password\":\"password\",\"turnstileToken\":\"token\"}")).andExpect(status().isForbidden());
         var order=inOrder(verifier,auth,state);order.verify(verifier).verify("token","login",null);order.verify(auth).login(any());order.verify(state).authorizeRegistrationEmail("player","password");
+    }
+    @Test void pendingLoginContinuationUsesWireCodeForTheLegacyStatusAlias() throws Exception {
+        when(auth.login(any())).thenThrow(new AppException(
+                com.yieldengine.exception.ErrorCode.AUTH_EMAIL_VERIFICATION_REQUIRED_FOR_ACTIVATION, "pending"));
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"player\",\"password\":\"password\",\"turnstileToken\":\"token\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTH_EMAIL_VERIFICATION_REQUIRED"));
+        var order = inOrder(verifier, auth, state);
+        order.verify(verifier).verify("token", "login", null);
+        order.verify(auth).login(any());
+        order.verify(state).authorizeRegistrationEmail("player", "password");
     }
     @Test void requestObjectsNeverPrintCredentialsOrTokens(){
         assertFalse(new LoginRequest("player","sensitive-password","token").toString().contains("sensitive-password"));

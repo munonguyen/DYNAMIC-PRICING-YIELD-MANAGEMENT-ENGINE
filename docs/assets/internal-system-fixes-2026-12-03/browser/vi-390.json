@@ -1,0 +1,15 @@
+{
+  "checks": [
+    "Account directory loads all 205 accounts across three pages",
+    "Account directory sends bounded page requests",
+    "Partial refund sends the selected file evidence hash despite asynchronous race",
+    "Remaining obligation refreshes after successful recording",
+    "Rejected receipt remains visible without changing the remaining amount",
+    "Refund panel fits viewport without horizontal overflow",
+    "No browser runtime errors"
+  ],
+  "errors": [],
+  "remaining": 60000,
+  "viewport": 390,
+  "network": "Local fixture only; no production requests"
+}

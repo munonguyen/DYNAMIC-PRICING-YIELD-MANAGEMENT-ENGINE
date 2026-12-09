@@ -32,15 +32,26 @@ import {
   hydrateListingsWithLessorServices,
   savePersistedLessorServicesForGroup,
 } from '@shared/data/courtServicesData';
-import { PAGE_NAV_ITEMS, type AdminHeaderTabId } from '@web/layouts/FairwayHeader';
+import { PAGE_NAV_ITEMS, type AdminHeaderTabId } from '@web/layouts/roleNavigationRegistry';
 import { WebAppShell } from '@web/layouts/WebAppShell';
 import { MobileAppShell } from '@mobile/layouts/MobileAppShell';
 import type { LessorPortalTabId } from '@web/roles/lessor/components/LessorPartnerPortal';
 import { FloatingChatWidget } from '@shared/components/chat/FloatingChatWidget';
 import { HomePage } from '@web/roles/user/pages/HomePage';
+import { UserSystemLayout } from '@web/roles/user/layouts/UserSystemLayout';
 import { EXPO_EASE } from '@shared/components/ui/motionPrimitives';
-import type { SystemNotice, SystemNoticeKind } from '@shared/components/ui/SystemToast';
-import { ApiRequestError } from '@shared/utils/systemMessages';
+import type {
+  ConnectivityBannerState,
+  SystemNotice,
+  SystemNoticeKind,
+} from '@shared/components/ui/SystemToast';
+import { HttpStatusPage } from '@shared/components/ui/HttpStatusPage';
+import {
+  ApiRequestError,
+  describeSystemError,
+  emitSystemHttpRecovery,
+  subscribeSystemHttpEvents,
+} from '@shared/utils/systemMessages';
 import i18n from '@shared/i18n';
 
 const CourtsPage = lazy(() =>
@@ -73,8 +84,8 @@ const CheckoutPage = lazy(() =>
 const PricingPage = lazy(() =>
   import('@web/roles/lessor/pages/PricingPage').then((m) => ({ default: m.PricingPage }))
 );
-const GovernancePage = lazy(() =>
-  import('@web/roles/auth/GovernancePage').then((m) => ({ default: m.GovernancePage }))
+const RolePortalRouter = lazy(() =>
+  import('@web/roles/auth/RolePortalRouter').then((m) => ({ default: m.RolePortalRouter }))
 );
 const LoginPage = lazy(() =>
   import('@web/roles/auth/LoginPage').then((m) => ({ default: m.LoginPage }))
@@ -100,14 +111,16 @@ function resolveProfileIdFromPath(pathname: string): string | null {
 
 function resolvePageFromPath(pathname: string): AppPageId {
   if (resolveProfileIdFromPath(pathname)) return 'community';
+  if (pathname === '/profile' || pathname === '/profile/') return 'community';
   if (pathname === '/login') return 'login';
   if (pathname === '/account') return 'account';
+  if (pathname === '/schedule') return 'schedule';
   if (pathname === '/privacy' || pathname === '/privacy/') return 'privacy';
   if (pathname === '/terms' || pathname === '/terms/') return 'terms';
   if (Object.values(ROLE_PORTAL_PATH).includes(pathname)) return 'governance';
   if (pathname === '/lessors' || pathname.startsWith('/lessor/')) return 'lessors';
   const found = PAGE_NAV_ITEMS.find((p) => p.path === pathname);
-  return found ? found.id : 'home';
+  return found ? found.id : 'not-found';
 }
 
 function resolveProviderIdFromPath(pathname: string): string | null {
@@ -130,19 +143,27 @@ export function App() {
 
   const [sports, setSports] = useState<SportTypeItem[]>([]);
   const [listings, setListings] = useState<PublishedListing[]>([]);
+  const [catalogueLoadFailed, setCatalogueLoadFailed] = useState(false);
   const [operationNotice, setOperationNotice] = useState<SystemNotice | null>(null);
+  const [connectivityBanner, setConnectivityBanner] = useState<ConnectivityBannerState | null>(null);
 
-  const notify = useCallback((kind: SystemNoticeKind, message: string, title?: string) => {
-    setOperationNotice({ id: `${Date.now()}-${Math.random()}`, kind, title, message });
-  }, []);
-
-  useEffect(() => {
-    if (!operationNotice) return;
-    const timer = window.setTimeout(() => {
-      setOperationNotice(null);
-    }, 6500);
-    return () => window.clearTimeout(timer);
-  }, [operationNotice]);
+  const notify = useCallback(
+    (
+      kind: SystemNoticeKind,
+      message: string,
+      title?: string,
+      extra?: Partial<Omit<SystemNotice, 'id' | 'kind' | 'message' | 'title'>>
+    ) => {
+      setOperationNotice({
+        id: `${Date.now()}-${Math.random()}`,
+        kind,
+        title,
+        message,
+        ...extra,
+      });
+    },
+    []
+  );
 
   const publicListings = useMemo(
     () => listings.filter((l) => l.published !== false),
@@ -154,7 +175,7 @@ export function App() {
   const [readAnnouncementIds, setReadAnnouncementIds] = useState<string[]>([]);
 
   const [selectedSport, setSelectedSport] = useState<string>('ALL');
-  const [checkinFilter, setCheckinFilter] = useState<'ALL' | 'QR_STAFF' | 'PIN_COUNTER' | 'MANUAL'>('ALL');
+  const [checkinFilter, setCheckinFilter] = useState<'ALL' | 'QR_STAFF' | 'PIN_COUNTER' | 'QR_AND_PIN' | 'MANUAL'>('ALL');
   const [activeRole, setActiveRole] = useState<RoleCode>(
     () => readSavedAuthSession()?.activeRole ?? 'USER'
   );
@@ -315,9 +336,21 @@ export function App() {
       setActiveQuote(quote);
       setRemainingSeconds(Math.max(0, Math.ceil((Date.parse(quote.expiresAt) - Date.now()) / 1000)));
       setOperationNotice(null);
+      emitSystemHttpRecovery();
     } catch (error) {
       if (currentQuoteRequest.current === requestId) {
-        notify('error', error instanceof Error ? error.message : i18n.t('notices.quoteFailed'), i18n.t('notices.quoteFailedTitle'));
+        const described = describeSystemError(
+          error,
+          i18n.t('notices.quoteFailed'),
+          i18n.t('notices.quoteFailedTitle')
+        );
+        notify(described.kind, described.message, described.title, {
+          hint: described.hint,
+          httpStatus: described.httpStatus,
+          errorCode: described.errorCode,
+          actionLabel: i18n.t('notices.alertActions.retry'),
+          onAction: () => void selectSlotAndQuote(listing, slotStart, durationSlots),
+        });
       }
     } finally {
       if (currentQuoteRequest.current === requestId) setQuoteLoading(false);
@@ -348,6 +381,8 @@ export function App() {
     const current = [...byId.values()];
     setSports(catalogue.sports);
     setListings(current);
+    setCatalogueLoadFailed(false);
+    emitSystemHttpRecovery();
     setActiveListing(listing => listing ? (byId.get(listing.groupId) ?? null) : null);
     return current;
   }, [tenantId]);
@@ -359,11 +394,19 @@ export function App() {
       if (active && suggested && !activeListing) void selectSlotAndQuote(suggested, suggested.upcomingSlots[0].slotStart);
     }).catch(error => {
       if (active) {
-        notify(
-          'error',
-          error instanceof Error ? error.message : i18n.t('notices.catalogueFailed'),
+        setCatalogueLoadFailed(true);
+        const described = describeSystemError(
+          error,
+          i18n.t('notices.catalogueFailed'),
           i18n.t('notices.catalogueFailedTitle')
         );
+        notify(described.kind, described.message, described.title, {
+          hint: described.hint,
+          httpStatus: described.httpStatus ?? 503,
+          errorCode: described.errorCode,
+          actionLabel: i18n.t('notices.alertActions.retry'),
+          onAction: () => void refreshListings().catch(() => {}),
+        });
       }
     });
     return () => { active = false; };
@@ -388,11 +431,113 @@ export function App() {
       notify(
         'warning',
         i18n.t('notices.sessionExpiredMessage'),
-        i18n.t('notices.sessionExpiredTitle')
+        i18n.t('notices.sessionExpiredTitle'),
+        {
+          httpStatus: 401,
+          errorCode: 'AUTH_SESSION_REQUIRED',
+          actionLabel: i18n.t('notices.alertActions.relogin'),
+          onAction: () => navigateTo('login'),
+        }
       );
     });
     return () => marketplaceApi.setUnauthorizedHandler(null);
-  }, [notify]);
+  }, [notify, navigateTo]);
+
+  useEffect(() => {
+    let restoreTimer: number | null = null;
+    const onOffline = () => {
+      setConnectivityBanner({
+        kind: 'offline',
+        httpStatus: 0,
+        title: i18n.t('notices.connectivity.offlineTitle'),
+        message: i18n.t('notices.connectivity.offlineMessage'),
+      });
+    };
+    const onOnline = () => {
+      setConnectivityBanner({
+        kind: 'restored',
+        httpStatus: 200,
+        title: i18n.t('notices.connectivity.onlineTitle'),
+        message: i18n.t('notices.connectivity.onlineMessage'),
+      });
+      if (restoreTimer !== null) window.clearTimeout(restoreTimer);
+      restoreTimer = window.setTimeout(() => {
+        setConnectivityBanner((prev) => (prev?.kind === 'restored' ? null : prev));
+      }, 3200);
+      void refreshListings().catch(() => {});
+    };
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      onOffline();
+    }
+
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('online', onOnline);
+
+    const unsubscribe = subscribeSystemHttpEvents((event) => {
+      if (event.type === 'recovery') {
+        setConnectivityBanner((prev) => (prev?.kind === 'degraded' ? null : prev));
+        return;
+      }
+      if (event.status === 502 || event.status === 503 || event.status === 504) {
+        setConnectivityBanner({
+          kind: 'degraded',
+          httpStatus: event.status,
+          title: i18n.t('notices.connectivity.degradedTitle'),
+          message: event.message || i18n.t('notices.connectivity.degradedMessage'),
+        });
+        return;
+      }
+      if (event.status === 429) {
+        setConnectivityBanner({
+          kind: 'rate_limit',
+          httpStatus: 429,
+          title: i18n.t('notices.connectivity.rateLimitTitle'),
+          message:
+            event.retryAfterSeconds != null
+              ? i18n.t('notices.connectivity.rateLimitMessage', { seconds: event.retryAfterSeconds })
+              : i18n.t('notices.connectivity.rateLimitWait'),
+          retryAfterSeconds: event.retryAfterSeconds,
+        });
+        return;
+      }
+      if (window.location.pathname !== '/login' && (event.status === 403 || event.status === 408 || event.status >= 500)) {
+        const isForbidden = event.status === 403;
+        const isTimeout = event.status === 408;
+        notify(
+          isForbidden ? 'warning' : 'error',
+          event.message ||
+            i18n.t(
+              isForbidden ? 'notices.http403' : isTimeout ? 'notices.http408' : 'notices.http500'
+            ),
+          i18n.t(
+            isForbidden
+              ? 'notices.alertTitles.forbidden'
+              : isTimeout
+                ? 'notices.httpLabels.408'
+                : 'notices.alertTitles.network'
+          ),
+          {
+            httpStatus: event.status,
+            errorCode: event.code,
+            actionLabel: isForbidden
+              ? i18n.t('notices.alertActions.backHome')
+              : i18n.t('notices.alertActions.retry'),
+            onAction: isForbidden
+              ? () => navigateTo('home')
+              : () => void refreshListings().catch(() => {}),
+          }
+        );
+      }
+    });
+
+    return () => {
+      if (restoreTimer !== null) window.clearTimeout(restoreTimer);
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('online', onOnline);
+      unsubscribe();
+    };
+  }, [navigateTo, notify, refreshListings]);
 
   useEffect(() => {
     if (!session?.accessToken) return;
@@ -412,14 +557,25 @@ export function App() {
         notify(
           'warning',
           i18n.t('notices.bootExpiredMessage'),
-          i18n.t('notices.sessionExpiredTitle')
+          i18n.t('notices.sessionExpiredTitle'),
+          {
+            httpStatus: err.status,
+            errorCode: err.code,
+            actionLabel: i18n.t('notices.alertActions.relogin'),
+            onAction: () => navigateTo('login'),
+          }
         );
       } else {
-        notify(
-          'warning',
-          err instanceof Error ? err.message : i18n.t('notices.authCheckFailedMessage'),
+        const described = describeSystemError(
+          err,
+          i18n.t('notices.authCheckFailedMessage'),
           i18n.t('notices.authCheckFailedTitle')
         );
+        notify('warning', described.message, described.title, {
+          hint: described.hint,
+          httpStatus: described.httpStatus,
+          errorCode: described.errorCode,
+        });
       }
     });
     return () => { active = false; };
@@ -543,9 +699,19 @@ export function App() {
   const runVenueWrite = async (write: () => Promise<unknown>, success: string) => {
     try {
       await write();
+      emitSystemHttpRecovery();
       notify('success', success);
     } catch (error) {
-      notify('error', error instanceof Error ? error.message : i18n.t('notices.venueWriteFailed'), i18n.t('notices.venueWriteFailedTitle'));
+      const described = describeSystemError(
+        error,
+        i18n.t('notices.venueWriteFailed'),
+        i18n.t('notices.venueWriteFailedTitle')
+      );
+      notify(described.kind, described.message, described.title, {
+        hint: described.hint,
+        httpStatus: described.httpStatus,
+        errorCode: described.errorCode,
+      });
       throw error;
     }
   };
@@ -653,7 +819,7 @@ export function App() {
 
   const handleUpdateListingPricing = (groupId: string, patch: {
     basePrice: number; minPrice: number; maxPrice: number; depositPercent: number;
-    checkinMode?: 'QR_STAFF' | 'PIN_COUNTER' | 'MANUAL';
+    checkinMode?: import('@shared/types/marketplace').CheckinVerificationMode;
     balancePaymentMode?: import('@shared/types/marketplace').BalancePaymentMode;
     maxAdvanceDays?: number;
     allowNextMonthBooking?: boolean;
@@ -778,6 +944,11 @@ export function App() {
           adminTab={adminTab}
           operationNotice={operationNotice}
           onDismissNotice={() => setOperationNotice(null)}
+          connectivityBanner={connectivityBanner}
+          onRetryConnectivity={() => {
+            void refreshListings().catch(() => {});
+          }}
+          onDismissConnectivity={() => setConnectivityBanner(null)}
           onNavigate={navigateTo}
           onSelectRole={(role) => {
             setActiveRole(role);
@@ -818,30 +989,32 @@ export function App() {
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.34, ease: EXPO_EASE }}
               >
-                <HomePage
-                  sports={sports}
-                  listings={publicListings}
-                  locations={VENUE_LOCATIONS}
-                  activeQuote={activeQuote}
-                  onNavigate={navigateTo}
-                  onBrowseSportPage={(sp) => {
-                    setSelectedSport(sp);
-                    navigateTo('courts');
-                  }}
-                  onQuickSearch={(sportCode, city) => {
-                    setSelectedSport(sportCode);
-                    if (city === 'ALL') {
-                      setSelectedLocationId('ALL');
-                    } else {
-                      const loc = VENUE_LOCATIONS.find((l) => l.city === city);
-                      setSelectedLocationId(loc ? loc.locationId : 'ALL');
-                    }
-                    navigateTo('courts');
-                  }}
-                  onBrowseVenueCourts={(venueName) => handleBrowseVenueCourts(venueName)}
-                  onSelectCourt={handleSelectCourtFromExternal}
-                  onOpenLessorShop={handleOpenLessorShop}
-                />
+                <UserSystemLayout pageId="home">
+                  <HomePage
+                    sports={sports}
+                    listings={publicListings}
+                    locations={VENUE_LOCATIONS}
+                    activeQuote={activeQuote}
+                    onNavigate={navigateTo}
+                    onBrowseSportPage={(sp) => {
+                      setSelectedSport(sp);
+                      navigateTo('courts');
+                    }}
+                    onQuickSearch={(sportCode, city) => {
+                      setSelectedSport(sportCode);
+                      if (city === 'ALL') {
+                        setSelectedLocationId('ALL');
+                      } else {
+                        const loc = VENUE_LOCATIONS.find((l) => l.city === city);
+                        setSelectedLocationId(loc ? loc.locationId : 'ALL');
+                      }
+                      navigateTo('courts');
+                    }}
+                    onBrowseVenueCourts={(venueName) => handleBrowseVenueCourts(venueName)}
+                    onSelectCourt={handleSelectCourtFromExternal}
+                    onOpenLessorShop={handleOpenLessorShop}
+                  />
+                </UserSystemLayout>
               </motion.div>
             )}
 
@@ -853,6 +1026,13 @@ export function App() {
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.34, ease: EXPO_EASE }}
               >
+                {catalogueLoadFailed && publicListings.length === 0 ? (
+                  <HttpStatusPage
+                    status={503}
+                    onBackHome={() => navigateTo('home')}
+                    onRetry={() => void refreshListings().catch(() => {})}
+                  />
+                ) : (
                 <CourtsPage
                   sports={sports}
                   listings={publicListings}
@@ -887,6 +1067,7 @@ export function App() {
                   onSetCoverCourtPhoto={handleSetCoverCourtPhoto}
                   onDeleteCourtPhoto={handleDeleteCourtPhoto}
                 />
+                )}
               </motion.div>
             )}
 
@@ -1119,7 +1300,7 @@ export function App() {
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.34, ease: EXPO_EASE }}
               >
-                <GovernancePage
+                <RolePortalRouter
                   activeRole={activeRole}
                   onSelectRole={(r) => {
                     setActiveRole(r);
@@ -1206,6 +1387,22 @@ export function App() {
                   activeDoc={currentPage}
                   onSelectDoc={(doc) => navigateTo(doc)}
                   onBackHome={() => navigateTo('home')}
+                />
+              </motion.div>
+            )}
+
+            {currentPage === 'not-found' && (
+              <motion.div
+                key="page-not-found"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.25, ease: EXPO_EASE }}
+              >
+                <HttpStatusPage
+                  status={404}
+                  onBackHome={() => navigateTo('home')}
+                  onBrowseCourts={() => navigateTo('courts')}
                 />
               </motion.div>
             )}

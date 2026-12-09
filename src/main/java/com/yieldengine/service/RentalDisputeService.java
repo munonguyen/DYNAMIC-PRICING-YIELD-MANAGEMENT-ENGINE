@@ -18,6 +18,7 @@ import java.util.UUID;
 public class RentalDisputeService {
     private final ReservationRepository reservations;
     private final PartnerSettlementRepository settlements;
+    private final com.yieldengine.repository.CustomerComplaintRepository complaints;
 
     @Transactional
     public void open(UUID id, UUID owner, String reason) {
@@ -40,6 +41,12 @@ public class RentalDisputeService {
 
     @Transactional
     public void release(UUID id, UUID accountant, String decision) {
+        var reservation=reservations.lockByReservationId(id)
+                .orElseThrow(() -> new ResourceNotFoundException(Messages.get("dispute.order_not_found")));
+        settlements.lockTenant(reservation.getTenantId());
+        if (complaints.findByReservation(id).isPresent()) {
+            throw new BusinessConflictException("Resolve this complaint through its audited review decision.");
+        }
         if (!settlements.resolveSettlementDispute(id, accountant, decision.trim())) {
             throw new BusinessConflictException(Messages.get("dispute.none_pending"));
         }

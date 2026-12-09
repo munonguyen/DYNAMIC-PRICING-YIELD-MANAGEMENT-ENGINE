@@ -1,0 +1,53 @@
+diff --git a/src/main/java/com/yieldengine/repository/PartnerSettlementRepository.java b/src/main/java/com/yieldengine/repository/PartnerSettlementRepository.java
+index 0975933..e965fae 100644
+--- a/src/main/java/com/yieldengine/repository/PartnerSettlementRepository.java
++++ b/src/main/java/com/yieldengine/repository/PartnerSettlementRepository.java
+@@ -25,15 +25,17 @@ public class PartnerSettlementRepository {
+     public Balance balance(UUID tenant) {
+         return jdbc.queryForObject("""
+                 WITH ledger_totals AS (
+-                    SELECT COALESCE(SUM(CASE WHEN direction='DEBIT' THEN -amount WHEN held THEN 0 ELSE amount END), 0)::bigint AS net,
+-                           COALESCE(SUM(CASE WHEN held THEN amount ELSE 0 END), 0)::bigint AS held
++                    SELECT COALESCE(SUM(CASE WHEN held THEN 0 WHEN direction='DEBIT' THEN -amount ELSE amount END), 0)::bigint AS net,
++                           COALESCE(SUM(CASE WHEN held THEN CASE WHEN direction='DEBIT' THEN -amount ELSE amount END ELSE 0 END), 0)::bigint AS held
+                     FROM (
+                         SELECT e.amount, e.direction,
+-                               (e.direction='CREDIT' AND jsonb_exists(r.policy_snapshot, 'rentalCommissionPct') AND
++                               ((e.direction='CREDIT' OR j.idempotency_key LIKE 'COMPLAINT_APPROVAL:%') AND
+                                 (d.reservation_id IS NOT NULL OR
+-                                 COALESCE(r.no_show_marked_at, r.cancelled_at, GREATEST(r.checked_in_at, r.slot_end), r.slot_start)
+-                                     + INTERVAL '24 hours' > now())) AS held
++                                 (jsonb_exists(r.policy_snapshot, 'rentalCommissionPct') AND
++                                  COALESCE(r.no_show_marked_at, r.cancelled_at, GREATEST(r.checked_in_at, r.slot_end), r.slot_start)
++                                     + INTERVAL '24 hours' > now()))) AS held
+                         FROM ledger_entries e
++                        JOIN ledger_journals j ON j.id=e.journal_id
+                         LEFT JOIN reservations r ON r.id=e.reservation_id AND r.tenant_id=e.tenant_id
+                         LEFT JOIN rental_settlement_disputes d ON d.reservation_id=r.id AND d.resolved_at IS NULL
+                         WHERE e.account_code='VENUE_PAYABLE' AND e.tenant_id=?
+@@ -62,11 +64,12 @@ public class PartnerSettlementRepository {
+     }
+ 
+     public void requireVerifiedBankAndLock(UUID tenant) {
+-        boolean verified = Boolean.TRUE.equals(jdbc.queryForObject("""
++        boolean verified = jdbc.query("""
+                 SELECT bank_verified AND NULLIF(trim(bank_account_number),'') IS NOT NULL
+                        AND NULLIF(trim(bank_code),'') IS NOT NULL AND NULLIF(trim(bank_account_holder),'') IS NOT NULL
+                 FROM tenants WHERE id=? FOR UPDATE
+-                """, Boolean.class, tenant));
++                """, (rs, row) -> rs.getBoolean(1), tenant).stream().findFirst()
++                .orElseThrow(() -> new com.yieldengine.exception.ResourceNotFoundException("Partner tenant not found."));
+         if (!verified) throw new BusinessConflictException(Messages.get("settlement.bank_verification_required"));
+     }
+ 
+@@ -116,7 +119,9 @@ public class PartnerSettlementRepository {
+     public List<SettlementDisputeRow> findPendingDisputes() {
+         return jdbc.query("""
+                 SELECT reservation_id,tenant_id,reason,opened_at FROM rental_settlement_disputes
+-                WHERE resolved_at IS NULL ORDER BY opened_at LIMIT 100
++                WHERE resolved_at IS NULL
++                  AND NOT EXISTS(SELECT 1 FROM customer_complaints c WHERE c.reservation_id=rental_settlement_disputes.reservation_id)
++                ORDER BY opened_at LIMIT 100
+                 """, (r, i) -> new SettlementDisputeRow(
+                 r.getObject(1, UUID.class),
+                 r.getObject(2, UUID.class),

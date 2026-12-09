@@ -13,7 +13,7 @@ public record UpdateVenueSettingsRequest(
         String phone,
         @DecimalMin("-90.0") @DecimalMax("90.0") BigDecimal latitude,
         @DecimalMin("-180.0") @DecimalMax("180.0") BigDecimal longitude,
-        @Pattern(regexp = "QR_STAFF|PIN_COUNTER|MANUAL") String checkinMode,
+        @Pattern(regexp = "QR_STAFF|PIN_COUNTER|QR_AND_PIN|MANUAL") String checkinMode,
         Boolean isStaffChatEnabled,
         List<String> acceptedPaymentProviders
 ) {

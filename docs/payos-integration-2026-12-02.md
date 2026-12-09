@@ -64,13 +64,9 @@ payOS testing uses its production API for real transactions. Automated acceptanc
 
 ## Validation and coordination
 
-Run the default isolated suite with:
+The default isolated suite results are retained in `docs/assets/payos-2026-12-02/`; its one-off runner has been removed from the repository.
 
-```sh
-python3 docs/assets/payos-2026-12-02/run-isolated-tests.py
-```
-
-The runner snapshots `pom.xml` and `src`, excludes `.env`, strips payment/mail/Spring credential environment variables, starts disposable PostgreSQL, runs tests and packages the JAR. It records source hashes/drift and shuts down the database. Configure the PostgreSQL executable directory through `ARENA_PG_BIN` if necessary. `ARENA_PAYOS_TESTS` selects extra suites; `ARENA_PAYOS_REPORT` gives their separate summary filename. `ARENA_PAYOS_SOURCE_ROOT` is a diagnostic preview override and is explicitly labelled as such in its report.
+The historical runner snapshots `pom.xml` and `src`, excludes `.env`, strips payment/mail/Spring credential environment variables, starts disposable PostgreSQL, runs tests and packages the JAR. It records source hashes/drift and shuts down the database. Configure the PostgreSQL executable directory through `ARENA_PG_BIN` if necessary. `ARENA_PAYOS_TESTS` selects extra suites; `ARENA_PAYOS_REPORT` gives their separate summary filename. `ARENA_PAYOS_SOURCE_ROOT` is a diagnostic preview override and is explicitly labelled as such in its report.
 
 See `assets/payos-2026-12-02/verification.json` and the final JUnit summaries for exact outcomes. Final results: 111 passed, one opt-in browser case skipped, and successful backend packages; Web production build and native TypeScript passed. The separately owned `MeteredRentalServiceTest` has one Mockito unused-stub error at line 144 (two other cases pass); its owner was notified, so this is not a claim that the entire dirty worktree test suite is green. The core suite uses real Spring controllers, contact guards, PostgreSQL transactions/migrations and finance ledger, with only external HTTP/SMS/SMTP/session boundaries replaced by fixtures. Broader role-play exercises court ticket/PIN/tenant/cash guards. Physical bank applications, a real camera and production settlement are separate acceptance steps.
 

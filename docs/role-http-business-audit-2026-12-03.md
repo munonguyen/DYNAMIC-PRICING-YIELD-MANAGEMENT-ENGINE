@@ -62,6 +62,6 @@ Source còn cho thấy gửi QR email lỗi SMTP bị bọc thành `IllegalState
 
 [Tổng kết JUnit](assets/role-http-business-audit-2026-12-03/role-http-business/summary.json) · [Thanh toán/check-in](assets/role-http-business-audit-2026-12-03/payment-roleplay/summary.json) · [Regression ban đầu](assets/role-http-business-audit-2026-12-03/role-domain-regression/summary.json) · [KYC/review sau hiệu chỉnh](assets/role-http-business-audit-2026-12-03/corrected-role-domain-regression/summary.json) · [Hiệu chỉnh fixture](assets/role-http-business-audit-2026-12-03/fixture-corrections.json).
 
-Runner và fixture nằm tại `scripts/qa/role-http-business-audit/`. Chạy `python3 scripts/qa/role-http-business-audit/run.py`; cần Maven, JDK 17 và PostgreSQL 18 tại `/Library/PostgreSQL/18/bin`. Runner giữ source/evidence trong `/tmp`, dừng/xóa DB tạm; exit khác 0 khi các lỗi audit còn tồn tại. Không thêm các test cố ý thất bại này vào bộ unit test mặc định.
+Bộ audit này là bằng chứng lịch sử đã lưu trong `docs/assets/role-http-business-audit-2026-12-03/`; runner tái lập một lần không còn được giữ trong repository. Không dùng kết quả này làm bằng chứng production.
 
 Ưu tiên xử lý: chặn quyết định kiểm duyệt không hợp lệ; bỏ mã chuyển khoản tự sinh; sửa query báo cáo tiền; chuẩn hóa HTTP exception theo nguyên nhân; làm approval idempotent và phân trang tài khoản; hoàn thiện các luồng UI còn thiếu. Sau sửa cần chạy lại chính các reproducer này và nghiệm thu portal/thiết bị/dịch vụ thật theo phạm vi được phép.

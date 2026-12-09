@@ -1,5 +1,7 @@
 package com.yieldengine.repository.custom;
 
+import com.yieldengine.record.pagination.PageWindow;
+import com.yieldengine.record.pagination.PageResponse;
 import com.yieldengine.record.analytics.CourtSearchResultDto;
 import com.yieldengine.record.analytics.IndexDoc;
 
@@ -31,6 +33,15 @@ public interface SearchAndAnalyticsRepositoryCustom {
     List<ActiveCourtGroupRow> findActiveCourtGroups(UUID tenantId);
 
     List<VenueOrderRow> findRecentVenueOrders(UUID tenantId, int limit, long offset);
+
+    PageResponse<VenueOrderRow> pageVenueOrders(
+            UUID tenantId,
+            String status,
+            String q,
+            UUID groupId,
+            Instant from,
+            Instant to,
+            PageWindow window);
 
     List<VenueOrderRow> findDayVenueOrders(UUID tenantId, Instant dayStart, Instant dayEnd, Instant asOf);
 

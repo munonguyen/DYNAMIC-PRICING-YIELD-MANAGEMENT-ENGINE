@@ -1,0 +1,11 @@
+{
+  "phase": "verified",
+  "maskedTarget": "+84***169",
+  "manualProviderTest": true,
+  "arenaPulseProfileChanged": false,
+  "observedAt": "2026-12-04T05:35:15.767449+00:00",
+  "delivery": "sent",
+  "expiresIn": 300,
+  "channel": "sms",
+  "testMode": false
+}

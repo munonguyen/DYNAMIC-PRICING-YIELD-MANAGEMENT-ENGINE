@@ -1,0 +1,852 @@
+--- a/src/main/java/com/yieldengine/entity/LedgerJournal.java
++++ b/src/main/java/com/yieldengine/entity/LedgerJournal.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.entity;
++
++import com.yieldengine.id.UuidV7Generated;
+ 
+ import jakarta.persistence.*;
+ import lombok.*;
+@@ -19,7 +21,7 @@
+ public class LedgerJournal {
+ 
+     @Id
+-    @GeneratedValue(strategy = GenerationType.UUID)
++    @UuidV7Generated
+     private UUID id;
+ 
+     @Column(name = "idempotency_key", nullable = false, unique = true, length = 120)
+--- a/src/main/java/com/yieldengine/entity/UnitTimeLock.java
++++ b/src/main/java/com/yieldengine/entity/UnitTimeLock.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.entity;
++
++import com.yieldengine.id.UuidV7Generated;
+ 
+ import jakarta.persistence.*;
+ import lombok.*;
+@@ -17,7 +19,7 @@
+ public class UnitTimeLock {
+ 
+     @Id
+-    @GeneratedValue(strategy = GenerationType.UUID)
++    @UuidV7Generated
+     private UUID id;
+ 
+     @Column(name = "tenant_id", nullable = false)
+--- a/src/main/java/com/yieldengine/entity/UserRole.java
++++ b/src/main/java/com/yieldengine/entity/UserRole.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.entity;
++
++import com.yieldengine.id.UuidV7Generated;
+ 
+ import jakarta.persistence.*;
+ import lombok.*;
+@@ -17,7 +19,7 @@
+ public class UserRole {
+ 
+     @Id
+-    @GeneratedValue(strategy = GenerationType.UUID)
++    @UuidV7Generated
+     private UUID id;
+ 
+     @ManyToOne(fetch = FetchType.LAZY, optional = false)
+--- a/src/main/java/com/yieldengine/entity/UserProfileMedia.java
++++ b/src/main/java/com/yieldengine/entity/UserProfileMedia.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.entity;
++
++import com.yieldengine.id.UuidV7Generated;
+ import jakarta.persistence.*;
+ import lombok.*;
+ import java.time.Instant;
+@@ -6,7 +8,7 @@
+ @Entity @Table(name="user_profile_media")
+ @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
+ public class UserProfileMedia {
+-    @Id @GeneratedValue(strategy=GenerationType.UUID) private UUID id;
++    @Id @UuidV7Generated private UUID id;
+     @Column(name="user_id",nullable=false) private UUID userId;
+     @Column(nullable=false,length=10) private String kind;
+     @Column(nullable=false) private UUID revision;
+--- a/src/main/java/com/yieldengine/entity/Unit.java
++++ b/src/main/java/com/yieldengine/entity/Unit.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.entity;
++
++import com.yieldengine.id.UuidV7Generated;
+ 
+ import jakarta.persistence.*;
+ import lombok.*;
+@@ -19,7 +21,7 @@
+ public class Unit {
+ 
+     @Id
+-    @GeneratedValue(strategy = GenerationType.UUID)
++    @UuidV7Generated
+     private UUID id;
+ 
+     @Column(name = "tenant_id", nullable = false)
+--- a/src/main/java/com/yieldengine/entity/CheckIn.java
++++ b/src/main/java/com/yieldengine/entity/CheckIn.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.entity;
++
++import com.yieldengine.id.UuidV7Generated;
+ 
+ import jakarta.persistence.*;
+ import lombok.*;
+@@ -17,7 +19,7 @@
+ public class CheckIn {
+ 
+     @Id
+-    @GeneratedValue(strategy = GenerationType.UUID)
++    @UuidV7Generated
+     private UUID id;
+ 
+     @Column(name = "tenant_id", nullable = false)
+--- a/src/main/java/com/yieldengine/entity/BaseEntity.java
++++ b/src/main/java/com/yieldengine/entity/BaseEntity.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.entity;
++
++import com.yieldengine.id.UuidV7Generated;
+ 
+ import jakarta.persistence.*;
+ import lombok.Getter;
+@@ -22,7 +24,7 @@
+     private static final long serialVersionUID = -863164858986274318L;
+ 
+     @Id
+-    @GeneratedValue(strategy = GenerationType.UUID)
++    @UuidV7Generated
+     UUID id;
+ 
+     @CreationTimestamp
+--- a/src/main/java/com/yieldengine/entity/YieldMatrixRule.java
++++ b/src/main/java/com/yieldengine/entity/YieldMatrixRule.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.entity;
++
++import com.yieldengine.id.UuidV7Generated;
+ 
+ import jakarta.persistence.*;
+ import lombok.*;
+@@ -16,7 +18,7 @@
+ public class YieldMatrixRule {
+ 
+     @Id
+-    @GeneratedValue(strategy = GenerationType.UUID)
++    @UuidV7Generated
+     private UUID id;
+ 
+     @ManyToOne(fetch = FetchType.LAZY, optional = false)
+--- a/src/main/java/com/yieldengine/entity/TimeOfDayFactor.java
++++ b/src/main/java/com/yieldengine/entity/TimeOfDayFactor.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.entity;
++
++import com.yieldengine.id.UuidV7Generated;
+ 
+ import jakarta.persistence.*;
+ import lombok.*;
+@@ -16,7 +18,7 @@
+ public class TimeOfDayFactor {
+ 
+     @Id
+-    @GeneratedValue(strategy = GenerationType.UUID)
++    @UuidV7Generated
+     private UUID id;
+ 
+     @ManyToOne(fetch = FetchType.LAZY, optional = false)
+--- a/src/main/java/com/yieldengine/entity/Conversation.java
++++ b/src/main/java/com/yieldengine/entity/Conversation.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.entity;
++
++import com.yieldengine.id.UuidV7Generated;
+ 
+ import jakarta.persistence.*;
+ import lombok.*;
+@@ -17,7 +19,7 @@
+ public class Conversation {
+ 
+     @Id
+-    @GeneratedValue(strategy = GenerationType.UUID)
++    @UuidV7Generated
+     private UUID id;
+ 
+     @Column(name = "tenant_id", nullable = false)
+--- a/src/main/java/com/yieldengine/entity/CommissionRule.java
++++ b/src/main/java/com/yieldengine/entity/CommissionRule.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.entity;
++
++import com.yieldengine.id.UuidV7Generated;
+ 
+ import jakarta.persistence.*;
+ import lombok.*;
+@@ -18,7 +20,7 @@
+ public class CommissionRule {
+ 
+     @Id
+-    @GeneratedValue(strategy = GenerationType.UUID)
++    @UuidV7Generated
+     private UUID id;
+ 
+     @Column(name = "tenant_id")
+--- a/src/main/java/com/yieldengine/entity/Tenant.java
++++ b/src/main/java/com/yieldengine/entity/Tenant.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.entity;
++
++import com.yieldengine.id.UuidV7Generated;
+ 
+ import jakarta.persistence.*;
+ import lombok.*;
+@@ -25,7 +27,7 @@
+ public class Tenant {
+ 
+     @Id
+-    @GeneratedValue(strategy = GenerationType.UUID)
++    @UuidV7Generated
+     private UUID id;
+ 
+     @Column(nullable = false, unique = true, length = 50)
+--- a/src/main/java/com/yieldengine/entity/YieldRuleSet.java
++++ b/src/main/java/com/yieldengine/entity/YieldRuleSet.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.entity;
++
++import com.yieldengine.id.UuidV7Generated;
+ 
+ import jakarta.persistence.*;
+ import lombok.*;
+@@ -21,7 +23,7 @@
+ public class YieldRuleSet {
+ 
+     @Id
+-    @GeneratedValue(strategy = GenerationType.UUID)
++    @UuidV7Generated
+     private UUID id;
+ 
+     @Column(name = "tenant_id", nullable = false)
+--- a/src/main/java/com/yieldengine/entity/ContextFactor.java
++++ b/src/main/java/com/yieldengine/entity/ContextFactor.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.entity;
++
++import com.yieldengine.id.UuidV7Generated;
+ 
+ import jakarta.persistence.*;
+ import lombok.*;
+@@ -18,7 +20,7 @@
+ public class ContextFactor {
+ 
+     @Id
+-    @GeneratedValue(strategy = GenerationType.UUID)
++    @UuidV7Generated
+     private UUID id;
+ 
+     @Column(name = "tenant_id", nullable = false)
+--- a/src/main/java/com/yieldengine/service/BookingOrchestratorService.java
++++ b/src/main/java/com/yieldengine/service/BookingOrchestratorService.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.service;
++
++import com.yieldengine.id.UuidV7;
+ 
+ import com.yieldengine.exception.ErrorCode;
+ import com.fasterxml.jackson.core.type.TypeReference;
+@@ -231,7 +233,7 @@
+ 
+         unitTimeLockRepository.deleteExpiredHoldLocksForUnit(unit.getId());
+ 
+-        UUID reservationId = UUID.randomUUID();
++        UUID reservationId = UuidV7.next();
+         int ttlSeconds = group.getHoldTtlSeconds() != null ? group.getHoldTtlSeconds() : 600;
+         boolean meteredRental = group.getRentalMode() == com.yieldengine.enums.RentalMode.METERED;
+         short depositPercent = meteredRental ? (short) 100
+@@ -901,7 +903,7 @@
+                 reservation.getSlotStart(), reservation.getSlotEnd(), mins, reservation.resolvedDurationSlots()
+         );
+         String period = TimeAndRangeUtils.toHalfOpenTstzRange(reservation.getSlotStart(), blockEnd);
+-        UUID lockId = UUID.randomUUID();
++        UUID lockId = UuidV7.next();
+         if (unitTimeLockRepository.insertBookingIfAvailable(lockId, reservation.getTenantId(), unitId,
+                 reservation.getSlotStart(), period, reservation.getReservationId()) == 0) {
+             return false;
+--- a/src/main/java/com/yieldengine/service/AuditLogService.java
++++ b/src/main/java/com/yieldengine/service/AuditLogService.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.service;
++
++import com.yieldengine.id.UuidV7;
+ 
+ import com.yieldengine.entity.AuditLog;
+ import com.yieldengine.entity.AuditLogId;
+@@ -59,7 +61,7 @@
+             actorUsername = current.username();
+         }
+ 
+-        UUID auditId = UUID.randomUUID();
++        UUID auditId = UuidV7.next();
+         Instant now = Instant.now();
+         Map<String, Object> safeDetails = details != null ? details : Map.of();
+ 
+--- a/src/main/java/com/yieldengine/service/CourtReviewService.java
++++ b/src/main/java/com/yieldengine/service/CourtReviewService.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.service;
++
++import com.yieldengine.id.UuidV7;
+ 
+ import com.yieldengine.exception.ErrorCode;
+ import com.fasterxml.jackson.core.type.TypeReference;
+@@ -147,7 +149,7 @@
+         String authorName = courtReviewRepository.resolveAuthorName(userId);
+         boolean isAnon = Boolean.TRUE.equals(req.anonymous());
+ 
+-        UUID reviewId = UUID.randomUUID();
++        UUID reviewId = UuidV7.next();
+         int surf = req.surfaceRating() != null ? req.surfaceRating() : req.overallRating();
+         int light = req.lightingRating() != null ? req.lightingRating() : req.overallRating();
+         int serv = req.serviceRating() != null ? req.serviceRating() : req.overallRating();
+--- a/src/main/java/com/yieldengine/service/CommunityHubService.java
++++ b/src/main/java/com/yieldengine/service/CommunityHubService.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.service;
++
++import com.yieldengine.id.UuidV7;
+ 
+ import com.yieldengine.exception.ErrorCode;
+ import com.fasterxml.jackson.core.type.TypeReference;
+@@ -116,7 +118,7 @@
+         validator.validatePostCreation(req, scan);
+ 
+         UUID linkedGroupId = validateLinkedGroupIfPresent(req.linkedGroupId());
+-        UUID postId = UUID.randomUUID();
++        UUID postId = UuidV7.next();
+         String authorName = communityHubRepository.resolveAuthorName(actor.userId(), actor.username());
+         String authorRole = actor.primaryRoleCode();
+ 
+@@ -212,7 +214,7 @@
+         validator.validateCommentCreation(req.body(), scan);
+ 
+         String commentStatus = scan.holdForModeration() ? "PENDING_MODERATION" : "APPROVED";
+-        UUID commentId = UUID.randomUUID();
++        UUID commentId = UuidV7.next();
+         String authorName = communityHubRepository.resolveAuthorName(actor.userId(), actor.username());
+ 
+         communityHubRepository.insertComment(
+@@ -323,7 +325,7 @@
+         ensureReportTargetExists(type, targetId);
+ 
+         int inserted = communityHubRepository.insertModerationReportIfAbsent(
+-                UUID.randomUUID(),
++                UuidV7.next(),
+                 type,
+                 targetId,
+                 reporterId,
+--- a/src/main/java/com/yieldengine/service/AnnouncementService.java
++++ b/src/main/java/com/yieldengine/service/AnnouncementService.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.service;
++
++import com.yieldengine.id.UuidV7;
+ 
+ import com.yieldengine.builder.AccountAndNotificationBuilder;
+ import com.yieldengine.entity.AnnouncementRead;
+@@ -159,7 +161,7 @@
+                 .activeFrom(now)
+                 .expiresAt(req.expiresAt())
+                 .build();
+-        entity.setId(UUID.randomUUID());
++        entity.setId(UuidV7.next());
+         entity.setCreatedAt(now);
+ 
+         PlatformAnnouncement saved = mongoStore != null
+--- a/src/main/java/com/yieldengine/service/EditorialArticleService.java
++++ b/src/main/java/com/yieldengine/service/EditorialArticleService.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.service;
++
++import com.yieldengine.id.UuidV7;
+ 
+ import com.fasterxml.jackson.core.JsonProcessingException;
+ import com.yieldengine.i18n.Messages;
+@@ -47,7 +49,7 @@
+     @Transactional
+     public Article publish(SessionPrincipal actor, Publish request) {
+         Instant now = Instant.now();
+-        UUID id = UUID.randomUUID();
++        UUID id = UuidV7.next();
+         String title = request.title().strip();
+         String sapo = request.sapo().strip();
+         var paragraphs = request.body().lines().map(String::strip).filter(line -> !line.isEmpty()).toList();
+--- a/src/main/java/com/yieldengine/service/BankAndIdentityKycService.java
++++ b/src/main/java/com/yieldengine/service/BankAndIdentityKycService.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.service;
++
++import com.yieldengine.id.UuidV7;
+ 
+ import com.yieldengine.exception.ErrorCode;
+ import com.fasterxml.jackson.core.type.TypeReference;
+@@ -65,9 +67,9 @@
+                 tenant.getTaxCode()
+         );
+ 
+-        UUID reqId = UUID.randomUUID();
++        UUID reqId = UuidV7.next();
+         String code = "BANK-" + LocalDate.now(VN_ZONE).format(DateTimeFormatter.ofPattern("yyyyMMdd"))
+-                + "-" + reqId.toString().substring(0, 6).toUpperCase(Locale.ROOT);
++                + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT);
+         String cleanAccount = req.bankAccountNumber().replaceAll("\\s+", "");
+ 
+         kycRepository.insertBankKycRequest(
+@@ -126,9 +128,9 @@
+         }
+ 
+         List<String> flags = validator.validateAndAssessPersonalIdentity(req);
+-        UUID subId = UUID.randomUUID();
++        UUID subId = UuidV7.next();
+         String code = "KYC-USER-" + LocalDate.now(VN_ZONE).format(DateTimeFormatter.ofPattern("yyyyMMdd"))
+-                + "-" + subId.toString().substring(0, 6).toUpperCase(Locale.ROOT);
++                + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT);
+ 
+         kycRepository.insertPersonalIdentityKyc(
+                 subId, code, actor.userId(), req.fullName().trim(), req.cccdNumber().trim(),
+--- a/src/main/java/com/yieldengine/service/MeteredRentalService.java
++++ b/src/main/java/com/yieldengine/service/MeteredRentalService.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.service;
++
++import com.yieldengine.id.UuidV7;
+ 
+ import com.yieldengine.exception.ErrorCode;
+ import com.yieldengine.entity.MeteredRentalSession;
+@@ -210,7 +212,7 @@
+             throw new BusinessConflictException(ErrorCode.METERED_POLICY_SNAPSHOT_INVALID);
+         }
+         MeteredRentalSession session = MeteredRentalSession.builder()
+-                .id(UUID.randomUUID())
++                .id(UuidV7.next())
+                 .tenantId(reservation.getTenantId())
+                 .groupId(reservation.getGroupId())
+                 .reservationId(reservation.getReservationId())
+@@ -308,7 +310,7 @@
+     private void recordEvent(MeteredRentalSession session, String type, String key,
+             UUID actorId, Instant occurredAt) {
+         eventRepository.saveAndFlush(MeteredRentalSessionEvent.builder()
+-                .id(UUID.randomUUID())
++                .id(UuidV7.next())
+                 .sessionId(session.getId())
+                 .eventType(type)
+                 .idempotencyKey(key)
+--- a/src/main/java/com/yieldengine/service/CustomerComplaintService.java
++++ b/src/main/java/com/yieldengine/service/CustomerComplaintService.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.service;
++
++import com.yieldengine.id.UuidV7;
+ 
+ import com.yieldengine.exception.BusinessConflictException;
+ import com.yieldengine.exception.ResourceNotFoundException;
+@@ -136,7 +138,7 @@
+                         || !request.recipientAccount().strip().matches("[A-Za-z0-9-]{4,64}")))
+             throw new IllegalArgumentException("Invalid recipient bank or account format.");
+         settlements.lockTenant(rental.getTenantId());
+-        UUID id = UUID.randomUUID();
++        UUID id = UuidV7.next();
+         cases.create(id, rental.getTenantId(), actor.userId(), rental.getSlotStart(), request);
+         // Use the existing hold view; it also blocks payout reservation while a case is reviewed.
+         cases.holdSettlement(
+--- a/src/main/java/com/yieldengine/service/CustomerRefundService.java
++++ b/src/main/java/com/yieldengine/service/CustomerRefundService.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.service;
++
++import com.yieldengine.id.UuidV7;
+ 
+ import com.yieldengine.entity.Payment;
+ import com.yieldengine.exception.BusinessConflictException;
+@@ -145,7 +147,7 @@
+             throw new BusinessConflictException(
+                     "Refund is not bound to a verified collection for this booking.");
+         }
+-        UUID receiptId = UUID.randomUUID();
++        UUID receiptId = UuidV7.next();
+         Payment refund =
+                 payments.saveAndFlush(
+                         Payment.builder()
+--- a/src/main/java/com/yieldengine/service/FinanceLedgerService.java
++++ b/src/main/java/com/yieldengine/service/FinanceLedgerService.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.service;
++
++import com.yieldengine.id.UuidV7;
+ 
+ import com.yieldengine.record.finance.CreateCommissionRuleRequest;
+ import com.yieldengine.record.finance.ReconciliationReportResponse;
+@@ -312,7 +314,7 @@
+         UUID journalId = journal.getId();
+         List<LedgerEntry> entries = legs.stream()
+                 .map(leg -> LedgerEntry.builder()
+-                        .id(new LedgerEntryId(UUID.randomUUID(), now))
++                        .id(new LedgerEntryId(UuidV7.next(), now))
+                         .journalId(journalId)
+                         .tenantId(tenantId)
+                         .reservationId(reservationId)
+--- a/src/main/java/com/yieldengine/service/AccountantRevenueService.java
++++ b/src/main/java/com/yieldengine/service/AccountantRevenueService.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.service;
++
++import com.yieldengine.id.UuidV7;
+ 
+ import com.yieldengine.exception.ErrorCode;
+ import com.yieldengine.builder.FinanceAndRevenueBuilder;
+@@ -159,9 +161,9 @@
+                             + wallet.available() + "₫).");
+         }
+ 
+-        UUID requestId = UUID.randomUUID();
++        UUID requestId = UuidV7.next();
+         String requestCode = "REQ-" + LocalDate.now(VN_ZONE).format(DateTimeFormatter.ofPattern("yyyyMMdd"))
+-                + "-" + requestId.toString().substring(0, 6).toUpperCase(Locale.ROOT);
++                + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT);
+         String cleanNote = request.note() != null ? request.note().trim() : "";
+ 
+         accountantRevenueRepository.insertPartnerPayoutRequest(
+@@ -282,7 +284,7 @@
+                 ? tenant.getBankAccountHolder()
+                 : tenant.getName();
+ 
+-        UUID settlementId = UUID.randomUUID();
++        UUID settlementId = UuidV7.next();
+         try {
+             accountantRevenueRepository.insertPartnerSettlement(
+                     settlementId,
+--- a/src/main/java/com/yieldengine/service/ChatService.java
++++ b/src/main/java/com/yieldengine/service/ChatService.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.service;
++
++import com.yieldengine.id.UuidV7;
+ 
+ import com.yieldengine.record.ops.ConversationSummaryResponse;
+ import com.yieldengine.record.ops.OpenConversationRequest;
+@@ -85,7 +87,7 @@
+                     phoneLast4,
+                     request.bookingId());
+         }
+-        conversationRepository.insertIfAbsent(UUID.randomUUID(), request.tenantId(), actor.userId(),
++        conversationRepository.insertIfAbsent(UuidV7.next(), request.tenantId(), actor.userId(),
+                 request.bookingId());
+         return conversationRepository.findThread(request.tenantId(), actor.userId(), request.bookingId()).orElseThrow();
+     }
+@@ -108,7 +110,7 @@
+         }
+ 
+         Message msg = messageRepository.save(Message.builder()
+-                .id(new MessageId(UUID.randomUUID(), now))
++                .id(new MessageId(UuidV7.next(), now))
+                 .conversationId(conv.getId())
+                 .senderUserId(actor.userId())
+                 .senderRole(senderRole)
+--- a/src/main/java/com/yieldengine/service/ContactVerificationService.java
++++ b/src/main/java/com/yieldengine/service/ContactVerificationService.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.service;
++
++import com.yieldengine.id.UuidV7;
+ 
+ import com.yieldengine.entity.AccountVerificationChallenge;
+ import com.yieldengine.entity.Reservation;
+@@ -273,7 +275,7 @@
+     /** Always returns the same response shape and status for known and unknown email addresses. */
+     @Transactional(noRollbackFor = OtpDeliveryException.class)
+     public PasswordResetChallengeResponse requestPasswordReset(String rawEmail) {
+-        UUID requestId = UUID.randomUUID();
++        UUID requestId = UuidV7.next();
+         if (!delivery.available("EMAIL")) {
+             return new PasswordResetChallengeResponse(requestId, (int) OTP_SECONDS);
+         }
+--- a/src/main/java/com/yieldengine/service/AntiToxicScannerService.java
++++ b/src/main/java/com/yieldengine/service/AntiToxicScannerService.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.service;
++
++import com.yieldengine.id.UuidV7;
+ 
+ import com.yieldengine.repository.custom.AntiToxicRuleRepositoryCustom;
+ import lombok.RequiredArgsConstructor;
+@@ -163,10 +165,10 @@
+ 
+     private static List<KeywordRule> defaultFallbackRules() {
+         return List.of(
+-                new KeywordRule(UUID.randomUUID(), "ca do bong da", "ca do bong da", "GAMBLING_SCAM", "BLOCK_IMMEDIATE", true),
+-                new KeywordRule(UUID.randomUUID(), "nha cai uy tin", "nha cai uy tin", "GAMBLING_SCAM", "BLOCK_IMMEDIATE", true),
+-                new KeywordRule(UUID.randomUUID(), "dit me", "dit me", "PROFANITY", "BLOCK_IMMEDIATE", true),
+-                new KeywordRule(UUID.randomUUID(), "ngu nhu bo", "ngu nhu bo", "HARASSMENT", "BLOCK_IMMEDIATE", true)
++                new KeywordRule(UuidV7.next(), "ca do bong da", "ca do bong da", "GAMBLING_SCAM", "BLOCK_IMMEDIATE", true),
++                new KeywordRule(UuidV7.next(), "nha cai uy tin", "nha cai uy tin", "GAMBLING_SCAM", "BLOCK_IMMEDIATE", true),
++                new KeywordRule(UuidV7.next(), "dit me", "dit me", "PROFANITY", "BLOCK_IMMEDIATE", true),
++                new KeywordRule(UuidV7.next(), "ngu nhu bo", "ngu nhu bo", "HARASSMENT", "BLOCK_IMMEDIATE", true)
+         );
+     }
+ }
+--- a/src/main/java/com/yieldengine/service/payos/PayOsPaymentTransactions.java
++++ b/src/main/java/com/yieldengine/service/payos/PayOsPaymentTransactions.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.service.payos;
++
++import com.yieldengine.id.UuidV7;
+ 
+ import com.yieldengine.exception.ErrorCode;
+ import com.fasterxml.jackson.databind.JsonNode;
+@@ -173,7 +175,7 @@
+             requireChannel(link);
+             if (link.linkId() == null || link.account() == null) throw PayOsGatewayClient.uncertain();
+         }
+-        UUID eventId = UUID.randomUUID();
++        UUID eventId = UuidV7.next();
+         if (!links.insertEvent(eventId, channel, reference, order, reservation == null ? null : reservation.getReservationId(), amount, digest)) {
+             var prior = links.findEvent(channel, reference);
+             if (!prior.digest().equals(digest)) throw conflict("A payOS reference was replayed with different data.");
+--- a/src/main/java/com/yieldengine/service/eotp/EotpPhoneService.java
++++ b/src/main/java/com/yieldengine/service/eotp/EotpPhoneService.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.service.eotp;
++
++import com.yieldengine.id.UuidV7;
+ 
+ import com.yieldengine.config.EotpProperties;
+ import com.yieldengine.exception.*;
+@@ -62,7 +64,7 @@
+                 if(last.getCreatedAt().plusSeconds(60).isAfter(now))throw new BusinessConflictException(Messages.get("contact_verify.cooldown_60s"));
+             });
+             challenges.expireOutstanding(owner,"PHONE",now);
+-            UUID id=UUID.randomUUID();
++            UUID id=UuidV7.next();
+             jdbc.update("INSERT INTO account_verification_challenges(id,user_id,purpose,reservation_id,channel,target_value,otp_sha256,expires_at,attempts,externally_delivered) VALUES(?,?,?,?,'PHONE',?,?,?,0,false)",
+                     id,owner,reservation==null?"PROFILE":"CHECKOUT",reservation,target,"EOTP:"+UUID.randomUUID(),Timestamp.from(now.plusSeconds(300)));
+             jdbc.update("INSERT INTO eotp_phone_challenges(challenge_id,credential_fingerprint,delivery_channel) VALUES (?,?,?)",id,config.keyFingerprint(),channel);
+@@ -107,7 +109,7 @@
+                     || Set.of("failed","expired").contains(p.get("delivery_status"))
+                     || !config.keyFingerprint().equals(p.get("credential_fingerprint")))throw rejected("contact_verify.not_delivered");
+             if(request.otpCode()==null || !request.otpCode().matches("[0-9]{6}"))throw rejected("contact_verify.wrong_otp");
+-            UUID operation=UUID.randomUUID();
++            UUID operation=UuidV7.next();
+             jdbc.update("UPDATE account_verification_challenges SET attempts=attempts+1 WHERE id=?",request.challengeId());
+             jdbc.update("UPDATE eotp_phone_challenges SET verify_state='VERIFYING',operation_id=? WHERE challenge_id=?",operation,request.challengeId());
+             return new Attempt(request.challengeId(),(String)c.get("target_value"),(String)p.get("request_id"),operation);
+--- a/src/main/java/com/yieldengine/mongo/store/MongoChatStore.java
++++ b/src/main/java/com/yieldengine/mongo/store/MongoChatStore.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.mongo.store;
++
++import com.yieldengine.id.UuidV7;
+ 
+ import com.yieldengine.entity.Conversation;
+ import com.yieldengine.entity.Message;
+@@ -81,7 +83,7 @@
+             String body,
+             Instant now
+     ) {
+-        UUID msgUuid = UUID.randomUUID();
++        UUID msgUuid = UuidV7.next();
+         Instant ts = now != null ? now : Instant.now();
+         ChatMessageDocument msgDoc = ChatMessageDocument.builder()
+                 .id(msgUuid.toString())
+@@ -177,7 +179,7 @@
+     ) {
+         Instant now = Instant.now();
+         ChatConversationDocument created = ChatConversationDocument.builder()
+-                .id(UUID.randomUUID().toString())
++                .id(UuidV7.next().toString())
+                 .tenantId(tenantId)
+                 .venueName(venueName)
+                 .userId(userId)
+--- a/src/main/java/com/yieldengine/mongo/store/MongoAnnouncementStore.java
++++ b/src/main/java/com/yieldengine/mongo/store/MongoAnnouncementStore.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.mongo.store;
++
++import com.yieldengine.id.UuidV7;
+ 
+ import com.yieldengine.entity.PlatformAnnouncement;
+ import com.yieldengine.i18n.Messages;
+@@ -39,7 +41,7 @@
+     private final MongoTemplate mongoTemplate;
+ 
+     public PlatformAnnouncement save(PlatformAnnouncement entity, List<String> targetRoles) {
+-        String id = entity.getId() != null ? entity.getId().toString() : UUID.randomUUID().toString();
++        String id = entity.getId() != null ? entity.getId().toString() : UuidV7.next().toString();
+         Instant now = entity.getCreatedAt() != null ? entity.getCreatedAt() : Instant.now();
+         Instant activeFrom = entity.getActiveFrom() != null ? entity.getActiveFrom() : now;
+ 
+--- a/src/main/java/com/yieldengine/mongo/store/MongoUserNotificationStore.java
++++ b/src/main/java/com/yieldengine/mongo/store/MongoUserNotificationStore.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.mongo.store;
++
++import com.yieldengine.id.UuidV7;
+ 
+ import com.yieldengine.entity.UserNotification;
+ import com.yieldengine.exception.ResourceNotFoundException;
+@@ -41,7 +43,7 @@
+         String dedupeKey = CommonTextAndPageUtils.resolveFirstNonBlank(cmd.dedupeKey(), null);
+ 
+         UserNotificationDocument doc = UserNotificationDocument.builder()
+-                .id(UUID.randomUUID().toString())
++                .id(UuidV7.next().toString())
+                 .userId(cmd.userId().toString())
+                 .roleScope(roleScope)
+                 .category(cmd.category())
+--- a/src/main/java/com/yieldengine/repository/CustomerComplaintRepository.java
++++ b/src/main/java/com/yieldengine/repository/CustomerComplaintRepository.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.repository;
++
++import com.yieldengine.id.UuidV7;
+ 
+ import com.yieldengine.record.complaint.ComplaintRecords.*;
+ import com.yieldengine.record.pagination.PageResponse;
+@@ -187,7 +189,7 @@
+                 "INSERT INTO"
+                     + " customer_complaint_events(id,complaint_id,actor_id,actor_role,action,message)"
+                     + " VALUES(?,?,?,?,?,?)",
+-                UUID.randomUUID(),
++                UuidV7.next(),
+                 id,
+                 actor,
+                 role,
+@@ -231,7 +233,7 @@
+                 "INSERT INTO"
+                     + " customer_complaint_evidence(id,complaint_id,uploaded_by,filename,content_type,content,sha256)"
+                     + " VALUES(?,?,?,?,?,?,?)",
+-                UUID.randomUUID(),
++                UuidV7.next(),
+                 id,
+                 actor,
+                 filename,
+--- a/src/main/java/com/yieldengine/repository/CustomerRefundRepository.java
++++ b/src/main/java/com/yieldengine/repository/CustomerRefundRepository.java
+@@ -119,7 +119,7 @@
+         jdbc.update(
+                 """
+ INSERT INTO customer_complaint_events(id,complaint_id,actor_id,actor_role,action,message)
+-SELECT gen_random_uuid(),id,?,'ACCOUNTANT','BANK_REFUND_RECORDED',?
++SELECT arenapulse_uuid_v7(),id,?,'ACCOUNTANT','BANK_REFUND_RECORDED',?
+ FROM customer_complaints WHERE refund_obligation_id=? AND status='REFUND_APPROVED'
+ """,
+                 actor,
+--- a/src/main/java/com/yieldengine/repository/PartnerSettlementRepository.java
++++ b/src/main/java/com/yieldengine/repository/PartnerSettlementRepository.java
+@@ -199,7 +199,7 @@
+         lockTenant(tenantId);
+         jdbc.update("""
+                 INSERT INTO partner_payout_requests(id,request_code,tenant_id,requested_by,requested_amount,note,status,payout_week)
+-                SELECT gen_random_uuid(), 'WK-' || substr(gen_random_uuid()::text,1,32),t.id,m.user_id,
++                SELECT arenapulse_uuid_v7(), 'WK-' || substr(gen_random_uuid()::text,1,32),t.id,m.user_id,
+                        b.available,?,'PENDING',date_trunc('week',now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+                 FROM tenants t JOIN partner_settlement_balances b ON b.tenant_id=t.id
+                 JOIN LATERAL (SELECT ur.user_id FROM user_roles ur JOIN roles r ON r.id=ur.role_id
+--- a/pom.xml
++++ b/pom.xml
+@@ -23,9 +23,15 @@
+         <hypersistence-utils.version>3.8.3</hypersistence-utils.version>
+         <org.mapstruct.version>1.5.5.Final</org.mapstruct.version>
+         <lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
++        <uuid-creator.version>6.1.1</uuid-creator.version>
+     </properties>
+ 
+     <dependencies>
++        <dependency>
++            <groupId>com.github.f4b6a3</groupId>
++            <artifactId>uuid-creator</artifactId>
++            <version>${uuid-creator.version}</version>
++        </dependency>
+         <dependency>
+             <groupId>com.googlecode.libphonenumber</groupId>
+             <artifactId>libphonenumber</artifactId>
+--- a/src/main/java/com/yieldengine/service/ModerationService.java
++++ b/src/main/java/com/yieldengine/service/ModerationService.java
+@@ -1,4 +1,6 @@
+ package com.yieldengine.service;
++
++import com.yieldengine.id.UuidV7;
+ 
+ import com.yieldengine.exception.ResourceNotFoundException;
+ import com.yieldengine.exception.ErrorCode;
+@@ -256,7 +258,7 @@
+         String cat = req.category().trim().toUpperCase(Locale.ROOT);
+         String sev = req.severity().trim().toUpperCase(Locale.ROOT);
+         boolean active = req.active() == null || req.active();
+-        UUID id = UUID.randomUUID();
++        UUID id = UuidV7.next();
+ 
+         moderationRepository.upsertKeywordRule(id, pat, cat, sev, active, moderatorId);
+         antiToxicScanner.invalidateCache();
+--- a/src/test/java/com/yieldengine/controller/BankAndIdentityKycIntegrationTest.java
++++ b/src/test/java/com/yieldengine/controller/BankAndIdentityKycIntegrationTest.java
+@@ -81,6 +81,7 @@
+                 .andReturn().getResponse().getContentAsByteArray();
+ 
+         String bankReqId = json.readTree(reqBytes).path("id").asText();
++        org.junit.jupiter.api.Assertions.assertEquals(7, UUID.fromString(bankReqId).version());
+ 
+         // 3. Regular USER cannot access MODERATOR KYC overview
+         mvc.perform(get("/api/v1/moderation/kyc-overview").header("Authorization", userToken))
+@@ -105,7 +106,7 @@
+                 .andExpect(jsonPath("$.bankAccountNumberRaw").value("19036888999012"))
+                 .andExpect(jsonPath("$.bankVerified").value(true))
+                 .andExpect(jsonPath("$.directTransferEnabled").value(false))
+-                .andExpect(jsonPath("$.acceptedPaymentProviders", hasItems("VIETQR_NAPAS", "MOMO_WALLET", "VNPAY_ESCROW")));
++                .andExpect(jsonPath("$.acceptedPaymentProviders", contains("PAYOS")));
+ 
+         // Legacy direct-transfer toggle cannot bypass Platform Escrow even after KYC approval
+         mvc.perform(patch("/api/v1/tenants/" + TENANT_1 + "/direct-transfer")
+@@ -132,6 +133,7 @@
+                 .andReturn().getResponse().getContentAsByteArray();
+ 
+         String subId = json.readTree(idBytes).path("id").asText();
++        org.junit.jupiter.api.Assertions.assertEquals(7, UUID.fromString(subId).version());
+ 
+         mvc.perform(post("/api/v1/moderation/identity-kyc/" + subId + "/decision")
+                         .header("Authorization", modToken)
+--- a/src/test/java/com/yieldengine/controller/MeteredRentalPostgresIntegrationTest.java
++++ b/src/test/java/com/yieldengine/controller/MeteredRentalPostgresIntegrationTest.java
+@@ -66,6 +66,7 @@
+     String ownerToken,staffToken,otherStaffToken,outsiderToken,foreignStaffToken,email,qr;
+     Map<String,Object> original;
+     HoldSlotResponse hold;
++    List<Integer> initialConfirmedCounts;
+ 
+     @BeforeEach void setup() {
+         now.set(Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS));
+@@ -89,6 +90,9 @@
+         assertEquals(300_000L,quote.getCurrentPrice());
+         hold=bookings.holdSlot(HoldSlotRequest.builder().groupId(GROUP).slotStart(start).userId(owner.toString()).durationSlots(1)
+                 .priceLockToken(quote.getPriceLockToken()).build(),"metered-"+UUID.randomUUID());
++        assertEquals(7,hold.getReservationId().version());
++        // Other integration fixtures may already own capacity in these slots. Assert this rental's delta.
++        initialConfirmedCounts=rawConfirmedCounts();
+         AuthContext.clear();
+     }
+     @AfterEach void restore(){
+@@ -247,6 +251,10 @@
+     int checkInCount(){return jdbc.queryForObject("SELECT count(*) FROM check_ins WHERE reservation_id=?",Integer.class,hold.getReservationId());}
+     int eventCount(String type){return jdbc.queryForObject("SELECT count(*) FROM metered_rental_session_events e JOIN metered_rental_sessions s ON s.id=e.session_id WHERE s.reservation_id=? AND e.event_type=?",Integer.class,hold.getReservationId(),type);}
+     long journals(){return jdbc.queryForObject("SELECT count(*) FROM ledger_journals WHERE reservation_id=?",Long.class,hold.getReservationId());}
+-    List<Integer> confirmedCounts(){return jdbc.queryForList("SELECT confirmed_count FROM slot_inventory WHERE group_id=? AND slot_start>=? AND slot_start<? ORDER BY slot_start",Integer.class,GROUP,Timestamp.from(hold.getSlotStart()),Timestamp.from(hold.getSlotEnd()));}
++    List<Integer> rawConfirmedCounts(){return jdbc.queryForList("SELECT confirmed_count FROM slot_inventory WHERE group_id=? AND slot_start>=? AND slot_start<? ORDER BY slot_start",Integer.class,GROUP,Timestamp.from(hold.getSlotStart()),Timestamp.from(hold.getSlotEnd()));}
++    List<Integer> confirmedCounts(){
++        var actual=rawConfirmedCounts();assertEquals(initialConfirmedCounts.size(),actual.size());
++        return java.util.stream.IntStream.range(0,actual.size()).mapToObj(i->actual.get(i)-initialConfirmedCounts.get(i)).toList();
++    }
+     record Result(int status,JsonNode body){}
+ }

@@ -1,13 +1,23 @@
+import { useNearbyCourts } from './nearby/useNearbyCourts';
+import { NearbyControls, nearbyText } from './nearby/NearbyControls';
+import { NearbyProximityStrip } from './nearby/NearbyProximityStrip';
+import { formatNearbyDistance, mapsDirectionsUrl } from '@shared/api/nearbyCourtsApi';
 import { COURT_FORMATS } from '@shared/data/courtFormats';
-import { courtFormatLabel, matchesCourtDiscovery, matchesDeclaredFormatQuery } from '@shared/utils/courtDiscovery';
+import {
+  courtFormatLabel,
+  formatsForSport,
+  matchesCourtDiscovery,
+  matchesDeclaredFormatQuery,
+  sportFormatBriefLabel,
+} from '@shared/utils/courtDiscovery';
 import { CourtPlayBadges } from '@shared/components/court-discovery/CourtPlayBadges';
 import { HourlyRentalSample } from '@shared/components/court-discovery/HourlyRentalSample';
 import '@shared/i18n/courtDiscovery';
-import React, { useEffect, useLayoutEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { motion } from 'framer-motion';
+import { Users, ChevronDown } from 'lucide-react';
+import { motion, useReducedMotion } from 'framer-motion';
 import type {
-  CourtSearchResponseData,
   PriceQuote,
   PublishedListing,
   RoleCode,
@@ -15,11 +25,22 @@ import type {
   VenueAnnouncement,
   VenueLocationInfo,
 } from '@shared/types/marketplace';
-import { formatSlotWindow, formatVnd, marketplaceApi } from '@shared/api/marketplaceApi';
+import { formatSlotWindow, formatVnd } from '@shared/api/marketplaceApi';
+import { fetchPublishedListingsPage } from '@shared/api/paginationApi';
+import { usePaginatedQuery } from '@shared/hooks/usePaginatedQuery';
 import { EXPO_EASE, ScrollReveal } from '@shared/components/ui/motionPrimitives';
 import { ActionButton, PillSelect } from '@shared/components/ui/FairwayControls';
+import { PaginationBar } from '@shared/components/ui/PaginationBar';
 import { CourtDetailView } from './CourtDetailView';
 import type { BookingCourtPickerControls } from './BookingCourtPicker';
+
+const SPORT_FALLBACK_IMAGES: Record<string, string> = {
+  PICKLEBALL: '/images/real-pickleball-outdoor.jpg',
+  FOOTBALL: '/images/real-football-turf.jpg',
+  BADMINTON: '/images/real-badminton-indoor.jpg',
+  TENNIS: '/images/sport-tennis-sunny.jpg',
+  BASKETBALL: '/images/real-basketball-indoor.jpg',
+};
 
 interface MarketplaceExplorerSectionProps {
   sports: SportTypeItem[];
@@ -33,8 +54,8 @@ interface MarketplaceExplorerSectionProps {
   onOpenAnnouncementsPage: () => void;
   selectedSport: string;
   onSelectSport: (code: string) => void;
-  checkinFilter: 'ALL' | 'QR_STAFF' | 'PIN_COUNTER' | 'MANUAL';
-  onChangeCheckinFilter: (mode: 'ALL' | 'QR_STAFF' | 'PIN_COUNTER' | 'MANUAL') => void;
+  checkinFilter: 'ALL' | 'QR_STAFF' | 'PIN_COUNTER' | 'QR_AND_PIN' | 'MANUAL';
+  onChangeCheckinFilter: (mode: 'ALL' | 'QR_STAFF' | 'PIN_COUNTER' | 'QR_AND_PIN' | 'MANUAL') => void;
   activeListing: PublishedListing | null;
   activeSlotStart: string | null;
   activeQuote: PriceQuote | null;
@@ -96,54 +117,86 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
   onDeleteCourtPhoto,
 }) => {
   const { t, i18n } = useTranslation();
+  const reducedMotion = useReducedMotion();
   const { t: dc } = useTranslation('courtDiscovery');
   const [formatFilter, setFormatFilter] = useState('ALL');
   const [playersFilter, setPlayersFilter] = useState('ALL');
   const [rentalFilter, setRentalFilter] = useState<'ALL' | 'FIXED_SLOT' | 'METERED'>('ALL');
   const availableFormats = COURT_FORMATS.filter(f => selectedSport === 'ALL' || f.sportCode === selectedSport);
-  const availablePlayerCounts = Array.from(new Set(availableFormats.map(f => f.simultaneousPlayers))).sort((a,b)=>a-b);
+  const availablePlayerCounts = Array.from(new Set(availableFormats.map(f => f.simultaneousPlayers))).sort((a, b) => a - b);
   const discoveryFilters = { formatCode: formatFilter === 'ALL' ? undefined : formatFilter, players: playersFilter === 'ALL' ? undefined : Number(playersFilter), rentalMode: rentalFilter === 'ALL' ? undefined : rentalFilter };
   useEffect(() => { setFormatFilter('ALL'); setPlayersFilter('ALL'); }, [selectedSport]);
   const currentLang = i18n.resolvedLanguage || i18n.language || 'vi';
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState<string>('');
   const [availabilityFilter, setAvailabilityFilter] = useState<'ALL' | 'AVAILABLE' | 'PLENTY'>('ALL');
   const [timePeriodFilter, setTimePeriodFilter] = useState<'ALL' | 'MORNING' | 'AFTERNOON' | 'EVENING'>('ALL');
   const [durationFilter, setDurationFilter] = useState<'ALL' | '60' | '90'>('ALL');
   const [sortBy, setSortBy] = useState<'RECOMMENDED' | 'PRICE_ASC' | 'CAPACITY_DESC'>('RECOMMENDED');
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [showCapacityGuide, setShowCapacityGuide] = useState(false);
   const activeAdvancedFilterCount = [
     formatFilter, playersFilter, rentalFilter, selectedLocationId,
     timePeriodFilter, durationFilter, checkinFilter,
   ].filter((value) => value !== 'ALL').length + (sortBy !== 'RECOMMENDED' ? 1 : 0);
-  const [catalogPage, setCatalogPage] = useState<number>(1);
+  const [nearbyPage, setNearbyPage] = useState<number>(1);
   const [detailListingId, setDetailListingId] = useState<string | null>(null);
-  const [esSearchInfo, setEsSearchInfo] = useState<CourtSearchResponseData | null>(null);
-
-  const CATALOG_PAGE_SIZE = 12;
 
   useEffect(() => {
-    const q = searchQuery.trim();
-    if (!q && selectedSport === 'ALL' && formatFilter === 'ALL' && playersFilter === 'ALL' && rentalFilter === 'ALL') {
-      setEsSearchInfo(null);
-      return;
-    }
-    let active = true;
-    setEsSearchInfo(null);
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      marketplaceApi.searchCourtsFast(q, selectedSport, discoveryFilters, controller.signal).then((resp) => {
-        if (active) setEsSearchInfo(resp);
-      });
-    }, 220);
-    return () => {
-      active = false;
-      controller.abort();
-      window.clearTimeout(timer);
-    };
-  }, [searchQuery, selectedSport, currentLang, formatFilter, playersFilter, rentalFilter]);
+    const timer = window.setTimeout(() => setDebouncedSearchQuery(searchQuery.trim()), 220);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
 
-  const selectedLocationObj =
-    locations.find((loc) => loc.locationId === selectedLocationId) ?? null;
+  const selectedLocationObj = locations.find((loc) => loc.locationId === selectedLocationId) ?? null;
+  // locationId is a UI identifier, not necessarily a tenant UUID; never send it as tenantId.
+  const nearby = useNearbyCourts({ q: searchQuery.trim(), sport: selectedSport, ...discoveryFilters });
+  const english = currentLang.toLowerCase().startsWith('en');
+  const nt = nearbyText(english);
+  const nearbyById = new Map((nearby.data?.hits ?? []).map(hit => [hit.court.groupId, hit]));
+  const catalogueIds = new Set(listings.map(listing => listing.groupId));
+  const unmatchedNearbyCount = nearby.data?.hits.filter(hit => !catalogueIds.has(hit.court.groupId)).length ?? 0;
+  const localOnlyFiltersActive =
+    selectedLocationId !== 'ALL' ||
+    availabilityFilter !== 'ALL' ||
+    timePeriodFilter !== 'ALL' ||
+    durationFilter !== 'ALL' ||
+    checkinFilter !== 'ALL' ||
+    sortBy !== 'RECOMMENDED';
+  const nearbyLocalFilters = localOnlyFiltersActive;
+
+  const catalogueQuery = usePaginatedQuery<
+    PublishedListing,
+    {
+      q: string;
+      sport: string;
+      formatCode?: string;
+      players?: number;
+      rentalMode?: 'FIXED_SLOT' | 'METERED';
+    }
+  >({
+    enabled: !nearby.enabled,
+    initialSize: 20,
+    filters: {
+      q: debouncedSearchQuery,
+      sport: selectedSport,
+      formatCode: discoveryFilters.formatCode,
+      players: discoveryFilters.players,
+      rentalMode: discoveryFilters.rentalMode,
+    },
+    fetcher: ({ page, size, filters, signal }) =>
+      fetchPublishedListingsPage({
+        page,
+        size,
+        q: filters.q || undefined,
+        sport: filters.sport === 'ALL' ? undefined : filters.sport,
+        formatCode: filters.formatCode,
+        players: filters.players,
+        rentalMode: filters.rentalMode,
+        signal,
+      }),
+  });
+
+  const NEARBY_PAGE_SIZE = 12;
 
   const contextualNotice =
     announcements.find((a) =>
@@ -166,51 +219,62 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
         ? true
         : sum
           ? (timePeriodFilter === 'MORNING' && sum.morningOpenCount > 0) ||
-            (timePeriodFilter === 'AFTERNOON' && sum.afternoonOpenCount > 0) ||
-            (timePeriodFilter === 'EVENING' && sum.eveningOpenCount > 0)
+          (timePeriodFilter === 'AFTERNOON' && sum.afternoonOpenCount > 0) ||
+          (timePeriodFilter === 'EVENING' && sum.eveningOpenCount > 0)
           : item.upcomingSlots.some((s) => s.timePeriod === timePeriodFilter && s.availableCourts > 0);
     return matchAvail && matchPeriod;
   };
 
-  const discoveryListings = listings.map(item => {
-    const hit = esSearchInfo?.hits.find(result => result.groupId === item.groupId);
+  const serverPageListings = catalogueQuery.items;
+
+  const nearbyDiscoveryListings = listings.map((item) => {
+    const hit = nearbyById.get(item.groupId)?.court;
     return hit?.playProfile ? { ...item, playProfile: hit.playProfile } : item;
   });
-  const filteredListings = discoveryListings
-    .filter((item) => {
-      const matchSport = selectedSport === 'ALL' || item.sportCode === selectedSport;
-      const isPinMode = item.checkinMode === 'PIN_COUNTER' || item.checkinMode === 'MANUAL';
-      const matchCheckin =
-        checkinFilter === 'ALL'
-          ? true
-          : checkinFilter === 'QR_STAFF'
-            ? item.checkinMode === 'QR_STAFF'
-            : isPinMode;
-      const matchLoc = !selectedLocationObj || item.venueName === selectedLocationObj.venueName;
-      const matchDuration = durationFilter === 'ALL' || String(item.slotMinutes) === durationFilter;
-      const q = searchQuery.trim().toLowerCase();
-      const authoritativeHit = esSearchInfo?.hits.find(hit => hit.groupId === item.groupId);
-      const metadataListing = authoritativeHit?.playProfile ? { ...item, playProfile: authoritativeHit.playProfile } : item;
-      const matchDiscovery = matchesCourtDiscovery(metadataListing, discoveryFilters);
-      const matchQuery =
-        !q ||
-        matchesDeclaredFormatQuery(metadataListing, q) ||
-        item.groupName.toLowerCase().includes(q) ||
-        item.venueName.toLowerCase().includes(q) ||
-        item.venueAddress.toLowerCase().includes(q) ||
-        (item.provider?.providerName.toLowerCase().includes(q) ?? false);
 
-      return matchSport && matchCheckin && matchLoc && matchDuration && matchQuery && matchDiscovery && matchesSummaryFilters(item);
-    })
-    .sort((a, b) => {
-      if (sortBy === 'PRICE_ASC') return a.minPrice - b.minPrice;
-      if (sortBy === 'CAPACITY_DESC') {
-        const capA = a.slotSummary?.maxAvailableCourts ?? Math.max(0, ...a.upcomingSlots.map((s) => s.availableCourts));
-        const capB = b.slotSummary?.maxAvailableCourts ?? Math.max(0, ...b.upcomingSlots.map((s) => s.availableCourts));
-        return capB - capA;
-      }
-      return 0;
-    });
+  const applyLocalPageFiltersAndSort = (source: PublishedListing[], isNearbyMode: boolean) =>
+    source
+      .filter((item) => {
+        if (isNearbyMode && !nearbyById.has(item.groupId)) return false;
+        const isBothMode = item.checkinMode === 'QR_AND_PIN';
+        const isPinMode = item.checkinMode === 'PIN_COUNTER' || item.checkinMode === 'MANUAL';
+        const matchCheckin =
+          checkinFilter === 'ALL'
+            ? true
+            : checkinFilter === 'QR_AND_PIN'
+              ? isBothMode
+              : checkinFilter === 'QR_STAFF'
+                ? item.checkinMode === 'QR_STAFF' || isBothMode
+                : isPinMode || isBothMode;
+        const matchLoc = !selectedLocationObj || item.venueName === selectedLocationObj.venueName;
+        const matchDuration = durationFilter === 'ALL' || String(item.slotMinutes) === durationFilter;
+        if (isNearbyMode) {
+          const matchSport = selectedSport === 'ALL' || item.sportCode === selectedSport;
+          const matchDiscovery = matchesCourtDiscovery(item, discoveryFilters);
+          return matchSport && matchCheckin && matchLoc && matchDuration && matchDiscovery && matchesSummaryFilters(item);
+        }
+        return matchCheckin && matchLoc && matchDuration && matchesSummaryFilters(item);
+      })
+      .sort((a, b) => {
+        if (sortBy === 'PRICE_ASC') return a.minPrice - b.minPrice;
+        if (sortBy === 'CAPACITY_DESC') {
+          const capA = a.slotSummary?.maxAvailableCourts ?? Math.max(0, ...a.upcomingSlots.map((s) => s.availableCourts));
+          const capB = b.slotSummary?.maxAvailableCourts ?? Math.max(0, ...b.upcomingSlots.map((s) => s.availableCourts));
+          return capB - capA;
+        }
+        if (isNearbyMode) {
+          return (
+            (nearbyById.get(a.groupId)?.distanceMeters ?? Infinity) -
+              (nearbyById.get(b.groupId)?.distanceMeters ?? Infinity) ||
+            a.groupId.localeCompare(b.groupId)
+          );
+        }
+        return 0;
+      });
+
+  const filteredListings = nearby.enabled
+    ? applyLocalPageFiltersAndSort(nearbyDiscoveryListings, true)
+    : applyLocalPageFiltersAndSort(serverPageListings, false);
 
   const totalOpenCourts = filteredListings.reduce(
     (acc, item) =>
@@ -220,19 +284,21 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
     0
   );
 
-  const totalPages = Math.max(1, Math.ceil(filteredListings.length / CATALOG_PAGE_SIZE));
-  const safeCatalogPage = Math.min(catalogPage, totalPages);
-  const pagedListings = filteredListings.slice(
-    (safeCatalogPage - 1) * CATALOG_PAGE_SIZE,
-    safeCatalogPage * CATALOG_PAGE_SIZE
-  );
+  const nearbyTotalPages = Math.max(1, Math.ceil(filteredListings.length / NEARBY_PAGE_SIZE));
+  const safeNearbyPage = Math.min(nearbyPage, nearbyTotalPages);
+  const pagedListings = nearby.enabled
+    ? filteredListings.slice(
+        (safeNearbyPage - 1) * NEARBY_PAGE_SIZE,
+        safeNearbyPage * NEARBY_PAGE_SIZE
+      )
+    : filteredListings;
 
   useEffect(() => {
-    setCatalogPage(1);
-  }, [searchQuery, selectedSport, selectedLocationId, availabilityFilter, timePeriodFilter, durationFilter, checkinFilter, sortBy, formatFilter, playersFilter, rentalFilter]);
+    setNearbyPage(1);
+  }, [searchQuery, selectedSport, selectedLocationId, availabilityFilter, timePeriodFilter, durationFilter, checkinFilter, sortBy, formatFilter, playersFilter, rentalFilter, nearby.data, nearby.enabled]);
 
   const hasActiveFilters =
-    searchQuery.trim() !== '' ||
+    nearby.enabled || searchQuery.trim() !== '' ||
     selectedLocationId !== 'ALL' ||
     selectedSport !== 'ALL' ||
     availabilityFilter !== 'ALL' ||
@@ -241,6 +307,7 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
     checkinFilter !== 'ALL' || formatFilter !== 'ALL' || playersFilter !== 'ALL' || rentalFilter !== 'ALL';
 
   const resetAllFilters = () => {
+    nearby.clear();
     setSearchQuery('');
     setFormatFilter('ALL'); setPlayersFilter('ALL'); setRentalFilter('ALL');
     onSelectLocationId('ALL');
@@ -253,7 +320,9 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
   };
 
   const detailListing = detailListingId
-    ? discoveryListings.find((l) => l.groupId === detailListingId) ?? null
+    ? serverPageListings.find((l) => l.groupId === detailListingId) ??
+      nearbyDiscoveryListings.find((l) => l.groupId === detailListingId) ??
+      null
     : null;
 
   const snapViewportTop = () => {
@@ -389,6 +458,16 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
               delay={0.04}
               className="mt-3 min-w-0 space-y-2.5 rounded-[22px] sm:space-y-4 border border-neutral-200/90 bg-[#F7F8F7] p-2.5 sm:mt-7 sm:rounded-[28px] sm:p-6"
             >
+              <NearbyControls nearby={{ ...nearby, scan: () => { setSortBy('RECOMMENDED'); nearby.scan(); } }} english={english} visibleCount={filteredListings.length}
+                unmatchedCount={unmatchedNearbyCount} localFilters={nearbyLocalFilters} />
+              {nearby.enabled && nearby.data && nearby.data.hits.length > 0 && (
+                <NearbyProximityStrip
+                  hits={nearby.data.hits}
+                  listingsByGroupId={new Map(listings.map((item) => [item.groupId, item]))}
+                  english={english}
+                  onOpenListing={(item) => setDetailListingId(item.groupId)}
+                />
+              )}
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-center">
                 <div className="relative min-w-0 lg:col-span-5">
                   <svg
@@ -410,15 +489,13 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="min-h-11 w-full rounded-full border border-neutral-200/90 bg-white py-2.5 pl-10 pr-4 text-sm sm:text-[13px] text-[#0F172A] placeholder:text-neutral-400 focus:border-[#16422C] focus:outline-none"
                   />
-                  {esSearchInfo && (
+                  {!nearby.enabled && catalogueQuery.data && (debouncedSearchQuery || selectedSport !== 'ALL' || formatFilter !== 'ALL' || playersFilter !== 'ALL' || rentalFilter !== 'ALL') && (
                     <div className="mt-1.5 flex items-center gap-1.5 px-2 text-[10.5px] font-semibold text-[#16422C]">
-                      <span>
-                        {esSearchInfo.dataSource === 'ELASTICSEARCH_CQRS'
-                          ? t('marketplace.fastSearch')
-                          : t('marketplace.liveData')}
-                      </span>
+                      <span>{t('marketplace.liveData')}</span>
                       <span className="text-neutral-400">•</span>
-                      <span className="tabular-nums">{esSearchInfo.queryLatencyMs}ms</span>
+                      <span className="tabular-nums">
+                        {catalogueQuery.totalElements} {t('marketplace.groupsUnit')}
+                      </span>
                     </div>
                   )}
                 </div>
@@ -440,11 +517,10 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                           type="button"
                           onClick={() => setAvailabilityFilter(opt.id)}
                           aria-pressed={active}
-                          className={`min-h-9 rounded-full px-2 py-1.5 text-[11px] font-semibold leading-tight transition-colors sm:min-h-0 sm:px-3.5 sm:py-1.5 sm:text-xs ${
-                            active
-                              ? 'bg-[#16422C] text-white shadow-xs'
-                              : 'text-neutral-600 hover:text-[#0F172A]'
-                          }`}
+                          className={`min-h-9 rounded-full px-2 py-1.5 text-[11px] font-semibold leading-tight transition-colors sm:min-h-0 sm:px-3.5 sm:py-1.5 sm:text-xs ${active
+                            ? 'bg-[#16422C] text-white shadow-xs'
+                            : 'text-neutral-600 hover:text-[#0F172A]'
+                            }`}
                         >
                           {opt.label}
                         </button>
@@ -467,13 +543,12 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                       onClick={() => onSelectSport(sp.code)}
                       data-sport-filter={sp.code}
                       aria-pressed={active}
-                      className={`relative min-h-9 shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-0 sm:px-3.5 ${
-                        active
-                          ? 'text-white font-semibold'
-                          : 'border border-neutral-200 bg-white text-neutral-700 hover:border-[#16422C]'
-                      }`}
+                      className={`relative min-h-9 shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-0 sm:px-3.5 ${active
+                        ? 'bg-[#0F172A] text-white font-semibold'
+                        : 'border border-neutral-200 bg-white text-neutral-700 hover:border-[#16422C]'
+                        }`}
                     >
-                      {active && (
+                      {active && !reducedMotion && (
                         <motion.span
                           layoutId="daylight-sport-pill"
                           transition={{ type: 'spring', stiffness: 380, damping: 32 }}
@@ -484,6 +559,147 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                     </button>
                   );
                 })}
+              </div>
+
+              {/* Per-Sport Player Capacity & Format Quick Bar */}
+              <div className="border-t border-neutral-200/70 pt-2.5 sm:pt-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#16422C]">
+                    <Users className="h-3.5 w-3.5 shrink-0" />
+                    {dc('classificationBarLabel')}
+                  </span>
+                  <button
+                    type="button"
+                    aria-expanded={showCapacityGuide}
+                    onClick={() => setShowCapacityGuide((v) => !v)}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#DCE7E0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#16422C] hover:bg-[#F4F8F4] transition-colors"
+                  >
+                    <span>{showCapacityGuide ? dc('classificationGuideHide') : dc('classificationGuideToggle')}</span>
+                    <ChevronDown className={`h-3 w-3 transition-transform ${showCapacityGuide ? 'rotate-180' : ''}`} />
+                  </button>
+                </div>
+
+                <div className="no-scrollbar flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
+                  {selectedSport !== 'ALL' ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFormatFilter('ALL');
+                          setPlayersFilter('ALL');
+                        }}
+                        className={`min-h-9 sm:min-h-0 shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${formatFilter === 'ALL' && playersFilter === 'ALL'
+                          ? 'bg-[#16422C] text-white font-semibold'
+                          : 'border border-neutral-200 bg-white text-neutral-700 hover:border-[#16422C]'
+                          }`}
+                      >
+                        {dc('allFormats')}
+                      </button>
+                      {formatsForSport(selectedSport).map((f) => {
+                        const active = formatFilter === f.code;
+                        return (
+                          <button
+                            key={f.code}
+                            type="button"
+                            onClick={() => {
+                              if (active) {
+                                setFormatFilter('ALL');
+                                setPlayersFilter('ALL');
+                              } else {
+                                setFormatFilter(f.code);
+                                setPlayersFilter(String(f.simultaneousPlayers));
+                              }
+                            }}
+                            aria-pressed={active}
+                            className={`min-h-9 sm:min-h-0 shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs transition-colors ${active
+                              ? 'bg-[#16422C] text-white font-semibold shadow-2xs'
+                              : 'border border-[#DCE7E0] bg-[#F4F8F4]/75 text-[#16422C] hover:border-[#16422C]'
+                              }`}
+                          >
+                            {courtFormatLabel(f, currentLang)} · {dc('playersOption', { count: f.simultaneousPlayers })}
+                          </button>
+                        );
+                      })}
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFormatFilter('ALL');
+                          setPlayersFilter('ALL');
+                        }}
+                        className={`min-h-9 sm:min-h-0 shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${playersFilter === 'ALL' && formatFilter === 'ALL'
+                          ? 'bg-[#16422C] text-white font-semibold'
+                          : 'border border-neutral-200 bg-white text-neutral-700 hover:border-[#16422C]'
+                          }`}
+                      >
+                        {dc('allPlayers')}
+                      </button>
+                      {availablePlayerCounts.map((n) => {
+                        const active = playersFilter === String(n) && formatFilter === 'ALL';
+                        return (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => {
+                              setFormatFilter('ALL');
+                              setPlayersFilter((prev) => (prev === String(n) ? 'ALL' : String(n)));
+                            }}
+                            aria-pressed={active}
+                            className={`min-h-9 sm:min-h-0 shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs transition-colors ${active
+                              ? 'bg-[#16422C] text-white font-semibold shadow-2xs'
+                              : 'border border-[#DCE7E0] bg-[#F4F8F4]/75 text-[#16422C] hover:border-[#16422C]'
+                              }`}
+                          >
+                            {dc('playersOption', { count: n })}
+                          </button>
+                        );
+                      })}
+                    </>
+                  )}
+                </div>
+
+                {showCapacityGuide && (
+                  <div className="rounded-2xl border border-[#DCE7E0] bg-[#F8FBF9] p-3.5 text-xs space-y-2.5">
+                    <p className="font-semibold text-[#16422C]">{dc('classificationGuideTitle')}</p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                      {(['FOOTBALL', 'PICKLEBALL', 'BADMINTON', 'TENNIS', 'BASKETBALL'] as const).map((code) => {
+                        const spName =
+                          sports.find((s) => s.code === code)?.name ?? code;
+                        const sportFormats = formatsForSport(code);
+                        return (
+                          <div
+                            key={code}
+                            className="rounded-xl border border-neutral-200/80 bg-white p-2.5 space-y-1.5"
+                          >
+                            <div className="text-[11px] font-bold uppercase tracking-wide text-[#0F172A]">
+                              {spName}
+                            </div>
+                            <div className="flex flex-wrap gap-1">
+                              {sportFormats.map((f) => (
+                                <button
+                                  key={f.code}
+                                  type="button"
+                                  onClick={() => {
+                                    if (selectedSport !== code) onSelectSport(code);
+                                    window.setTimeout(() => {
+                                      setFormatFilter(f.code);
+                                      setPlayersFilter(String(f.simultaneousPlayers));
+                                    }, 0);
+                                  }}
+                                  className="rounded-lg border border-[#DCE7E0] bg-[#F4F8F4] px-2 py-1 text-[10.5px] font-medium text-[#16422C] hover:bg-[#E7F7D4] transition-colors text-left"
+                                >
+                                  {sportFormatBriefLabel(f, currentLang)}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <button
@@ -503,15 +719,15 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
               <div id="court-advanced-filters" className={`${showAdvancedFilters ? 'block' : 'hidden'} min-w-0 space-y-4 lg:block`}>
                 <div className="grid min-w-0 gap-3 border-t border-neutral-200/70 pt-4 sm:grid-cols-3">
                   <label className="min-w-0 text-[11px] font-semibold text-[#16422C]">{dc('formatFilter')}
-                    <select aria-label={dc('formatFilter')} value={formatFilter} onChange={e => { const code=e.target.value; setFormatFilter(code); if(code!=='ALL'){ const f=COURT_FORMATS.find(f=>f.code===code);if(f)setPlayersFilter(String(f.simultaneousPlayers)); } }} className="mt-1.5 min-h-11 w-full min-w-0 max-w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm sm:text-xs font-normal text-[#0F172A]">
-                      <option value="ALL">{dc('allFormats')}</option>{availableFormats.map(f=><option key={f.code} value={f.code}>{courtFormatLabel(f,currentLang)} · {dc('playersOption',{count:f.simultaneousPlayers})}</option>)}
+                    <select aria-label={dc('formatFilter')} value={formatFilter} onChange={e => { const code = e.target.value; setFormatFilter(code); if (code !== 'ALL') { const f = COURT_FORMATS.find(f => f.code === code); if (f) setPlayersFilter(String(f.simultaneousPlayers)); } }} className="mt-1.5 min-h-11 w-full min-w-0 max-w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm sm:text-xs font-normal text-[#0F172A]">
+                      <option value="ALL">{dc('allFormats')}</option>{availableFormats.map(f => <option key={f.code} value={f.code}>{courtFormatLabel(f, currentLang)} · {dc('playersOption', { count: f.simultaneousPlayers })}</option>)}
                     </select>
                   </label>
                   <label className="min-w-0 text-[11px] font-semibold text-[#16422C]">{dc('playersFilter')}
-                    <select aria-label={dc('playersFilter')} value={playersFilter} onChange={e=>{setPlayersFilter(e.target.value);setFormatFilter('ALL');}} className="mt-1.5 min-h-11 w-full min-w-0 max-w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm sm:text-xs font-normal text-[#0F172A]"><option value="ALL">{dc('allPlayers')}</option>{availablePlayerCounts.map(n=><option key={n} value={n}>{dc('playersOption',{count:n})}</option>)}</select>
+                    <select aria-label={dc('playersFilter')} value={playersFilter} onChange={e => { setPlayersFilter(e.target.value); setFormatFilter('ALL'); }} className="mt-1.5 min-h-11 w-full min-w-0 max-w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm sm:text-xs font-normal text-[#0F172A]"><option value="ALL">{dc('allPlayers')}</option>{availablePlayerCounts.map(n => <option key={n} value={n}>{dc('playersOption', { count: n })}</option>)}</select>
                   </label>
                   <label className="min-w-0 text-[11px] font-semibold text-[#16422C]">{dc('rentalFilter')}
-                    <select aria-label={dc('rentalFilter')} value={rentalFilter} onChange={e=>setRentalFilter(e.target.value as typeof rentalFilter)} className="mt-1.5 min-h-11 w-full min-w-0 max-w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm sm:text-xs font-normal text-[#0F172A]"><option value="ALL">{dc('allRentals')}</option><option value="FIXED_SLOT">{dc('fixedSlot')}</option><option value="METERED">{dc('metered')}</option></select>
+                    <select aria-label={dc('rentalFilter')} value={rentalFilter} onChange={e => setRentalFilter(e.target.value as typeof rentalFilter)} className="mt-1.5 min-h-11 w-full min-w-0 max-w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm sm:text-xs font-normal text-[#0F172A]"><option value="ALL">{dc('allRentals')}</option><option value="FIXED_SLOT">{dc('fixedSlot')}</option><option value="METERED">{dc('metered')}</option></select>
                   </label>
                   <p className="text-[11px] font-normal leading-relaxed text-neutral-500 sm:col-span-3">{dc('filterHint')} {dc('playersHelp')}</p>
                 </div>
@@ -574,6 +790,7 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                         { value: 'ALL', label: t('marketplace.checkinAll') },
                         { value: 'QR_STAFF', label: t('marketplace.checkinQr') },
                         { value: 'PIN_COUNTER', label: t('marketplace.checkinPin') },
+                        { value: 'QR_AND_PIN', label: t('marketplace.checkinBoth') },
                       ]}
                     />
                   </div>
@@ -587,7 +804,7 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                     value={sortBy}
                     onChange={(val) => setSortBy(val as typeof sortBy)}
                     options={[
-                      { value: 'RECOMMENDED', label: t('marketplace.sortRecommended') },
+                      { value: 'RECOMMENDED', label: nearby.enabled ? (english ? 'Nearest first' : 'Gần nhất trước') : t('marketplace.sortRecommended') },
                       { value: 'PRICE_ASC', label: t('marketplace.sortPriceAsc') },
                       { value: 'CAPACITY_DESC', label: t('marketplace.sortCapacityDesc') },
                     ]}
@@ -599,10 +816,17 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
                 <div className="text-neutral-600">
                   {t('marketplace.summaryShowing')}{' '}
-                  <strong className="tabular-nums text-[#0F172A]">{filteredListings.length}</strong>{' '}
+                  <strong className="tabular-nums text-[#0F172A]">
+                    {nearby.enabled ? filteredListings.length : catalogueQuery.totalElements}
+                  </strong>{' '}
                   {t('marketplace.summaryGroups')}{' '}
                   <strong className="tabular-nums text-[#16422C]">{totalOpenCourts}</strong>{' '}
                   {t('marketplace.summaryCourts')}
+                  {!nearby.enabled && (
+                    <span className="ml-1 text-neutral-500">
+                      ({english ? 'open courts on this page' : 'sân trống trên trang này'})
+                    </span>
+                  )}
                 </div>
 
                 {hasActiveFilters && (
@@ -615,17 +839,49 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                   </button>
                 )}
               </div>
+
+              {!nearby.enabled && localOnlyFiltersActive && (
+                <p
+                  role="status"
+                  className="rounded-xl border border-amber-200/80 bg-amber-50/75 px-3.5 py-2 text-[11px] font-medium text-amber-900"
+                >
+                  {english
+                    ? `Location, availability, time period, duration, check-in, and sort filters apply to the loaded page (${filteredListings.length}/${serverPageListings.length} groups). Search, sport, format, players, and rental mode filter globally (${catalogueQuery.totalElements} total).`
+                    : `Bộ lọc địa điểm, tình trạng trống, khung giờ, thời lượng, check-in và sắp xếp đang áp dụng trên trang hiện tại (${filteredListings.length}/${serverPageListings.length} cụm sân). Tìm kiếm, môn, thể thức, số người và hình thức thuê lọc toàn danh mục (${catalogueQuery.totalElements} cụm sân).`}
+                </p>
+              )}
             </ScrollReveal>
 
-            <HourlyRentalSample />
-            {rentalFilter === 'METERED' && filteredListings.length === 0 && <p className="mt-4 text-xs text-neutral-600" role="status">{dc('noMetered')}</p>}
+            {!nearby.enabled && <HourlyRentalSample />}
+            {nearby.enabled && nearby.data && nearby.hasMore && (
+              <div className="mt-5 flex flex-col items-center gap-2">
+                <button type="button" data-testid="nearby-load-more" onClick={() => void nearby.loadMore()} disabled={nearby.loadingMore}
+                  className="min-h-11 rounded-xl border border-[#16422C]/30 bg-white px-5 text-sm font-semibold text-[#16422C] disabled:opacity-60">{nearby.loadingMore ? nt.loadingMore : nt.more}</button>
+                {nearby.moreError && <p role="alert" className="text-xs text-amber-800">{english ? 'Could not load the next page. The current results remain available; try again.' : 'Chưa tải được trang tiếp theo. Kết quả hiện tại vẫn được giữ; hãy thử lại.'}</p>}
+              </div>
+            )}
+            {rentalFilter === 'METERED' && !catalogueQuery.loading && filteredListings.length === 0 && <p className="mt-4 text-xs text-neutral-600" role="status">{dc('noMetered')}</p>}
 
-            {filteredListings.length === 0 ? (
+            {!nearby.enabled && catalogueQuery.loading ? (
+              <div role="status" className="mt-6 rounded-[24px] border border-neutral-200 bg-[#F8F9FA] px-5 py-12 text-center text-sm text-neutral-500">
+                {english ? 'Loading courts…' : 'Đang tải danh sách sân…'}
+              </div>
+            ) : !nearby.enabled && catalogueQuery.errorMessage && serverPageListings.length === 0 ? (
+              <div role="alert" className="mt-6 rounded-[24px] border border-rose-200 bg-rose-50 px-5 py-8 text-center space-y-3">
+                <div className="text-sm font-semibold text-rose-900">
+                  {english ? 'Unable to load courts from server' : 'Không thể tải danh sách sân từ máy chủ'}
+                </div>
+                <p className="text-xs text-rose-800">{catalogueQuery.errorMessage}</p>
+                <ActionButton variant="outline" size="sm" onClick={catalogueQuery.refresh}>
+                  {english ? 'Retry' : 'Thử lại'}
+                </ActionButton>
+              </div>
+            ) : filteredListings.length === 0 ? (
               <div className="mt-6 rounded-[24px] border border-neutral-200 bg-[#F8F9FA] px-5 py-8 text-center sm:mt-8 sm:rounded-[28px] sm:p-12">
                 <div className="text-base font-semibold text-[#0F172A]">
-                  {t('marketplace.emptyTitle')}
+                  {nearby.enabled ? (nearby.phase === 'loading' || nearby.phase === 'locating' ? nt.loading : nearby.error ? (english ? 'Nearby results could not be confirmed' : 'Chưa xác nhận được sân gần bạn') : (english ? 'No matching nearby court in the loaded results' : 'Chưa có sân phù hợp trong kết quả gần bạn đã tải')) : t('marketplace.emptyTitle')}
                 </div>
-                <p className="mt-1.5 text-xs text-neutral-500">{t('marketplace.emptySub')}</p>
+                <p className="mt-1.5 text-xs text-neutral-500">{nearby.enabled ? (english ? 'Review the search status above, change the radius or load more results.' : 'Xem trạng thái tìm kiếm phía trên, đổi bán kính hoặc tải thêm kết quả.') : t('marketplace.emptySub')}</p>
                 <ActionButton variant="ink" size="md" onClick={resetAllFilters} className="mt-5">
                   {t('marketplace.emptyCta')}
                 </ActionButton>
@@ -645,15 +901,15 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                     const nextOpen =
                       summary?.nextSlotStart && summary?.nextSlotEnd
                         ? {
-                            slotStart: summary.nextSlotStart,
-                            slotEnd: summary.nextSlotEnd,
-                            availableCourts: summary.nextSlotAvailable,
-                            totalCapacity: listing.totalUnits ?? summary.maxAvailableCourts,
-                            currentDynamicPrice: summary.nextSlotPrice ?? listing.basePrice,
-                          }
+                          slotStart: summary.nextSlotStart,
+                          slotEnd: summary.nextSlotEnd,
+                          availableCourts: summary.nextSlotAvailable,
+                          totalCapacity: listing.totalUnits ?? summary.maxAvailableCourts,
+                          currentDynamicPrice: summary.nextSlotPrice ?? listing.basePrice,
+                        }
                         : listing.upcomingSlots.find((s) => s.availableCourts > 0) ??
-                          listing.upcomingSlots[0] ??
-                          null;
+                        listing.upcomingSlots[0] ??
+                        null;
 
                     return (
                       <ScrollReveal
@@ -672,24 +928,22 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                             className="relative h-52 w-full cursor-pointer overflow-hidden rounded-[20px] bg-neutral-200"
                           >
                             <img
-                              src={listing.imageUrl || '/images/sport-tennis-sunny.jpg'}
+                              src={listing.imageUrl || SPORT_FALLBACK_IMAGES[listing.sportCode] || '/images/sport-tennis-sunny.jpg'}
                               alt={listing.groupName}
                               loading="lazy"
                               decoding="async"
-                              className={`h-full w-full object-cover transition-transform duration-700 group-hover:scale-105 ${
-                                isAllSoldOut ? 'grayscale-[30%] opacity-85' : ''
-                              }`}
+                              className={`h-full w-full object-cover transition-transform duration-700 group-hover:scale-105 ${isAllSoldOut ? 'grayscale-[30%] opacity-85' : ''
+                                }`}
                             />
                             <div className="absolute left-3 right-3 top-3 flex flex-wrap items-start gap-1.5 pr-14">
                               <span className="rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold text-[#0F172A] shadow-xs">
                                 {listing.sportName}
                               </span>
                               <span
-                                className={`rounded-full px-2.5 py-1 tabular-nums text-[11px] font-semibold ${
-                                  isAllSoldOut
-                                    ? 'bg-rose-600 text-white'
-                                    : 'bg-[#16422C] text-[#E7F7D4]'
-                                }`}
+                                className={`rounded-full px-2.5 py-1 tabular-nums text-[11px] font-semibold ${isAllSoldOut
+                                  ? 'bg-rose-600 text-white'
+                                  : 'bg-[#16422C] text-[#E7F7D4]'
+                                  }`}
                               >
                                 {isAllSoldOut
                                   ? t('marketplace.soldOutToday')
@@ -711,8 +965,7 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                               <button
                                 type="button"
                                 onClick={() =>
-                                  listing.provider &&
-                                  onOpenLessorShop?.(listing.provider.providerId)
+                                  onOpenLessorShop?.(listing.tenantId)
                                 }
                                 className="truncate text-left font-semibold text-[#0E4F7E] hover:text-[#16422C] hover:underline"
                               >
@@ -722,16 +975,15 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                                 title={
                                   reviewsCnt > 0
                                     ? t('marketplace.ratingTitle', {
-                                        rating: ratingVal.toFixed(1),
-                                        count: reviewsCnt,
-                                      })
+                                      rating: ratingVal.toFixed(1),
+                                      count: reviewsCnt,
+                                    })
                                     : t('marketplace.noRatingsTitle')
                                 }
-                                className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2 py-0.5 tabular-nums font-bold ${
-                                  reviewsCnt > 0
-                                    ? 'bg-amber-50 text-amber-700 border border-amber-200/70'
-                                    : 'bg-neutral-100 text-neutral-500 border border-neutral-200/70'
-                                }`}
+                                className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2 py-0.5 tabular-nums font-bold ${reviewsCnt > 0
+                                  ? 'bg-amber-50 text-amber-700 border border-amber-200/70'
+                                  : 'bg-neutral-100 text-neutral-500 border border-neutral-200/70'
+                                  }`}
                               >
                                 <span className={reviewsCnt > 0 ? 'text-amber-500' : 'text-neutral-400'}>★</span>
                                 {ratingVal.toFixed(1)}
@@ -753,6 +1005,15 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                               • {listing.venueAddress}
                             </p>
 
+                            {nearby.enabled && nearbyById.has(listing.groupId) && (() => {
+                              const hit = nearbyById.get(listing.groupId)!;
+                              const distance = formatNearbyDistance(hit.distanceMeters, english);
+                              return <div data-testid="nearby-court-distance" className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <span className="rounded-full bg-[#E7F7D4] px-2.5 py-1 font-semibold tabular-nums text-[#16422C]">{nt.distance} {distance}</span>
+                                <a data-testid="nearby-directions" href={mapsDirectionsUrl(hit.latitude, hit.longitude)} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
+                                  aria-label={`${nt.directions}: ${listing.venueName}`} className="inline-flex min-h-11 items-center gap-1 font-semibold text-[#0E4F7E] hover:underline">{nt.directions} <span aria-hidden="true">↗</span></a>
+                              </div>;
+                            })()}
                             <CourtPlayBadges listing={listing} />
 
                             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-xs border border-neutral-200/70">
@@ -790,11 +1051,10 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                                   ).map((p) => (
                                     <span
                                       key={p.label}
-                                      className={`rounded-md px-1.5 py-0.5 font-semibold ${
-                                        p.cnt > 0
-                                          ? 'bg-[#E7F7D4] text-[#16422C]'
-                                          : 'bg-neutral-100 text-neutral-400'
-                                      }`}
+                                      className={`rounded-md px-1.5 py-0.5 font-semibold ${p.cnt > 0
+                                        ? 'bg-[#E7F7D4] text-[#16422C]'
+                                        : 'bg-neutral-100 text-neutral-400'
+                                        }`}
                                     >
                                       {p.label} {p.cnt}
                                     </span>
@@ -855,33 +1115,50 @@ export const MarketplaceExplorerSection: React.FC<MarketplaceExplorerSectionProp
                   })}
                 </div>
 
-                {totalPages > 1 && (
+                {!nearby.enabled ? (
+                  <PaginationBar
+                    className="mt-8"
+                    page={catalogueQuery.page}
+                    size={catalogueQuery.size}
+                    totalElements={catalogueQuery.totalElements}
+                    totalPages={catalogueQuery.totalPages}
+                    itemCount={serverPageListings.length}
+                    hasNext={catalogueQuery.hasNext}
+                    hasPrevious={catalogueQuery.hasPrevious}
+                    loading={catalogueQuery.isFetching}
+                    error={catalogueQuery.errorMessage}
+                    onRetry={catalogueQuery.refresh}
+                    onPageChange={catalogueQuery.setPage}
+                    onSizeChange={catalogueQuery.setSize}
+                    itemLabel={t('marketplace.groupsUnit')}
+                  />
+                ) : nearbyTotalPages > 1 ? (
                   <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-neutral-200/80 bg-[#F8FAFC] px-4 py-3 text-xs">
                     <span className="text-neutral-600 tabular-nums">
-                      {t('marketplace.pagePrefix')} <strong>{safeCatalogPage}</strong> / {totalPages} •{' '}
+                      {t('marketplace.pagePrefix')} <strong>{safeNearbyPage}</strong> / {nearbyTotalPages} •{' '}
                       {t('marketplace.showingPrefix')} <strong>{pagedListings.length}</strong> /{' '}
                       {filteredListings.length} {t('marketplace.groupsUnit')}
                     </span>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        disabled={safeCatalogPage <= 1}
-                        onClick={() => setCatalogPage((p) => Math.max(1, p - 1))}
+                        disabled={safeNearbyPage <= 1}
+                        onClick={() => setNearbyPage((p) => Math.max(1, p - 1))}
                         className="cursor-pointer rounded-full border border-neutral-300 bg-white px-3.5 py-1.5 font-semibold text-[#0F172A] disabled:opacity-40"
                       >
                         {t('marketplace.prevPage')}
                       </button>
                       <button
                         type="button"
-                        disabled={safeCatalogPage >= totalPages}
-                        onClick={() => setCatalogPage((p) => Math.min(totalPages, p + 1))}
+                        disabled={safeNearbyPage >= nearbyTotalPages}
+                        onClick={() => setNearbyPage((p) => Math.min(nearbyTotalPages, p + 1))}
                         className="cursor-pointer rounded-full border border-[#16422C] bg-[#16422C] px-3.5 py-1.5 font-semibold text-white disabled:opacity-40"
                       >
                         {t('marketplace.nextPage')}
                       </button>
                     </div>
                   </div>
-                )}
+                ) : null}
               </>
             )}
 

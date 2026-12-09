@@ -192,6 +192,39 @@ class PayOsCollectionIntegrationTest {
                 (r, n) -> r.getLong(1), hold.getReservationId()).size());
     }
 
+    @Test void collectedBookingCancellationComplaintApprovalAndRefundShareOneObligation() throws Exception {
+        start(hold.getLockedPrice());
+        hook(event(current(), "COMPLAINT-COLLECTION")).andExpect(status().isOk());
+        var cancellation=mvc.perform(post("/api/v1/bookings/"+hold.getReservationId()+"/cancel").header("Authorization",token)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Fixture cancellation\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        long due=json.readTree(cancellation.getContentAsByteArray()).path("refundAmount").asLong();
+        assertTrue(due>0);
+        String complaintBody=json.writeValueAsString(Map.of("reservationId",hold.getReservationId(),"category","REFUND_DELAY",
+                "subject","Follow up on cancelled reservation refund","description","Please review the outstanding refund for my cancelled reservation.",
+                "requestedAmount",due,"bankCode","VCB","recipientAccount","1234567890","recipientName","PAYOS FIXTURE"));
+        var opened=mvc.perform(post("/api/v1/complaints").header("Authorization",token).contentType(MediaType.APPLICATION_JSON).content(complaintBody))
+                .andExpect(status().isCreated()).andReturn().getResponse();
+        String id=json.readTree(opened.getContentAsByteArray()).path("complaint").path("id").asText();
+        String finance=actor(owner,"ACCOUNTANT");
+        var decision=mvc.perform(post("/api/v1/finance/complaints/"+id+"/decisions").header("Authorization",finance)
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("action","APPROVE_REFUND","approvedAmount",due,
+                        "version",0,"note","Verified collection, cancellation policy and recipient."))))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        String obligation=json.readTree(decision.getContentAsByteArray()).path("complaint").path("refundObligationId").asText();
+        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM payments WHERE booking_id=? AND provider='PLATFORM_REFUND'",Integer.class,hold.getBookingId()));
+        assertEquals("REFUND_PENDING",paymentStatus().path("paymentStatus").asText());
+        var receipt=Map.of("amount",due,"bankCode","VCB","transferReference","RF-LIFECYCLE-"+UUID.randomUUID(),
+                "recipientAccount","1234567890","recipientName","PAYOS FIXTURE","evidenceReference","fixture/verified-bank-statement",
+                "evidenceSha256","b".repeat(64),"transferredAt",Instant.now().toString(),"reconciliationNote","Reconciled against completed bank transfer fixture.");
+        mvc.perform(post("/api/v1/finance/refunds/"+obligation+"/receipts").header("Authorization",finance).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(receipt))).andExpect(status().isOk());
+        assertEquals("REFUNDED",paymentStatus().path("paymentStatus").asText());
+        mvc.perform(get("/api/v1/complaints/"+id).header("Authorization",token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.complaint.status").value("REFUNDED")).andExpect(jsonPath("$.complaint.refundedAmount").value(due));
+        assertTrue(ledger.reconcile(TENANT,null,null).doubleEntryBalanced());
+    }
+
     @Test void depositThenBalanceUsesTheExistingLedgerAndSettlementPath() throws Exception {
         start(hold.getDepositAmount()); hook(event(current(), "DEPOSIT")).andExpect(status().isOk());
         mvc.perform(post("/api/v1/payments/balance/" + hold.getReservationId() + "/payos").header("Authorization", token))
@@ -435,7 +468,7 @@ class PayOsCollectionIntegrationTest {
         assertEquals(1,paymentCount());assertEquals(0,journals());verifyNoInteractions(transport);
     }
 
-    @Test void closingAReviewRequiresFinanceRoleAndDoesNotAlterMoney() throws Exception {
+    @Test void aNoteCannotResolveAnUnallocatedFinancialReceipt() throws Exception {
         start(hold.getDepositAmount());var data=event(current(),"NOTE");data.put("amount",1);hook(data).andExpect(status().isOk());
         String id=jdbc.queryForObject("SELECT id::text FROM payos_webhook_events WHERE reservation_id=?",String.class,hold.getReservationId());
         String path="/api/v1/payments/payos/review/"+id;
@@ -445,10 +478,22 @@ class PayOsCollectionIntegrationTest {
         mvc.perform(patch(path).header("Authorization",finance).contentType(MediaType.APPLICATION_JSON).content("{\"note\":\"\"}"))
                 .andExpect(status().isBadRequest());
         mvc.perform(patch(path).header("Authorization",finance).contentType(MediaType.APPLICATION_JSON).content("{\"note\":\"Reviewed against bank statement; no balance adjustment\"}"))
-                .andExpect(status().isNoContent());
-        assertNotNull(jdbc.queryForObject("SELECT resolved_at FROM payos_webhook_events WHERE id=?",Timestamp.class,UUID.fromString(id)));
+                .andExpect(status().isConflict());
+        assertNull(jdbc.queryForObject("SELECT resolved_at FROM payos_webhook_events WHERE id=?",Timestamp.class,UUID.fromString(id)));
         assertEquals(0,journals());assertEquals(0,paymentStatus().path("paidAmount").asLong());
         assertEquals("PENDING",jdbc.queryForObject("SELECT status FROM payments WHERE id=?",String.class,current().paymentId()));
+    }
+
+    @Test void additionalTransferStaysInReviewUntilFinanciallyResolved() throws Exception {
+        start(hold.getDepositAmount());hook(event(current(),"FIRST-TRANSFER")).andExpect(status().isOk());
+        var extra=event(current(),"EXTRA-TRANSFER");hook(extra).andExpect(status().isOk());hook(extra).andExpect(status().isOk());
+        var id=jdbc.queryForObject("SELECT id FROM payos_webhook_events WHERE reservation_id=? AND reference=?",UUID.class,hold.getReservationId(),extra.path("reference").asText());
+        mvc.perform(patch("/api/v1/payments/payos/review/"+id).header("Authorization",actor(owner,"ACCOUNTANT"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"note\":\"Read bank statement\"}"))
+                .andExpect(status().isConflict());
+        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM payos_webhook_events WHERE id=? AND outcome='REVIEW_REQUIRED' AND resolved_at IS NULL",Integer.class,id));
+        assertTrue(links.reviewQueue().stream().anyMatch(r->r.id().equals(id)));assertTrue(links.pendingReviewCount()>0);
+        assertEquals(1,paymentCount());assertEquals(1,journals());assertEquals(hold.getDepositAmount(),paymentStatus().path("paidAmount").asLong());
     }
 
     @Test void commissionDebtUsesPayOsAndARepeatedWebhookRepaysOnlyOnce() throws Exception {

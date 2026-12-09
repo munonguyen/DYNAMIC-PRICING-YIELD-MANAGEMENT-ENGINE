@@ -1,0 +1,34 @@
+{
+  "exitCode": 0,
+  "postgresVersion": "postgres (PostgreSQL) 16.14",
+  "productionBusinessWrites": false,
+  "classes": [
+    {
+      "name": "com.yieldengine.controller.NearbyCourtDiscoveryIntegrationTest",
+      "tests": "10",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.yieldengine.service.GeoSearchAreaTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.yieldengine.controller.CourtDiscoveryIntegrationTest",
+      "tests": "15",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    }
+  ],
+  "totals": {
+    "tests": 29,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  }
+}

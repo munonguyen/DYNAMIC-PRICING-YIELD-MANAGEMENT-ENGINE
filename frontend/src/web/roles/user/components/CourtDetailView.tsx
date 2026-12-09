@@ -30,6 +30,8 @@ import { formatVnd, marketplaceApi } from '@shared/api/marketplaceApi';
 import { getActiveLessorServices } from '@shared/data/courtServicesData';
 import { EXPO_EASE, ScrollReveal } from '@shared/components/ui/motionPrimitives';
 import { ActionButton } from '@shared/components/ui/FairwayControls';
+import { mapsVenueDirectionsUrl } from '@shared/api/nearbyCourtsApi';
+import { useDynamicTranslatedLookup } from '@shared/i18n/dynamicTranslator';
 import { BookingCourtPicker, type BookingCourtPickerControls } from './BookingCourtPicker';
 import { CourtShopeeReviewSection } from './CourtShopeeReviewSection';
 
@@ -154,6 +156,21 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
   const currentLang = i18n.resolvedLanguage || i18n.language || 'vi';
   const dateLocale = currentLang.toLowerCase().startsWith('en') ? 'en-US' : 'vi-VN';
 
+  const dynamicCourtTexts = useMemo(
+    () => [
+      listing.description,
+      listing.specs?.surface,
+      listing.specs?.lighting,
+      listing.specs?.dimensions,
+      listing.specs?.roofType,
+      listing.specs?.venueRules,
+      ...(listing.specs?.highlights ?? []),
+      ...(listing.specs?.amenities ?? []),
+    ],
+    [listing]
+  );
+  const dynTr = useDynamicTranslatedLookup(dynamicCourtTexts);
+
   const weekdaysLong = useMemo(() => {
     const raw = t('courtDetail.weekdays', { returnObjects: true });
     return Array.isArray(raw) ? (raw as string[]) : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -168,16 +185,16 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
     listing.galleryMedia && listing.galleryMedia.length > 0
       ? listing.galleryMedia
       : (listing.galleryImages && listing.galleryImages.length > 0
-          ? listing.galleryImages
-          : [listing.imageUrl || '/images/real-pickleball-outdoor.jpg']
-        ).map((url, idx) => ({
-          mediaId: `static-${listing.groupId}-${idx}`,
-          groupId: listing.groupId,
-          url,
-          caption: listing.galleryCaptions?.[idx] || t('courtDetail.defaultCaption'),
-          sourceType: 'STATIC_ASSET',
-          isCover: idx === 0,
-        }));
+        ? listing.galleryImages
+        : [listing.imageUrl || '/images/real-pickleball-outdoor.jpg']
+      ).map((url, idx) => ({
+        mediaId: `static-${listing.groupId}-${idx}`,
+        groupId: listing.groupId,
+        url,
+        caption: listing.galleryCaptions?.[idx] || t('courtDetail.defaultCaption'),
+        sourceType: 'STATIC_ASSET',
+        isCover: idx === 0,
+      }));
 
   const gallery = mediaList.map((m) => m.url);
 
@@ -419,8 +436,8 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
       : displayedSlots[0]?.totalCapacity ?? listing.upcomingSlots[0]?.totalCapacity ?? 1;
   const effectivePrice =
     activeQuote &&
-    activeListingMatches(activeQuote, listing) &&
-    (activeQuote.durationSlots ?? 1) === durationSlots
+      activeListingMatches(activeQuote, listing) &&
+      (activeQuote.durationSlots ?? 1) === durationSlots
       ? activeQuote.currentPrice
       : selectedSlotObj?.currentDynamicPrice ?? listing.basePrice * durationSlots;
   const depositAmount = Math.floor((effectivePrice * listing.depositPercent) / 100);
@@ -490,11 +507,10 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
               <button
                 type="button"
                 onClick={() => setLeftStageMode('MODEL')}
-                className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  leftStageMode === 'MODEL'
-                    ? 'bg-[#16422C] text-white shadow-xs'
-                    : 'text-[#16422C] hover:bg-[#F4F8F4]'
-                }`}
+                className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${leftStageMode === 'MODEL'
+                  ? 'bg-[#16422C] text-white shadow-xs'
+                  : 'text-[#16422C] hover:bg-[#F4F8F4]'
+                  }`}
               >
                 <Compass className="h-3.5 w-3.5" />
                 {t('courtDetail.modeModel')}
@@ -502,11 +518,10 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
               <button
                 type="button"
                 onClick={() => setLeftStageMode('PHOTOS')}
-                className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  leftStageMode === 'PHOTOS'
-                    ? 'bg-[#16422C] text-white shadow-xs'
-                    : 'text-[#0F172A] hover:bg-[#F4F8F4]'
-                }`}
+                className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${leftStageMode === 'PHOTOS'
+                  ? 'bg-[#16422C] text-white shadow-xs'
+                  : 'text-[#0F172A] hover:bg-[#F4F8F4]'
+                  }`}
               >
                 <Camera className="h-3.5 w-3.5" />
                 {t('courtDetail.modePhotos', { count: gallery.length })}
@@ -635,11 +650,10 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setActiveImageIdx(idx)}
-                          className={`w-full h-20 sm:h-22 overflow-hidden rounded-2xl border-2 transition-all block ${
-                            active
-                              ? 'border-[#16422C] ring-2 ring-[#16422C]/25'
-                              : 'border-transparent opacity-75 hover:opacity-100'
-                          }`}
+                          className={`w-full h-20 sm:h-22 overflow-hidden rounded-2xl border-2 transition-all block ${active
+                            ? 'border-[#16422C] ring-2 ring-[#16422C]/25'
+                            : 'border-transparent opacity-75 hover:opacity-100'
+                            }`}
                         >
                           <img
                             src={media.url}
@@ -785,7 +799,7 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                     className="inline-flex items-center gap-1 rounded-full border border-[#DCE7E0] bg-white px-2.5 py-0.5 text-[11px] font-medium text-neutral-700"
                   >
                     <CheckCircle2 className="h-3 w-3 text-[#16422C]" />
-                    {item}
+                    {dynTr(item)}
                   </span>
                 ))}
               </div>
@@ -802,21 +816,19 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                 </span>
               )}
               <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold tabular-nums ${
-                  (listing.reviewCount ?? 0) > 0
-                    ? 'bg-amber-50 text-amber-700 border border-amber-200/80'
-                    : 'bg-neutral-100 text-neutral-600 border border-neutral-200'
-                }`}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold tabular-nums ${(listing.reviewCount ?? 0) > 0
+                  ? 'bg-amber-50 text-amber-700 border border-amber-200/80'
+                  : 'bg-neutral-100 text-neutral-600 border border-neutral-200'
+                  }`}
               >
                 ★ {(listing.avgRating ?? listing.rating ?? 0).toFixed(1)}{' '}
                 {t('courtDetail.reviewsCount', { count: listing.reviewCount ?? 0 })}
               </span>
               <span
-                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                  hasAnyAvailable
-                    ? 'bg-[#E7F7D4] text-[#204E18]'
-                    : 'bg-rose-50 text-rose-700 border border-rose-200'
-                }`}
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${hasAnyAvailable
+                  ? 'bg-[#E7F7D4] text-[#204E18]'
+                  : 'bg-rose-50 text-rose-700 border border-rose-200'
+                  }`}
               >
                 {hasAnyAvailable ? t('courtDetail.hasOpenCourts') : t('courtDetail.fullNow')}
               </span>
@@ -829,12 +841,35 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
               {listing.groupName}
             </h2>
 
-            <p className="mt-1 text-xs text-neutral-500">
-              <strong className="text-[#0F172A]">{listing.venueAddress}</strong> •{' '}
-              {listing.checkinMode === 'QR_STAFF'
-                ? t('courtDetail.checkinQr')
-                : t('courtDetail.checkinPin')}
-            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-500">
+              <span>
+                <strong className="text-[#0F172A]">{listing.venueAddress}</strong> •{' '}
+                {listing.checkinMode === 'QR_AND_PIN'
+                  ? t('courtDetail.checkinBoth')
+                  : listing.checkinMode === 'QR_STAFF'
+                    ? t('courtDetail.checkinQr')
+                    : t('courtDetail.checkinPin')}
+              </span>
+              {(() => {
+                const dirUrl = mapsVenueDirectionsUrl(
+                  listing.venueLatitude,
+                  listing.venueLongitude,
+                  `${listing.venueName}, ${listing.venueAddress}`
+                );
+                if (!dirUrl) return null;
+                return (
+                  <a
+                    href={dirUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    referrerPolicy="no-referrer"
+                    className="inline-flex items-center gap-1 rounded-full border border-[#0E4F7E]/25 bg-[#F4F8FB] px-2.5 py-0.5 text-[11px] font-semibold text-[#0E4F7E] hover:bg-[#E7F1F8]"
+                  >
+                    {currentLang.toLowerCase().startsWith('en') ? 'Directions ↗' : 'Chỉ đường ↗'}
+                  </a>
+                );
+              })()}
+            </div>
 
             <div className="mt-4 rounded-2xl border border-[#16422C]/20 bg-[#F4F8F4] p-4">
               <div className="flex flex-wrap items-end justify-between gap-2.5">
@@ -842,15 +877,15 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                   <div className="text-[11.5px] font-medium text-neutral-600">
                     {addOnsTotal > 0
                       ? t('courtDetail.totalWithAddons', {
-                          duration: durationBadgeLabel,
-                          count: totalSelectedServiceCount,
-                        })
+                        duration: durationBadgeLabel,
+                        count: totalSelectedServiceCount,
+                      })
                       : t('courtDetail.priceForDuration', {
-                          duration: durationBadgeLabel,
-                          window: selectedSlotObj
-                            ? formatCompactTimeWindow(selectedSlotObj.slotStart, selectedSlotObj.slotEnd, dateLocale)
-                            : t('courtDetail.perSlotShort', { minutes: listing.slotMinutes }),
-                        })}
+                        duration: durationBadgeLabel,
+                        window: selectedSlotObj
+                          ? formatCompactTimeWindow(selectedSlotObj.slotStart, selectedSlotObj.slotEnd, dateLocale)
+                          : t('courtDetail.perSlotShort', { minutes: listing.slotMinutes }),
+                      })}
                   </div>
                   <div className="mt-0.5 flex flex-wrap items-baseline gap-2">
                     <span className="tabular-nums text-2xl sm:text-3xl font-bold text-[#16422C]">
@@ -904,9 +939,9 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                   {allowNextMonth
                     ? t('courtDetail.horizonNextMonth', { date: formatShortDate(maxDateIso) })
                     : t('courtDetail.horizonDays', {
-                        days: maxAdvanceDays,
-                        date: formatShortDate(maxDateIso),
-                      })}
+                      days: maxAdvanceDays,
+                      date: formatShortDate(maxDateIso),
+                    })}
                 </span>
               </div>
 
@@ -928,11 +963,10 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                     setCalendarOpen((prev) => !prev);
                   }}
                   aria-expanded={calendarOpen}
-                  className={`flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 text-left transition ${
-                    calendarOpen
-                      ? 'border-[#16422C] bg-white ring-2 ring-[#16422C]/15'
-                      : 'border-neutral-200 bg-white hover:border-[#16422C]/60'
-                  }`}
+                  className={`flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 text-left transition ${calendarOpen
+                    ? 'border-[#16422C] bg-white ring-2 ring-[#16422C]/15'
+                    : 'border-neutral-200 bg-white hover:border-[#16422C]/60'
+                    }`}
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#E7F7D4] text-[#16422C]">
@@ -944,11 +978,10 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                     </span>
                     {selectedDateDisplay.relativeBadge && (
                       <span
-                        className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold sm:inline-flex ${
-                          selectedDateIso === todayIso
-                            ? 'bg-[#16422C] text-white'
-                            : 'bg-[#F1F5F9] text-[#16422C]'
-                        }`}
+                        className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold sm:inline-flex ${selectedDateIso === todayIso
+                          ? 'bg-[#16422C] text-white'
+                          : 'bg-[#F1F5F9] text-[#16422C]'
+                          }`}
                       >
                         {selectedDateDisplay.relativeBadge}
                       </span>
@@ -959,9 +992,8 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                       {calendarOpen ? t('courtDetail.collapseCalendar') : t('courtDetail.pickCalendar')}
                     </span>
                     <ChevronDown
-                      className={`h-3.5 w-3.5 transition-transform duration-200 ${
-                        calendarOpen ? 'rotate-180' : ''
-                      }`}
+                      className={`h-3.5 w-3.5 transition-transform duration-200 ${calendarOpen ? 'rotate-180' : ''
+                        }`}
                     />
                   </span>
                 </button>
@@ -1049,22 +1081,21 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                           title={
                             outOfRange
                               ? t('courtDetail.dayOutOfRangeTitle', {
-                                  from: formatShortDate(todayIso),
-                                  to: formatShortDate(maxDateIso),
-                                })
+                                from: formatShortDate(todayIso),
+                                to: formatShortDate(maxDateIso),
+                              })
                               : t('courtDetail.selectDayTitle', { date: formatShortDate(cell.iso) })
                           }
-                          className={`relative flex h-8 cursor-pointer items-center justify-center rounded-lg text-[11.5px] tabular-nums transition ${
-                            isSelected
-                              ? 'bg-[#16422C] font-bold text-white shadow-2xs'
-                              : outOfRange
-                                ? 'cursor-not-allowed bg-neutral-50/60 text-neutral-300'
-                                : isToday
-                                  ? 'border border-[#16422C]/50 bg-[#F4F8F4] font-bold text-[#16422C] hover:bg-[#E7F7D4]'
-                                  : cell.isWeekend
-                                    ? 'bg-neutral-50/80 font-semibold text-[#0F172A] hover:bg-[#E7F7D4]/70 hover:text-[#16422C]'
-                                    : 'bg-white font-medium text-[#0F172A] hover:bg-[#E7F7D4]/70 hover:text-[#16422C]'
-                          }`}
+                          className={`relative flex h-8 cursor-pointer items-center justify-center rounded-lg text-[11.5px] tabular-nums transition ${isSelected
+                            ? 'bg-[#16422C] font-bold text-white shadow-2xs'
+                            : outOfRange
+                              ? 'cursor-not-allowed bg-neutral-50/60 text-neutral-300'
+                              : isToday
+                                ? 'border border-[#16422C]/50 bg-[#F4F8F4] font-bold text-[#16422C] hover:bg-[#E7F7D4]'
+                                : cell.isWeekend
+                                  ? 'bg-neutral-50/80 font-semibold text-[#0F172A] hover:bg-[#E7F7D4]/70 hover:text-[#16422C]'
+                                  : 'bg-white font-medium text-[#0F172A] hover:bg-[#E7F7D4]/70 hover:text-[#16422C]'
+                            }`}
                         >
                           {cell.day}
                           {isToday && !isSelected && (
@@ -1109,11 +1140,10 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                         key={hrs}
                         type="button"
                         onClick={() => setDurationSlots(hrs)}
-                        className={`min-w-[38px] cursor-pointer rounded-lg border px-2 py-1 text-[11px] font-bold tabular-nums transition ${
-                          active
-                            ? 'border-[#16422C] bg-[#16422C] text-white shadow-2xs'
-                            : 'border-neutral-200 bg-white text-neutral-700 hover:border-[#16422C]/50 hover:text-[#16422C]'
-                        }`}
+                        className={`min-w-[38px] cursor-pointer rounded-lg border px-2 py-1 text-[11px] font-bold tabular-nums transition ${active
+                          ? 'border-[#16422C] bg-[#16422C] text-white shadow-2xs'
+                          : 'border-neutral-200 bg-white text-neutral-700 hover:border-[#16422C]/50 hover:text-[#16422C]'
+                          }`}
                       >
                         {label}
                       </button>
@@ -1129,9 +1159,9 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                   {selectedDateIso === todayIso
                     ? t('courtDetail.slotsTodayTitle', { duration: durationBadgeLabel })
                     : t('courtDetail.slotsDateTitle', {
-                        date: formatShortDate(selectedDateIso),
-                        duration: durationBadgeLabel,
-                      })}
+                      date: formatShortDate(selectedDateIso),
+                      duration: durationBadgeLabel,
+                    })}
                 </span>
                 <span className="text-[10.5px] font-normal text-neutral-500">
                   {t('courtDetail.slotCount', { count: displayedSlots.length })}
@@ -1156,9 +1186,9 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                     {selectedDateIso === todayIso
                       ? t('courtDetail.noSlotsToday', { duration: durationBadgeLabel })
                       : t('courtDetail.noSlotsDate', {
-                          date: formatShortDate(selectedDateIso),
-                          duration: durationBadgeLabel,
-                        })}
+                        date: formatShortDate(selectedDateIso),
+                        duration: durationBadgeLabel,
+                      })}
                   </p>
                   {selectedDateIso === todayIso && maxAdvanceDays >= 1 && (
                     <button
@@ -1188,28 +1218,26 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                         type="button"
                         disabled={soldOut}
                         onClick={() => onSelectSlot(listing, slot.slotStart, durationSlots)}
-                        className={`rounded-2xl border p-3 text-left transition-all ${
-                          soldOut
-                            ? 'cursor-not-allowed border-neutral-200 bg-neutral-100 text-neutral-400 opacity-75'
-                            : selected
-                              ? 'cursor-pointer border-[#16422C] bg-[#16422C] text-white shadow-md'
-                              : 'cursor-pointer border-neutral-200 bg-white text-[#0F172A] hover:border-[#16422C]'
-                        }`}
+                        className={`rounded-2xl border p-3 text-left transition-all ${soldOut
+                          ? 'cursor-not-allowed border-neutral-200 bg-neutral-100 text-neutral-400 opacity-75'
+                          : selected
+                            ? 'cursor-pointer border-[#16422C] bg-[#16422C] text-white shadow-md'
+                            : 'cursor-pointer border-neutral-200 bg-white text-[#0F172A] hover:border-[#16422C]'
+                          }`}
                       >
                         <div className="flex items-center justify-between gap-1.5">
                           <span className="tabular-nums text-xs font-bold">
                             {formatCompactTimeWindow(slot.slotStart, slot.slotEnd, dateLocale)}
                           </span>
                           <span
-                            className={`rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold ${
-                              soldOut
-                                ? 'bg-rose-100 text-rose-700'
-                                : selected
-                                  ? 'bg-[#E7F7D4] text-[#204E18]'
-                                  : slot.demandTag === 'PRIME_SURGE'
-                                    ? 'bg-amber-50 text-amber-800'
-                                    : 'bg-[#F3F4F6] text-neutral-600'
-                            }`}
+                            className={`rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold ${soldOut
+                              ? 'bg-rose-100 text-rose-700'
+                              : selected
+                                ? 'bg-[#E7F7D4] text-[#204E18]'
+                                : slot.demandTag === 'PRIME_SURGE'
+                                  ? 'bg-amber-50 text-amber-800'
+                                  : 'bg-[#F3F4F6] text-neutral-600'
+                              }`}
                           >
                             {soldOut
                               ? durationSlots > 1
@@ -1223,25 +1251,23 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
 
                         <div className="mt-1.5 flex items-baseline justify-between">
                           <span
-                            className={`text-[10.5px] ${
-                              selected ? 'text-white/85' : 'text-neutral-500'
-                            }`}
+                            className={`text-[10.5px] ${selected ? 'text-white/85' : 'text-neutral-500'
+                              }`}
                           >
                             {soldOut
                               ? t('courtDetail.insufficientContinuous')
                               : t('courtDetail.slotsRemaining', {
-                                  avail: slot.availableCourts,
-                                  total: slot.totalCapacity,
-                                })}
+                                avail: slot.availableCourts,
+                                total: slot.totalCapacity,
+                              })}
                           </span>
                           <span
-                            className={`tabular-nums text-xs font-bold ${
-                              soldOut
-                                ? 'text-neutral-400'
-                                : selected
-                                  ? 'text-[#E7F7D4]'
-                                  : 'text-[#0F172A]'
-                            }`}
+                            className={`tabular-nums text-xs font-bold ${soldOut
+                              ? 'text-neutral-400'
+                              : selected
+                                ? 'text-[#E7F7D4]'
+                                : 'text-[#0F172A]'
+                              }`}
                           >
                             {formatVnd(slot.currentDynamicPrice)}
                           </span>
@@ -1306,19 +1332,19 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                 {hasAnyAvailable && selectedSlotObj
                   ? !isAuthenticated
                     ? t('courtDetail.ctaLoginToBook', {
-                        duration: durationBadgeLabel,
-                        total: formatVnd(grandTotal),
-                      })
+                      duration: durationBadgeLabel,
+                      total: formatVnd(grandTotal),
+                    })
                     : addOnsTotal > 0
                       ? t('courtDetail.ctaHoldWithAddons', {
-                          duration: durationBadgeLabel,
-                          deposit: formatVnd(depositAmount),
-                          total: formatVnd(grandTotal),
-                        })
+                        duration: durationBadgeLabel,
+                        deposit: formatVnd(depositAmount),
+                        total: formatVnd(grandTotal),
+                      })
                       : t('courtDetail.ctaHold', {
-                          duration: durationBadgeLabel,
-                          deposit: formatVnd(depositAmount),
-                        })
+                        duration: durationBadgeLabel,
+                        deposit: formatVnd(depositAmount),
+                      })
                   : t('courtDetail.ctaNoSlots', { duration: durationBadgeLabel })}
               </ActionButton>
               <ActionButton
@@ -1366,25 +1392,25 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                 {
                   step: '04',
                   label:
-                    listing.checkinMode === 'QR_STAFF'
-                      ? t('courtDetail.steps.s4LabelQr')
-                      : t('courtDetail.steps.s4LabelPin'),
+                    listing.checkinMode === 'QR_AND_PIN'
+                      ? t('courtDetail.steps.s4LabelBoth')
+                      : listing.checkinMode === 'QR_STAFF'
+                        ? t('courtDetail.steps.s4LabelQr')
+                        : t('courtDetail.steps.s4LabelPin'),
                   desc: t('courtDetail.steps.s4Desc'),
                   active: false,
                 },
               ].map((st) => (
                 <div
                   key={st.step}
-                  className={`rounded-xl border px-3.5 py-2.5 transition ${
-                    st.active
-                      ? 'border-[#16422C]/30 bg-white shadow-2xs'
-                      : 'border-neutral-200/70 bg-white/65'
-                  }`}
+                  className={`rounded-xl border px-3.5 py-2.5 transition ${st.active
+                    ? 'border-[#16422C]/30 bg-white shadow-2xs'
+                    : 'border-neutral-200/70 bg-white/65'
+                    }`}
                 >
                   <div
-                    className={`tabular-nums text-[10px] font-bold uppercase tracking-wider ${
-                      st.active ? 'text-[#16422C]' : 'text-neutral-400'
-                    }`}
+                    className={`tabular-nums text-[10px] font-bold uppercase tracking-wider ${st.active ? 'text-[#16422C]' : 'text-neutral-400'
+                      }`}
                   >
                     {t('courtDetail.stepLabel', { step: st.step })}
                   </div>
@@ -1448,11 +1474,10 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                       setServiceCatFilter(cat);
                       servicesTrackRef.current?.scrollTo({ left: 0, behavior: 'smooth' });
                     }}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
-                      active
-                        ? 'bg-[#16422C] text-[#E7F7D4] shadow-2xs'
-                        : 'border border-neutral-200 bg-[#F8F9FA] text-neutral-600 hover:border-[#16422C]/40 hover:text-[#0F172A]'
-                    }`}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${active
+                      ? 'bg-[#16422C] text-[#E7F7D4] shadow-2xs'
+                      : 'border border-neutral-200 bg-[#F8F9FA] text-neutral-600 hover:border-[#16422C]/40 hover:text-[#0F172A]'
+                      }`}
                   >
                     {t(`services.categories.${cat}`)}
                   </button>
@@ -1492,11 +1517,10 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                 return (
                   <div
                     key={srv.id}
-                    className={`group snap-start shrink-0 w-[268px] sm:w-[292px] flex flex-col justify-between overflow-hidden rounded-[22px] border transition-all duration-300 ${
-                      isSelected
-                        ? 'border-[#16422C] bg-[#F4F8F4]/70 shadow-[0_14px_32px_rgba(22,66,44,0.12)] ring-1 ring-[#16422C]/20'
-                        : 'border-neutral-200/90 bg-white hover:border-[#16422C]/45 hover:shadow-[0_12px_28px_rgba(15,23,42,0.07)]'
-                    }`}
+                    className={`group snap-start shrink-0 w-[268px] sm:w-[292px] flex flex-col justify-between overflow-hidden rounded-[22px] border transition-all duration-300 ${isSelected
+                      ? 'border-[#16422C] bg-[#F4F8F4]/70 shadow-[0_14px_32px_rgba(22,66,44,0.12)] ring-1 ring-[#16422C]/20'
+                      : 'border-neutral-200/90 bg-white hover:border-[#16422C]/45 hover:shadow-[0_12px_28px_rgba(15,23,42,0.07)]'
+                      }`}
                   >
                     <div>
                       <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#F2F4F3]">
@@ -1757,7 +1781,7 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                 {t('courtDetail.ownerIntroTitle')}
               </div>
               <p className="whitespace-pre-line text-xs leading-relaxed text-[#0F172A]">
-                {listing.description}
+                {dynTr(listing.description)}
               </p>
             </div>
           )}
@@ -1766,28 +1790,30 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
             <div className="grid grid-cols-3 gap-2 border-b border-neutral-100 pb-2.5">
               <span className="text-neutral-500">{t('courtDetail.specSurface')}</span>
               <span className="col-span-2 font-medium text-[#0F172A]">
-                {listing.specs?.surface ||
-                  t('courtDetail.defaultCompSurface', { sport: listing.sportName })}
+                {listing.specs?.surface
+                  ? dynTr(listing.specs.surface)
+                  : t('courtDetail.defaultCompSurface', { sport: listing.sportName })}
               </span>
             </div>
             <div className="grid grid-cols-3 gap-2 border-b border-neutral-100 pb-2.5">
               <span className="text-neutral-500">{t('courtDetail.specLighting')}</span>
               <span className="col-span-2 font-medium text-[#0F172A]">
-                {listing.specs?.lighting || t('courtDetail.defaultCompLighting')}
+                {listing.specs?.lighting ? dynTr(listing.specs.lighting) : t('courtDetail.defaultCompLighting')}
               </span>
             </div>
             <div className="grid grid-cols-3 gap-2 border-b border-neutral-100 pb-2.5">
               <span className="text-neutral-500">{t('courtDetail.specDimensions')}</span>
               <span className="col-span-2 font-medium text-[#0F172A]">
-                {listing.specs?.dimensions ||
-                  t('courtDetail.defaultDimensions', { sport: listing.sportName })}
+                {listing.specs?.dimensions
+                  ? dynTr(listing.specs.dimensions)
+                  : t('courtDetail.defaultDimensions', { sport: listing.sportName })}
               </span>
             </div>
             {listing.specs?.roofType && (
               <div className="grid grid-cols-3 gap-2 border-b border-neutral-100 pb-2.5">
                 <span className="text-neutral-500">{t('courtDetail.specRoof')}</span>
                 <span className="col-span-2 font-medium text-[#0F172A]">
-                  {listing.specs.roofType}
+                  {dynTr(listing.specs.roofType)}
                 </span>
               </div>
             )}
@@ -1802,7 +1828,7 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
                 {listing.specs.highlights.map((hl) => (
                   <li key={hl} className="flex items-start gap-2">
                     <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#16422C]" />
-                    <span>{hl}</span>
+                    <span>{dynTr(hl)}</span>
                   </li>
                 ))}
               </ul>
@@ -1815,14 +1841,14 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
             </div>
             <div className="flex flex-wrap gap-2">
               {(listing.specs?.amenities && listing.specs.amenities.length > 0
-                ? listing.specs.amenities
+                ? listing.specs.amenities.map((item) => dynTr(item))
                 : [
-                    t('courtDetail.defaultAmenities.parking'),
-                    t('courtDetail.defaultAmenities.restroom'),
-                    listing.checkinMode === 'PIN_COUNTER'
-                      ? t('courtDetail.defaultAmenities.pin')
-                      : t('courtDetail.defaultAmenities.qr'),
-                  ]
+                  t('courtDetail.defaultAmenities.parking'),
+                  t('courtDetail.defaultAmenities.restroom'),
+                  listing.checkinMode === 'PIN_COUNTER'
+                    ? t('courtDetail.defaultAmenities.pin')
+                    : t('courtDetail.defaultAmenities.qr'),
+                ]
               ).map((a) => (
                 <span
                   key={a}
@@ -1838,7 +1864,7 @@ export const CourtDetailView: React.FC<CourtDetailViewProps> = ({
           {listing.specs?.venueRules && (
             <div className="rounded-2xl border border-amber-200/90 bg-amber-50/60 px-4 py-3 text-xs text-amber-950">
               <span className="font-bold">{t('courtDetail.rulesPrefix')} </span>
-              <span>{listing.specs.venueRules}</span>
+              <span>{dynTr(listing.specs.venueRules)}</span>
             </div>
           )}
         </div>

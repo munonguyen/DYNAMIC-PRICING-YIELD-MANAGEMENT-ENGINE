@@ -1,5 +1,7 @@
 package com.yieldengine.service;
 
+import com.yieldengine.id.UuidV7;
+
 import com.yieldengine.entity.AccountVerificationChallenge;
 import com.yieldengine.entity.Reservation;
 import com.yieldengine.entity.User;
@@ -11,8 +13,10 @@ import com.yieldengine.repository.AccountVerificationChallengeRepository;
 import com.yieldengine.repository.ReservationRepository;
 import com.yieldengine.repository.UserRepository;
 import com.yieldengine.utils.ContactDetailsValidator;
-import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
+import com.yieldengine.service.eotp.EotpPhoneService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,7 +32,6 @@ import java.util.UUID;
 
 /** Real-delivery contact ownership, shared by profile and reservation-bound checkout OTPs. */
 @Service
-@RequiredArgsConstructor
 public class ContactVerificationService {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final long OTP_SECONDS = 300;
@@ -38,6 +41,26 @@ public class ContactVerificationService {
     private final ReservationRepository reservations;
     private final ContactOtpDeliveryService delivery;
     private final PasswordEncoder encoder;
+    private final EotpPhoneService eotp;
+    private ObjectProvider<ContactVerificationService> self;
+    @Autowired void self(ObjectProvider<ContactVerificationService> self) { this.self=self; }
+    private ContactVerificationService proxy() { return self==null ? this : self.getObject(); }
+
+    @Autowired
+    public ContactVerificationService(UserRepository users, AccountVerificationChallengeRepository challenges,
+            ReservationRepository reservations, ContactOtpDeliveryService delivery, PasswordEncoder encoder,
+            EotpPhoneService eotp) {
+        this.users=users;this.challenges=challenges;this.reservations=reservations;
+        this.delivery=delivery;this.encoder=encoder;this.eotp=eotp;
+    }
+    /** Compatibility for standalone legacy/email tests. Spring uses the managed-provider constructor. */
+    public ContactVerificationService(UserRepository users, AccountVerificationChallengeRepository challenges,
+            ReservationRepository reservations, ContactOtpDeliveryService delivery, PasswordEncoder encoder) {
+        this(users,challenges,reservations,delivery,encoder,null);
+    }
+    private boolean channelAvailable(String channel) {
+        return "PHONE".equals(channel) && eotp!=null && eotp.selected() ? eotp.available() : delivery.available(channel);
+    }
 
     public record NormalizedContact(String fullName, String phone, String email) { }
 
@@ -49,7 +72,7 @@ public class ContactVerificationService {
         catch (IllegalArgumentException ignored) { /* Let the customer correct a legacy invalid phone. */ }
         return new CheckoutContactProfile((user.getFirstName() + " " + user.getLastName()).strip(), phone,
                 user.getEmail(), trustedProfile(user, "PHONE"), trustedProfile(user, "EMAIL"),
-                delivery.available("PHONE"), delivery.available("EMAIL"));
+                channelAvailable("PHONE"), delivery.available("EMAIL"));
     }
 
     public boolean trustedProfile(User user, String channel) {
@@ -66,8 +89,38 @@ public class ContactVerificationService {
         } catch (IllegalArgumentException exception) { return false; }
     }
 
-    @Transactional(noRollbackFor = OtpDeliveryException.class)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public AccountVerificationResponse requestProfile(UUID userId, AccountVerificationRequest request) {
+        if ("PHONE".equals(request.channel()) && eotp!=null && eotp.selected())
+            return eotp.request(userId,null,request.targetValue(),"VN",request.deliveryChannel());
+        if (request.deliveryChannel()!=null && (!"PHONE".equals(request.channel()) || !"sms".equals(request.deliveryChannel())))
+            throw new IllegalArgumentException("Requested OTP delivery channel is unavailable");
+        return proxy().requestProfileLegacy(userId,request);
+    }
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public User verifyProfile(UUID userId, AccountVerifyCodeRequest request) {
+        if(eotp!=null && eotp.owns(request.challengeId())) {
+            eotp.verify(userId,null,request);
+            return requireUser(userId);
+        }
+        return proxy().verifyProfileLegacy(userId,request);
+    }
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public AccountVerificationResponse requestCheckout(UUID userId, UUID reservationId, CheckoutContactChallengeRequest request) {
+        if("PHONE".equals(request.channel()) && eotp!=null && eotp.selected())
+            return eotp.request(userId,reservationId,request.targetValue(),request.phoneCountry(),request.deliveryChannel());
+        if (request.deliveryChannel()!=null && !"sms".equals(request.deliveryChannel()))
+            throw new IllegalArgumentException("Requested OTP delivery channel is unavailable");
+        return proxy().requestCheckoutLegacy(userId,reservationId,request);
+    }
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public VerifiedCheckoutContact verifyCheckout(UUID userId, UUID reservationId, AccountVerifyCodeRequest request) {
+        if(eotp!=null && eotp.owns(request.challengeId()))return eotp.verify(userId,reservationId,request);
+        return proxy().verifyCheckoutLegacy(userId,reservationId,request);
+    }
+
+    @Transactional(noRollbackFor = OtpDeliveryException.class)
+    public AccountVerificationResponse requestProfileLegacy(UUID userId, AccountVerificationRequest request) {
         User user = lockedUser(userId);
         String channel = channel(request.channel());
         String saved = "EMAIL".equals(channel) ? user.getEmail() : user.getPhone();
@@ -80,7 +133,7 @@ public class ContactVerificationService {
     }
 
     @Transactional(noRollbackFor = OtpRejectedException.class)
-    public User verifyProfile(UUID userId, AccountVerifyCodeRequest request) {
+    public User verifyProfileLegacy(UUID userId, AccountVerifyCodeRequest request) {
         User user = lockedUser(userId);
         AccountVerificationChallenge challenge = checkCode(userId, "PROFILE", null, request);
         String saved = "EMAIL".equals(challenge.getChannel()) ? user.getEmail() : user.getPhone();
@@ -95,28 +148,30 @@ public class ContactVerificationService {
             user.setPhone(challenge.getTargetValue());
             user.setPhoneVerifiedAt(challenge.getVerifiedAt());
         }
+        user.markInfoUpdated(user.getId(), challenge.getVerifiedAt());
         return users.save(user);
     }
 
     @Transactional(noRollbackFor = OtpDeliveryException.class)
-    public AccountVerificationResponse requestCheckout(UUID userId, UUID reservationId, CheckoutContactChallengeRequest request) {
+    public AccountVerificationResponse requestCheckoutLegacy(UUID userId, UUID reservationId, CheckoutContactChallengeRequest request) {
         requireActiveHold(reservationId, userId);
         User user = lockedUser(userId); // Serialize per-user rate limits across both channels/purposes.
         String channel = channel(request.channel());
         if (!"PHONE".equals(channel)) {
-            throw new BusinessConflictException("CHECKOUT_PHONE_REQUIRED", Messages.get("contact_verify.checkout_phone_only"));
+            throw new BusinessConflictException(ErrorCode.CHECKOUT_PHONE_REQUIRED, Messages.get("contact_verify.checkout_phone_only"));
         }
         return issue(userId, "CHECKOUT", reservationId, channel, target(channel, request.targetValue(), request.phoneCountry()));
     }
 
     @Transactional(noRollbackFor = OtpRejectedException.class)
-    public VerifiedCheckoutContact verifyCheckout(UUID userId, UUID reservationId, AccountVerifyCodeRequest request) {
+    public VerifiedCheckoutContact verifyCheckoutLegacy(UUID userId, UUID reservationId, AccountVerifyCodeRequest request) {
         requireActiveHold(reservationId, userId);
         User user = lockedUser(userId);
         AccountVerificationChallenge challenge = checkCode(userId, "CHECKOUT", reservationId, request);
         if (!"PHONE".equals(challenge.getChannel())) {
-            throw new BusinessConflictException("CHECKOUT_PHONE_REQUIRED", Messages.get("contact_verify.checkout_phone_only"));
+            throw new BusinessConflictException(ErrorCode.CHECKOUT_PHONE_REQUIRED, Messages.get("contact_verify.checkout_phone_only"));
         }
+        requireActiveHold(reservationId, userId); // Recheck after a remote provider consumes the OTP.
         return grant(challenge);
     }
 
@@ -150,7 +205,7 @@ public class ContactVerificationService {
                 && List.of("PROFILE", "CHECKOUT").contains(evidence.get("source"))
                 && phone.equals(evidence.get("targetValue")) && evidence.get("verifiedAt") != null;
         if (!profileProof && proof.isEmpty() && !confirmedProof) {
-            throw new BusinessConflictException("PHONE_VERIFICATION_REQUIRED", Messages.get("contact_verify.phone_required_for_booking"));
+            throw new BusinessConflictException(ErrorCode.PHONE_VERIFICATION_REQUIRED, Messages.get("contact_verify.phone_required_for_booking"));
         }
         Map<String, Object> policy = new HashMap<>(previousPolicy);
         if (profileProof) {
@@ -193,7 +248,7 @@ public class ContactVerificationService {
     public AccountVerificationResponse requestRegistration(UUID userId) {
         User user = lockedUser(userId);
         if (!"PENDING_VERIFICATION".equals(user.getStatus())) {
-            throw new BusinessConflictException("AUTH_EMAIL_ALREADY_VERIFIED", Messages.get("auth.email_already_verified"));
+            throw new BusinessConflictException(ErrorCode.AUTH_EMAIL_ALREADY_VERIFIED, Messages.get("auth.email_already_verified"));
         }
         return issue(userId, "REGISTRATION", null, "EMAIL", target("EMAIL", user.getEmail(), "VN"));
     }
@@ -204,7 +259,7 @@ public class ContactVerificationService {
                 .orElseThrow(() -> new ResourceNotFoundException(Messages.get("contact_verify.challenge_not_found")));
         User user = lockedUser(existing.getUserId());
         if (!"PENDING_VERIFICATION".equals(user.getStatus()) || !"EMAIL".equals(existing.getChannel())) {
-            throw new BusinessConflictException("AUTH_EMAIL_ALREADY_VERIFIED", Messages.get("auth.email_already_verified"));
+            throw new BusinessConflictException(ErrorCode.AUTH_EMAIL_ALREADY_VERIFIED, Messages.get("auth.email_already_verified"));
         }
         var challenge = checkCode(user.getId(), "REGISTRATION", null, request);
         if (!challenge.getTargetValue().equals(target("EMAIL", user.getEmail(), "VN"))) {
@@ -213,13 +268,14 @@ public class ContactVerificationService {
         user.setEmailVerifiedAt(challenge.getVerifiedAt());
         user.setEmailVerificationSource("EMAIL_OTP");
         user.setStatus("ACTIVE");
+        user.markInfoUpdated(user.getId(), challenge.getVerifiedAt());
         return users.save(user);
     }
 
     /** Always returns the same response shape and status for known and unknown email addresses. */
     @Transactional(noRollbackFor = OtpDeliveryException.class)
     public PasswordResetChallengeResponse requestPasswordReset(String rawEmail) {
-        UUID requestId = UUID.randomUUID();
+        UUID requestId = UuidV7.next();
         if (!delivery.available("EMAIL")) {
             return new PasswordResetChallengeResponse(requestId, (int) OTP_SECONDS);
         }
@@ -273,10 +329,9 @@ public class ContactVerificationService {
     }
 
     private AccountVerificationResponse issue(UUID owner, String purpose, UUID reservationId, String channel, String target) {
-        if (!delivery.available(channel)) {
-            throw new AppException("OTP_CHANNEL_UNAVAILABLE",
-                    Messages.get("EMAIL".equals(channel) ? "contact_verify.channel_unavailable.email" : "contact_verify.channel_unavailable.sms"),
-                    HttpStatus.SERVICE_UNAVAILABLE);
+        if (!channelAvailable(channel)) {
+            throw new AppException(ErrorCode.OTP_CHANNEL_UNAVAILABLE,
+                    Messages.get("EMAIL".equals(channel) ? "contact_verify.channel_unavailable.email" : "contact_verify.channel_unavailable.sms"));
         }
         Instant now = Instant.now();
         challenges.lockDeliveryTarget(channel + ":" + target);

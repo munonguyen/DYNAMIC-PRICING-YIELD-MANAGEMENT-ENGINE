@@ -1,5 +1,6 @@
 package com.yieldengine.security;
 
+import com.yieldengine.exception.ErrorCode;
 import com.yieldengine.record.security.SessionPrincipal;
 import com.yieldengine.exception.ForbiddenAccessException;
 import com.yieldengine.exception.UnauthorizedException;
@@ -18,13 +19,13 @@ public class RbacGuard {
 
     public SessionPrincipal requireAuthenticated() {
         return AuthContext.current()
-                .orElseThrow(() -> new UnauthorizedException("AUTH_SESSION_REQUIRED", Messages.get("auth.session_required")));
+                .orElseThrow(() -> new UnauthorizedException(ErrorCode.AUTH_SESSION_REQUIRED));
     }
 
     public SessionPrincipal requirePlatformRole(String... allowedRoles) {
         SessionPrincipal principal = requireAuthenticated();
         if (!principal.hasPlatformRole(allowedRoles)) {
-            throw new ForbiddenAccessException("AUTH_FORBIDDEN_PLATFORM", Messages.get("auth.forbidden_platform", Arrays.toString(allowedRoles)));
+            throw new ForbiddenAccessException(ErrorCode.AUTH_FORBIDDEN_PLATFORM, Messages.get("auth.forbidden_platform", Arrays.toString(allowedRoles)));
         }
         return principal;
     }
@@ -32,7 +33,7 @@ public class RbacGuard {
     public SessionPrincipal requireAnyRole(String... allowedRoles) {
         SessionPrincipal principal = requireAuthenticated();
         if (!principal.hasAnyRole(allowedRoles)) {
-            throw new ForbiddenAccessException("AUTH_FORBIDDEN_ROLE", Messages.get("auth.forbidden_role", Arrays.toString(allowedRoles)));
+            throw new ForbiddenAccessException(ErrorCode.AUTH_FORBIDDEN_ROLE, Messages.get("auth.forbidden_role", Arrays.toString(allowedRoles)));
         }
         return principal;
     }
@@ -43,7 +44,7 @@ public class RbacGuard {
             return principal;
         }
         if (!principal.hasTenantRole(tenantId, allowedTenantRoles)) {
-            throw new ForbiddenAccessException("AUTH_FORBIDDEN_TENANT", Messages.get("auth.forbidden_tenant"));
+            throw new ForbiddenAccessException(ErrorCode.AUTH_FORBIDDEN_TENANT);
         }
         return principal;
     }
@@ -63,11 +64,11 @@ public class RbacGuard {
         }
         if (explicitTenantIdForAdmin != null) {
             if (!principal.hasTenantRole(explicitTenantIdForAdmin, allowedTenantRoles)) {
-                throw new ForbiddenAccessException("AUTH_FORBIDDEN_TENANT_ACCESS", Messages.get("auth.forbidden_tenant_access"));
+                throw new ForbiddenAccessException(ErrorCode.AUTH_FORBIDDEN_TENANT_ACCESS);
             }
             return explicitTenantIdForAdmin;
         }
         return principal.firstTenantIdForRole(allowedTenantRoles)
-                .orElseThrow(() -> new ForbiddenAccessException("AUTH_FORBIDDEN_NO_TENANT", Messages.get("auth.forbidden_no_tenant")));
+                .orElseThrow(() -> new ForbiddenAccessException(ErrorCode.AUTH_FORBIDDEN_NO_TENANT));
     }
 }

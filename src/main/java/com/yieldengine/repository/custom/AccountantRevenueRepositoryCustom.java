@@ -16,6 +16,10 @@ public interface AccountantRevenueRepositoryCustom {
 
     List<RevenueOrderCalcInputRow> findBookingRevenueOrderCalcInputs(UUID bookingId);
 
+    List<DailyCashflowRow> findDailyCashflows(UUID tenantId, Instant from, Instant to);
+
+    record DailyCashflowRow(String date, long collected, long refunded) {}
+
     CommissionAuditTotals findCommissionAuditTotals(UUID tenantId, Instant from, Instant to);
 
     List<com.yieldengine.record.finance.CommissionAuditResponse.Entry> findCommissionAuditEntries(
@@ -138,7 +142,9 @@ public interface AccountantRevenueRepositoryCustom {
             String vatCompanyName,
             String vatTaxCode,
             String vatInvoiceNumber,
-            long refundDueAmount
+            long refundDueAmount,
+            boolean ledgerAllocationRecorded,
+            long ledgerVenuePayableAmt
     ) {}
 
     record IssuedInvoiceRow(String invoiceNumber, String companyName, String taxCode, long vatAmount, Instant issuedAt, String status) {}

@@ -1,0 +1,23 @@
+[
+  {
+    "class": "com.yieldengine.builder.LombokMappingCompatibilityTest",
+    "tests": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  {
+    "class": "com.yieldengine.service.AccountCenterServiceTest",
+    "tests": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  {
+    "class": "com.yieldengine.service.SearchAndAnalyticsServiceTest",
+    "tests": 2,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  }
+]

@@ -1,5 +1,7 @@
 package com.yieldengine.entity;
 
+import com.yieldengine.id.UuidV7Generated;
+
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -22,7 +24,7 @@ public class BaseEntity implements Serializable {
     private static final long serialVersionUID = -863164858986274318L;
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
+    @UuidV7Generated
     UUID id;
 
     @CreationTimestamp

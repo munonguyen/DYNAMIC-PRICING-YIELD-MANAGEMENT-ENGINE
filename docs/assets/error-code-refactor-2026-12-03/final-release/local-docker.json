@@ -1,0 +1,15 @@
+{
+  "endpoint": "unix:///Users/munonguyen/.docker/run/docker.sock",
+  "serverVersion": "29.1.3",
+  "startedByThisTask": true,
+  "cleanupDecision": "left-running-to-preserve-unrelated-containers",
+  "runningContainerNames": [
+    "ccadro-mongodb",
+    "ccadro-kafka",
+    "ccadro-redis",
+    "ccadro-postgres",
+    "yield_engine_postgres",
+    "yield_engine_redis"
+  ],
+  "taskFixtureContainersRemaining": []
+}

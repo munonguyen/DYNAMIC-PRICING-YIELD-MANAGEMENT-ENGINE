@@ -46,12 +46,12 @@ public class VenueOperationsRepositoryCustomImpl implements VenueOperationsRepos
                        COALESCE(SUM(net) FILTER (WHERE verified_at >= :week), 0) AS week,
                        COALESCE(SUM(net) FILTER (WHERE verified_at >= :month), 0) AS month
                 FROM (
-                    SELECT gateway_verified_at AS verified_at,
+                    SELECT financially_confirmed_at AS verified_at,
                            CASE WHEN payment_type = 'REFUND' THEN -amount ELSE amount END AS net
-                    FROM payments
+                    FROM payment_confirmation_facts
                     WHERE tenant_id = :tenant AND status = 'SUCCESS'
-                      AND gateway_verified_at IS NOT NULL
-                      AND gateway_verified_at >= :revenueStart AND gateway_verified_at <= :now
+                      AND financially_confirmed_at IS NOT NULL
+                      AND financially_confirmed_at >= :revenueStart AND financially_confirmed_at <= :now
                 ) confirmed_payments
                 """, parameters, (row, index) -> new RevenueRow(
                 row.getLong("today"),

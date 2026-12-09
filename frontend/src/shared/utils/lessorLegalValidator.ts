@@ -198,6 +198,56 @@ export function validateLessorStep(
   return { valid: true, error: null };
 }
 
+export function isBankHolderConsistent(
+  businessType: LessorApplicationPayload['businessType'],
+  legalEntityName: string,
+  representativeFullName: string,
+  bankAccountHolder: string
+): boolean {
+  const bankNorm = normalizeVietnameseName(bankAccountHolder);
+  const repNorm = normalizeVietnameseName(representativeFullName);
+  const entityNorm = normalizeVietnameseName(legalEntityName);
+  if (bankNorm.split(' ').length < 2) return false;
+  return businessType === 'HOUSEHOLD_BUSINESS'
+    ? bankNorm === repNorm || bankNorm === entityNorm || (repNorm.length >= 4 && bankNorm.includes(repNorm))
+    : bankNorm === entityNorm ||
+        bankNorm === repNorm ||
+        (entityNorm.length >= 4 && bankNorm.includes(entityNorm)) ||
+        (bankNorm.length >= 4 && entityNorm.includes(bankNorm));
+}
+
+export function isCccdIdentityConsistent(
+  cccdNumber: string,
+  representativeDob: string,
+  representativeGender: 'MALE' | 'FEMALE',
+  cccdIssueDate: string,
+  now = new Date()
+): boolean {
+  const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const cccd = cccdNumber.trim();
+  if (!/^\d{12}$/.test(cccd) || !representativeDob) return false;
+  const dob = new Date(`${representativeDob}T00:00:00`);
+  if (Number.isNaN(dob.getTime())) return false;
+  const provinceOk = CCCD_PROVINCE_CODES.has(cccd.slice(0, 3));
+  const birthYear = dob.getFullYear();
+  const genderDigit =
+    birthYear >= 2000
+      ? representativeGender === 'MALE'
+        ? '2'
+        : '3'
+      : representativeGender === 'MALE'
+        ? '0'
+        : '1';
+  const cccdMatch =
+    provinceOk &&
+    cccd[3] === genderDigit &&
+    cccd.slice(4, 6) === String(birthYear % 100).padStart(2, '0');
+  if (!cccdMatch) return false;
+  if (!cccdIssueDate) return true;
+  const issue = new Date(`${cccdIssueDate}T00:00:00`);
+  return !Number.isNaN(issue.getTime()) && issue <= todayMidnight && issue.getFullYear() - birthYear >= 14;
+}
+
 export function computeInternalRiskSummary(payload: LessorApplicationPayload): {
   riskScore: number;
   flags: string;

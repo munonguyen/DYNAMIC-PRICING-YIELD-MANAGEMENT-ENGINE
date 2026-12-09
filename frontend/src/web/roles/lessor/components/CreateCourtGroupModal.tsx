@@ -3,7 +3,7 @@ import '@shared/i18n/courtDiscovery';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, KeyRound, MapPin, QrCode, Upload, X } from 'lucide-react';
+import { Check, KeyRound, MapPin, QrCode, Upload, Users, X } from 'lucide-react';
 import type {
   BalancePaymentMode,
   CheckinVerificationMode,
@@ -11,7 +11,8 @@ import type {
   SportTypeItem,
   VenueProviderInfo,
 } from '@shared/types/marketplace';
-import { formatVnd } from '@shared/api/marketplaceApi';
+import { formatVnd, marketplaceApi } from '@shared/api/marketplaceApi';
+import { courtFormatLabel, formatsForSport } from '@shared/utils/courtDiscovery';
 import { ActionButton, PillSelect } from '@shared/components/ui/FairwayControls';
 import { InlineAlertBanner } from '@shared/components/ui/SystemToast';
 import { describeSystemError } from '@shared/utils/systemMessages';
@@ -46,12 +47,18 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
   onCreateListing,
   onCreatedSuccess,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { t: dc } = useTranslation('courtDiscovery');
+  const lang = i18n.resolvedLanguage || i18n.language || 'vi';
   const [createdCourt, setCreatedCourt] = useState<{id:string; sportCode:string}|null>(null);
   useEffect(()=>{if(!open)setCreatedCourt(null);},[open]);
   const [groupName, setGroupName] = useState('');
   const [sportCode, setSportCode] = useState(sports[0]?.code ?? 'PICKLEBALL');
+  const [selectedFormatCodes, setSelectedFormatCodes] = useState<string[]>([]);
+  const sportFormats = formatsForSport(sportCode);
+  useEffect(() => {
+    setSelectedFormatCodes([]);
+  }, [sportCode]);
   const [venueName, setVenueName] = useState(defaultVenueName);
   const [address, setAddress] = useState(defaultAddress);
   const [capacity, setCapacity] = useState(4);
@@ -157,10 +164,23 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
     setError('');
     try {
       const createdId = await onCreateListing(created);
+      let savedInline = false;
+      if (typeof createdId === 'string' && /^[0-9a-f-]{36}$/i.test(createdId) && selectedFormatCodes.length > 0) {
+        try {
+          await marketplaceApi.saveCourtPlayProfile(createdId, selectedFormatCodes, 0);
+          savedInline = true;
+        } catch {
+          savedInline = false;
+        }
+      }
       onCreatedSuccess(created.groupName);
       setGroupName('');
-      if (typeof createdId === 'string' && /^[0-9a-f-]{36}$/i.test(createdId)) setCreatedCourt({id:createdId,sportCode:sportObj.code});
-      else onClose();
+      setSelectedFormatCodes([]);
+      if (typeof createdId === 'string' && /^[0-9a-f-]{36}$/i.test(createdId) && !savedInline) {
+        setCreatedCourt({ id: createdId, sportCode: sportObj.code });
+      } else {
+        onClose();
+      }
     } catch (err) {
       setError(describeSystemError(err, t('lessorExtra.createCourtGroup.createError')).message);
     } finally {
@@ -262,6 +282,78 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
                       onChange={setSportCode}
                       options={sports.map((sp) => ({ value: sp.code, label: sp.name }))}
                     />
+                  </div>
+
+                  <div className="sm:col-span-2 rounded-2xl border border-[#DCE7E0] bg-[#F5F9F6] p-3.5 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 font-bold text-[#16422C]">
+                        <Users className="h-3.5 w-3.5 shrink-0" />
+                        {dc('createInlineTitle')}
+                      </span>
+                      {selectedFormatCodes.length > 0 && (() => {
+                        const chosen = sportFormats.filter((f) => selectedFormatCodes.includes(f.code));
+                        const counts = chosen.map((f) => f.simultaneousPlayers);
+                        const minP = Math.min(...counts);
+                        const maxP = Math.max(...counts);
+                        const range = minP === maxP ? `${minP}` : `${minP}–${maxP}`;
+                        return (
+                          <span className="rounded-full bg-[#E7F7D4] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#16422C]">
+                            {dc('selectedFormatsSummary', {
+                              count: chosen.length,
+                              range: dc('playersOption', { count: range }),
+                            })}
+                          </span>
+                        );
+                      })()}
+                    </div>
+                    <p className="text-[11px] leading-relaxed text-neutral-600">
+                      {dc('createInlineHelp', { sport: sports.find((s) => s.code === sportCode)?.name ?? sportCode })}
+                    </p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {sportFormats.map((f) => {
+                        const active = selectedFormatCodes.includes(f.code);
+                        return (
+                          <label
+                            key={f.code}
+                            className={`flex cursor-pointer items-start justify-between gap-2 rounded-xl border p-2.5 transition-colors ${
+                              active
+                                ? 'border-[#16422C] bg-white ring-1 ring-[#16422C]'
+                                : 'border-neutral-200 bg-white hover:border-neutral-300'
+                            }`}
+                          >
+                            <span className="flex items-start gap-2 min-w-0">
+                              <input
+                                type="checkbox"
+                                checked={active}
+                                onChange={() =>
+                                  setSelectedFormatCodes((prev) =>
+                                    prev.includes(f.code) ? prev.filter((c) => c !== f.code) : [...prev, f.code]
+                                  )
+                                }
+                                className="mt-0.5 h-4 w-4 shrink-0 accent-[#16422C]"
+                              />
+                              <span className="min-w-0">
+                                <strong className="block text-[#0F172A]">{courtFormatLabel(f, lang)}</strong>
+                                <span className="block text-[10.5px] text-neutral-500">
+                                  {dc('sideAndTotal', {
+                                    side: f.playersPerSide,
+                                    total: f.simultaneousPlayers,
+                                  })}
+                                </span>
+                              </span>
+                            </span>
+                            {active && (
+                              <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#16422C] text-white">
+                                <Check className="h-2.5 w-2.5" />
+                              </span>
+                            )}
+                          </label>
+                        );
+                      })}
+                    </div>
+                    {selectedFormatCodes.length === 0 && (
+                      <p className="text-[11px] text-amber-800">{dc('createInlineEmpty')}</p>
+                    )}
                   </div>
 
                   <div>
@@ -554,7 +646,7 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
                   {t('lessorExtra.createCourtGroup.section3Title')}
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   {[
                     {
                       id: 'QR_STAFF' as const,
@@ -565,6 +657,11 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
                       id: 'PIN_COUNTER' as const,
                       titleKey: 'lessorExtra.createCourtGroup.checkinPinTitle',
                       descKey: 'lessorExtra.createCourtGroup.checkinPinDesc',
+                    },
+                    {
+                      id: 'QR_AND_PIN' as const,
+                      titleKey: 'lessorExtra.createCourtGroup.checkinBothTitle',
+                      descKey: 'lessorExtra.createCourtGroup.checkinBothDesc',
                     },
                   ].map((opt) => {
                     const active = checkinMode === opt.id;
@@ -582,8 +679,13 @@ export const CreateCourtGroupModal: React.FC<CreateCourtGroupModalProps> = ({
                         <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F172A]">
                           {opt.id === 'QR_STAFF' ? (
                             <QrCode className="h-3.5 w-3.5 text-[#16422C]" />
-                          ) : (
+                          ) : opt.id === 'PIN_COUNTER' ? (
                             <KeyRound className="h-3.5 w-3.5 text-[#0E4F7E]" />
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[#16422C]">
+                              <QrCode className="h-3.5 w-3.5" />
+                              <KeyRound className="h-3 w-3 text-[#0E4F7E]" />
+                            </span>
                           )}
                           {t(opt.titleKey)}
                         </div>

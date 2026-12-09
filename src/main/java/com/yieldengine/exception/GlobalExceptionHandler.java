@@ -7,7 +7,6 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.dao.PessimisticLockingFailureException;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
@@ -29,73 +28,69 @@ import java.util.stream.Collectors;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    @ExceptionHandler({HttpMessageNotReadableException.class, ServletRequestBindingException.class, MethodArgumentTypeMismatchException.class})
+    @ExceptionHandler({HttpMessageNotReadableException.class, ServletRequestBindingException.class,
+            MethodArgumentTypeMismatchException.class, org.springframework.web.multipart.support.MissingServletRequestPartException.class})
     public ResponseEntity<ErrorResponse> handleInvalidRequest(Exception ex, HttpServletRequest request) {
-        return buildResponse(HttpStatus.BAD_REQUEST, "BAD_REQUEST", Messages.get("error.bad_request"), request, null);
+        return buildResponse(ErrorCode.BAD_REQUEST, request);
     }
 
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ErrorResponse> handleMissingRoute(NoResourceFoundException ex, HttpServletRequest request) {
-        return buildResponse(HttpStatus.NOT_FOUND, "NOT_FOUND", Messages.get("error.not_found"), request, null);
+        return buildResponse(ErrorCode.NOT_FOUND, request);
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     public ResponseEntity<ErrorResponse> handleUnsupportedMedia(HttpMediaTypeNotSupportedException ex, HttpServletRequest request) {
-        return buildResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_MEDIA", Messages.get("error.unsupported_media"), request, null);
+        return buildResponse(ErrorCode.UNSUPPORTED_MEDIA, request);
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ErrorResponse> handleUnsupportedMethod(HttpRequestMethodNotSupportedException ex, HttpServletRequest request) {
-        var response = buildResponse(HttpStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED", Messages.get("error.method_not_allowed"), request, null);
+        var response = buildResponse(ErrorCode.METHOD_NOT_ALLOWED, request);
         return ResponseEntity.status(response.getStatusCode()).headers(ex.getHeaders()).body(response.getBody());
     }
 
     @ExceptionHandler(AppException.class)
     public ResponseEntity<ErrorResponse> handleAppException(AppException ex, HttpServletRequest request) {
-        log.warn("Application exception: {} (status: {}, code: {})", ex.getMessage(), ex.getStatus(), ex.getErrorCode());
-        return buildResponse(ex.getStatus(), ex.getErrorCode(), ex.getMessage(), request, null);
+        ErrorCode error = ex.getError();
+        log.warn("Application exception: {} (status: {}, code: {})", ex.getMessage(), error.getStatusCode(), error.getCode());
+        return buildResponse(error, ex.getMessage(), request, null);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleIllegalArgument(IllegalArgumentException ex, HttpServletRequest request) {
         log.warn("Invalid argument on {}: {}", request.getRequestURI(), ex.getMessage());
-        return buildResponse(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENT", ex.getMessage(), request, null);
+        return buildResponse(ErrorCode.INVALID_ARGUMENT, ex.getMessage(), request, null);
     }
 
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<ErrorResponse> handleIllegalState(IllegalStateException ex, HttpServletRequest request) {
         log.warn("Illegal state on {}: {}", request.getRequestURI(), ex.getMessage());
-        return buildResponse(HttpStatus.CONFLICT, "ILLEGAL_STATE", ex.getMessage(), request, null);
+        return buildResponse(ErrorCode.ILLEGAL_STATE, ex.getMessage(), request, null);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(DataIntegrityViolationException ex, HttpServletRequest request) {
         log.warn("Database integrity/exclusion constraint triggered on {}: {}", request.getRequestURI(), ex.getMostSpecificCause().getMessage());
-        return buildResponse(HttpStatus.CONFLICT, "DATA_CONFLICT", Messages.get("error.data_conflict"), request, null);
+        return buildResponse(ErrorCode.DATA_CONFLICT, request);
     }
 
     @ExceptionHandler(OptimisticLockingFailureException.class)
     public ResponseEntity<ErrorResponse> handleOptimisticLock(OptimisticLockingFailureException ex, HttpServletRequest request) {
         log.warn("Optimistic locking conflict on path: {}", request.getRequestURI());
-        return buildResponse(HttpStatus.CONFLICT, "OPTIMISTIC_LOCK", Messages.get("error.optimistic_lock"), request, null);
+        return buildResponse(ErrorCode.OPTIMISTIC_LOCK, request);
     }
 
     @ExceptionHandler(PessimisticLockingFailureException.class)
     public ResponseEntity<ErrorResponse> handlePessimisticLock(PessimisticLockingFailureException ex, HttpServletRequest request) {
         log.warn("Lock contention conflict on path {}: {}", request.getRequestURI(), ex.getMessage());
-        return buildResponse(HttpStatus.CONFLICT, "LOCK_CONTENTION", Messages.get("error.lock_contention"), request, null);
+        return buildResponse(ErrorCode.LOCK_CONTENTION, request);
     }
 
     @ExceptionHandler(DataAccessException.class)
     public ResponseEntity<ErrorResponse> handleDataAccessException(DataAccessException ex, HttpServletRequest request) {
         log.error("Database connectivity or query failure on {}: {}", request.getRequestURI(), ex.getMessage());
-        return buildResponse(
-                HttpStatus.SERVICE_UNAVAILABLE,
-                "DB_UNAVAILABLE",
-                Messages.get("error.db_unavailable"),
-                request,
-                null
-        );
+        return buildResponse(ErrorCode.DB_UNAVAILABLE, request);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -114,18 +109,15 @@ public class GlobalExceptionHandler {
         String message = summary.isBlank()
                 ? Messages.get("error.validation.generic")
                 : Messages.get("error.validation.summary", summary);
-        return buildResponse(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", message, request, errors);
+        return buildResponse(ErrorCode.VALIDATION_FAILED, message, request, errors);
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGenericException(Exception ex, HttpServletRequest request) {
         log.error("Unhandled exception processing request: {}", request.getRequestURI(), ex);
         boolean isRedis = ex.getMessage() != null && ex.getMessage().contains("Redis");
-        String code = isRedis ? "REDIS_UNAVAILABLE" : "INTERNAL_ERROR";
-        String detail = isRedis
-                ? Messages.get("error.redis_unavailable")
-                : Messages.get("error.internal");
-        return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, code, detail, request, null);
+        ErrorCode error = isRedis ? ErrorCode.REDIS_UNAVAILABLE : ErrorCode.INTERNAL_ERROR;
+        return buildResponse(error, request);
     }
 
     private static String localizeConstraintMessage(String raw) {
@@ -150,17 +142,24 @@ public class GlobalExceptionHandler {
     }
 
     private ResponseEntity<ErrorResponse> buildResponse(
-            HttpStatus status,
-            String code,
+            ErrorCode error,
+            HttpServletRequest request
+    ) {
+        return buildResponse(error, error.getMessage(), request, null);
+    }
+
+    private ResponseEntity<ErrorResponse> buildResponse(
+            ErrorCode error,
             String message,
             HttpServletRequest request,
             Map<String, String> validationErrors
     ) {
+        var status = error.getStatusCode();
         ErrorResponse errorResponse = ErrorResponse.builder()
                 .timestamp(Instant.now())
                 .status(status.value())
                 .error(status.getReasonPhrase())
-                .code(code)
+                .code(error.getCode())
                 .message(message)
                 .path(request.getRequestURI())
                 .validationErrors(validationErrors)

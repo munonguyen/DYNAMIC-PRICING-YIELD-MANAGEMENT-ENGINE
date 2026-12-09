@@ -1,0 +1,13 @@
+{
+  "repository": "munonguyen/BookShop",
+  "branch": "course/initial-chat-message",
+  "commit": "82ded6f65ff1b246f5248d1d6f10f7b4400c7432",
+  "files": [
+    "chat-service/src/main/java/com/devteria/chat/exception/ErrorCode.java",
+    "chat-service/src/main/java/com/devteria/chat/exception/AppException.java",
+    "chat-service/src/main/java/com/devteria/chat/exception/GlobalExceptionHandler.java",
+    "chat-service/src/main/java/com/devteria/chat/service/ConversationService.java"
+  ],
+  "retrievedAt": "2026-12-03",
+  "architectureUse": "typed error catalog inside a monolith; no service split; preserve ArenaPulse wire codes"
+}

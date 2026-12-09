@@ -1,0 +1,21 @@
+diff --git a/src/main/java/com/yieldengine/service/AccountantRevenueService.java b/src/main/java/com/yieldengine/service/AccountantRevenueService.java
+index 2d9816b..99b928f 100644
+--- a/src/main/java/com/yieldengine/service/AccountantRevenueService.java
++++ b/src/main/java/com/yieldengine/service/AccountantRevenueService.java
+@@ -1,5 +1,6 @@
+ package com.yieldengine.service;
+ 
++import com.yieldengine.exception.ErrorCode;
+ import com.yieldengine.builder.FinanceAndRevenueBuilder;
+ import com.yieldengine.builder.RevenueReportAccumulator;
+ import com.yieldengine.entity.Booking;
+@@ -336,8 +337,7 @@ public class AccountantRevenueService {
+ 
+     @Transactional
+     public Map<String, Object> issueVatInvoice(UUID bookingId, IssueVatInvoiceRequest request, SessionPrincipal actor) {
+-        throw new BusinessConflictException("TAX_TREATMENT_NOT_CONFIGURED",
+-                "Chưa có hồ sơ phân loại thuế và mức thuế được phê duyệt; không thể phát hành hóa đơn với thuế suất mặc định.");
++        throw new BusinessConflictException(ErrorCode.TAX_TREATMENT_NOT_CONFIGURED);
+     }
+ 
+     private Map<UUID, TenantDisbursementAggregate> loadTenantDisbursements(UUID tenantId, Instant from, Instant to) {

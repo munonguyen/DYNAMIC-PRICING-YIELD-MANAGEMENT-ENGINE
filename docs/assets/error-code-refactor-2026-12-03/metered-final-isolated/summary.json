@@ -1,0 +1,20 @@
+{
+  "phase": "metered-final-isolated",
+  "exitCode": 0,
+  "classes": [
+    {
+      "name": "com.yieldengine.controller.MeteredRentalPostgresIntegrationTest",
+      "tests": "13",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    }
+  ],
+  "totals": {
+    "tests": 13,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  }
+}

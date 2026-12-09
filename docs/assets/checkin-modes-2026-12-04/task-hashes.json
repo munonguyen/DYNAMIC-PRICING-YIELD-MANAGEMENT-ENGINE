@@ -1,0 +1,86 @@
+{
+  "src/main/java/com/yieldengine/dto/request/ResourceGroupRequest.java": {
+    "before": "3e82d64f650fe0f0731d7820b3c8ffeedbc03b3ada3cef9dda374d85c496013f",
+    "after": "f94907711e82e4ab17e4499f7608c698fb29250e05f26d960ed71c6400ee0945"
+  },
+  "src/main/java/com/yieldengine/enums/CheckinMode.java": {
+    "before": null,
+    "after": "bd9a8b01e5e075a3c5e90a8887fbae1383e28e3351961f63f1cca071781a254f"
+  },
+  "src/main/java/com/yieldengine/mapper/InventoryMapper.java": {
+    "before": "324eb0bbb552b3edb7ef8e85267f40ffaf9e59dc43c2d94a76dd594845da64b7",
+    "after": "2b3d63e808eeb2d8bebdc2cfdbfaa0e1b315e5b060227f2f537438063f0b33d7"
+  },
+  "src/main/java/com/yieldengine/record/marketplace/UpdateCourtGroupRequest.java": {
+    "before": "0900d9bbe811df192252cb5d08573270a92ad513e8954fd9abe8ff74e99e0c26",
+    "after": "d793e2a78f172f2634959bc76e1ee26e002ba5ea1c882d048340e91cec894452"
+  },
+  "src/main/java/com/yieldengine/record/marketplace/UpdateVenueSettingsRequest.java": {
+    "before": "d119ae219626bc3cd85b2ae031d4270d41a3eec2fe8c55c5d43b87596b1c26ee",
+    "after": "c7227f6a5072b0a90ab0d990d730a316e81d3a0395dbc6f78ca9f551cff457ad"
+  },
+  "src/main/java/com/yieldengine/service/CheckInService.java": {
+    "before": "09df113d0bdf177c563bb36368bb9f452d83e617e0daa45abe4022fbe67dafbc",
+    "after": "78d1bdc116452bd97038b75519a57b9c1183e9a7dc92f5253b1bbaeef7c70994"
+  },
+  "src/main/java/com/yieldengine/service/CustomerTicketReadService.java": {
+    "before": "ff031fc7a02e673b05c87384165a904c17247955cd1df1536deb7ec77dad72d8",
+    "after": "a844307cd75c8d7e7f31752548a45a2473e914660e10e32d61287f2fb435ebf7"
+  },
+  "src/main/java/com/yieldengine/service/TicketEmailTemplateRenderer.java": {
+    "before": "01b83d74aabf6b139b9639ed0bdacd7cee6eeb9dd95a693605f72ae1e9fb59ea",
+    "after": "7f894d0287587a47e697cb56741c65af1ae12af2d5e43635f719d58f65720906"
+  },
+  "src/main/java/com/yieldengine/service/TicketPassService.java": {
+    "before": "14645ee4b66f309b3793bff9fc7cbe1b60fb8d5433d2baef02d5d916a82c9825",
+    "after": "4fb20ddd5fb91dc96dcf43567596544c71ff63aaa16e4ea2e9251389e069b5c5"
+  },
+  "src/main/java/com/yieldengine/service/worker/OutboxRelayScheduler.java": {
+    "before": "a7945973013be4919a1b9596df9e965319f9431d4585cdbf952a7f76fc9be83e",
+    "after": "81e2abc77611ca4ca531e821751388548dda3e8dbd60879f187423b91badd176"
+  },
+  "src/main/resources/db/migration/V62__dual_checkin_modes.sql": {
+    "before": null,
+    "after": "4b2f0c2b0ed81ab6758e4be2834a41294328e269284309890df82108aba144fe"
+  },
+  "src/main/resources/messages.properties": {
+    "before": "f9e6933ad852a872566b3fe86b136855e53b5545534582b2257b9dbff5d6e9a0",
+    "after": "8570c43c75d1bdfebc0428935623f99cfad4be10d980b82678368b2316345403"
+  },
+  "src/main/resources/messages_en.properties": {
+    "before": "6bb17d2c68b25008eda2c64e9e1d7b6d97f4c187dbba817b8a44d37598974edc",
+    "after": "bc3b73c3436e074b5f1aef1e6727aa216d2b2265a8246d2eb8709012c3678abe"
+  },
+  "src/main/resources/messages_vi.properties": {
+    "before": "a985b8392cf716c10ee3ff7bd99b7a9c24aedce340fce234639d55034b39f4a5",
+    "after": "f389c57e5578d7dc1edcf7a060a962b2c9d64a5ed8c5a259f06aab683242087d"
+  },
+  "src/main/resources/templates/email/booking-ticket-pass.html": {
+    "before": "9416f0e1b01d56acac9d32e14fe136255293e5759cbd23f90d097ef38ec6a4ed",
+    "after": "52b270feb78e839ac1d88408ced9f71592759e54d110b37b96172bd85184ea05"
+  },
+  "src/test/java/com/yieldengine/controller/CheckinModesIntegrationTest.java": {
+    "before": null,
+    "after": "e148d26ee56a23a9ff20f6451201bfdd387b47122276de51ecabe8391e011ce2"
+  },
+  "src/test/java/com/yieldengine/i18n/NotificationMessagesContractTest.java": {
+    "before": null,
+    "after": "33544244fd15adcdea98219a6fe6e4a40e6de1eac58258bd2865496d3c40ed08"
+  },
+  "src/test/java/com/yieldengine/service/CheckInPinSecurityTest.java": {
+    "before": "df12763353f949be6f1d56e90f65c72f5d628409473a44ad7c245c9a79504c29",
+    "after": "d92d5612b1de78320bb4a9fae1a527b57850e520dcddfa99251bf9158a33cf24"
+  },
+  "src/test/java/com/yieldengine/service/OutboxRelayIntegrationTest.java": {
+    "before": "962f1a2f4063c4ab7cfae492de0f719320804c1742424bf687700ff9e2603127",
+    "after": "962f1a2f4063c4ab7cfae492de0f719320804c1742424bf687700ff9e2603127"
+  },
+  "src/test/java/com/yieldengine/service/QrTicketEmailTest.java": {
+    "before": "66b1f9dddb681f8670ecbb1253b89aec57c95488e70246928142acbf0a172572",
+    "after": "d940ca5a21b8a742046e3f782403b92933fccde8ca24e7e0b1fdace5d1fd453e"
+  },
+  "src/test/java/com/yieldengine/service/TicketModeContractTest.java": {
+    "before": null,
+    "after": "77635b6ce7363fdff4c7a5e1e7fab9aadb16efa697852375806c033491106f4b"
+  }
+}

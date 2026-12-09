@@ -1,5 +1,6 @@
 package com.yieldengine.service;
 
+import com.yieldengine.exception.ErrorCode;
 import com.yieldengine.config.GoogleOAuthProperties;
 import com.yieldengine.exception.BusinessConflictException;
 import com.yieldengine.exception.UnauthorizedException;
@@ -99,7 +100,7 @@ public class GoogleOAuthService {
         if (ticket == null || ticket.expiresAt().isBefore(Instant.now())
                 || !CryptoHashUtils.constantTimeEquals(
                         CryptoHashUtils.sha256Hex(request.proof().trim()), ticket.proofHash())) {
-            throw new UnauthorizedException("AUTH_GOOGLE_EXCHANGE_FAILED", Messages.get("auth.google_exchange_failed"));
+            throw new UnauthorizedException(ErrorCode.AUTH_GOOGLE_EXCHANGE_FAILED);
         }
         return authService.loginOrRegisterWithGoogle(
                 ticket.email(), ticket.givenName(), ticket.familyName(), ticket.fullName());
@@ -107,7 +108,7 @@ public class GoogleOAuthService {
 
     private void requireConfigured() {
         if (!isConfigured()) {
-            throw new BusinessConflictException("AUTH_GOOGLE_DISABLED", Messages.get("auth.google_disabled"));
+            throw new BusinessConflictException(ErrorCode.AUTH_GOOGLE_DISABLED);
         }
     }
 }

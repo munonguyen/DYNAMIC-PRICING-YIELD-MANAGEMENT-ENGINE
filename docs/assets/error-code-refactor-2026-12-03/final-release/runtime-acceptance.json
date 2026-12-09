@@ -1,0 +1,51 @@
+{
+  "status": "FAIL",
+  "runtimeDirectory": "/tmp/arena-ts-runtime-pafkkl0l",
+  "scope": "Exact scoped executable JAR; disposable PostgreSQL/Redis; synthetic users. No production application or real provider requests.",
+  "cases": [
+    {
+      "name": "production_baseline_boot_and_fixture_login",
+      "status": "PASS",
+      "schema": "55"
+    },
+    {
+      "name": "disabled_policy_preserves_existing_login_and_redis_sessions",
+      "status": "PASS"
+    },
+    {
+      "name": "actual_jar_missing_multipart_preserves_400_and_error_shape",
+      "status": "PASS"
+    },
+    {
+      "name": "actual_jar_contact_unavailable_503_in_vi_and_en",
+      "status": "PASS",
+      "externalProviderCalls": 0
+    },
+    {
+      "name": "enabled_policy_blocks_password_and_email_oracle_preserves_existing_sessions",
+      "status": "PASS"
+    },
+    {
+      "name": "native_signed_challenge_wiring_and_atomic_single_use",
+      "status": "PASS",
+      "cloudflareResult": "Seeded isolated verified state; provider verification separately unit-tested"
+    },
+    {
+      "name": "legacy_pending_login_email_continuation_and_actual_fixture_SMTP_activation",
+      "status": "PASS"
+    },
+    {
+      "name": "protected_registration_rejects_missing_proof_before_database_write",
+      "status": "PASS"
+    },
+    {
+      "name": "single_registration_solve_to_fixture_SMTP_verification_without_login_or_replay",
+      "status": "PASS"
+    },
+    {
+      "name": "duplicate_registration_does_not_grant_continuation_to_existing_account",
+      "status": "PASS"
+    }
+  ],
+  "error": ""
+}

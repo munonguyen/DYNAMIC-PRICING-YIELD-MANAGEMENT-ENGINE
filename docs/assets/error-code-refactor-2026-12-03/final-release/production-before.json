@@ -1,0 +1,80 @@
+{
+  "backendSha256": "0ec0fe5150a73de310256033fdd3b880df23b89825737801fb3b0615770a1990",
+  "backendSize": 79549684,
+  "serviceActive": "active",
+  "schema": {
+    "version": 55,
+    "failed": 0
+  },
+  "policy": {
+    "enabled": true,
+    "action": "login",
+    "registrationEnabled": true
+  },
+  "configHashes": {
+    "/opt/arenapulse/.env": {
+      "sha256": "52bb332c4be7f22522dd0a48ec6e141b5dff1400dd0d62abaa5f66e8df2c0d9d",
+      "mode": "0o644"
+    },
+    "/opt/arenapulse/google-oauth.env": {
+      "sha256": "a158297bc24cb1f0230556622d66f575464099945ac074fe34a8e1f1c9d37cad",
+      "mode": "0o600"
+    },
+    "/opt/arenapulse/config/speedsms.env": {
+      "sha256": "155a3b49bdefa44da32ebf423ea8cabc31919c49c974422bbb6d0dee5ce6fd4f",
+      "mode": "0o600"
+    },
+    "/opt/arenapulse/config/brevo.env": {
+      "sha256": "8edef9a75cfca21dfa67e444c1ef82546864255ce0088ca8288d4d1a1f52e7c8",
+      "mode": "0o600"
+    },
+    "/opt/arenapulse/config/payos.env": {
+      "sha256": "aa84109cd4a41d63bc146e1015a8a595ab787e25bb2ebd3bc554d9c19a9cac0f",
+      "mode": "0o600"
+    },
+    "/opt/arenapulse/config/turnstile.env": {
+      "sha256": "06935fc053a616ed2eba7bd6ab9d3dc6e55b88b58b1104869315ee43ce379857",
+      "mode": "0o600"
+    },
+    "/etc/systemd/system/arenapulse-backend.service.d/payos-release.conf": {
+      "sha256": "82790f46d10cf95c661a61d84207d0cfe9dcf9ec7976e1779638f332ffcef6cb",
+      "mode": "0o644"
+    },
+    "/etc/systemd/system/arenapulse-backend.service.d/google-oauth.conf": {
+      "sha256": "b5bd1fb019bc71751cad8a498453ff778d6070151a95f59433da62a182dbfe99",
+      "mode": "0o644"
+    },
+    "/etc/systemd/system/arenapulse-backend.service.d/sms-otp.conf": {
+      "sha256": "2b69b0b0ada336f168418dafbbf58a5ff2efbbd016d4862249b6fb34e359407f",
+      "mode": "0o644"
+    },
+    "/etc/systemd/system/arenapulse-backend.service.d/social-profile.conf": {
+      "sha256": "92d36712c2fa25da888c5d631db55cb5aa798847d7496269f235ddf2c1d0d29a",
+      "mode": "0o644"
+    },
+    "/etc/systemd/system/arenapulse-backend.service.d/zz-turnstile.conf": {
+      "sha256": "6ee19e24b034e213d8f4828c7e392c85fa51b9e1fd24f137613a6b78b95a5f48",
+      "mode": "0o644"
+    },
+    "/etc/systemd/system/arenapulse-backend.service.d/zz-brevo-mail.conf": {
+      "sha256": "b71f7cfe4725f7ac9b1b22fb86608fa9f78f064d8aee31eb4d7103a3d33d990c",
+      "mode": "0o644"
+    }
+  },
+  "releaseDirectories": [
+    "20261130-204412",
+    "arena-brevo-20261202-193831",
+    "arena-court-discovery-20261202-1805",
+    "arena-registration-20261203-135704",
+    "arena-speedsms-20261202-171036",
+    "arena-speedsms-20261202-172200",
+    "arena-speedsms-20261202-173700",
+    "arena-speedsms-20261202-174000",
+    "arena-speedsms-20261202-180100",
+    "arena-turnstile-20261203-123402",
+    "arena-turnstile-20261203-125054",
+    "arena-web-20261202-162826",
+    "google-login-20261202-024336",
+    "social-profile-20261202-120311"
+  ]
+}

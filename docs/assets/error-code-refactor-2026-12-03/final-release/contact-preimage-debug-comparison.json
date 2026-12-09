@@ -1,0 +1,5 @@
+{
+  "fullJavapExceptDebugTablesIdentical": true,
+  "retained": "constant pool, flags, signatures, fields, methods, instructions, stack maps, annotations, MethodParameters, bootstrap methods",
+  "ignored": "printed classfile path/mtime/checksum, LineNumberTable and local-variable debug tables"
+}

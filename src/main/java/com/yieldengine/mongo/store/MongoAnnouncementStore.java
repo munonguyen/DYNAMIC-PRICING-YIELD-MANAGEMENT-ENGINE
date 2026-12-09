@@ -1,5 +1,7 @@
 package com.yieldengine.mongo.store;
 
+import com.yieldengine.id.UuidV7;
+
 import com.yieldengine.entity.PlatformAnnouncement;
 import com.yieldengine.i18n.Messages;
 import com.yieldengine.mongo.document.AnnouncementReadDocument;
@@ -39,7 +41,7 @@ public class MongoAnnouncementStore {
     private final MongoTemplate mongoTemplate;
 
     public PlatformAnnouncement save(PlatformAnnouncement entity, List<String> targetRoles) {
-        String id = entity.getId() != null ? entity.getId().toString() : UUID.randomUUID().toString();
+        String id = entity.getId() != null ? entity.getId().toString() : UuidV7.next().toString();
         Instant now = entity.getCreatedAt() != null ? entity.getCreatedAt() : Instant.now();
         Instant activeFrom = entity.getActiveFrom() != null ? entity.getActiveFrom() : now;
 

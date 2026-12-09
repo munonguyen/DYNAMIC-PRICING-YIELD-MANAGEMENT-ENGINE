@@ -1,0 +1,76 @@
+{
+  "phase": "accepted",
+  "exitCode": 0,
+  "classes": [
+    {
+      "name": "com.yieldengine.service.TicketModeContractTest",
+      "tests": "6",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.InternalFinanceReadinessIntegrationTest",
+      "tests": "14",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.CheckinModesIntegrationTest",
+      "tests": "13",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.PayOsCollectionIntegrationTest",
+      "tests": "37",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.PaymentWorkflowValidationTest",
+      "tests": "14",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.CheckInPinSecurityTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.i18n.NotificationMessagesContractTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.QrTicketEmailTest",
+      "tests": "5",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    }
+  ],
+  "totals": {
+    "tests": 92,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  }
+}

@@ -1,0 +1,13 @@
+[Unit]
+Description=Daily age check for 30-day PostgreSQL DBA password rotation (ArenaPulse)
+
+[Timer]
+# Runs daily at 03:15 UTC+7 (~20:15 UTC); rotate_pg_password.py skips unless age >= 30 days.
+# Stateful daily checking is safer than a 30-day cron because reboots cannot skip a rotation window.
+OnCalendar=*-*-* 20:15:00 UTC
+RandomizedDelaySec=15m
+Persistent=true
+Unit=arenapulse-pg-rotate-dba.service
+
+[Install]
+WantedBy=timers.target

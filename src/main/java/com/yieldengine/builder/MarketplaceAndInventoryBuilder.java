@@ -11,15 +11,16 @@ import com.yieldengine.record.marketplace.ListingSlotSummaryDto;
 import com.yieldengine.record.marketplace.PublishedListingResponse;
 import com.yieldengine.record.marketplace.SlotListingQuoteDto;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
 import java.util.List;
 
 /**
  * Centralized builders for Lessor Onboarding and Marketplace Court Listing DTOs.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class MarketplaceAndInventoryBuilder {
-
-    private MarketplaceAndInventoryBuilder() {
-    }
 
     public static LessorApplicationResponse lessorApplication(
             LessorApplication app,

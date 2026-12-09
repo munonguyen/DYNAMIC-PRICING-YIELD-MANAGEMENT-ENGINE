@@ -1,0 +1,11 @@
+{
+  "directory": "/var/folders/l6/2k48kj0x05lb8v9w0ds80z0c0000gn/T/arena-eotp-preimage-nqsg6b0t",
+  "sha256": {
+    "frontend/package.json": "871ab00207dac3f2b1dd61cc0e549843cdae54d2a03a605f072add53ab99ddb2",
+    "frontend/package-lock.json": "4b36fc0f5eb48dd0ee46663d68fb044f696d22d5d51198ddb239dd52548b4581",
+    "frontend/src/web/roles/user/components/ContactVerificationCards.tsx": "dc8f5c35385d8dbd544d1f63d669b7537f4cd77edd116702d768a18c9af16a2a",
+    "frontend/src/web/roles/user/components/CheckoutContactFields.tsx": "3d73824311d5b6bcf65fb225310277830c2659c6067b0332dc2aa356ffb1e19d",
+    "src/main/java/com/yieldengine/service/ContactVerificationService.java": "bbcfee4dd8dd5fed6f07951b4998a17b43a3210d14727a2437b4643850c8715f",
+    "src/main/java/com/yieldengine/record/account/AccountVerificationResponse.java": "44b89670d7467e4f4e54ab0255e71d15aaea4a5e7929305b86b05cca2ab659e4"
+  }
+}

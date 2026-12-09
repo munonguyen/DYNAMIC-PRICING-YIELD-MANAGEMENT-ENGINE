@@ -31,6 +31,7 @@ import { mobileApiClient } from '@/services/apiClient';
 import { PulseDot, triggerHaptic } from '@/components/common/MotionPrimitives';
 import { COLORS, RADII, SHADOWS, SPACING, TYPOGRAPHY } from '@/theme';
 import { formatSlotWindow, formatVnd } from '@/utils/formatters';
+import { resolveTicketPassDisplay } from '@/utils/checkinMode';
 import {
   detectPhoneCountry,
   normalizeE164Phone,
@@ -38,6 +39,7 @@ import {
   validateCheckoutFullName,
 } from '@/utils/contactValidation';
 import { PrimaryButton } from '@/components/common/PrimaryButton';
+import { PhoneChannelChoice, usePhoneChannels, usePhoneCooldown, type PhoneDeliveryChannel } from '@/components/eotp/PhoneChannelChoice';
 import { QrMatrixView } from '@/components/common/QrMatrixView';
 
 interface CheckoutScreenProps {
@@ -69,7 +71,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
   onOpenScheduleTickets,
   onBack,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [providers, setProviders] = useState<CheckoutProvider[]>([]);
   const [selectedProvider, setSelectedProvider] = useState<CheckoutProvider | null>(null);
   const [providerState, setProviderState] = useState<'LOADING' | 'READY' | 'ERROR'>('LOADING');
@@ -91,6 +93,16 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
   const [otpChallengeId, setOtpChallengeId] = useState<string | null>(null);
   const [otpCode, setOtpCode] = useState('');
   const [otpBusy, setOtpBusy] = useState(false);
+  const [deliveryChannel, setDeliveryChannel] = useState<PhoneDeliveryChannel>('sms');
+  const phoneChannels = usePhoneChannels(session?.userId);
+  const phoneCooldown = usePhoneCooldown();
+  const zaloAvailable = phoneChannels.zalo && phoneCountry === 'VN';
+  const otpEpoch = useRef(0);
+  useEffect(() => {
+    otpEpoch.current += 1; setOtpChallengeId(null); setOtpCode(''); setOtpBusy(false);
+    setNotice(null); setError(null);
+    return () => { otpEpoch.current += 1; };
+  }, [session?.userId, holdResult?.reservationId, customerPhone, phoneCountry, deliveryChannel]);
 
   const contactEdited = useRef({ name: false, phone: false, email: false });
   const [needVat, setNeedVat] = useState(false);
@@ -352,12 +364,13 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
   };
 
   const handleSendCheckoutPhoneOtp = async () => {
-    if (!holdResult) return;
+    if (!holdResult || otpBusy || phoneCooldown.seconds > 0 || (deliveryChannel === 'zalo' && !zaloAvailable)) return;
     const targetPhone = normalizeE164Phone(customerPhone, phoneCountry);
     if (!targetPhone) {
       setError(t('checkout.phoneInvalid', { country: selectedCountryObj.label }));
       return;
     }
+    const epoch = otpEpoch.current; phoneCooldown.start();
     setOtpBusy(true);
     setError(null);
     setNotice(null);
@@ -366,19 +379,22 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
         holdResult.reservationId,
         'PHONE',
         targetPhone,
-        phoneCountry
+        phoneCountry,
+        deliveryChannel
       );
+      if (epoch !== otpEpoch.current) return;
       setOtpChallengeId(challenge.challengeId);
       setNotice(challenge.deliveryMessage);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('checkout.otpSendFailed'));
+      if (epoch === otpEpoch.current) setError(err instanceof Error ? err.message : t('checkout.otpSendFailed'));
     } finally {
-      setOtpBusy(false);
+      if (epoch === otpEpoch.current) setOtpBusy(false);
     }
   };
 
   const handleVerifyCheckoutPhoneOtp = async () => {
-    if (!holdResult || !otpChallengeId || !otpCode.trim()) return;
+    if (!holdResult || otpBusy || !otpChallengeId || !otpCode.trim()) return;
+    const epoch = otpEpoch.current;
     setOtpBusy(true);
     setError(null);
     try {
@@ -387,14 +403,15 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
         otpChallengeId,
         otpCode.trim()
       );
+      if (epoch !== otpEpoch.current) return;
       setCheckoutProof(verified);
       setOtpChallengeId(null);
       setOtpCode('');
       setNotice(t('checkout.otpVerifySuccess'));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('checkout.otpVerifyFailed'));
+      if (epoch === otpEpoch.current) setError(err instanceof Error ? err.message : t('checkout.otpVerifyFailed'));
     } finally {
-      setOtpBusy(false);
+      if (epoch === otpEpoch.current) setOtpBusy(false);
     }
   };
 
@@ -703,20 +720,37 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
               })}
             </Text>
 
-            {ticket?.qrToken ? (
-              <QrMatrixView
-                value={ticket.qrToken}
-                size={204}
-                caption={t('checkout.qrCaption')}
-              />
-            ) : null}
+            {(() => {
+              const passDisplay = resolveTicketPassDisplay(
+                ticket?.checkinMode ?? listing.checkinMode,
+                ticket?.qrToken,
+                ticket?.checkinPinCode,
+                ticket?.rentalMode
+              );
+              return (
+                <>
+                  {passDisplay.isMeteredQr ? (
+                    <View style={styles.pinBox}>
+                      <Text style={styles.pinLabel}>{t('checkout.meteredQrBadge')}</Text>
+                    </View>
+                  ) : null}
+                  {passDisplay.showQr && ticket?.qrToken ? (
+                    <QrMatrixView
+                      value={ticket.qrToken}
+                      size={204}
+                      caption={passDisplay.isMeteredQr ? t('checkout.meteredQrCaption') : t('checkout.qrCaption')}
+                    />
+                  ) : null}
 
-            {ticket?.checkinPinCode ? (
-              <View style={styles.pinBox}>
-                <Text style={styles.pinLabel}>{t('checkout.pinLabel')}</Text>
-                <Text style={styles.pinValue}>{ticket.checkinPinCode}</Text>
-              </View>
-            ) : null}
+                  {passDisplay.showPin && ticket?.checkinPinCode ? (
+                    <View style={styles.pinBox}>
+                      <Text style={styles.pinLabel}>{t('checkout.pinLabel')}</Text>
+                      <Text style={styles.pinValue}>{ticket.checkinPinCode}</Text>
+                    </View>
+                  ) : null}
+                </>
+              );
+            })()}
 
             {/* Separate Accounting Facts: Rental vs Online Collected vs Venue Remaining */}
             <View style={styles.accountingGrid}>
@@ -864,36 +898,94 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
                 ) : null}
               </View>
 
-              {/* Online Payment Providers (Hidden when DIRECT is chosen) */}
-              {paymentMode !== 'DIRECT' ? (
-                <View style={{ gap: SPACING.xs + 2, marginTop: 4 }}>
-                  <Text style={styles.label}>{t('checkout.gatewayLabel')}</Text>
-                  {providerState === 'READY' && selectedProvider === 'PAYOS' ? (
-                    <View style={styles.paymentMethodCard}>
-                      <Text style={styles.paymentMethodTitle}>{t('checkout.providers.PAYOS')}</Text>
-                      <Text style={styles.mutedText}>{t('checkout.vietqrMethodDetail')}</Text>
-                    </View>
-                  ) : (
-                    <View style={{ gap: 6 }}>
-                      <Text style={styles.mutedText}>
-                        {providerState === 'LOADING'
-                          ? t('checkout.loadingProviders')
-                          : providerState === 'ERROR'
-                            ? t('checkout.loadProvidersFailed')
-                            : t('checkout.noProviders')}
-                      </Text>
-                      {providerState !== 'LOADING' ? (
-                        <PrimaryButton
-                          label={t('checkout.reloadProviders')}
-                          onPress={() => setProviderRevision((v) => v + 1)}
-                          variant="outline"
-                          compact
+              {/* Clean 2-Option Payment Method Selector (Synced with Payment Plan) */}
+              <View style={{ gap: SPACING.xs + 4, marginTop: 6 }}>
+                <Text style={styles.label}>{t('checkout.gatewayLabel')}</Text>
+                <View style={styles.methodGrid}>
+                  <Pressable
+                    disabled={!canConfigure || busy !== null}
+                    onPress={() => {
+                      triggerHaptic('selection');
+                      if (paymentMode === 'DIRECT') {
+                        setPaymentMode(!requiresFull && depositAmount > 0 ? 'DEPOSIT' : 'FULL');
+                      }
+                    }}
+                    style={[
+                      styles.methodCard,
+                      paymentMode !== 'DIRECT' && styles.methodCardActive,
+                    ]}
+                  >
+                    <View style={styles.methodTopRow}>
+                      <View style={[styles.methodIconBadge, paymentMode !== 'DIRECT' && styles.methodIconBadgeActive]}>
+                        <Ionicons
+                          name="qr-code-outline"
+                          size={18}
+                          color={paymentMode !== 'DIRECT' ? COLORS.white : COLORS.forest}
                         />
-                      ) : null}
+                      </View>
+                      <View style={styles.methodPill}>
+                        <Text style={styles.methodPillText}>{t('checkout.methodTransferBadge')}</Text>
+                      </View>
                     </View>
-                  )}
+                    <Text style={styles.methodTitle}>{t('checkout.methodTransferTitle')}</Text>
+                    <Text style={styles.methodSub}>{t('checkout.methodTransferSub')}</Text>
+                  </Pressable>
+
+                  <Pressable
+                    disabled={!canConfigure || busy !== null || !allowsDirectOption}
+                    onPress={() => {
+                      triggerHaptic('selection');
+                      if (allowsDirectOption) {
+                        setPaymentMode('DIRECT');
+                      }
+                    }}
+                    style={[
+                      styles.methodCard,
+                      paymentMode === 'DIRECT' && styles.methodCardActive,
+                      !allowsDirectOption && { opacity: 0.55 },
+                    ]}
+                  >
+                    <View style={styles.methodTopRow}>
+                      <View style={[styles.methodIconBadge, paymentMode === 'DIRECT' && styles.methodIconBadgeActive]}>
+                        <Ionicons
+                          name="storefront-outline"
+                          size={18}
+                          color={paymentMode === 'DIRECT' ? COLORS.white : COLORS.forest}
+                        />
+                      </View>
+                      <View style={[styles.methodPill, !allowsDirectOption && { backgroundColor: COLORS.surfaceSoft }]}>
+                        <Text style={[styles.methodPillText, !allowsDirectOption && { color: COLORS.muted }]}>
+                          {allowsDirectOption ? t('checkout.methodDirectBadge') : t('checkout.methodDirectUnavailableBadge')}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={styles.methodTitle}>{t('checkout.methodDirectTitle')}</Text>
+                    <Text style={styles.methodSub}>
+                      {t('checkout.methodDirectSub', { amount: formatVnd(effectivePrice) })}
+                    </Text>
+                  </Pressable>
                 </View>
-              ) : null}
+
+                {paymentMode !== 'DIRECT' && providerState !== 'READY' ? (
+                  <View style={{ gap: 6, marginTop: 2 }}>
+                    <Text style={styles.mutedText}>
+                      {providerState === 'LOADING'
+                        ? t('checkout.loadingProviders')
+                        : providerState === 'ERROR'
+                          ? t('checkout.loadProvidersFailed')
+                          : t('checkout.noProviders')}
+                    </Text>
+                    {providerState !== 'LOADING' ? (
+                      <PrimaryButton
+                        label={t('checkout.reloadProviders')}
+                        onPress={() => setProviderRevision((v) => v + 1)}
+                        variant="outline"
+                        compact
+                      />
+                    ) : null}
+                  </View>
+                ) : null}
+              </View>
 
               {holdExpired ? (
                 <Text style={styles.errorInline}>
@@ -995,15 +1087,16 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({
                   <Text style={styles.mutedText}>
                     {t('checkout.phoneOtpPromptBody')}
                   </Text>
+                  <PhoneChannelChoice value={deliveryChannel} onChange={setDeliveryChannel} disabled={otpBusy} zaloAvailable={zaloAvailable} />
                   <View style={styles.btnRow}>
                     <View style={{ flex: 1 }}>
                       <PrimaryButton
-                        label={otpBusy ? t('checkout.sendingOtp') : t('checkout.sendOtpBtn')}
+                        label={otpBusy ? t('checkout.sendingOtp') : phoneCooldown.seconds > 0 ? `${i18n.language.startsWith('en') ? 'Resend in' : 'Gửi lại sau'} ${phoneCooldown.seconds}s` : t('checkout.sendOtpBtn')}
                         icon="call-outline"
                         onPress={() => void handleSendCheckoutPhoneOtp()}
                         variant="forest"
                         compact
-                        disabled={otpBusy || !checkoutPhone}
+                        disabled={otpBusy || phoneCooldown.seconds > 0 || !checkoutPhone || (deliveryChannel === 'zalo' && !zaloAvailable)}
                       />
                     </View>
                     <View style={{ flex: 1 }}>
@@ -1312,6 +1405,51 @@ const styles = StyleSheet.create({
     borderColor: '#CBE3D3',
   },
   paymentMethodTitle: { fontSize: 13, fontWeight: '700', color: COLORS.forest },
+  methodGrid: {
+    gap: SPACING.sm,
+  },
+  methodCard: {
+    padding: SPACING.md,
+    borderRadius: RADII.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.white,
+    gap: 6,
+  },
+  methodCardActive: {
+    borderColor: COLORS.forest,
+    backgroundColor: COLORS.forestSoft,
+  },
+  methodTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  methodIconBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: COLORS.forestSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  methodIconBadgeActive: {
+    backgroundColor: COLORS.forest,
+  },
+  methodPill: {
+    backgroundColor: '#E7F7D4',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADII.pill,
+  },
+  methodPillText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: COLORS.forest,
+  },
+  methodTitle: { fontSize: 13.5, fontWeight: '800', color: COLORS.ink, marginTop: 2 },
+  methodSub: { fontSize: 11.5, color: COLORS.bodyInk, lineHeight: 16 },
   label: { fontSize: 12, fontWeight: '700', color: COLORS.bodyInk, marginTop: 2 },
   input: {
     backgroundColor: COLORS.surfaceSoft,

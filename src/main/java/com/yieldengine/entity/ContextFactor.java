@@ -1,5 +1,7 @@
 package com.yieldengine.entity;
 
+import com.yieldengine.id.UuidV7Generated;
+
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -18,7 +20,7 @@ import java.util.UUID;
 public class ContextFactor {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
+    @UuidV7Generated
     private UUID id;
 
     @Column(name = "tenant_id", nullable = false)

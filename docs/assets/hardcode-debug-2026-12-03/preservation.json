@@ -1,0 +1,28 @@
+{
+  "baseline_files": 1652,
+  "changed_existing_files_in_this_scope": [
+    "frontend/package.json",
+    "frontend/vite.config.ts",
+    "mobile/src/components/courts/CourtCard.tsx",
+    "mobile/src/components/shop/LessorProfileHeader.tsx",
+    "mobile/src/hooks/useAppState.ts",
+    "mobile/src/screens/CourtDetailScreen.tsx",
+    "mobile/src/screens/CourtsScreen.tsx",
+    "mobile/src/screens/HomeScreen.tsx",
+    "mobile/src/screens/LessorPortalScreen.tsx",
+    "mobile/src/services/apiClient.ts",
+    "mobile/src/services/chatSocket.ts",
+    "mobile/src/types/domain.ts",
+    "mobile/src/utils/formatters.ts",
+    "realtime/chat-socket-server.mjs",
+    "src/main/java/com/yieldengine/service/RealtimeEventBridge.java"
+  ],
+  "concurrent_changes_in_other_reserved_scopes": [
+    "README.md"
+  ],
+  "deleted_existing_files": [],
+  "unchanged_existing_files": 1636,
+  "unaccounted_changed_files": [],
+  "protected_env": "Not read or changed by this task; excluded from snapshot",
+  "scope_handoff": "User explicitly approved 3 Mobile files; only apiClient.ts required release from previous owner. Other task state/scopes retained."
+}

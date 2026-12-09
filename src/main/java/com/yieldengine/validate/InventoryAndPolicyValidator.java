@@ -1,5 +1,6 @@
 package com.yieldengine.validate;
 
+import com.yieldengine.exception.ErrorCode;
 import com.yieldengine.dto.request.CreateTimeSlotRequest;
 import com.yieldengine.dto.request.ResourceGroupRequest;
 import com.yieldengine.entity.CancellationPolicy;
@@ -44,7 +45,7 @@ public class InventoryAndPolicyValidator {
 
     public void validateUniqueSportCode(String normalizedCode) {
         if (sportTypeRepository.findByCode(normalizedCode).isPresent()) {
-            throw new BusinessConflictException("SPORT_CODE_EXISTS", Messages.get("inventory.sport_code_exists", normalizedCode));
+            throw new BusinessConflictException(ErrorCode.SPORT_CODE_EXISTS, Messages.get("inventory.sport_code_exists", normalizedCode));
         }
     }
 
@@ -127,10 +128,10 @@ public class InventoryAndPolicyValidator {
                 .filter(u -> "ACTIVE".equals(u.getStatus()))
                 .count();
         if (activeCourts == 0) {
-            throw new BusinessConflictException("PUBLISH_NEEDS_ACTIVE_UNITS", Messages.get("inventory.publish_needs_active_units"));
+            throw new BusinessConflictException(ErrorCode.PUBLISH_NEEDS_ACTIVE_UNITS);
         }
         if (yieldRuleSetRepository.findActiveRuleSetForTime(groupId, checkTime).isEmpty()) {
-            throw new BusinessConflictException("PUBLISH_NEEDS_YIELD_RULE", Messages.get("inventory.publish_needs_yield_rule"));
+            throw new BusinessConflictException(ErrorCode.PUBLISH_NEEDS_YIELD_RULE);
         }
     }
 
@@ -219,7 +220,7 @@ public class InventoryAndPolicyValidator {
 
     public void validateUnitCodeAvailableForAdd(Unit existingMatch, String code) {
         if (existingMatch != null && !"RETIRED".equalsIgnoreCase(existingMatch.getStatus())) {
-            throw new BusinessConflictException("UNIT_CODE_EXISTS", Messages.get("inventory.unit_code_exists", code));
+            throw new BusinessConflictException(ErrorCode.UNIT_CODE_EXISTS, Messages.get("inventory.unit_code_exists", code));
         }
     }
 
@@ -228,7 +229,7 @@ public class InventoryAndPolicyValidator {
                 .anyMatch(other -> !other.getId().equals(unitId)
                         && other.getUnitNumber().equalsIgnoreCase(nextCode));
         if (collision) {
-            throw new BusinessConflictException("UNIT_CODE_EXISTS", Messages.get("inventory.unit_code_exists", nextCode));
+            throw new BusinessConflictException(ErrorCode.UNIT_CODE_EXISTS, Messages.get("inventory.unit_code_exists", nextCode));
         }
     }
 
@@ -238,16 +239,13 @@ public class InventoryAndPolicyValidator {
                 .filter(other -> !other.getId().equals(unit.getId()) && "ACTIVE".equalsIgnoreCase(other.getStatus()))
                 .count();
         if (remainingActive < 1) {
-            throw new BusinessConflictException("UNIT_LAST_ACTIVE", Messages.get("inventory.unit_last_active_guard"));
+            throw new BusinessConflictException(ErrorCode.UNIT_LAST_ACTIVE);
         }
     }
 
     public void validateUnitDeactivationSafe(Unit unit, List<Unit> allUnits, boolean occupied, boolean published) {
         if (occupied) {
-            throw new BusinessConflictException(
-                    "UNIT_HAS_ACTIVE_ORDERS",
-                    Messages.get("inventory.unit_busy_active_orders", unit.getUnitNumber())
-            );
+            throw new BusinessConflictException(ErrorCode.UNIT_HAS_ACTIVE_ORDERS, Messages.get("inventory.unit_busy_active_orders", unit.getUnitNumber()));
         }
         validateHasRemainingActiveUnits(unit, allUnits, published);
     }

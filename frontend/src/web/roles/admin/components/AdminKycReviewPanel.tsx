@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import {
@@ -15,7 +15,10 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { LessorApplicationRecord } from '@shared/types/marketplace';
+import { fetchLessorApplicationsPage } from '@shared/api/paginationApi';
+import { usePaginatedQuery } from '@shared/hooks/usePaginatedQuery';
 import { ActionButton } from '@shared/components/ui/FairwayControls';
+import { PaginationBar } from '@shared/components/ui/PaginationBar';
 import { EXPO_EASE } from '@shared/components/ui/motionPrimitives';
 
 interface AdminKycReviewPanelProps {
@@ -26,7 +29,7 @@ interface AdminKycReviewPanelProps {
     id: string,
     decision: 'APPROVED' | 'REJECTED',
     customNote?: string
-  ) => void;
+  ) => Promise<void> | void;
 }
 
 const PROPERTY_TYPE_LABEL_KEYS: Record<string, string> = {
@@ -65,50 +68,116 @@ function formatDateTimeLabel(raw?: string | null, locale = 'vi-VN'): string {
 }
 
 export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
-  kycQueue,
   isAdmin,
   reviewingId,
   onReviewApplication,
 }) => {
   const { t, i18n } = useTranslation();
-  const locale = i18n.resolvedLanguage?.startsWith('en') ? 'en-US' : 'vi-VN';
+  const isVi = !i18n.resolvedLanguage?.startsWith('en');
+  const locale = isVi ? 'vi-VN' : 'en-US';
   const [statusFilter, setStatusFilter] = useState<
     'ALL' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED'
   >('ALL');
+  const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [countsRevision, setCountsRevision] = useState(0);
+  const [counts, setCounts] = useState({
+    all: 0,
+    pending: 0,
+    approved: 0,
+    rejected: 0,
+  });
   const [selectedApp, setSelectedApp] = useState<LessorApplicationRecord | null>(null);
   const [noteById, setNoteById] = useState<Record<string, string>>({});
+  const [rejectErrorById, setRejectErrorById] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearchQuery(searchInput.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
+  const kycQuery = usePaginatedQuery<LessorApplicationRecord, { status: string; q: string }>({
+    filters: { status: statusFilter, q: searchQuery },
+    initialSize: 20,
+    fetcher: ({ page, size, filters, signal }) =>
+      fetchLessorApplicationsPage({
+        page,
+        size,
+        status: filters.status === 'ALL' ? undefined : filters.status,
+        q: filters.q || undefined,
+        signal,
+      }),
+  });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.all([
+      fetchLessorApplicationsPage({ page: 0, size: 1, signal: controller.signal }),
+      fetchLessorApplicationsPage({ page: 0, size: 1, status: 'PENDING_REVIEW', signal: controller.signal }),
+      fetchLessorApplicationsPage({ page: 0, size: 1, status: 'APPROVED', signal: controller.signal }),
+      fetchLessorApplicationsPage({ page: 0, size: 1, status: 'REJECTED', signal: controller.signal }),
+    ])
+      .then(([allPage, pendingPage, approvedPage, rejectedPage]) => {
+        if (!controller.signal.aborted) {
+          setCounts({
+            all: allPage.totalElements,
+            pending: pendingPage.totalElements,
+            approved: approvedPage.totalElements,
+            rejected: rejectedPage.totalElements,
+          });
+        }
+      })
+      .catch(() => {
+        // Keep previous counts; main paginated list surfaces load errors explicitly.
+      });
+    return () => controller.abort();
+  }, [countsRevision]);
+
+  const filteredQueue = kycQuery.items;
+
+  useEffect(() => {
+    if (!selectedApp) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && reviewingId !== selectedApp.id) {
+        setSelectedApp(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedApp, reviewingId]);
+
+  const submitDecision = async (
+    itemId: string,
+    decision: 'APPROVED' | 'REJECTED',
+    closeModalOnSuccess = false
+  ) => {
+    const trimmed = (noteById[itemId] ?? '').trim();
+    if (decision === 'REJECTED' && trimmed.length < 3) {
+      setRejectErrorById((prev) => ({
+        ...prev,
+        [itemId]: isVi
+          ? 'Vui lòng nhập lý do từ chối (tối thiểu 3 ký tự) trước khi từ chối hồ sơ.'
+          : 'Please enter a rejection reason (at least 3 characters) before declining.',
+      }));
+      return;
+    }
+    setRejectErrorById((prev) => ({ ...prev, [itemId]: '' }));
+    await Promise.resolve(onReviewApplication(itemId, decision, trimmed || undefined));
+    if (statusFilter === 'PENDING_REVIEW') {
+      kycQuery.handleRowsRemoved(1);
+    } else {
+      kycQuery.refresh();
+    }
+    setCountsRevision((v) => v + 1);
+    if (closeModalOnSuccess) {
+      setSelectedApp(null);
+    }
+  };
 
   const resolvePropertyTypeLabel = (type: string) =>
     PROPERTY_TYPE_LABEL_KEYS[type] ? t(PROPERTY_TYPE_LABEL_KEYS[type]) : type;
   const resolveBusinessTypeLabel = (type: string) =>
     BUSINESS_TYPE_LABEL_KEYS[type] ? t(BUSINESS_TYPE_LABEL_KEYS[type]) : type;
-
-  const filteredQueue = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return kycQueue.filter((item) => {
-      if (statusFilter !== 'ALL' && item.status !== statusFilter) return false;
-      if (!q) return true;
-      return (
-        item.referenceCode.toLowerCase().includes(q) ||
-        item.venueName.toLowerCase().includes(q) ||
-        item.legalEntityName.toLowerCase().includes(q) ||
-        item.representativeFullName.toLowerCase().includes(q) ||
-        item.taxCode.toLowerCase().includes(q) ||
-        item.city.toLowerCase().includes(q)
-      );
-    });
-  }, [kycQueue, statusFilter, searchQuery]);
-
-  const counts = useMemo(
-    () => ({
-      all: kycQueue.length,
-      pending: kycQueue.filter((k) => k.status === 'PENDING_REVIEW').length,
-      approved: kycQueue.filter((k) => k.status === 'APPROVED').length,
-      rejected: kycQueue.filter((k) => k.status === 'REJECTED').length,
-    }),
-    [kycQueue]
-  );
 
   const renderChecklist = (item: LessorApplicationRecord) => [
     {
@@ -143,11 +212,11 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
       label: t('opsExtra.admin.kycPanel.checklist.safety.label'),
       ok: Boolean(
         item.pcccCertificateNumber &&
-          (item.fireSafetyConfirmed ?? true) &&
-          (item.sportSafetyConfirmed ?? true)
+          item.fireSafetyConfirmed === true &&
+          item.sportSafetyConfirmed === true
       ),
       detail: t('opsExtra.admin.kycPanel.checklist.safety.detail', {
-        cert: item.pcccCertificateNumber,
+        cert: item.pcccCertificateNumber || '—',
       }),
     },
     {
@@ -176,7 +245,7 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
               {t('opsExtra.admin.kycPanel.header.eyebrow')}
             </span>
             <h3 className="mt-0.5 text-xl font-bold text-[#0F172A]">
-              {t('opsExtra.admin.kycPanel.header.title', { count: filteredQueue.length })}
+              {t('opsExtra.admin.kycPanel.header.title', { count: kycQuery.totalElements })}
             </h3>
             <p className="mt-0.5 text-xs text-neutral-500">
               {t('opsExtra.admin.kycPanel.header.subtitle')}
@@ -210,8 +279,8 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
           <input
             type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
             placeholder={t('opsExtra.admin.kycPanel.searchPlaceholder')}
             className="w-full rounded-xl border border-neutral-200 bg-[#F8FAFC] py-2 pl-10 pr-4 text-xs text-[#0F172A] focus:border-[#0E4F7E] focus:outline-none"
           />
@@ -219,7 +288,18 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
       </div>
 
       {/* FULL-DETAIL KYC APPLICATION CARDS */}
-      {filteredQueue.length === 0 ? (
+      {kycQuery.loading ? (
+        <div className="rounded-[24px] border border-neutral-200 bg-white p-8 text-center text-xs text-neutral-500">
+          {isVi ? 'Đang tải hồ sơ KYC…' : 'Loading KYC applications…'}
+        </div>
+      ) : kycQuery.errorMessage && filteredQueue.length === 0 ? (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-[24px] border border-rose-200 bg-rose-50 px-5 py-4 text-xs text-rose-900">
+          <span>{kycQuery.errorMessage}</span>
+          <ActionButton variant="outline" size="sm" onClick={kycQuery.refresh}>
+            {isVi ? 'Thử lại' : 'Retry'}
+          </ActionButton>
+        </div>
+      ) : filteredQueue.length === 0 ? (
         <div className="rounded-[24px] border border-dashed border-neutral-200 bg-white p-8 text-center text-xs text-neutral-500">
           {t('opsExtra.admin.kycPanel.empty')}
         </div>
@@ -417,7 +497,7 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
                             item.courtPhotoStorageKey && t('opsExtra.admin.kycPanel.docs.courtPhotoShort'),
                           ]
                             .filter(Boolean)
-                            .join(' • ') || t('opsExtra.admin.kycPanel.docs.digitalAttached')}
+                            .join(' • ') || (isVi ? 'Chưa có khóa chứng từ lưu trữ' : 'No document storage keys recorded')}
                         </span>
                       </div>
                       <div className="pt-1 border-t border-neutral-200/70 text-[11px] text-neutral-500">
@@ -432,40 +512,46 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
                 {/* Review Action Bar OR Review Decision Audit Footer */}
                 <div className="border-t border-neutral-100 px-6 py-4 bg-white">
                   {isAdmin && item.status === 'PENDING_REVIEW' ? (
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                      <input
-                        type="text"
-                        value={noteVal}
-                        onChange={(e) =>
-                          setNoteById((prev) => ({ ...prev, [item.id]: e.target.value }))
-                        }
-                        placeholder={t('opsExtra.admin.kycPanel.actions.notePlaceholder')}
-                        className="flex-1 rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3.5 py-2 text-xs text-[#0F172A] focus:border-[#0E4F7E] focus:outline-none"
-                      />
-                      <div className="flex items-center gap-2 shrink-0">
-                        <ActionButton
-                          variant="ink"
-                          size="sm"
-                          disabled={reviewingId === item.id}
-                          onClick={() =>
-                            onReviewApplication(item.id, 'APPROVED', noteVal.trim() || undefined)
-                          }
-                        >
-                          {reviewingId === item.id
-                            ? t('opsExtra.admin.kycPanel.actions.processing')
-                            : t('opsExtra.admin.kycPanel.actions.approveOpenTenant')}
-                        </ActionButton>
-                        <ActionButton
-                          variant="outline"
-                          size="sm"
-                          disabled={reviewingId === item.id}
-                          onClick={() =>
-                            onReviewApplication(item.id, 'REJECTED', noteVal.trim() || undefined)
-                          }
-                        >
-                          {t('opsExtra.admin.kycPanel.actions.reject')}
-                        </ActionButton>
+                    <div className="space-y-2">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <input
+                          type="text"
+                          value={noteVal}
+                          onChange={(e) => {
+                            setNoteById((prev) => ({ ...prev, [item.id]: e.target.value }));
+                            if (rejectErrorById[item.id]) {
+                              setRejectErrorById((prev) => ({ ...prev, [item.id]: '' }));
+                            }
+                          }}
+                          placeholder={t('opsExtra.admin.kycPanel.actions.notePlaceholder')}
+                          className="min-h-10 flex-1 rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3.5 py-2 text-xs text-[#0F172A] focus:border-[#0E4F7E] focus:outline-none"
+                        />
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <ActionButton
+                            variant="ink"
+                            size="sm"
+                            disabled={reviewingId === item.id}
+                            onClick={() => void submitDecision(item.id, 'APPROVED')}
+                          >
+                            {reviewingId === item.id
+                              ? t('opsExtra.admin.kycPanel.actions.processing')
+                              : t('opsExtra.admin.kycPanel.actions.approveOpenTenant')}
+                          </ActionButton>
+                          <ActionButton
+                            variant="outline"
+                            size="sm"
+                            disabled={reviewingId === item.id}
+                            onClick={() => void submitDecision(item.id, 'REJECTED')}
+                          >
+                            {t('opsExtra.admin.kycPanel.actions.reject')}
+                          </ActionButton>
+                        </div>
                       </div>
+                      {rejectErrorById[item.id] && (
+                        <p role="alert" className="text-[11px] font-semibold text-rose-700">
+                          {rejectErrorById[item.id]}
+                        </p>
+                      )}
                     </div>
                   ) : (
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-600">
@@ -496,13 +582,41 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
         </div>
       )}
 
+      <PaginationBar
+        page={kycQuery.page}
+        size={kycQuery.size}
+        totalElements={kycQuery.totalElements}
+        totalPages={kycQuery.totalPages}
+        itemCount={filteredQueue.length}
+        hasNext={kycQuery.hasNext}
+        hasPrevious={kycQuery.hasPrevious}
+        loading={kycQuery.isFetching}
+        error={kycQuery.errorMessage}
+        onRetry={() => {
+          kycQuery.refresh();
+          setCountsRevision((v) => v + 1);
+        }}
+        onPageChange={kycQuery.setPage}
+        onSizeChange={kycQuery.setSize}
+        itemLabel={isVi ? 'hồ sơ' : 'applications'}
+      />
+
       {/* =================================================================== */}
       {/* FULL PARTNER KYC AUDIT MODAL                                        */}
       {/* =================================================================== */}
       <AnimatePresence>
         {selectedApp && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4 backdrop-blur-xs">
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4 backdrop-blur-xs"
+            onClick={() => {
+              if (reviewingId !== selectedApp.id) setSelectedApp(null);
+            }}
+          >
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="kyc-audit-modal-title"
+              onClick={(e) => e.stopPropagation()}
               initial={{ opacity: 0, scale: 0.96, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 10 }}
@@ -514,7 +628,7 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[#0E4F7E]">
                     {t('opsExtra.admin.kycPanel.modal.eyebrow', { code: selectedApp.referenceCode })}
                   </span>
-                  <h4 className="text-lg font-bold text-[#0F172A]">{selectedApp.venueName}</h4>
+                  <h4 id="kyc-audit-modal-title" className="text-lg font-bold text-[#0F172A]">{selectedApp.venueName}</h4>
                 </div>
                 <button
                   type="button"
@@ -648,8 +762,8 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
                         className="rounded-xl border border-neutral-200/80 bg-white px-3 py-2"
                       >
                         <div className="font-bold text-[#0E4F7E]">{doc.label}</div>
-                        <div className="mt-0.5 truncate text-neutral-500">
-                          {doc.key || t('opsExtra.admin.kycPanel.docs.submittedSha256')}
+                        <div className={`mt-0.5 truncate ${doc.key ? 'text-neutral-500' : 'text-amber-700 font-semibold'}`}>
+                          {doc.key || (isVi ? 'Chưa có khóa tệp' : 'No file key recorded')}
                         </div>
                       </div>
                     ))}
@@ -657,53 +771,49 @@ export const AdminKycReviewPanel: React.FC<AdminKycReviewPanelProps> = ({
                 </div>
 
                 {isAdmin && selectedApp.status === 'PENDING_REVIEW' && (
-                  <div className="flex flex-col gap-3 border-t border-neutral-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
-                    <input
-                      type="text"
-                      value={noteById[selectedApp.id] ?? ''}
-                      onChange={(e) =>
-                        setNoteById((prev) => ({
-                          ...prev,
-                          [selectedApp.id]: e.target.value,
-                        }))
-                      }
-                      placeholder={t('opsExtra.admin.kycPanel.modal.superAdminNotePlaceholder')}
-                      className="flex-1 rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-[#0F172A]"
-                    />
-                    <div className="flex items-center gap-2 shrink-0">
-                      <ActionButton
-                        variant="ink"
-                        size="sm"
-                        disabled={reviewingId === selectedApp.id}
-                        onClick={() => {
-                          onReviewApplication(
-                            selectedApp.id,
-                            'APPROVED',
-                            noteById[selectedApp.id]?.trim() || undefined
-                          );
-                          setSelectedApp(null);
+                  <div className="space-y-2 border-t border-neutral-100 pt-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <input
+                        type="text"
+                        value={noteById[selectedApp.id] ?? ''}
+                        onChange={(e) => {
+                          setNoteById((prev) => ({
+                            ...prev,
+                            [selectedApp.id]: e.target.value,
+                          }));
+                          if (rejectErrorById[selectedApp.id]) {
+                            setRejectErrorById((prev) => ({ ...prev, [selectedApp.id]: '' }));
+                          }
                         }}
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5 mr-1 inline" />
-                        {t('opsExtra.admin.kycPanel.modal.approveOpenTenant')}
-                      </ActionButton>
-                      <button
-                        type="button"
-                        disabled={reviewingId === selectedApp.id}
-                        onClick={() => {
-                          onReviewApplication(
-                            selectedApp.id,
-                            'REJECTED',
-                            noteById[selectedApp.id]?.trim() || undefined
-                          );
-                          setSelectedApp(null);
-                        }}
-                        className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
-                      >
-                        <XCircle className="h-3.5 w-3.5" />
-                        {t('opsExtra.admin.kycPanel.actions.reject')}
-                      </button>
+                        placeholder={t('opsExtra.admin.kycPanel.modal.superAdminNotePlaceholder')}
+                        className="min-h-10 flex-1 rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-[#0F172A]"
+                      />
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <ActionButton
+                          variant="ink"
+                          size="sm"
+                          disabled={reviewingId === selectedApp.id}
+                          onClick={() => void submitDecision(selectedApp.id, 'APPROVED', true)}
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5 mr-1 inline" />
+                          {t('opsExtra.admin.kycPanel.modal.approveOpenTenant')}
+                        </ActionButton>
+                        <button
+                          type="button"
+                          disabled={reviewingId === selectedApp.id}
+                          onClick={() => void submitDecision(selectedApp.id, 'REJECTED', true)}
+                          className="inline-flex min-h-10 items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 transition cursor-pointer disabled:opacity-50"
+                        >
+                          <XCircle className="h-3.5 w-3.5" />
+                          {t('opsExtra.admin.kycPanel.actions.reject')}
+                        </button>
+                      </div>
                     </div>
+                    {rejectErrorById[selectedApp.id] && (
+                      <p role="alert" className="text-[11px] font-semibold text-rose-700">
+                        {rejectErrorById[selectedApp.id]}
+                      </p>
+                    )}
                   </div>
                 )}
               </div>

@@ -63,7 +63,18 @@ const vi={
   "filterResults": "Kết quả đang dùng thông tin sân đã khai báo",
   "sampleLink": "Chia sẻ sân mẫu",
   "sampleLinkCopied": "Đã sao chép đường dẫn mẫu",
-  "readonlyMode": "Chế độ tham khảo START/STOP"
+  "readonlyMode": "Chế độ tham khảo START/STOP",
+  "classificationBarLabel": "Phân loại theo loại sân & số người chơi",
+  "classificationGuideToggle": "Bảng quy chuẩn theo môn",
+  "classificationGuideHide": "Thu gọn bảng quy chuẩn",
+  "classificationGuideTitle": "Quy chuẩn sức chứa theo từng môn thể thao (người đang chơi cùng lúc / 1 sân)",
+  "standardPrefix": "Chuẩn môn:",
+  "undeclaredShort": "Chưa chốt loại riêng",
+  "sportGroupLabel": "Môn {{sport}}",
+  "createInlineTitle": "Phân loại loại sân & số người chơi",
+  "createInlineHelp": "Chọn một hoặc nhiều thể thức sân đang hỗ trợ cho môn {{sport}}. Mỗi lựa chọn ghi rõ số người mỗi bên và tổng số người trên 1 sân.",
+  "createInlineEmpty": "Nên chọn ít nhất 1 thể thức phù hợp với kích thước sân (hoặc bỏ trống nếu chưa rõ).",
+  "selectedFormatsSummary": "Đã chọn {{count}} thể thức · Sức chứa {{range}}"
 };
 const en={
   "formatsTitle": "Court format & players",
@@ -129,7 +140,18 @@ const en={
   "filterResults": "Results use declared court information",
   "sampleLink": "Share sample",
   "sampleLinkCopied": "Sample link copied",
-  "readonlyMode": "START/STOP information mode"
+  "readonlyMode": "START/STOP information mode",
+  "classificationBarLabel": "Classify by court format & player count",
+  "classificationGuideToggle": "Sport capacity guide",
+  "classificationGuideHide": "Hide capacity guide",
+  "classificationGuideTitle": "Player capacity standards by sport (active players per single court)",
+  "standardPrefix": "Sport std:",
+  "undeclaredShort": "Specific type undeclared",
+  "sportGroupLabel": "{{sport}}",
+  "createInlineTitle": "Court format & player capacity",
+  "createInlineHelp": "Select the supported play formats for {{sport}}. Each option specifies players per side and total simultaneous players on 1 court.",
+  "createInlineEmpty": "Recommended to select at least 1 format matching your court dimensions.",
+  "selectedFormatsSummary": "{{count}} format(s) selected · Capacity {{range}}"
 };
 i18n.addResourceBundle('vi','courtDiscovery',vi,true,true);
 i18n.addResourceBundle('en','courtDiscovery',en,true,true);

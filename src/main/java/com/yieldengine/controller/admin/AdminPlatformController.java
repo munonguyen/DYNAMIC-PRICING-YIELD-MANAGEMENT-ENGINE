@@ -54,10 +54,14 @@ public class AdminPlatformController {
     @GetMapping("/users")
     public ResponseEntity<List<AdminUserAccountDto>> listUsers(
             @RequestParam(required = false) String q,
-            @RequestParam(required = false) String status
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(defaultValue = "100") int size
     ) {
         rbacGuard.requirePlatformRole(SystemConstant.ROLE_ADMIN, SystemConstant.ROLE_ACCOUNTANT);
-        return ResponseEntity.ok(adminGovernanceService.listUsers(q, status));
+        return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(page == null ? adminGovernanceService.listUsers(q, status)
+                        : adminGovernanceService.listUsers(q, status, page, size));
     }
 
     @Operation(summary = "[ADMIN / ACCOUNTANT] Load live RBAC matrix from roles, permissions & role_permissions tables")

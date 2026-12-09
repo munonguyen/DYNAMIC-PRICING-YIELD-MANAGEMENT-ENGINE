@@ -1,11 +1,14 @@
 import type { CountryCode } from 'libphonenumber-js/max';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CheckCircle2, Mail, Phone } from 'lucide-react';
 import type { AccountProfile, AccountVerificationChallenge } from '@shared/types/marketplace';
 import { marketplaceApi } from '@shared/api/marketplaceApi';
 import { ActionButton } from '@shared/components/ui/FairwayControls';
 import { contactPhoneCountry, normalizedContactPhone } from '@shared/utils/contactDetails';
+import { useEotpDelivery } from '@shared/eotp/useEotpDelivery';
+import { phoneApi } from '@shared/eotp/phoneApi';
+import { PhoneChannelChoice, usePhoneChannels, type PhoneDeliveryChannel } from '@shared/eotp/PhoneChannelChoice';
 
 function formatDateTime(iso: string | null | undefined, locale: string): string {
   if (!iso) return '—';
@@ -37,7 +40,7 @@ export const ContactVerificationCards: React.FC<ContactVerificationCardsProps> =
   onVerified,
   onPhoneBusyChange,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [emailChallenge, setEmailChallenge] = useState<AccountVerificationChallenge | null>(null);
   const [emailOtpInput, setEmailOtpInput] = useState('');
   const [emailBusy, setEmailBusy] = useState(false);
@@ -46,6 +49,15 @@ export const ContactVerificationCards: React.FC<ContactVerificationCardsProps> =
   const [phoneOtpInput, setPhoneOtpInput] = useState('');
   const [phoneBusy, setPhoneBusy] = useState(false);
   const [otpFeedback, setOtpFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const phoneEpoch = useRef(0);
+  const [deliveryChannel, setDeliveryChannel] = useState<PhoneDeliveryChannel>('sms');
+  const phoneChannels = usePhoneChannels(profile?.id);
+  const zaloAvailable = phoneChannels.zalo && phoneCountry === 'VN';
+  const [lastPhoneSend, setLastPhoneSend] = useState(0);
+  const [phoneNow, setPhoneNow] = useState(Date.now());
+  const phoneCooldown = Math.max(0, Math.ceil((lastPhoneSend + 60_000 - phoneNow) / 1000));
+  useEffect(() => { const timer = setInterval(() => setPhoneNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
+  const phoneDelivery = useEotpDelivery(phoneChallenge?.challengeId, i18n.language);
 
   useEffect(() => {
     setEmailChallenge(null);
@@ -53,9 +65,13 @@ export const ContactVerificationCards: React.FC<ContactVerificationCardsProps> =
   }, [email]);
 
   useEffect(() => {
+    phoneEpoch.current += 1;
+    setOtpFeedback(null);
     setPhoneChallenge(null);
     setPhoneOtpInput('');
-  }, [phone, phoneCountry]);
+    setPhoneBusy(false);
+    return () => { phoneEpoch.current += 1; };
+  }, [profile?.id, phone, phoneCountry, deliveryChannel]);
 
   useEffect(() => {
     onPhoneBusyChange?.(phoneBusy);
@@ -73,14 +89,17 @@ export const ContactVerificationCards: React.FC<ContactVerificationCardsProps> =
   const verifiedPhoneIsCurrent = Boolean(profile?.phoneVerified && phoneMatchesSaved && phone.trim());
 
   const handleRequestOtp = async (channel: 'EMAIL' | 'PHONE') => {
+    const epoch = phoneEpoch.current;
+    if (channel === 'PHONE' && (phoneBusy || phoneCooldown > 0 || (deliveryChannel === 'zalo' && !zaloAvailable))) return;
+    if (channel === 'PHONE') { setLastPhoneSend(Date.now()); setPhoneNow(Date.now()); }
     setOtpFeedback(null);
     if (channel === 'EMAIL') setEmailBusy(true);
     else setPhoneBusy(true);
     try {
-      const challenge = await marketplaceApi.requestAccountVerification(
-        channel,
-        channel === 'EMAIL' ? email : normalizedContactPhone(phone, phoneCountry) ?? phone
-      );
+      const challenge = channel === 'PHONE'
+        ? await phoneApi.requestProfile(normalizedContactPhone(phone, phoneCountry) ?? phone, deliveryChannel)
+        : await marketplaceApi.requestAccountVerification('EMAIL', email);
+      if (channel === 'PHONE' && epoch !== phoneEpoch.current) return;
       if (channel === 'EMAIL') {
         setEmailChallenge(challenge);
         setEmailOtpInput('');
@@ -90,17 +109,20 @@ export const ContactVerificationCards: React.FC<ContactVerificationCardsProps> =
       }
       setOtpFeedback({ type: 'ok', text: challenge.deliveryMessage });
     } catch (err) {
+      if (channel === 'PHONE' && epoch !== phoneEpoch.current) return;
       setOtpFeedback({
         type: 'err',
         text: err instanceof Error ? err.message : t('account.profile.otpSendError'),
       });
     } finally {
       if (channel === 'EMAIL') setEmailBusy(false);
-      else setPhoneBusy(false);
+      else if (epoch === phoneEpoch.current) setPhoneBusy(false);
     }
   };
 
   const handleVerifyOtp = async (channel: 'EMAIL' | 'PHONE') => {
+    if (channel === 'PHONE' ? phoneBusy : emailBusy) return;
+    const epoch = phoneEpoch.current;
     const challenge = channel === 'EMAIL' ? emailChallenge : phoneChallenge;
     const code = channel === 'EMAIL' ? emailOtpInput : phoneOtpInput;
     if (!challenge || !/^\d{6}$/.test(code.trim())) {
@@ -111,7 +133,9 @@ export const ContactVerificationCards: React.FC<ContactVerificationCardsProps> =
     if (channel === 'EMAIL') setEmailBusy(true);
     else setPhoneBusy(true);
     try {
-      const updated = await marketplaceApi.verifyAccountOtp(challenge.challengeId, code.trim());
+      const updated = channel === 'PHONE' ? await phoneApi.verifyProfile(challenge.challengeId, code.trim())
+        : await marketplaceApi.verifyAccountOtp(challenge.challengeId, code.trim());
+      if (channel === 'PHONE' && epoch !== phoneEpoch.current) return;
       if (channel === 'EMAIL') {
         setEmailChallenge(null);
         setEmailOtpInput('');
@@ -128,13 +152,14 @@ export const ContactVerificationCards: React.FC<ContactVerificationCardsProps> =
       });
       onVerified(updated);
     } catch (err) {
+      if (channel === 'PHONE' && epoch !== phoneEpoch.current) return;
       setOtpFeedback({
         type: 'err',
         text: err instanceof Error ? err.message : t('account.profile.otpVerifyError'),
       });
     } finally {
       if (channel === 'EMAIL') setEmailBusy(false);
-      else setPhoneBusy(false);
+      else if (epoch === phoneEpoch.current) setPhoneBusy(false);
     }
   };
 
@@ -256,20 +281,23 @@ export const ContactVerificationCards: React.FC<ContactVerificationCardsProps> =
             {!phoneMatchesSaved && (
               <p className="text-xs text-amber-900">{t('account.profile.savePhoneFirst')}</p>
             )}
+            <PhoneChannelChoice value={deliveryChannel} onChange={setDeliveryChannel} disabled={phoneBusy}
+              zaloAvailable={zaloAvailable} language={i18n.language} />
             <ActionButton
               variant="outline"
               size="sm"
               disabled={
-                phoneBusy ||
+                phoneBusy || phoneCooldown > 0 || (deliveryChannel === 'zalo' && !zaloAvailable) ||
                 !phone.trim() ||
                 !normalizedContactPhone(phone, phoneCountry) ||
                 !phoneMatchesSaved
               }
               onClick={() => void handleRequestOtp('PHONE')}
             >
-              {phoneBusy ? t('account.profile.creatingOtp') : t('account.profile.sendPhoneOtp')}
+              {phoneBusy ? t('account.profile.creatingOtp') : phoneCooldown > 0 ? `${i18n.language.startsWith('en') ? 'Resend in' : 'Gửi lại sau'} ${phoneCooldown}s` : t('account.profile.sendPhoneOtp')}
             </ActionButton>
 
+            {phoneDelivery.message && <p role="status" className="text-xs text-neutral-600">{phoneDelivery.message}</p>}
             {phoneChallenge && (
               <div className="min-w-0 break-words rounded-2xl border border-[#0E4F7E]/20 bg-[#F8FAFC] p-3.5 space-y-2.5 text-xs">
                 <div className="text-neutral-700">

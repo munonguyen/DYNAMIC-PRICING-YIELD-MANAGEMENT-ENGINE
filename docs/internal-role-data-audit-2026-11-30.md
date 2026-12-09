@@ -134,9 +134,9 @@ P1: ưu tiên trước khi dùng số liệu để chốt tài chính/hóa đơn
 ## Chạy lại
 
 ```bash
-python3 scripts/qa/run-internal-role-audit.py
+Kết quả audit lịch sử nằm trong `docs/assets/internal-role-audit-2026-11-30/` và `docs/assets/internal-role-fixes-2026-11-30/`; runner một lần đã được dọn khỏi repository.
 ```
 
-Runner dùng PostgreSQL tại `/Library/PostgreSQL/18/bin` hoặc `ARENA_PG_BIN`, Maven/Java và dependencies dự án. Fixture nằm ở `scripts/qa/audit-fixtures/InternalRoleAggregationAuditTest.java`; không nằm trong source test mặc định. **Hiện lệnh dự kiến exit 1 vì 10 kỳ vọng nghiệp vụ còn sai.** Đừng sửa kỳ vọng thành giá trị sai chỉ để có kết quả xanh; giữ các ca để kiểm tra sau khi được yêu cầu sửa implementation.
+Runner lịch sử dùng PostgreSQL cô lập và fixture `scripts/qa/audit-fixtures/InternalRoleAggregationAuditTest.java`; fixture Java vẫn được giữ để tham khảo, còn runner đã được dọn. **Hiện baseline lịch sử dự kiến exit 1 vì 10 kỳ vọng nghiệp vụ còn sai.**
 
 Bộ kiểm tra này chưa phải toàn bộ suite backend, chưa phải load test, chưa có ảnh portal đăng nhập production và không thay chứng từ đối soát ngân hàng.

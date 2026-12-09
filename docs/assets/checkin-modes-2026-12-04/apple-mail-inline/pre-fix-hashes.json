@@ -1,0 +1,5 @@
+{
+  "src/main/java/com/yieldengine/service/QrTicketEmailService.java": "41eef8c3ba4f1c6520fbbf1b6428f39368ab62b4309ebc048bd541deafe7094f",
+  "src/test/java/com/yieldengine/service/QrTicketEmailTest.java": "d940ca5a21b8a742046e3f782403b92933fccde8ca24e7e0b1fdace5d1fd453e",
+  "src/main/resources/templates/email/booking-ticket-pass.html": "52b270feb78e839ac1d88408ced9f71592759e54d110b37b96172bd85184ea05"
+}

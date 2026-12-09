@@ -1,0 +1,201 @@
+{
+  "phase": "unit-http",
+  "exitCode": 1,
+  "classes": [
+    {
+      "name": "com.yieldengine.exception.ErrorCodeContractTest",
+      "tests": "105",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.ContactVerificationServiceTest",
+      "tests": "29",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.security.turnstile.RegistrationProofIsolationTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.security.turnstile.TurnstileVerifierTest",
+      "tests": "8",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.MeteredRentalServiceTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.validate.InventoryAndPolicyValidatorTest",
+      "tests": "5",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.AccountCenterServiceTest",
+      "tests": "8",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.TurnstileControllerTest",
+      "tests": "9",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.ReviewAndCommunityValidationTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.i18n.I18nMessagesAndErrorsTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.RegistrationControllerTest",
+      "tests": "7",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.PaymentWorkflowValidationTest",
+      "tests": "14",
+      "failures": "0",
+      "errors": "4",
+      "skipped": "0",
+      "failedCases": [
+        {
+          "test": "directConfirmationRequiresVerifiedContactEvenIfNoDepositIsRequired",
+          "type": "java.lang.IllegalArgumentException",
+          "message": "Unregistered error contract: EMAIL_VERIFICATION_REQUIRED / 409 CONFLICT"
+        },
+        {
+          "test": "fullSettlementAndFairCancellationRefund",
+          "type": "org.mockito.exceptions.misusing.UnfinishedStubbingException",
+          "message": "\nUnfinished stubbing detected here:\n-> at com.yieldengine.service.PaymentWorkflowValidationTest.directConfirmationRequiresVerifiedContactEvenIfNoDepositIsRequired(PaymentWorkflowValidationTest.java:370)\n\nE.g. thenReturn() may be missing.\nExamples of correct stubbing:\n    when(mock.isOk()).thenReturn(true);\n    when(mock.isOk()).thenThrow(exception);\n    doThrow(exception).when(mock).someVoidMethod();\nHints:\n 1. missing thenReturn()\n 2. you are trying to stub a final method, which is not supported\n 3. you are stubbing the behaviour of another mock inside before 'thenReturn' instruction is completed\n"
+        },
+        {
+          "test": "qrCreationRejectsAnUnverifiedContactBeforeCreatingPayment",
+          "type": "java.lang.IllegalArgumentException",
+          "message": "Unregistered error contract: EMAIL_VERIFICATION_REQUIRED / 409 CONFLICT"
+        },
+        {
+          "test": "rejectsUnderpaymentAmountMismatch",
+          "type": "org.mockito.exceptions.misusing.UnfinishedStubbingException",
+          "message": "\nUnfinished stubbing detected here:\n-> at com.yieldengine.service.PaymentWorkflowValidationTest.qrCreationRejectsAnUnverifiedContactBeforeCreatingPayment(PaymentWorkflowValidationTest.java:355)\n\nE.g. thenReturn() may be missing.\nExamples of correct stubbing:\n    when(mock.isOk()).thenReturn(true);\n    when(mock.isOk()).thenThrow(exception);\n    doThrow(exception).when(mock).someVoidMethod();\nHints:\n 1. missing thenReturn()\n 2. you are trying to stub a final method, which is not supported\n 3. you are stubbing the behaviour of another mock inside before 'thenReturn' instruction is completed\n"
+        }
+      ]
+    },
+    {
+      "name": "com.yieldengine.service.CheckInPinSecurityTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.security.turnstile.TurnstileStateStoreTest",
+      "tests": "6",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.payos.PayOsSignatureTest",
+      "tests": "11",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.QrTicketEmailTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.PriceLockTokenServiceTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.GoogleOAuthServiceTest",
+      "tests": "20",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.PasswordResetServiceTest",
+      "tests": "9",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.security.turnstile.TurnstileNativeTicketsTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.ConflictAndReconciliationTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    }
+  ],
+  "totals": {
+    "tests": 254,
+    "failures": 0,
+    "errors": 4,
+    "skipped": 0
+  }
+}

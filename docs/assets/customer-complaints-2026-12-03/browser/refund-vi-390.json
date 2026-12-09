@@ -1,0 +1,13 @@
+{
+  "mode": "refund",
+  "lang": "vi",
+  "width": 390,
+  "checks": [
+    "Bank receipt retains selected evidence hash",
+    "Partial reconciliation refreshes the remaining obligation",
+    "Layout fits viewport without horizontal overflow",
+    "No browser runtime errors"
+  ],
+  "errors": [],
+  "productionRequests": false
+}

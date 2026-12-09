@@ -1,0 +1,607 @@
+{
+  "checks" : [ {
+    "id" : "NEW-RBAC-0",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "ADMIN",
+    "metric" : "/admin/tenants",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-1",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "ADMIN",
+    "metric" : "/admin/users",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-2",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "ADMIN",
+    "metric" : "/admin/rbac-matrix",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-3",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "ADMIN",
+    "metric" : "/finance/revenue-report?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-4",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "ADMIN",
+    "metric" : "/finance/commission-audit?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-5",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "ADMIN",
+    "metric" : "/finance/settlement-disputes",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-6",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "ADMIN",
+    "metric" : "/moderation/overview",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-7",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "ADMIN",
+    "metric" : "/moderation/kyc-overview",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-8",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "ADMIN",
+    "metric" : "/analytics/lessor?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-9",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "ADMIN",
+    "metric" : "/checkins/orders?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-10",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "ADMIN",
+    "metric" : "/checkins/history?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-11",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "ADMIN",
+    "metric" : "/inventory/groups?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-12",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "ACCOUNTANT",
+    "metric" : "/admin/tenants",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-13",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "ACCOUNTANT",
+    "metric" : "/admin/users",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-14",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "ACCOUNTANT",
+    "metric" : "/admin/rbac-matrix",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-15",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "ACCOUNTANT",
+    "metric" : "/finance/revenue-report?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-16",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "ACCOUNTANT",
+    "metric" : "/finance/commission-audit?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-17",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "ACCOUNTANT",
+    "metric" : "/finance/settlement-disputes",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-18",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "ACCOUNTANT",
+    "metric" : "/moderation/overview",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-19",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "ACCOUNTANT",
+    "metric" : "/moderation/kyc-overview",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-20",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "ACCOUNTANT",
+    "metric" : "/analytics/lessor?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-21",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "ACCOUNTANT",
+    "metric" : "/checkins/orders?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-22",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "ACCOUNTANT",
+    "metric" : "/checkins/history?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-23",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "ACCOUNTANT",
+    "metric" : "/inventory/groups?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-24",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "MODERATOR",
+    "metric" : "/admin/tenants",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-25",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "MODERATOR",
+    "metric" : "/admin/users",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-26",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "MODERATOR",
+    "metric" : "/admin/rbac-matrix",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-27",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "MODERATOR",
+    "metric" : "/finance/revenue-report?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-28",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "MODERATOR",
+    "metric" : "/finance/commission-audit?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-29",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "MODERATOR",
+    "metric" : "/finance/settlement-disputes",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-30",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "MODERATOR",
+    "metric" : "/moderation/overview",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-31",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "MODERATOR",
+    "metric" : "/moderation/kyc-overview",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-32",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "MODERATOR",
+    "metric" : "/analytics/lessor?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-33",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "MODERATOR",
+    "metric" : "/checkins/orders?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-34",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "MODERATOR",
+    "metric" : "/checkins/history?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-35",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "MODERATOR",
+    "metric" : "/inventory/groups?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-36",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "MANAGER",
+    "metric" : "/admin/tenants",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-37",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "MANAGER",
+    "metric" : "/admin/users",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-38",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "MANAGER",
+    "metric" : "/admin/rbac-matrix",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-39",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "MANAGER",
+    "metric" : "/finance/revenue-report?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-40",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "MANAGER",
+    "metric" : "/finance/commission-audit?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-41",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "MANAGER",
+    "metric" : "/finance/settlement-disputes",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-42",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "MANAGER",
+    "metric" : "/moderation/overview",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-43",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "MANAGER",
+    "metric" : "/moderation/kyc-overview",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-44",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "MANAGER",
+    "metric" : "/analytics/lessor?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-45",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "MANAGER",
+    "metric" : "/checkins/orders?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-46",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "MANAGER",
+    "metric" : "/checkins/history?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-47",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "MANAGER",
+    "metric" : "/inventory/groups?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-48",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "STAFF",
+    "metric" : "/admin/tenants",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-49",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "STAFF",
+    "metric" : "/admin/users",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-50",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "STAFF",
+    "metric" : "/admin/rbac-matrix",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-51",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "STAFF",
+    "metric" : "/finance/revenue-report?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-52",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "STAFF",
+    "metric" : "/finance/commission-audit?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-53",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "STAFF",
+    "metric" : "/finance/settlement-disputes",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-54",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "STAFF",
+    "metric" : "/moderation/overview",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-55",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "STAFF",
+    "metric" : "/moderation/kyc-overview",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-56",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "STAFF",
+    "metric" : "/analytics/lessor?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-57",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "STAFF",
+    "metric" : "/checkins/orders?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-58",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "STAFF",
+    "metric" : "/checkins/history?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-59",
+    "expected" : 200,
+    "result" : "PASS",
+    "role" : "STAFF",
+    "metric" : "/inventory/groups?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 200
+  }, {
+    "id" : "NEW-RBAC-60",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "USER",
+    "metric" : "/admin/tenants",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-61",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "USER",
+    "metric" : "/admin/users",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-62",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "USER",
+    "metric" : "/admin/rbac-matrix",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-63",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "USER",
+    "metric" : "/finance/revenue-report?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-64",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "USER",
+    "metric" : "/finance/commission-audit?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-65",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "USER",
+    "metric" : "/finance/settlement-disputes",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-66",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "USER",
+    "metric" : "/moderation/overview",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-67",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "USER",
+    "metric" : "/moderation/kyc-overview",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-68",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "USER",
+    "metric" : "/analytics/lessor?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-69",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "USER",
+    "metric" : "/checkins/orders?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-70",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "USER",
+    "metric" : "/checkins/history?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 403
+  }, {
+    "id" : "NEW-RBAC-71",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "USER",
+    "metric" : "/inventory/groups?tenantId=256b0de5-362e-4566-9598-113cdad183ac",
+    "actual" : 403
+  }, {
+    "id" : "NEW-MOD-01",
+    "expected" : 1,
+    "result" : "PASS",
+    "role" : "MODERATOR/ADMIN",
+    "metric" : "author approved post count after repeated approval of one post",
+    "actual" : 1
+  }, {
+    "id" : "NEW-AGG-01",
+    "expected" : true,
+    "result" : "PASS",
+    "role" : "MANAGER/ADMIN",
+    "metric" : "paid payOS channel label",
+    "actual" : true
+  }, {
+    "id" : "NEW-ACC-02",
+    "expected" : 0,
+    "result" : "PASS",
+    "role" : "ACCOUNTANT",
+    "metric" : "gateway collected without gateway proof",
+    "actual" : 0
+  }, {
+    "id" : "NEW-ACC-01",
+    "expected" : 300000,
+    "result" : "PASS",
+    "role" : "ACCOUNTANT",
+    "metric" : "gateway FULL_SETTLEMENT collection vs verified total",
+    "actual" : 300000
+  }, {
+    "id" : "NEW-TENANT-0",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "MANAGER",
+    "metric" : "/checkins/orders",
+    "actual" : 403
+  }, {
+    "id" : "NEW-TENANT-1",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "MANAGER",
+    "metric" : "/checkins/history",
+    "actual" : 403
+  }, {
+    "id" : "NEW-TENANT-2",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "MANAGER",
+    "metric" : "/analytics/lessor",
+    "actual" : 403
+  }, {
+    "id" : "NEW-TENANT-3",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "MANAGER",
+    "metric" : "/inventory/groups",
+    "actual" : 403
+  }, {
+    "id" : "NEW-TENANT-4",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "STAFF",
+    "metric" : "/checkins/orders",
+    "actual" : 403
+  }, {
+    "id" : "NEW-TENANT-5",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "STAFF",
+    "metric" : "/checkins/history",
+    "actual" : 403
+  }, {
+    "id" : "NEW-TENANT-6",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "STAFF",
+    "metric" : "/analytics/lessor",
+    "actual" : 403
+  }, {
+    "id" : "NEW-TENANT-7",
+    "expected" : 403,
+    "result" : "PASS",
+    "role" : "STAFF",
+    "metric" : "/inventory/groups",
+    "actual" : 403
+  }, {
+    "id" : "NEW-ACC-03",
+    "expected" : 0,
+    "result" : "PASS",
+    "role" : "ACCOUNTANT",
+    "metric" : "gateway refund without gateway proof",
+    "actual" : 0
+  }, {
+    "id" : "NEW-ADM-01",
+    "expected" : 205,
+    "result" : "PASS",
+    "role" : "ADMIN/ACCOUNTANT",
+    "metric" : "filtered account directory rows with 205 matching accounts",
+    "actual" : 205
+  } ],
+  "executedAt" : "2026-12-04T07:22:01.642059Z",
+  "surface" : "Isolated PostgreSQL with real repositories/services and MockMvc; expected failures expose current implementation discrepancies"
+}

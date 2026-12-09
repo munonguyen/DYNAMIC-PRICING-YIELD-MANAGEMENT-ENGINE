@@ -1,0 +1,1004 @@
+--- a/src/main/java/com/yieldengine/dto/request/ResourceGroupRequest.java
++++ b/src/main/java/com/yieldengine/dto/request/ResourceGroupRequest.java
+@@ -89,6 +89,7 @@
+     private String timezone = "Asia/Ho_Chi_Minh";
+ 
+     @Builder.Default
++    @Pattern(regexp = "QR_STAFF|PIN_COUNTER|QR_AND_PIN|MANUAL")
+     private String checkinMode = "QR_STAFF";
+ 
+     @Pattern(regexp = "AT_VENUE|ONLINE_OPTIONAL|ONLINE_REQUIRED|FULL_PREPAY|DIRECT_OPTIONAL")
+--- /dev/null
++++ b/src/main/java/com/yieldengine/enums/CheckinMode.java
+@@ -0,0 +1,15 @@
++package com.yieldengine.enums;
++
++import java.util.Locale;
++
++/** MANUAL remains a legacy alias for counter PIN presentation, not a PIN bypass. */
++public enum CheckinMode {
++    QR_STAFF, PIN_COUNTER, QR_AND_PIN, MANUAL;
++
++    public static CheckinMode resolve(String mode) {
++        return mode == null || mode.isBlank() ? QR_STAFF : valueOf(mode.trim().toUpperCase(Locale.ROOT));
++    }
++
++    public boolean allowsQr() { return this == QR_STAFF || this == QR_AND_PIN; }
++    public boolean allowsPin() { return this != QR_STAFF; }
++}
+--- a/src/main/java/com/yieldengine/mapper/InventoryMapper.java
++++ b/src/main/java/com/yieldengine/mapper/InventoryMapper.java
+@@ -21,6 +21,7 @@
+ 
+     @Named("checkinMode")
+     default String normalizeCheckinMode(String mode) {
++        if ("QR_AND_PIN".equalsIgnoreCase(mode)) return "QR_AND_PIN";
+         if ("PIN_COUNTER".equalsIgnoreCase(mode) || "MANUAL".equalsIgnoreCase(mode)) {
+             return "PIN_COUNTER";
+         }
+--- a/src/main/java/com/yieldengine/record/marketplace/UpdateCourtGroupRequest.java
++++ b/src/main/java/com/yieldengine/record/marketplace/UpdateCourtGroupRequest.java
+@@ -15,7 +15,7 @@
+         @Min(1) Long minPrice,
+         @Min(1) Long maxPrice,
+         @Min(0) @Max(100) Short depositPercent,
+-        @Pattern(regexp = "QR_STAFF|PIN_COUNTER|MANUAL") String checkinMode,
++        @Pattern(regexp = "QR_STAFF|PIN_COUNTER|QR_AND_PIN|MANUAL") String checkinMode,
+         @Size(max = 100) List<@Valid CourtAddOn> addOnServices,
+         @Min(1) @Max(62) Integer maxAdvanceDays,
+         Boolean allowNextMonthBooking,
+--- a/src/main/java/com/yieldengine/record/marketplace/UpdateVenueSettingsRequest.java
++++ b/src/main/java/com/yieldengine/record/marketplace/UpdateVenueSettingsRequest.java
+@@ -13,7 +13,7 @@
+         String phone,
+         @DecimalMin("-90.0") @DecimalMax("90.0") BigDecimal latitude,
+         @DecimalMin("-180.0") @DecimalMax("180.0") BigDecimal longitude,
+-        @Pattern(regexp = "QR_STAFF|PIN_COUNTER|MANUAL") String checkinMode,
++        @Pattern(regexp = "QR_STAFF|PIN_COUNTER|QR_AND_PIN|MANUAL") String checkinMode,
+         Boolean isStaffChatEnabled,
+         List<String> acceptedPaymentProviders
+ ) {
+--- a/src/main/java/com/yieldengine/service/CheckInService.java
++++ b/src/main/java/com/yieldengine/service/CheckInService.java
+@@ -178,6 +178,10 @@
+             return rejectedInspect("CANCELLED_OR_NO_SHOW", Messages.get("checkin.payment_unconfirmed"),
+                     true, true, true, false, reservation.getStatus());
+         }
++        if (venueMatched && !checkinMode(reservation).allowsQr()) {
++            return rejectedInspect("MODE_NOT_ALLOWED", Messages.get("checkin.mode_qr_disabled"),
++                    true, true, true, false, reservation.getStatus());
++        }
+         return evaluateReservationInspect(reservation, payload.getQrJti(), venueMatched);
+     }
+ 
+@@ -207,6 +211,9 @@
+             throw new BusinessConflictException(ErrorCode.BOOKING_QR_REVOKED_OR_MISMATCHED);
+         }
+ 
++        if (!checkinMode(reservation).allowsQr()) {
++            throw new BusinessConflictException(Messages.get("checkin.mode_qr_disabled"));
++        }
+         if (phoneLast4 != null && !phoneLast4.isBlank()) {
+             String expectedLast4 = ticketPassService.resolveCustomerPhoneLast4(reservation);
+             if (!expectedLast4.isBlank() && !expectedLast4.equals(phoneLast4.trim())) {
+@@ -228,6 +235,9 @@
+         Reservation reservation = lockReservation(reservationId);
+ 
+         validatePinCheckInEligibility(reservation, staff);
++        if (!checkinMode(reservation).allowsPin()) {
++            throw new BusinessConflictException(Messages.get("checkin.mode_pin_disabled"));
++        }
+         ticketPassService.requirePaymentForPass(reservation);
+ 
+         Instant dbNow = dbClockRepository.now();
+@@ -445,7 +455,7 @@
+         if (counterAmount != null && counterAmount > 0) {
+             financeLedgerService.recordCounterReceipt(reservation, counterAmount, actor.userId());
+         }
+-        if ("PIN_COUNTER".equals(method)) {
++        if ("PIN_COUNTER".equals(method) || "QR_SCAN".equals(method)) {
+             reservation.setPinFailedAttempts(0);
+             reservation.setPinLockedUntil(null);
+             reservation.setPinConsumedAt(now);
+@@ -501,4 +511,10 @@
+                 reservation.getStatus(),
+                 checkIn.getScannedAt() != null ? checkIn.getScannedAt() : now);
+     }
++
++    private com.yieldengine.enums.CheckinMode checkinMode(Reservation reservation) {
++        ResourceGroup group = resourceGroupRepository.findById(reservation.getGroupId())
++                .orElseThrow(() -> new ResourceNotFoundException("ResourceGroup not found"));
++        return com.yieldengine.enums.CheckinMode.resolve(group.resolveEffectiveCheckinMode());
++    }
+ }
+--- a/src/main/java/com/yieldengine/service/CustomerTicketReadService.java
++++ b/src/main/java/com/yieldengine/service/CustomerTicketReadService.java
+@@ -54,12 +54,11 @@
+                 var expires = end.plus(Duration.ofMinutes(row.noshowGraceMinutes()));
+                 boolean canIssuePass = row.qrJti() != null && "CONFIRMED".equals(row.status())
+                                 && (row.depositAmount() == 0 || row.escrowAmount() > 0);
+-                boolean pinOnly = "PIN_COUNTER".equalsIgnoreCase(row.checkinMode())
+-                                || "MANUAL".equalsIgnoreCase(row.checkinMode());
+-                String token = canIssuePass && !pinOnly
++                var mode = com.yieldengine.enums.CheckinMode.resolve(row.checkinMode());
++                String token = canIssuePass && mode.allowsQr()
+                                 ? ticketPassService.signQrToken(row.qrJti(), row.tenantId(), row.id(), start, expires)
+                                 : null;
+-                String pin = canIssuePass && row.pinConsumedAt() == null
++                String pin = canIssuePass && mode.allowsPin() && row.pinConsumedAt() == null
+                                 ? priceLockTokenService.deriveCheckInPin(row.id(), row.qrJti())
+                                 : null;
+ 
+--- a/src/main/java/com/yieldengine/service/TicketEmailTemplateRenderer.java
++++ b/src/main/java/com/yieldengine/service/TicketEmailTemplateRenderer.java
+@@ -15,7 +15,7 @@
+ 
+ /**
+  * Loads the externalized HTML ticket email template and renders strictly mode-specific
+- * verification passes: numeric PIN pass only for no-scanner venues, or QR pass only for scanner venues.
++ * verification passes: QR only, counter PIN only, or either credential for dual-mode venues.
+  */
+ @Component
+ public class TicketEmailTemplateRenderer {
+@@ -47,16 +47,18 @@
+             Locale locale
+     ) {
+         Locale effectiveLocale = Messages.normalizeLocale(locale);
++        var mode = com.yieldengine.enums.CheckinMode.resolve(pass.checkinMode());
+         boolean pinOnly = isPinOnlyMode(pass);
++        boolean both = mode == com.yieldengine.enums.CheckinMode.QR_AND_PIN;
+         String passHeading = Messages.getForLocale(
+                 effectiveLocale,
+-                pinOnly ? "email.ticket.heading.pin" : "email.ticket.heading.qr"
++                both ? "email.ticket.heading.both" : pinOnly ? "email.ticket.heading.pin" : "email.ticket.heading.qr"
+         );
+         String checkinModeLabel = Messages.getForLocale(
+                 effectiveLocale,
+-                pinOnly ? "email.ticket.mode.pin" : "email.ticket.mode.qr"
++                both ? "email.ticket.mode.both" : pinOnly ? "email.ticket.mode.pin" : "email.ticket.mode.qr"
+         );
+-        String verificationBlock = pinOnly
++        String verificationBlock = both ? buildQrAndPinBlock(pass, effectiveLocale) : pinOnly
+                 ? buildNumericPinBlock(pass.checkinPinCode(), effectiveLocale)
+                 : buildQrBlock(String.valueOf(pass.qrJti()), effectiveLocale);
+ 
+@@ -65,6 +67,9 @@
+                 .withZone(VN_ZONE);
+ 
+         Map<String, String> values = Map.ofEntries(
++                Map.entry("language", escape(effectiveLocale.getLanguage())),
++                Map.entry("brandTagline", escape(Messages.getForLocale(effectiveLocale, "email.ticket.brand_tagline"))),
++                Map.entry("confirmedLabel", escape(Messages.getForLocale(effectiveLocale, "email.ticket.confirmed"))),
+                 Map.entry("passHeading", escape(passHeading)),
+                 Map.entry("greetingPrefix", escape(Messages.getForLocale(effectiveLocale, "email.ticket.greeting_prefix"))),
+                 Map.entry("greetingSuffix", escape(Messages.getForLocale(effectiveLocale, "email.ticket.greeting_suffix"))),
+@@ -91,11 +96,10 @@
+                 Map.entry("footerReminder", escape(Messages.getForLocale(effectiveLocale, "email.ticket.footer_reminder")))
+         );
+ 
+-        String rendered = cachedTemplate;
+-        for (Map.Entry<String, String> entry : values.entrySet()) {
+-            rendered = rendered.replace("{{" + entry.getKey() + "}}", entry.getValue());
+-        }
+-        return rendered;
++        // Substitute template tokens once; user text containing a token is never reinterpreted.
++        return java.util.regex.Pattern.compile("\\{\\{(\\w+)\\}\\}").matcher(cachedTemplate)
++                .replaceAll(match -> java.util.regex.Matcher.quoteReplacement(
++                        java.util.Objects.requireNonNull(values.get(match.group(1)), "Unknown ticket template token")));
+     }
+ 
+     private static String buildNumericPinBlock(String checkinPinCode, Locale locale) {
+@@ -110,6 +114,13 @@
+                 escape(checkinPinCode),
+                 escape(Messages.getForLocale(locale, "email.ticket.pin_block.hint"))
+         );
++    }
++
++    private static String buildQrAndPinBlock(TicketPassSnapshot pass, Locale locale) {
++        return buildQrBlock(String.valueOf(pass.qrJti()), locale)
++                + buildNumericPinBlock(pass.checkinPinCode(), locale)
++                + "<p style=\"text-align:center;font-size:12px;color:#475569;\">"
++                + escape(Messages.getForLocale(locale, "email.ticket.both_hint")) + "</p>";
+     }
+ 
+     private static String buildQrBlock(String qrJti, Locale locale) {
+--- a/src/main/java/com/yieldengine/service/TicketPassService.java
++++ b/src/main/java/com/yieldengine/service/TicketPassService.java
+@@ -72,11 +72,15 @@
+         );
+         Instant qrExpiresAt = slotEnd.plus(Duration.ofMinutes(graceMinutes));
+ 
+-        UUID qrJti = reservation.getQrJti() != null ? reservation.getQrJti() : UUID.randomUUID();
+-        boolean pinOnly = "PIN_COUNTER".equalsIgnoreCase(effectiveMode) || "MANUAL".equalsIgnoreCase(effectiveMode);
+-        String qrToken = pinOnly ? null : signQrToken(qrJti, reservation.getTenantId(),
++        UUID qrJti = reservation.getQrJti();
++        if (qrJti == null) {
++            throw new BusinessConflictException(Messages.get("booking.qr_not_issued"));
++        }
++        var mode = com.yieldengine.enums.CheckinMode.resolve(effectiveMode);
++        String qrToken = !mode.allowsQr() ? null : signQrToken(qrJti, reservation.getTenantId(),
+                 reservation.getReservationId(), reservation.getSlotStart(), qrExpiresAt);
+-        String pinCode = priceLockTokenService.deriveCheckInPin(reservation.getReservationId(), qrJti);
++        String pinCode = mode.allowsPin() && reservation.getPinConsumedAt() == null
++                ? priceLockTokenService.deriveCheckInPin(reservation.getReservationId(), qrJti) : null;
+ 
+         long paidAmount = resolveTotalPaidAmount(reservation);
+         long remainingAtVenue = Math.max(0L, reservation.getLockedPrice() - paidAmount
+--- a/src/main/java/com/yieldengine/service/worker/OutboxRelayScheduler.java
++++ b/src/main/java/com/yieldengine/service/worker/OutboxRelayScheduler.java
+@@ -83,10 +83,13 @@
+             tx.executeWithoutResult(status -> markPublished(event.getId()));
+             return true;
+         } catch (RuntimeException error) {
+-            String errorCode = error.getClass().getSimpleName();
+-            int attemptNumber = tx.execute(status -> markFailedAttempt(event.getId(), errorCode));
++            boolean contactProofBlocked = "BOOKING_QR_EMAIL_REQUESTED".equals(event.getEventType())
++                    && error instanceof com.yieldengine.exception.AppException app
++                    && app.getError() == com.yieldengine.exception.ErrorCode.PROFILE_EMAIL_VERIFICATION_REQUIRED;
++            String errorCode = contactProofBlocked ? "PROFILE_EMAIL_VERIFICATION_REQUIRED" : error.getClass().getSimpleName();
++            int attemptNumber = tx.execute(status -> markFailedAttempt(event.getId(), errorCode, contactProofBlocked));
+             log.warn("Outbox delivery failed eventId={} type={} attempt={} terminal={} cause={}",
+-                    event.getId(), event.getEventType(), attemptNumber, attemptNumber >= MAX_ATTEMPTS, errorCode);
++                    event.getId(), event.getEventType(), attemptNumber, contactProofBlocked || attemptNumber >= MAX_ATTEMPTS, errorCode);
+             return false;
+         }
+     }
+@@ -99,13 +102,13 @@
+         });
+     }
+ 
+-    private int markFailedAttempt(Long id, String errorCode) {
++    private int markFailedAttempt(Long id, String errorCode, boolean terminal) {
+         return outbox.findById(id).map(event -> {
+             int attempts = event.getAttempts() + 1;
+             event.setAttempts(attempts);
+             event.setLastErrorCode(errorCode);
+             Instant now = Instant.now();
+-            if (attempts >= MAX_ATTEMPTS) {
++            if (terminal || attempts >= MAX_ATTEMPTS) {
+                 event.setFailedAt(now);
+             } else {
+                 event.setNextAttemptAt(now.plusSeconds(5L << (attempts - 1)));
+--- /dev/null
++++ b/src/main/resources/db/migration/V62__dual_checkin_modes.sql
+@@ -0,0 +1,8 @@
++-- Additive mode support; preserve existing per-court configuration and legacy MANUAL rows.
++ALTER TABLE resource_groups DROP CONSTRAINT IF EXISTS resource_groups_checkin_mode_check;
++ALTER TABLE resource_groups ADD CONSTRAINT resource_groups_checkin_mode_check
++    CHECK (checkin_mode IN ('QR_STAFF', 'PIN_COUNTER', 'QR_AND_PIN', 'MANUAL'));
++
++ALTER TABLE tenants DROP CONSTRAINT IF EXISTS tenants_checkin_mode_check;
++ALTER TABLE tenants ADD CONSTRAINT tenants_checkin_mode_check
++    CHECK (checkin_mode IN ('QR_STAFF', 'PIN_COUNTER', 'QR_AND_PIN', 'MANUAL'));
+--- a/src/main/resources/messages.properties
++++ b/src/main/resources/messages.properties
+@@ -384,3 +384,52 @@
+ email.otp.password_reset.lead=Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản ArenaPulse của bạn. Hãy nhập mã 6 chữ số bên dưới để tạo mật khẩu mới.
+ email.otp.password_reset.preheader=Mã đặt lại mật khẩu ArenaPulse của bạn là {0} (hiệu lực trong 5 phút).
+ email.otp.password_reset.security_note=Nếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này — mật khẩu hiện tại vẫn an toàn. Không chia sẻ mã với bất kỳ ai.
++
++# Ticket modes and localized user notifications
++notif.account.contact_updated.title=Thông tin liên hệ đã thay đổi
++notif.account.contact_updated.email_body=Email hồ sơ đã đổi thành {0}. Hãy xác thực email mới để nhận vé.
++notif.account.contact_updated.phone_body=Số điện thoại hồ sơ đã thay đổi. Hãy xác thực số mới trước khi dùng lại chứng cứ liên hệ.
++notif.account.contact_verified.title=Đã xác thực thông tin liên hệ
++notif.account.contact_verified.body=Thông tin liên hệ hiện tại đã được xác thực.
++notif.account.password_changed.title=Mật khẩu đã thay đổi
++notif.account.password_changed.revoked_body=Mật khẩu đã đổi và các phiên đăng nhập khác đã được thu hồi.
++notif.account.password_changed.updated_body=Mật khẩu tài khoản đã được cập nhật.
++notif.chat.customer_title=Tin nhắn mới tới {0}
++notif.chat.venue_reply_title={0} đã trả lời tin nhắn
++notif.kyc.bank_approved.title=Hồ sơ ngân hàng {0} đã được duyệt
++notif.kyc.bank_rejected.title=Hồ sơ ngân hàng {0} bị từ chối
++notif.kyc.identity_approved.title=Hồ sơ định danh {0} đã được duyệt
++notif.kyc.identity_rejected.title=Hồ sơ định danh {0} bị từ chối
++notif.community.comment_title={0} đã bình luận bài viết của bạn
++notif.review.reply_title=Chủ sân đã trả lời đánh giá của bạn
++notif.checkin.noshow.title=Đơn được ghi nhận vắng mặt
++notif.checkin.noshow.body=Sân đã ghi nhận bạn vắng mặt sau thời gian chờ. Xem chi tiết đơn và gửi khiếu nại nếu cần.
++notif.checkin.completed.title=Đã nhận sân tại {0}
++notif.checkin.completed.body=Đã ghi nhận nhận sân. Số tiền có biên nhận thu tại quầy trong lần này: {0,number,integer} VND.
++notif.booking.hold_timer.title=Đang giữ sân {0} tại {1}
++notif.booking.hold_timer.body=Hoàn tất thông tin liên hệ và xác nhận theo phương thức thanh toán trước khi hết hạn giữ sân.
++notif.booking.payment_failed.title=Thanh toán chưa thành công
++notif.booking.payment_failed.body=Giao dịch {1} qua {0} chưa thành công. Kiểm tra trạng thái đơn trước khi thử lại.
++notif.booking.balance_paid.title=Đã xác nhận khoản thanh toán số dư
++notif.booking.balance_paid.body=Đã xác nhận {0,number,integer} VND qua {1}, tham chiếu {2}, cho sân {3}.
++notif.booking.balance_review.title=Thanh toán số dư cần đối soát
++notif.booking.payment_review.title=Giao dịch cần đối soát
++notif.booking.payment_review.body=Giao dịch {0}, số tiền {1,number,integer} VND, đang chờ đối soát. Chưa coi đây là xác nhận đơn hoặc hoàn tiền.
++notif.booking.deposit_paid.title=Đã xác nhận thanh toán đặt sân
++notif.booking.deposit_paid.body=Đã xác nhận {0,number,integer} VND qua {1}, tham chiếu {2}, cho sân {3}. Xem vé và số tiền còn phải trả trong đơn.
++notif.booking.cancelled.title=Đã hủy đơn tại {0}
++notif.booking.cancelled.refund_body=Đơn đã hủy. Khoản phải hoàn theo chính sách là {0,number,integer} VND; đây chưa phải xác nhận đã chuyển tiền hoàn.
++notif.booking.cancelled.no_refund_body=Đơn đã hủy và không phát sinh khoản hoàn theo chính sách đã lưu.
++notif.booking.direct_confirmed.title=Đã xác nhận lịch trả tại sân
++notif.booking.direct_confirmed.body=Lịch đã được xác nhận. Thanh toán đầy đủ giá thuê đã chốt trực tiếp tại sân; xác nhận này không phải biên nhận thu tiền.
++notif.direct_followup.customer.title=Cần xác minh việc nhận sân
++notif.direct_followup.customer.body=Đơn trả tại sân đã qua giờ nhưng chưa có biên nhận. Hãy kiểm tra và phản hồi nếu bạn đã sử dụng sân.
++notif.direct_followup.manager.title=Đơn trả tại sân cần kiểm tra biên nhận
++notif.direct_followup.manager.body=Kiểm tra đơn quá giờ chưa có biên nhận và xác minh với khách trước khi ghi nhận thu tiền.
++checkin.mode_qr_disabled=Sân này nhận khách bằng mã PIN; không chấp nhận quét QR.
++checkin.mode_pin_disabled=Sân này nhận khách bằng QR; không chấp nhận mã PIN.
++email.ticket.heading.both=Vé QR và mã PIN nhận sân
++email.ticket.mode.both=Quét QR hoặc đọc mã PIN tại quầy
++email.ticket.both_hint=Dùng QR hoặc mã PIN để nhận sân một lần. Sau khi nhận sân bằng một cách, vé không thể dùng lại bằng cách còn lại.
++email.ticket.brand_tagline=Đặt sân thể thao và quản lý giá thuê
++email.ticket.confirmed=Đã xác nhận
+--- a/src/main/resources/messages_en.properties
++++ b/src/main/resources/messages_en.properties
+@@ -394,3 +394,52 @@
+ email.otp.password_reset.lead=We received a request to reset the password for your ArenaPulse account. Enter the 6-digit code below to set a new password.
+ email.otp.password_reset.preheader=Your ArenaPulse password reset code is {0} (expires in 5 minutes).
+ email.otp.password_reset.security_note=If you did not request a password reset, ignore this email — your current password remains unchanged. Never share this code with anyone.
++
++# Ticket modes and localized user notifications
++notif.account.contact_updated.title=Contact details changed
++notif.account.contact_updated.email_body=Your profile email changed to {0}. Verify the new email to receive tickets.
++notif.account.contact_updated.phone_body=Your profile phone changed. Verify the new number before reusing contact verification.
++notif.account.contact_verified.title=Contact verified
++notif.account.contact_verified.body=Your current contact detail has been verified.
++notif.account.password_changed.title=Password changed
++notif.account.password_changed.revoked_body=Your password changed and other sign-in sessions were revoked.
++notif.account.password_changed.updated_body=Your account password has been updated.
++notif.chat.customer_title=New message for {0}
++notif.chat.venue_reply_title=New reply from {0}
++notif.kyc.bank_approved.title=Bank application {0} approved
++notif.kyc.bank_rejected.title=Bank application {0} rejected
++notif.kyc.identity_approved.title=Identity application {0} approved
++notif.kyc.identity_rejected.title=Identity application {0} rejected
++notif.community.comment_title={0} commented on your post
++notif.review.reply_title=The venue replied to your review
++notif.checkin.noshow.title=Booking marked as no-show
++notif.checkin.noshow.body=The venue marked you absent after the grace period. Review your booking and raise a complaint if needed.
++notif.checkin.completed.title=Checked in at {0}
++notif.checkin.completed.body=Check-in recorded. Counter amount receipted this time: {0,number,integer} VND.
++notif.booking.hold_timer.title=Court {0} held at {1}
++notif.booking.hold_timer.body=Complete contact details and confirmation for your payment method before the hold expires.
++notif.booking.payment_failed.title=Payment unsuccessful
++notif.booking.payment_failed.body=Transaction {1} through {0} was unsuccessful. Check the booking status before retrying.
++notif.booking.balance_paid.title=Balance payment confirmed
++notif.booking.balance_paid.body=Confirmed {0,number,integer} VND through {1}, reference {2}, for {3}.
++notif.booking.balance_review.title=Balance payment needs review
++notif.booking.payment_review.title=Payment needs review
++notif.booking.payment_review.body=Transaction {0} for {1,number,integer} VND needs review. This does not confirm a booking or a refund.
++notif.booking.deposit_paid.title=Booking payment confirmed
++notif.booking.deposit_paid.body=Confirmed {0,number,integer} VND through {1}, reference {2}, for {3}. View your ticket and any remaining balance in the booking.
++notif.booking.cancelled.title=Booking cancelled at {0}
++notif.booking.cancelled.refund_body=Booking cancelled. The policy refund due is {0,number,integer} VND; this is not confirmation that the refund has been transferred.
++notif.booking.cancelled.no_refund_body=Booking cancelled with no refund due under the saved policy.
++notif.booking.direct_confirmed.title=Pay-at-venue booking confirmed
++notif.booking.direct_confirmed.body=Your booking is confirmed. Pay the full frozen rental price at the venue; this confirmation is not a payment receipt.
++notif.direct_followup.customer.title=Check-in confirmation needed
++notif.direct_followup.customer.body=Your pay-at-venue booking has passed its time without a receipt. Check the booking and respond if you used the court.
++notif.direct_followup.manager.title=Pay-at-venue booking needs receipt review
++notif.direct_followup.manager.body=Review the overdue booking without a receipt and verify with the customer before recording collection.
++checkin.mode_qr_disabled=This court uses counter PIN check-in and does not accept QR scanning.
++checkin.mode_pin_disabled=This court uses QR check-in and does not accept a PIN.
++email.ticket.heading.both=Your court QR and PIN pass
++email.ticket.mode.both=Scan QR or give the PIN at the counter
++email.ticket.both_hint=Use either the QR or the PIN for one check-in. Once checked in with one method, the other cannot be reused.
++email.ticket.brand_tagline=Sports venue booking and dynamic pricing
++email.ticket.confirmed=Confirmed
+--- a/src/main/resources/messages_vi.properties
++++ b/src/main/resources/messages_vi.properties
+@@ -394,3 +394,52 @@
+ email.otp.password_reset.lead=Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản ArenaPulse của bạn. Hãy nhập mã 6 chữ số bên dưới để tạo mật khẩu mới.
+ email.otp.password_reset.preheader=Mã đặt lại mật khẩu ArenaPulse của bạn là {0} (hiệu lực trong 5 phút).
+ email.otp.password_reset.security_note=Nếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này — mật khẩu hiện tại vẫn an toàn. Không chia sẻ mã với bất kỳ ai.
++
++# Ticket modes and localized user notifications
++notif.account.contact_updated.title=Thông tin liên hệ đã thay đổi
++notif.account.contact_updated.email_body=Email hồ sơ đã đổi thành {0}. Hãy xác thực email mới để nhận vé.
++notif.account.contact_updated.phone_body=Số điện thoại hồ sơ đã thay đổi. Hãy xác thực số mới trước khi dùng lại chứng cứ liên hệ.
++notif.account.contact_verified.title=Đã xác thực thông tin liên hệ
++notif.account.contact_verified.body=Thông tin liên hệ hiện tại đã được xác thực.
++notif.account.password_changed.title=Mật khẩu đã thay đổi
++notif.account.password_changed.revoked_body=Mật khẩu đã đổi và các phiên đăng nhập khác đã được thu hồi.
++notif.account.password_changed.updated_body=Mật khẩu tài khoản đã được cập nhật.
++notif.chat.customer_title=Tin nhắn mới tới {0}
++notif.chat.venue_reply_title={0} đã trả lời tin nhắn
++notif.kyc.bank_approved.title=Hồ sơ ngân hàng {0} đã được duyệt
++notif.kyc.bank_rejected.title=Hồ sơ ngân hàng {0} bị từ chối
++notif.kyc.identity_approved.title=Hồ sơ định danh {0} đã được duyệt
++notif.kyc.identity_rejected.title=Hồ sơ định danh {0} bị từ chối
++notif.community.comment_title={0} đã bình luận bài viết của bạn
++notif.review.reply_title=Chủ sân đã trả lời đánh giá của bạn
++notif.checkin.noshow.title=Đơn được ghi nhận vắng mặt
++notif.checkin.noshow.body=Sân đã ghi nhận bạn vắng mặt sau thời gian chờ. Xem chi tiết đơn và gửi khiếu nại nếu cần.
++notif.checkin.completed.title=Đã nhận sân tại {0}
++notif.checkin.completed.body=Đã ghi nhận nhận sân. Số tiền có biên nhận thu tại quầy trong lần này: {0,number,integer} VND.
++notif.booking.hold_timer.title=Đang giữ sân {0} tại {1}
++notif.booking.hold_timer.body=Hoàn tất thông tin liên hệ và xác nhận theo phương thức thanh toán trước khi hết hạn giữ sân.
++notif.booking.payment_failed.title=Thanh toán chưa thành công
++notif.booking.payment_failed.body=Giao dịch {1} qua {0} chưa thành công. Kiểm tra trạng thái đơn trước khi thử lại.
++notif.booking.balance_paid.title=Đã xác nhận khoản thanh toán số dư
++notif.booking.balance_paid.body=Đã xác nhận {0,number,integer} VND qua {1}, tham chiếu {2}, cho sân {3}.
++notif.booking.balance_review.title=Thanh toán số dư cần đối soát
++notif.booking.payment_review.title=Giao dịch cần đối soát
++notif.booking.payment_review.body=Giao dịch {0}, số tiền {1,number,integer} VND, đang chờ đối soát. Chưa coi đây là xác nhận đơn hoặc hoàn tiền.
++notif.booking.deposit_paid.title=Đã xác nhận thanh toán đặt sân
++notif.booking.deposit_paid.body=Đã xác nhận {0,number,integer} VND qua {1}, tham chiếu {2}, cho sân {3}. Xem vé và số tiền còn phải trả trong đơn.
++notif.booking.cancelled.title=Đã hủy đơn tại {0}
++notif.booking.cancelled.refund_body=Đơn đã hủy. Khoản phải hoàn theo chính sách là {0,number,integer} VND; đây chưa phải xác nhận đã chuyển tiền hoàn.
++notif.booking.cancelled.no_refund_body=Đơn đã hủy và không phát sinh khoản hoàn theo chính sách đã lưu.
++notif.booking.direct_confirmed.title=Đã xác nhận lịch trả tại sân
++notif.booking.direct_confirmed.body=Lịch đã được xác nhận. Thanh toán đầy đủ giá thuê đã chốt trực tiếp tại sân; xác nhận này không phải biên nhận thu tiền.
++notif.direct_followup.customer.title=Cần xác minh việc nhận sân
++notif.direct_followup.customer.body=Đơn trả tại sân đã qua giờ nhưng chưa có biên nhận. Hãy kiểm tra và phản hồi nếu bạn đã sử dụng sân.
++notif.direct_followup.manager.title=Đơn trả tại sân cần kiểm tra biên nhận
++notif.direct_followup.manager.body=Kiểm tra đơn quá giờ chưa có biên nhận và xác minh với khách trước khi ghi nhận thu tiền.
++checkin.mode_qr_disabled=Sân này nhận khách bằng mã PIN; không chấp nhận quét QR.
++checkin.mode_pin_disabled=Sân này nhận khách bằng QR; không chấp nhận mã PIN.
++email.ticket.heading.both=Vé QR và mã PIN nhận sân
++email.ticket.mode.both=Quét QR hoặc đọc mã PIN tại quầy
++email.ticket.both_hint=Dùng QR hoặc mã PIN để nhận sân một lần. Sau khi nhận sân bằng một cách, vé không thể dùng lại bằng cách còn lại.
++email.ticket.brand_tagline=Đặt sân thể thao và quản lý giá thuê
++email.ticket.confirmed=Đã xác nhận
+--- a/src/main/resources/templates/email/booking-ticket-pass.html
++++ b/src/main/resources/templates/email/booking-ticket-pass.html
+@@ -1,52 +1,175 @@
+ <!doctype html>
+-<html lang="vi">
++<html lang="{{language}}">
+   <head>
+     <meta charset="UTF-8" />
+     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+     <meta name="color-scheme" content="light" />
++    <meta name="supported-color-schemes" content="light" />
+     <title>{{passHeading}}</title>
+   </head>
+-  <body style="margin:0; padding:0; background-color:#F4F6F5; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color:#0F172A;">
+-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F4F6F5;">
++  <body style="margin:0; padding:0; background-color:#EFF3F0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color:#0F172A; -webkit-font-smoothing:antialiased;">
++    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#EFF3F0;">
+       <tr>
+-        <td align="center" style="padding:28px 14px;">
+-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px; background-color:#FFFFFF; border-radius:22px; border:1px solid #E2E8F0; overflow:hidden; box-shadow:0 12px 30px rgba(15,23,42,0.06);">
++        <td align="center" style="padding:28px 12px 36px;">
++          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:580px; background-color:#FFFFFF; border-radius:24px; border:1px solid #DCE5DF; overflow:hidden; box-shadow:0 14px 36px rgba(15, 36, 26, 0.08);">
++            <!-- TOP BRAND & CONFIRMATION HERO -->
+             <tr>
+-              <td style="background-color:#16422C; background-image:linear-gradient(135deg,#0F2E1F 0%,#16422C 60%,#1E563A 100%); padding:24px 28px; color:#FFFFFF;">
+-                <img src="cid:arenapulseBrand" alt="ArenaPulse" width="196" height="37" style="display:block; max-width:100%; height:auto; margin:0 0 16px;" />
+-                <h1 style="margin:0; font-size:20px; line-height:1.3; font-weight:700; color:#FFFFFF;">{{passHeading}}</h1>
++              <td style="background-color:#133B27; background-image:linear-gradient(135deg,#0B2418 0%,#16422C 58%,#1F5B3D 100%); padding:26px 28px 24px; color:#FFFFFF;">
++                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
++                  <tr>
++                    <td align="left" valign="middle">
++                      <img src="cid:arenapulseBrand" alt="ArenaPulse" width="176" height="33" style="display:block; max-width:100%; height:auto; border:0;" />
++                    </td>
++                    <td align="right" valign="middle">
++                      <span style="display:inline-block; padding:5px 11px; border-radius:999px; background-color:rgba(231,247,212,0.18); border:1px solid rgba(231,247,212,0.38); font-size:11px; font-weight:700; letter-spacing:0.6px; color:#E7F7D4; text-transform:uppercase;">
++                        &#10003; {{confirmedLabel}}
++                      </span>
++                    </td>
++                  </tr>
++                </table>
++                <h1 style="margin:18px 0 0; font-size:22px; line-height:1.3; font-weight:800; letter-spacing:-0.02em; color:#FFFFFF;">
++                  {{passHeading}}
++                </h1>
++                <p style="margin:8px 0 0; font-size:13.5px; line-height:1.55; color:#D5E8DC;">
++                  {{greetingPrefix}} <strong style="color:#FFFFFF;">{{customerName}}</strong>{{greetingSuffix}}
++                </p>
+               </td>
+             </tr>
++
++            <!-- BOARDING-PASS QUICK SUMMARY STRIP (COURT + TIME AT A GLANCE) -->
+             <tr>
+-              <td style="padding:24px 28px;">
+-                <p style="margin:0 0 18px; font-size:14px; line-height:1.6; color:#334155;">
+-                  {{greetingPrefix}} <strong style="color:#0F172A;">{{customerName}}</strong>{{greetingSuffix}}
+-                </p>
+-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F8FAFC; border:1px solid #E2E8F0; border-radius:14px;">
++              <td style="padding:22px 28px 0;">
++                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F4F8F5; border:1px solid #D5E4DA; border-radius:16px;">
+                   <tr>
+-                    <td style="padding:16px 18px; font-size:13px; line-height:1.75; color:#334155;">
+-                      <div><strong style="color:#0F172A;">{{labelVenue}}:</strong> {{venueName}}</div>
+-                      <div><strong style="color:#0F172A;">{{labelAddress}}:</strong> {{venueAddress}}</div>
+-                      <div><strong style="color:#0F172A;">{{labelGroup}}:</strong> {{groupName}} • <strong style="color:#0F172A;">{{labelUnit}}:</strong> {{unitNumber}}</div>
+-                      <div><strong style="color:#0F172A;">{{labelSlotTime}}:</strong> {{slotLabel}}</div>
+-                      <div><strong style="color:#0F172A;">{{labelCheckinMode}}:</strong> {{checkinModeLabel}}</div>
+-                      <div style="margin-top:8px; padding-top:8px; border-top:1px solid #E2E8F0;">
+-                        <div><strong style="color:#0F172A;">{{labelTotalPrice}}:</strong> {{lockedPrice}}</div>
+-                        <div><strong style="color:#0F172A;">{{labelPaidOnline}}:</strong> <span style="color:#16422C; font-weight:700;">{{paidAmount}}</span></div>
+-                        <div><strong style="color:#0F172A;">{{labelRemainingAtVenue}}:</strong> {{remainingAtVenue}}</div>
++                    <td style="padding:16px 18px; width:54%; vertical-align:top; border-right:1px solid #DDE9E1;">
++                      <div style="font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.7px; color:#4D6B59;">
++                        {{labelGroup}}
++                      </div>
++                      <div style="margin-top:4px; font-size:15px; font-weight:800; color:#0F172A; line-height:1.35;">
++                        {{groupName}}
++                      </div>
++                      <div style="margin-top:6px;">
++                        <span style="display:inline-block; padding:3px 10px; border-radius:999px; background-color:#16422C; font-size:11.5px; font-weight:700; color:#E7F7D4;">
++                          {{labelUnit}}: {{unitNumber}}
++                        </span>
++                      </div>
++                    </td>
++                    <td style="padding:16px 18px; width:46%; vertical-align:top;">
++                      <div style="font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.7px; color:#4D6B59;">
++                        {{labelSlotTime}}
++                      </div>
++                      <div style="margin-top:5px; font-size:15px; font-weight:800; color:#16422C; line-height:1.35; font-variant-numeric:tabular-nums;">
++                        {{slotLabel}}
++                      </div>
++                      <div style="margin-top:6px; font-size:11.5px; font-weight:600; color:#475569;">
++                        {{checkinModeLabel}}
+                       </div>
+                     </td>
+                   </tr>
+                 </table>
+-                {{verificationBlock}}
+-                <p style="margin:18px 0 0; font-size:12px; line-height:1.55; color:#64748B;">{{footerReminder}}</p>
+               </td>
+             </tr>
++
++            <!-- CHECK-IN VERIFICATION PASS (MODE-SPECIFIC: QR ONLY / PIN ONLY / BOTH QR & PIN) -->
+             <tr>
+-              <td style="padding:14px 28px 20px; border-top:1px solid #F1F5F9; background-color:#FAFBFB;">
+-                <p style="margin:0; font-size:11px; color:#94A3B8;">
+-                  ArenaPulse • <a href="https://arenapulse.online" style="color:#16422C; text-decoration:none; font-weight:600;">arenapulse.online</a>
+-                </p>
++              <td style="padding:18px 28px 0;">
++                {{verificationBlock}}
++              </td>
++            </tr>
++
++            <!-- BOARDING-PASS PERFORATED DIVIDER -->
++            <tr>
++              <td style="padding:20px 28px 0;">
++                <div style="border-top:1px dashed #CBD5E1; height:1px; line-height:1px; font-size:1px;">&nbsp;</div>
++              </td>
++            </tr>
++
++            <!-- VENUE DETAILS CARD -->
++            <tr>
++              <td style="padding:18px 28px 0;">
++                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#FFFFFF; border:1px solid #E2E8F0; border-radius:14px;">
++                  <tr>
++                    <td style="padding:12px 16px; border-bottom:1px solid #F1F5F9; font-size:12.5px; color:#64748B; width:36%; vertical-align:top;">
++                      {{labelVenue}}
++                    </td>
++                    <td style="padding:12px 16px; border-bottom:1px solid #F1F5F9; font-size:13px; font-weight:700; color:#0F172A; text-align:right; vertical-align:top;">
++                      {{venueName}}
++                    </td>
++                  </tr>
++                  <tr>
++                    <td style="padding:12px 16px; border-bottom:1px solid #F1F5F9; font-size:12.5px; color:#64748B; vertical-align:top;">
++                      {{labelAddress}}
++                    </td>
++                    <td style="padding:12px 16px; border-bottom:1px solid #F1F5F9; font-size:12.5px; font-weight:500; color:#334155; text-align:right; line-height:1.45; vertical-align:top;">
++                      {{venueAddress}}
++                    </td>
++                  </tr>
++                  <tr>
++                    <td style="padding:12px 16px; font-size:12.5px; color:#64748B; vertical-align:top;">
++                      {{labelCheckinMode}}
++                    </td>
++                    <td style="padding:12px 16px; font-size:12.5px; font-weight:700; color:#16422C; text-align:right; vertical-align:top;">
++                      {{checkinModeLabel}}
++                    </td>
++                  </tr>
++                </table>
++              </td>
++            </tr>
++
++            <!-- PAYMENT BREAKDOWN RECEIPT TABLE -->
++            <tr>
++              <td style="padding:14px 28px 0;">
++                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F8FAFC; border:1px solid #E2E8F0; border-radius:14px;">
++                  <tr>
++                    <td style="padding:11px 16px; border-bottom:1px solid #E2E8F0; font-size:12.5px; color:#475569;">
++                      {{labelTotalPrice}}
++                    </td>
++                    <td style="padding:11px 16px; border-bottom:1px solid #E2E8F0; font-size:13px; font-weight:700; color:#0F172A; text-align:right; font-variant-numeric:tabular-nums;">
++                      {{lockedPrice}}
++                    </td>
++                  </tr>
++                  <tr>
++                    <td style="padding:11px 16px; border-bottom:1px solid #E2E8F0; font-size:12.5px; color:#475569;">
++                      {{labelPaidOnline}}
++                    </td>
++                    <td style="padding:11px 16px; border-bottom:1px solid #E2E8F0; font-size:13.5px; font-weight:800; color:#15803D; text-align:right; font-variant-numeric:tabular-nums;">
++                      {{paidAmount}}
++                    </td>
++                  </tr>
++                  <tr>
++                    <td style="padding:12px 16px; font-size:12.5px; font-weight:600; color:#0F172A;">
++                      {{labelRemainingAtVenue}}
++                    </td>
++                    <td style="padding:12px 16px; font-size:14px; font-weight:800; color:#0E4F7E; text-align:right; font-variant-numeric:tabular-nums;">
++                      {{remainingAtVenue}}
++                    </td>
++                  </tr>
++                </table>
++              </td>
++            </tr>
++
++            <!-- REMINDER NOTICE -->
++            <tr>
++              <td style="padding:16px 28px 24px;">
++                <div style="padding:12px 14px; border-radius:12px; background-color:#FFFBEB; border:1px solid #FDE68A; font-size:12px; line-height:1.55; color:#78350F;">
++                  {{footerReminder}}
++                </div>
++              </td>
++            </tr>
++
++            <!-- FOOTER -->
++            <tr>
++              <td style="padding:16px 28px 20px; border-top:1px solid #E2E8F0; background-color:#F8FAF9;">
++                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
++                  <tr>
++                    <td style="font-size:11.5px; color:#64748B;">
++                      <strong style="color:#16422C;">ArenaPulse</strong> &bull; {{brandTagline}}
++                    </td>
++                    <td align="right" style="font-size:11.5px;">
++                      <a href="https://arenapulse.online/schedule" style="color:#16422C; font-weight:700; text-decoration:none;">arenapulse.online</a>
++                    </td>
++                  </tr>
++                </table>
+               </td>
+             </tr>
+           </table>
+--- /dev/null
++++ b/src/test/java/com/yieldengine/controller/CheckinModesIntegrationTest.java
+@@ -0,0 +1,158 @@
++package com.yieldengine.controller;
++
++import com.fasterxml.jackson.databind.ObjectMapper;
++import com.yieldengine.exception.BusinessConflictException;
++import com.yieldengine.exception.ForbiddenAccessException;
++import com.yieldengine.record.security.*;
++import com.yieldengine.repository.ReservationRepository;
++import com.yieldengine.security.*;
++import com.yieldengine.service.*;
++import jakarta.persistence.EntityManager;
++import org.junit.jupiter.api.*;
++import org.junit.jupiter.params.ParameterizedTest;
++import org.junit.jupiter.params.provider.ValueSource;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.boot.test.mock.mockito.MockBean;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.test.web.servlet.MockMvc;
++import org.springframework.transaction.annotation.Transactional;
++import java.sql.Timestamp;
++import java.time.*;
++import java.util.*;
++import static org.junit.jupiter.api.Assertions.*;
++import static org.mockito.Mockito.*;
++import static org.mockito.ArgumentMatchers.*;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
++
++@SpringBootTest @AutoConfigureMockMvc @Transactional
++class CheckinModesIntegrationTest {
++    @Autowired JdbcTemplate db; @Autowired MockMvc mvc; @Autowired ObjectMapper json;
++    @Autowired TicketPassService passes; @Autowired CustomerTicketReadService tickets;
++    @Autowired CheckInService checkin; @Autowired ReservationRepository reservations;
++    @Autowired PriceLockTokenService tokens; @Autowired EntityManager em;
++    @Autowired com.yieldengine.repository.OutboxEventRepository outbox;
++    @Autowired com.yieldengine.service.worker.OutboxRelayScheduler relay;
++    @MockBean SessionStorePort sessions;
++    UUID tenant,user,group,unit,reservation,booking,jti;Instant start;
++    SessionPrincipal staff;
++    @BeforeEach void seed() {
++        tenant=UUID.randomUUID();user=UUID.randomUUID();group=UUID.randomUUID();unit=UUID.randomUUID();
++        reservation=UUID.randomUUID();booking=UUID.randomUUID();jti=UUID.randomUUID();start=Instant.now();
++        db.update("INSERT INTO users(id,username,email,password_hash,first_name,last_name,status) VALUES(?,?,?,'fixture','Mode','Reviewer','ACTIVE')",user,"mode_"+user,user+"@example.test");
++        db.update("INSERT INTO tenants(id,code,name,checkin_mode) VALUES(?,?,'Mode fixture','QR_AND_PIN')",tenant,"MODE_"+tenant);
++        db.update("INSERT INTO resource_groups(id,tenant_id,code,name,base_price,min_price,max_price,sport_type_id,slot_minutes,checkin_mode,publish_status) VALUES(?,?,'MODE','Mode court',300000,300000,300000,1,60,'QR_AND_PIN','PUBLISHED')",group,tenant);
++        db.update("INSERT INTO units(id,tenant_id,group_id,unit_number) VALUES(?,?,?,'MODE01')",unit,tenant,group);
++        db.update("INSERT INTO bookings(id,tenant_id,user_id,total_amount,deposit_total,status) VALUES(?,?,?,300000,90000,'CONFIRMED')",booking,tenant,user);
++        db.update("INSERT INTO reservations(id,slot_start,slot_end,duration_slots,tenant_id,booking_id,group_id,unit_id,user_id,status,locked_price,deposit_amount,pricing_audit,policy_snapshot,hold_expires_at,qr_jti) VALUES(?,?,?,1,?,?,?,?,?,'CONFIRMED',300000,90000,'{}'::jsonb,'{\"rentalCommissionPct\":10,\"forfeitCommissionPct\":10}'::jsonb,now()+interval '1 hour',?)",
++                reservation,Timestamp.from(start),Timestamp.from(start.plusSeconds(3600)),tenant,booking,group,unit,user,jti);
++        db.update("INSERT INTO payments(id,tenant_id,booking_id,provider,provider_ref,payment_type,amount,status,gateway_verified_at) VALUES(gen_random_uuid(),?,?,'PAYOS',?,'FULL_SETTLEMENT',300000,'SUCCESS',now())",tenant,booking,"MODE_"+reservation);
++        staff=actor(tenant);AuthContext.set(staff,"fixture");when(sessions.findSession(anyString())).thenReturn(Optional.of(staff));
++    }
++    SessionPrincipal actor(UUID venue) { return new SessionPrincipal(user,"fixture",List.of(new RoleGrant("MANAGER","TENANT",venue)),Instant.now(),Instant.now().plusSeconds(3600)); }
++    @AfterEach void clear() { AuthContext.clear(); }
++    void mode(String mode) { db.update("UPDATE resource_groups SET checkin_mode=? WHERE id=?",mode,group);em.clear(); }
++    com.yieldengine.record.ops.TicketPassSnapshot pass() { return passes.buildPassSnapshot(reservations.findByReservationId(reservation).orElseThrow()); }
++    String pin() { return tokens.deriveCheckInPin(reservation,jti); }
++
++    @ParameterizedTest @ValueSource(strings={"QR_STAFF","PIN_COUNTER","MANUAL","QR_AND_PIN"})
++    void snapshotAndCustomerReadExposeOnlyPermittedCredentials(String mode) {
++        mode(mode);var pass=pass();var ticket=tickets.listTickets(user,reservation,0,10).get(0);
++        boolean qr=mode.equals("QR_STAFF")||mode.equals("QR_AND_PIN");boolean pin=!mode.equals("QR_STAFF");
++        assertEquals(qr,pass.qrToken()!=null);assertEquals(pin,pass.checkinPinCode()!=null);
++        assertEquals(qr,ticket.qrToken()!=null);assertEquals(pin,ticket.checkinPinCode()!=null);
++        assertTrue(tickets.listTickets(UUID.randomUUID(),reservation,0,10).isEmpty());
++    }
++    @Test void dualQrConsumesTheWholePassAndCannotReplayViaPin() {
++        var pass=pass();assertEquals("QR_SCAN",checkin.scanQrCheckIn(pass.qrToken(),null,0L).method());
++        assertThrows(BusinessConflictException.class,()->checkin.verifyPinCheckIn(reservation,pin(),null,0L));
++        assertEquals(1,db.queryForObject("SELECT count(*) FROM check_ins WHERE reservation_id=?",Integer.class,reservation));
++        assertNotNull(db.queryForObject("SELECT pin_consumed_at FROM reservations WHERE id=?",Timestamp.class,reservation));
++        em.flush();
++        assertFalse(db.queryForObject("SELECT title FROM user_notifications WHERE reservation_id=? ORDER BY created_at DESC LIMIT 1",String.class,reservation).startsWith("notif."));
++        assertFalse(db.queryForObject("SELECT title_en FROM user_notifications WHERE reservation_id=? ORDER BY created_at DESC LIMIT 1",String.class,reservation).startsWith("notif."));
++        var used=tickets.listTickets(user,reservation,0,10).get(0);assertNull(used.qrToken());assertNull(used.checkinPinCode());
++    }
++    @Test void dualPinConsumesTheWholePassAndCannotReplayViaQr() {
++        var pass=pass();assertEquals("PIN_COUNTER",checkin.verifyPinCheckIn(reservation,pass.checkinPinCode(),null,0L).method());
++        assertThrows(BusinessConflictException.class,()->checkin.scanQrCheckIn(pass.qrToken(),null,0L));
++        assertEquals(1,db.queryForObject("SELECT count(*) FROM check_ins WHERE reservation_id=?",Integer.class,reservation));
++    }
++    @Test void oldQrIsRejectedAfterSwitchToCounterModeAndQrOnlyRejectsPin() {
++        String old=pass().qrToken();mode("PIN_COUNTER");
++        assertThrows(BusinessConflictException.class,()->checkin.scanQrCheckIn(old,null,0L));
++        assertFalse(checkin.inspectQrTicket(old).valid());
++        mode("QR_STAFF");assertThrows(BusinessConflictException.class,()->checkin.verifyPinCheckIn(reservation,pin(),null,0L));
++        assertEquals(0,db.queryForObject("SELECT count(*) FROM check_ins WHERE reservation_id=?",Integer.class,reservation));
++    }
++    @Test void dualStillEnforcesTenantAndCounterReceiptBeforeConsumption() {
++        var pass=pass();AuthContext.set(actor(UUID.randomUUID()),"fixture");
++        assertThrows(ForbiddenAccessException.class,()->checkin.scanQrCheckIn(pass.qrToken(),null,0L));
++        assertThrows(ForbiddenAccessException.class,()->checkin.verifyPinCheckIn(reservation,pin(),null,0L));
++        AuthContext.set(staff,"fixture");db.update("UPDATE payments SET amount=90000 WHERE booking_id=?",booking);em.clear();
++        assertThrows(BusinessConflictException.class,()->checkin.verifyPinCheckIn(reservation,pin(),null,1L));
++        assertEquals("CONFIRMED",db.queryForObject("SELECT status FROM reservations WHERE id=?",String.class,reservation));
++        assertEquals("PIN_COUNTER",checkin.verifyPinCheckIn(reservation,pin(),null,210000L).method());
++        assertEquals(210000,db.queryForObject("SELECT amount FROM counter_rental_receipts WHERE reservation_id=?",Long.class,reservation));
++    }
++    @Test void pendingUnpaidAndCancelledBookingsDoNotExposeCredentials() {
++        db.update("UPDATE reservations SET status='HELD' WHERE id=?",reservation);em.clear();
++        var held=tickets.listTickets(user,reservation,0,10).get(0);assertNull(held.qrToken());assertNull(held.checkinPinCode());
++        db.update("UPDATE reservations SET status='CONFIRMED' WHERE id=?",reservation);db.update("UPDATE payments SET gateway_verified_at=NULL WHERE booking_id=?",booking);
++        em.clear();var unpaid=tickets.listTickets(user,reservation,0,10).get(0);assertNull(unpaid.qrToken());assertNull(unpaid.checkinPinCode());
++        db.update("UPDATE reservations SET status='CANCELLED' WHERE id=?",reservation);em.clear();
++        var cancelled=tickets.listTickets(user,reservation,0,10).get(0);assertNull(cancelled.qrToken());assertNull(cancelled.checkinPinCode());
++    }
++    @Test void absentCredentialNonceDoesNotCreateAnUnverifiablePass() {
++        db.update("UPDATE reservations SET qr_jti=NULL WHERE id=?",reservation);em.clear();
++        assertThrows(BusinessConflictException.class,this::pass);
++        var ticket=tickets.listTickets(user,reservation,0,10).get(0);assertNull(ticket.qrToken());assertNull(ticket.checkinPinCode());
++    }
++    @Test void createGroupPreservesDualModeInsteadOfNormalizingToQr() throws Exception {
++        var response=mvc.perform(post("/api/v1/inventory/groups").header("Authorization","Bearer fixture")
++                .contentType("application/json").content(json.writeValueAsBytes(Map.of("code","NEW_MODE","name","New mode court",
++                        "totalUnits",1,"basePrice",300000,"minPrice",300000,"maxPrice",300000,"checkinMode","QR_AND_PIN"))))
++                .andExpect(status().isCreated()).andReturn().getResponse();
++        assertEquals("QR_AND_PIN",json.readTree(response.getContentAsByteArray()).path("checkinMode").asText());
++    }
++    @Test @Transactional(propagation=org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
++    void realUnverifiedProfileEventPersistsOneTerminalFailureAndNoDelivery() {
++        var event=outbox.saveAndFlush(com.yieldengine.entity.OutboxEvent.ofBookingQrEmailRequested(tenant,reservation,null,"Fixture"));
++        for(int i=0;i<7;i++) relay.relayPendingEvents();
++        var actual=outbox.findById(event.getId()).orElseThrow();
++        assertEquals(1,actual.getAttempts());assertNotNull(actual.getFailedAt());assertNull(actual.getPublishedAt());
++        assertEquals("PROFILE_EMAIL_VERIFICATION_REQUIRED",actual.getLastErrorCode());
++        assertFalse(outbox.findReadyEventIds().contains(event.getId()));
++    }
++    @Test void inventoryHttpKeepsDualModeAndRejectsUnknownMode() throws Exception {
++        String auth="Bearer fixture";
++        mvc.perform(patch("/api/v1/inventory/groups/"+group+"/settings").header("Authorization",auth).contentType("application/json").content("{\"checkinMode\":\"QR_AND_PIN\"}"))
++                .andExpect(status().isNoContent());
++        mvc.perform(patch("/api/v1/tenants/"+tenant+"/settings").header("Authorization",auth).contentType("application/json").content("{\"checkinMode\":\"QR_AND_PIN\"}"))
++                .andExpect(status().isOk());
++        mvc.perform(patch("/api/v1/inventory/groups/"+group+"/settings").header("Authorization",auth).contentType("application/json").content("{\"checkinMode\":\"BYPASS\"}"))
++                .andExpect(status().isBadRequest());
++    }
++}
++
++/** Run alone on fresh PostgreSQL: migrate existing V61 data instead of an empty final schema. */
++@SpringBootTest(properties="spring.flyway.target=61")
++class CheckinModeMigrationTest {
++    @Autowired JdbcTemplate db; @Autowired javax.sql.DataSource dataSource;
++    @Test void v62PreservesExistingModesAndThenAcceptsDualMode() {
++        UUID tenant=UUID.randomUUID(),group=UUID.randomUUID();
++        db.update("INSERT INTO tenants(id,code,name,checkin_mode) VALUES(?,?,'Migration fixture','MANUAL')",tenant,"MIG_"+tenant);
++        db.update("INSERT INTO resource_groups(id,tenant_id,code,name,base_price,min_price,max_price,sport_type_id,checkin_mode) VALUES(?,?,'MIG','Migration court',300000,300000,300000,1,'PIN_COUNTER')",group,tenant);
++        assertEquals("61",db.queryForObject("SELECT version FROM flyway_schema_history WHERE success AND version IS NOT NULL ORDER BY installed_rank DESC LIMIT 1",String.class));
++        var result=org.flywaydb.core.Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").target("62").load().migrate();
++        assertEquals(1,result.migrationsExecuted);
++        assertEquals("MANUAL",db.queryForObject("SELECT checkin_mode FROM tenants WHERE id=?",String.class,tenant));
++        assertEquals("PIN_COUNTER",db.queryForObject("SELECT checkin_mode FROM resource_groups WHERE id=?",String.class,group));
++        db.update("UPDATE tenants SET checkin_mode='QR_AND_PIN' WHERE id=?",tenant);
++        db.update("UPDATE resource_groups SET checkin_mode='QR_AND_PIN' WHERE id=?",group);
++        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,()->db.update("UPDATE tenants SET checkin_mode='INVALID' WHERE id=?",tenant));
++        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,()->db.update("UPDATE resource_groups SET checkin_mode='INVALID' WHERE id=?",group));
++    }
++}
+--- /dev/null
++++ b/src/test/java/com/yieldengine/i18n/NotificationMessagesContractTest.java
+@@ -0,0 +1,29 @@
++package com.yieldengine.i18n;
++
++import org.junit.jupiter.api.Test;
++import java.nio.file.*;
++import java.util.*;
++import java.util.regex.Pattern;
++import static org.junit.jupiter.api.Assertions.*;
++
++class NotificationMessagesContractTest {
++    @Test void everyNotificationLiteralResolvesInEachBundleWithMatchingArguments() throws Exception {
++        Set<String> keys=new TreeSet<>();var pattern=Pattern.compile("\"(notif\\.[a-z_.]+)\"");
++        try(var files=Files.walk(Path.of("src/main/java"))) {
++            for(Path p:files.filter(p->p.toString().endsWith(".java")).toList()) {
++                var matches=pattern.matcher(Files.readString(p));while(matches.find())keys.add(matches.group(1));
++            }
++        }
++        assertEquals(40,keys.size());
++        for(String name:List.of("messages.properties","messages_vi.properties","messages_en.properties")) {
++            Properties bundle=new Properties();try(var reader=Files.newBufferedReader(Path.of("src/main/resources",name))){bundle.load(reader);}
++            for(String key:keys)assertTrue(bundle.containsKey(key),name+" missing "+key);
++        }
++        for(String key:keys) {
++            String vi=Messages.vi(key,90000,90000,90000,90000);
++            String en=Messages.en(key,90000,90000,90000,90000);
++            assertFalse(vi.equals(key));assertFalse(en.equals(key));assertFalse(vi.contains("{0"));assertFalse(en.contains("{0"));
++        }
++        assertTrue(Messages.en("notif.booking.cancelled.refund_body",90000).contains("not confirmation"));
++    }
++}
+--- a/src/test/java/com/yieldengine/service/CheckInPinSecurityTest.java
++++ b/src/test/java/com/yieldengine/service/CheckInPinSecurityTest.java
+@@ -147,6 +147,7 @@
+         lenient().when(rbacGuard.requireAuthenticated()).thenReturn(staffPrincipal);
+         lenient().when(reservationRepository.lockByReservationId(reservationId)).thenReturn(Optional.of(reservation));
+         lenient().when(reservationRepository.findByReservationId(reservationId)).thenReturn(Optional.of(reservation));
++        lenient().when(resourceGroupRepository.findById(groupId)).thenReturn(Optional.of(group));
+         lenient().when(checkInRepository.existsByReservationId(reservationId)).thenReturn(false);
+         lenient().when(jdbcTemplate.queryForObject(anyString(), eq(Timestamp.class)))
+                 .thenReturn(Timestamp.from(Instant.now()));
+--- a/src/test/java/com/yieldengine/service/QrTicketEmailTest.java
++++ b/src/test/java/com/yieldengine/service/QrTicketEmailTest.java
+@@ -127,7 +127,6 @@
+         when(pricingEngineService.getActiveQrKeyId()).thenReturn("QR_KEY_2026_V1");
+         when(priceLockTokenService.generateQrToken(any(), any(), any(), any(), any(), any()))
+                 .thenReturn("eyJwbGFjZWhvbGRlciI6InFyIn0.SIGNATURE_HMAC");
+-        when(priceLockTokenService.deriveCheckInPin(reservationId, qrJti)).thenReturn("482913");
+ 
+         EmailDispatchResult result =
+                 emailService.sendQrTicketEmailForReservation(reservationId, "munonguyen2005@gmail.com", "Nguyễn Muno");
+@@ -147,6 +146,11 @@
+         List<Part> parts = mimeParts(received[0]);
+         assertTrue(parts.stream().anyMatch(part -> hasContentId(part, "arenapulseBrand")));
+         assertTrue(parts.stream().anyMatch(part -> hasContentId(part, "arenapulseTicketQr")));
++        Part htmlPart = parts.stream().filter(part -> {
++            try { return part.isMimeType("text/html"); } catch (Exception error) { throw new AssertionError(error); }
++        }).findFirst().orElseThrow();
++        assertFalse(htmlPart.getContent().toString().contains("482913"));
++        org.mockito.Mockito.verify(priceLockTokenService, org.mockito.Mockito.never()).deriveCheckInPin(any(), any());
+         assertTrue(parts.stream().anyMatch(part -> {
+             try {
+                 return Part.ATTACHMENT.equalsIgnoreCase(part.getDisposition()) && part.isMimeType("image/png");
+@@ -156,9 +160,11 @@
+         }));
+     }
+ 
+-    @Test
++    @org.junit.jupiter.params.ParameterizedTest
++    @org.junit.jupiter.params.provider.ValueSource(strings = {"PIN_COUNTER", "MANUAL", "QR_AND_PIN"})
+     @DisplayName("Dispatches numeric PIN email without QR image or attachment for PIN_COUNTER venues")
+-    void sendsPinOnlyEmailWithoutQrForNoScannerVenue() throws Exception {
++    void sendsPinOnlyEmailWithoutQrForNoScannerVenue(String mode) throws Exception {
++        boolean dual = "QR_AND_PIN".equals(mode);
+         UUID tenantId = UUID.randomUUID();
+         UUID groupId = UUID.randomUUID();
+         UUID bookingId = UUID.randomUUID();
+@@ -170,7 +176,7 @@
+                 .checkinMode("PIN_COUNTER").build();
+         ResourceGroup group = ResourceGroup.builder()
+                 .tenant(tenant).code("PB_PIN").name("Cụm Không Máy Quét").noshowGraceMinutes(15)
+-                .basePrice(180_000L).minPrice(120_000L).maxPrice(260_000L).checkinMode("PIN_COUNTER").build();
++                .basePrice(180_000L).minPrice(120_000L).maxPrice(260_000L).checkinMode(mode).build();
+         group.setId(groupId);
+ 
+         Unit unit = Unit.builder().tenantId(tenantId).resourceGroup(group).unitNumber("SAN_02").status("ACTIVE").build();
+@@ -197,15 +203,19 @@
+         when(paymentRepository.sumSuccessfulPaidByBookingId(bookingId)).thenReturn(60_000L);
+         when(paymentRepository.sumSuccessfulEscrowByBookingId(bookingId)).thenReturn(60_000L);
+         when(priceLockTokenService.deriveCheckInPin(reservationId, qrJti)).thenReturn("651905");
++        if (dual) {
++            when(pricingEngineService.getActiveQrKeyId()).thenReturn("QR_KEY_2026_V1");
++            when(priceLockTokenService.generateQrToken(any(), any(), any(), any(), any(), any())).thenReturn("fixture-signed-qr");
++        }
+ 
+         EmailDispatchResult result =
+                 emailService.sendQrTicketEmailForReservation(reservationId, "bach@gmail.com", "Trần Hoàng Bách");
+ 
+         assertTrue(result.sentOverSmtp());
+-        assertEquals(0, result.qrPngBytes());
++        assertEquals(dual, result.qrPngBytes() > 0);
+         MimeMessage[] received = greenMail.getReceivedMessages();
+         assertEquals(1, received.length);
+-        assertTrue(received[0].getSubject().contains("Mã số nhận sân"));
++        if (!dual) assertTrue(received[0].getSubject().contains("Mã số nhận sân"));
+         List<Part> parts = mimeParts(received[0]);
+         Part html = parts.stream().filter(part -> {
+             try {
+@@ -216,13 +226,15 @@
+         }).findFirst().orElseThrow();
+         String body = html.getContent().toString();
+         assertTrue(body.contains("651905"));
+-        assertFalse(body.contains("arenapulseTicketQr"));
++        assertEquals(dual, body.contains("arenapulseTicketQr"));
++        assertFalse(body.contains("{{"));
++        assertFalse(body.contains("CODEX INTEGRATION GUIDE"));
+         assertTrue(body.contains("cid:arenapulseBrand"));
+         Part brand = parts.stream().filter(part -> hasContentId(part, "arenapulseBrand")).findFirst().orElseThrow();
+         assertTrue(brand.isMimeType("image/png"));
+         assertNotNull(javax.imageio.ImageIO.read(brand.getInputStream()));
+-        assertFalse(parts.stream().anyMatch(part -> hasContentId(part, "arenapulseTicketQr")));
+-        for (Part part : parts) {
++        assertEquals(dual, parts.stream().anyMatch(part -> hasContentId(part, "arenapulseTicketQr")));
++        for (Part part : dual ? List.<Part>of() : parts) {
+             assertNotEquals(Part.ATTACHMENT, part.getDisposition());
+         }
+     }
+--- /dev/null
++++ b/src/test/java/com/yieldengine/service/TicketModeContractTest.java
+@@ -0,0 +1,68 @@
++package com.yieldengine.service;
++
++import com.yieldengine.entity.OutboxEvent;
++import com.yieldengine.enums.CheckinMode;
++import com.yieldengine.exception.BusinessConflictException;
++import com.yieldengine.exception.ErrorCode;
++import com.yieldengine.record.ops.TicketPassSnapshot;
++import com.yieldengine.repository.*;
++import com.yieldengine.service.worker.OutboxRelayScheduler;
++import org.junit.jupiter.api.Test;
++import org.junit.jupiter.params.ParameterizedTest;
++import org.junit.jupiter.params.provider.ValueSource;
++import org.springframework.transaction.PlatformTransactionManager;
++import org.springframework.transaction.support.SimpleTransactionStatus;
++
++import java.time.Instant;
++import java.util.*;
++import static org.junit.jupiter.api.Assertions.*;
++import static org.mockito.Mockito.*;
++import static org.mockito.ArgumentMatchers.*;
++
++class TicketModeContractTest {
++    @ParameterizedTest @ValueSource(strings={"QR_STAFF","PIN_COUNTER","MANUAL","QR_AND_PIN"})
++    void emailContainsExactlyModeCredentialsAndEscapesUserContent(String mode) {
++        var pass=TicketPassSnapshot.builder().reservationId(UUID.randomUUID()).qrJti(UUID.randomUUID())
++                .qrToken("fixture-token").checkinPinCode("651905").checkinMode(mode)
++                .venueName("<img src=x onerror=alert(1)>").venueAddress("Fixture address")
++                .groupName("Fixture group").unitNumber("01").slotStart(Instant.parse("2026-12-04T08:00:00Z"))
++                .lockedPrice(300000).paidAmount(90000).remainingAtVenue(210000).build();
++        for (Locale locale:List.of(Locale.ENGLISH,Locale.forLanguageTag("vi"))) {
++            String html=new TicketEmailTemplateRenderer().renderBookingTicketHtml(pass,"<script>bad</script>",locale);
++            assertEquals(CheckinMode.resolve(mode).allowsQr(),html.contains("cid:arenapulseTicketQr"));
++            assertEquals(CheckinMode.resolve(mode).allowsPin(),html.contains("651905"));
++            assertTrue(html.contains("&lt;script&gt;"));assertFalse(html.contains("<script>"));
++            assertFalse(html.contains("<img src=x"));assertFalse(html.contains("{{"));
++            assertFalse(html.contains("CODEX INTEGRATION GUIDE"));assertFalse(html.contains("email.ticket."));
++            assertTrue(html.contains("lang=\""+locale.getLanguage()+"\""));
++        }
++    }
++
++    @Test void permanentProfileProofFailureStopsAfterFirstAttemptWithoutClaimingDelivery() {
++        var events=mock(OutboxEventRepository.class);var mail=mock(QrTicketEmailService.class);
++        var tx=mock(PlatformTransactionManager.class);
++        when(tx.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
++        var event=OutboxEvent.ofBookingQrEmailRequested(UUID.randomUUID(),UUID.randomUUID(),null,"Fixture");event.setId(7L);
++        when(events.findReadyEventIds()).thenAnswer(call->event.getFailedAt()==null?List.of(7L):List.of());
++        when(events.lockReadyEvent(7L)).thenReturn(Optional.of(event));when(events.findById(7L)).thenReturn(Optional.of(event));
++        when(events.save(any())).thenAnswer(call->call.getArgument(0));
++        when(mail.sendQrTicketEmailForReservation(any(),isNull(),any(),any())).thenThrow(new BusinessConflictException(ErrorCode.PROFILE_EMAIL_VERIFICATION_REQUIRED));
++        var relay=new OutboxRelayScheduler(events,mock(TimeSlotRepository.class),mock(PricingEngineService.class),mail,tx);
++        assertEquals(0,relay.relayPendingEvents());assertEquals(1,event.getAttempts());
++        assertNotNull(event.getFailedAt());assertNull(event.getPublishedAt());
++        assertEquals("PROFILE_EMAIL_VERIFICATION_REQUIRED",event.getLastErrorCode());
++        relay.relayPendingEvents();verify(mail,times(1)).sendQrTicketEmailForReservation(any(),isNull(),any(),any());
++    }
++
++    @Test void smtpTransportFailureStillUsesBoundedRetry() {
++        var events=mock(OutboxEventRepository.class);var mail=mock(QrTicketEmailService.class);
++        var tx=mock(PlatformTransactionManager.class);when(tx.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
++        var event=OutboxEvent.ofBookingQrEmailRequested(UUID.randomUUID(),UUID.randomUUID(),null,"Fixture");event.setId(8L);
++        when(events.findReadyEventIds()).thenReturn(List.of(8L));when(events.lockReadyEvent(8L)).thenReturn(Optional.of(event));
++        when(events.findById(8L)).thenReturn(Optional.of(event));when(events.save(any())).thenAnswer(call->call.getArgument(0));
++        when(mail.sendQrTicketEmailForReservation(any(),isNull(),any(),any())).thenThrow(new IllegalStateException("Fixture SMTP outage"));
++        var relay=new OutboxRelayScheduler(events,mock(TimeSlotRepository.class),mock(PricingEngineService.class),mail,tx);
++        relay.relayPendingEvents();assertEquals(1,event.getAttempts());assertNull(event.getFailedAt());assertNull(event.getPublishedAt());
++        assertTrue(event.getNextAttemptAt().isAfter(Instant.now()));
++    }
++}

@@ -1,0 +1,887 @@
+--- a/frontend/package.json
++++ b/frontend/package.json
+@@ -4,7 +4,7 @@
+   "version": "3.0.0",
+   "type": "module",
+   "scripts": {
+-    "dev": "vite --port 5173",
++    "dev": "vite",
+     "build": "tsc -b && vite build",
+     "preview": "vite preview --port 4173"
+   },
+--- a/frontend/vite.config.ts
++++ b/frontend/vite.config.ts
+@@ -1,41 +1,50 @@
+ import { fileURLToPath, URL } from 'node:url';
+-import { defineConfig } from 'vite';
++import { defineConfig, loadEnv } from 'vite';
+ import react from '@vitejs/plugin-react';
+ import tailwindcss from '@tailwindcss/vite';
+ 
+-export default defineConfig({
+-  plugins: [react(), tailwindcss()],
+-  resolve: {
+-    alias: {
+-      '@shared': fileURLToPath(new URL('./src/shared', import.meta.url)),
+-      '@web': fileURLToPath(new URL('./src/web', import.meta.url)),
+-      '@mobile': fileURLToPath(new URL('./src/mobile', import.meta.url)),
+-    },
+-  },
+-  optimizeDeps: {
+-    include: ['react', 'react-dom', 'framer-motion', 'lucide-react', 'qrcode.react', 'jsqr', 'clsx', 'socket.io-client'],
+-  },
+-  server: {
+-    port: 5174,
+-    watch: {
+-      ignored: [
+-        '**/*.tsbuildinfo',
+-        '**/tsconfig.tsbuildinfo',
+-        '**/dist/**',
+-        '**/.git/**',
+-        '**/target/**',
+-      ],
+-    },
+-    proxy: {
+-      '/api': {
+-        target: process.env.VITE_API_TARGET || 'http://localhost:8085',
+-        changeOrigin: true,
+-      },
+-      '/socket.io': {
+-        target: process.env.VITE_SOCKET_TARGET || 'http://127.0.0.1:18125',
+-        ws: true,
+-        changeOrigin: true,
++export default defineConfig(({ mode }) => {
++  const env = loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_');
++  const devPort = Number(env.VITE_DEV_PORT || 5174);
++  if (!Number.isInteger(devPort) || devPort < 1 || devPort > 65535) {
++    throw new Error('VITE_DEV_PORT must be an integer between 1 and 65535');
++  }
++
++  return {
++    plugins: [react(), tailwindcss()],
++    resolve: {
++      alias: {
++        '@shared': fileURLToPath(new URL('./src/shared', import.meta.url)),
++        '@web': fileURLToPath(new URL('./src/web', import.meta.url)),
++        '@mobile': fileURLToPath(new URL('./src/mobile', import.meta.url)),
+       },
+     },
+-  },
++    optimizeDeps: {
++      include: ['react', 'react-dom', 'framer-motion', 'lucide-react', 'qrcode.react', 'jsqr', 'clsx', 'socket.io-client'],
++    },
++    server: {
++      port: devPort,
++      strictPort: true,
++      watch: {
++        ignored: [
++          '**/*.tsbuildinfo',
++          '**/tsconfig.tsbuildinfo',
++          '**/dist/**',
++          '**/.git/**',
++          '**/target/**',
++        ],
++      },
++      proxy: {
++        '/api': {
++          target: env.VITE_API_TARGET || 'http://localhost:8080',
++          changeOrigin: true,
++        },
++        '/socket.io': {
++          target: env.VITE_SOCKET_TARGET || 'http://127.0.0.1:18125',
++          ws: true,
++          changeOrigin: true,
++        },
++      },
++    },
++  };
+ });
+--- a/mobile/src/components/courts/CourtCard.tsx
++++ b/mobile/src/components/courts/CourtCard.tsx
+@@ -7,7 +7,7 @@
+ import { resolveMediaUrl } from '@/services/apiClient';
+ import { PulseDot, SpringPressable, triggerHaptic } from '@/components/common/MotionPrimitives';
+ import { COLORS, RADII, SHADOWS, SPACING, TYPOGRAPHY } from '@/theme';
+-import { formatVnd } from '@/utils/formatters';
++import { formatRating, formatVnd } from '@/utils/formatters';
+ 
+ interface CourtCardProps {
+   listing: PublishedListing;
+@@ -35,8 +35,6 @@
+   const openSlots = listing.upcomingSlots.filter((s) => s.availableCourts > 0);
+   const maxAvailable = Math.max(0, ...listing.upcomingSlots.map((s) => s.availableCourts));
+   const coverUri = resolveMediaUrl(listing.imageUrl, listing.sportCode);
+-  const ratingValue =
+-    typeof listing.rating === 'number' && listing.rating > 0 ? listing.rating : 4.9;
+   const locationLabel =
+     [listing.district, listing.city].filter(Boolean).join(', ') || listing.venueAddress;
+   const policyText =
+@@ -102,14 +100,14 @@
+                 hitSlop={6}
+                 style={styles.venueOverlayRow}
+               >
+-                <Ionicons name="checkmark-circle" size={13} color={COLORS.mint} />
++                <Ionicons name={listing.provider.verified ? "checkmark-circle" : "business-outline"} size={13} color={COLORS.mint} />
+                 <Text style={styles.venueOverlayText} numberOfLines={1}>
+                   {listing.provider.providerName}
+                 </Text>
+               </Pressable>
+             ) : (
+               <View style={styles.venueOverlayRow}>
+-                <Ionicons name="checkmark-circle" size={13} color={COLORS.mint} />
++                <Ionicons name={listing.provider.verified ? "checkmark-circle" : "business-outline"} size={13} color={COLORS.mint} />
+                 <Text style={styles.venueOverlayText} numberOfLines={1}>
+                   {listing.provider.providerName}
+                 </Text>
+@@ -118,7 +116,7 @@
+ 
+             <View style={styles.ratingBadge}>
+               <Ionicons name="star" size={11} color="#F59E0B" />
+-              <Text style={styles.ratingBadgeText}>{ratingValue.toFixed(1)}</Text>
++              <Text style={styles.ratingBadgeText}>{formatRating(listing.rating)}</Text>
+             </View>
+           </View>
+         </LinearGradient>
+--- a/mobile/src/components/shop/LessorProfileHeader.tsx
++++ b/mobile/src/components/shop/LessorProfileHeader.tsx
+@@ -23,7 +23,9 @@
+   onPressChat,
+ }) => {
+   const { t } = useTranslation();
+-  const followerTotal = (provider.followersCount ?? 128) + (isFollowed ? 1 : 0);
++  const followerTotal = provider.followersCount == null
++    ? null
++    : provider.followersCount + (isFollowed ? 1 : 0);
+ 
+   return (
+     <View style={styles.wrapper}>
+@@ -48,7 +50,7 @@
+               <View style={styles.badges}>
+                 <View style={styles.badgePill}>
+                   <Text style={styles.badgeText}>
+-                    {provider.badge || t('lessorHeader.verifiedVenue')}
++                    {provider.badge || t(provider.verified ? 'lessorHeader.verifiedVenue' : 'lessorHeader.partner')}
+                   </Text>
+                 </View>
+                 {provider.verified ? (
+@@ -63,12 +65,12 @@
+                 {provider.providerName}
+               </Text>
+ 
+-              <View style={styles.onlineRow}>
+-                <View style={styles.onlineDot} />
+-                <Text style={styles.onlineText}>
+-                  {provider.onlineStatusLabel || t('lessorHeader.onlineDefault')}
+-                </Text>
+-              </View>
++              {provider.onlineStatusLabel ? (
++                <View style={styles.onlineRow}>
++                  <View style={styles.onlineDot} />
++                  <Text style={styles.onlineText}>{provider.onlineStatusLabel}</Text>
++                </View>
++              ) : null}
+             </View>
+           </View>
+ 
+@@ -120,14 +122,16 @@
+         <View style={styles.statCell}>
+           <Text style={styles.statLabel}>{t('lessorHeader.followersLabel')}</Text>
+           <Text style={[styles.statValue, { color: COLORS.forest }]}>
+-            {formatCompactCount(followerTotal)}
++            {followerTotal == null ? '—' : formatCompactCount(followerTotal)}
+           </Text>
+         </View>
+ 
+         <View style={styles.statCell}>
+           <Text style={styles.statLabel}>{t('lessorHeader.chatResponseLabel')}</Text>
+           <Text style={[styles.statValue, { color: COLORS.coral }]}>
+-            {provider.responseRatePct}% ({provider.responseTimeLabel || t('common.fastResponse')})
++            {provider.responseRatePct == null
++              ? '—'
++              : `${provider.responseRatePct}%${provider.responseTimeLabel ? ` (${provider.responseTimeLabel})` : ''}`}
+           </Text>
+         </View>
+ 
+@@ -139,15 +143,15 @@
+         </View>
+       </View>
+ 
+-      <View style={styles.voucherRow}>
+-        <View style={styles.voucherTag}>
+-          <Ionicons name="sparkles" size={11} color={COLORS.white} />
+-          <Text style={styles.voucherTagText}>{t('lessorHeader.dealTag')}</Text>
+-        </View>
+-        <Text style={styles.voucherBody} numberOfLines={2}>
+-          {provider.voucherLabel || t('lessorHeader.voucherDefault')}
+-        </Text>
+-      </View>
++      {provider.voucherLabel ? (
++        <View style={styles.voucherRow}>
++          <View style={styles.voucherTag}>
++            <Ionicons name="sparkles" size={11} color={COLORS.white} />
++            <Text style={styles.voucherTagText}>{t('lessorHeader.dealTag')}</Text>
++          </View>
++          <Text style={styles.voucherBody} numberOfLines={2}>{provider.voucherLabel}</Text>
++        </View>
++      ) : null}
+     </View>
+   );
+ };
+--- a/mobile/src/hooks/useAppState.ts
++++ b/mobile/src/hooks/useAppState.ts
+@@ -359,15 +359,15 @@
+           provider: {
+             providerId: 'resumed-tenant',
+             providerName: ticket.venueName,
+-            badge: i18n.t('common.kycPartner'),
++            badge: '',
+             city: '',
+             district: '',
+-            verified: true,
+-            yearsPartner: 1,
+-            responseRatePct: 98,
+-            responseTimeLabel: i18n.t('common.fastResponseFull'),
+-            totalManagedCourts: 4,
+-            commissionRatePct: 10,
++            verified: false,
++            yearsPartner: 0,
++            responseRatePct: null,
++            responseTimeLabel: '',
++            totalManagedCourts: 0,
++            commissionRatePct: 0,
+             platformGuarantee: i18n.t('common.lockedPolicyNote'),
+           },
+           upcomingSlots: [],
+--- a/mobile/src/screens/CourtDetailScreen.tsx
++++ b/mobile/src/screens/CourtDetailScreen.tsx
+@@ -33,7 +33,7 @@
+   triggerHaptic,
+ } from '@/components/common/MotionPrimitives';
+ import { COLORS, RADII, SHADOWS, SPACING, TYPOGRAPHY } from '@/theme';
+-import { formatDateTimeVi, formatVnd, getInitials } from '@/utils/formatters';
++import { formatDateTimeVi, formatRating, formatReviewStars, formatVnd, getInitials } from '@/utils/formatters';
+ import { PillChip } from '@/components/common/PillChip';
+ import { PrimaryButton } from '@/components/common/PrimaryButton';
+ import { SlotPill } from '@/components/courts/SlotPill';
+@@ -466,12 +466,12 @@
+             <View style={styles.identityCard}>
+               <View style={styles.eyebrowRow}>
+                 <View style={styles.verifiedPill}>
+-                  <Ionicons name="checkmark-circle" size={12} color={COLORS.forest} />
++                  <Ionicons name={listing.provider.verified ? "checkmark-circle" : "business-outline"} size={12} color={COLORS.forest} />
+                   <Text style={styles.verifiedPillText}>{listing.provider.providerName}</Text>
+                 </View>
+                 <View style={styles.ratingBadge}>
+                   <Ionicons name="star" size={12} color="#F59E0B" />
+-                  <Text style={styles.ratingBadgeText}>{(listing.rating ?? 4.9).toFixed(1)}</Text>
++                  <Text style={styles.ratingBadgeText}>{formatRating(listing.rating)}</Text>
+                 </View>
+               </View>
+ 
+@@ -713,7 +713,7 @@
+                   <View style={styles.reviewTop}>
+                     <Text style={styles.reviewAuthor}>{rev.authorName}</Text>
+                     <Text style={styles.reviewStars}>
+-                      {'★'.repeat(Math.max(1, Math.min(5, Math.round(rev.rating || 5))))}
++                      {formatReviewStars(rev.rating)}
+                     </Text>
+                   </View>
+                   {rev.comment ? <Text style={styles.reviewComment}>{rev.comment}</Text> : null}
+@@ -751,7 +751,7 @@
+             </View>
+           ) : null}
+ 
+-          {/* Verified Lessor Storefront Card */}
++          {/* Lessor Storefront Card */}
+           <View style={styles.lessorCard}>
+             <View style={styles.lessorHeader}>
+               <View style={styles.avatar}>
+@@ -759,15 +759,15 @@
+               </View>
+               <View style={{ flex: 1, gap: 2 }}>
+                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+-                  <Ionicons name="shield-checkmark" size={13} color={COLORS.forest} />
++                  <Ionicons name={listing.provider.verified ? 'shield-checkmark' : 'business-outline'} size={13} color={COLORS.forest} />
+                   <Text style={styles.lessorTag}>
+-                    {t('courtDetail.verifiedPartner')}
++                    {t(listing.provider.verified ? 'courtDetail.verifiedPartner' : 'lessorHeader.partner')}
+                   </Text>
+                 </View>
+                 <Text style={styles.lessorName}>{listing.provider.providerName}</Text>
+                 <Text style={styles.lessorStats}>
+                   {listing.provider.totalManagedCourts} {t('courtDetail.courtsManaged')} •{' '}
+-                  {t('courtDetail.responseLabel')} {listing.provider.responseRatePct}%
++                  {t('courtDetail.responseLabel')} {listing.provider.responseRatePct == null ? '—' : `${listing.provider.responseRatePct}%`}
+                 </Text>
+               </View>
+             </View>
+--- a/mobile/src/screens/CourtsScreen.tsx
++++ b/mobile/src/screens/CourtsScreen.tsx
+@@ -73,7 +73,7 @@
+     return [...list].sort((a, b) =>
+       sortBy === 'PRICE'
+         ? a.minPrice - b.minPrice
+-        : (b.rating ?? 4.9) - (a.rating ?? 4.9)
++        : (b.rating ?? 0) - (a.rating ?? 0)
+     );
+   }, [listings, selectedSport, cityFilter, searchQuery, onlyAvailable, sortBy]);
+ 
+--- a/mobile/src/screens/HomeScreen.tsx
++++ b/mobile/src/screens/HomeScreen.tsx
+@@ -602,7 +602,7 @@
+                     <Text style={styles.lessorBadge}>{prov.badge || t('home.partnerBadge')}</Text>
+                   </View>
+                   <Text style={styles.lessorRate}>
+-                    {t('home.responseRate', { pct: prov.responseRatePct })}
++                    {prov.responseRatePct == null ? '—' : t('home.responseRate', { pct: prov.responseRatePct })}
+                   </Text>
+                 </View>
+ 
+@@ -615,7 +615,7 @@
+                   <Text style={styles.lessorSub} numberOfLines={1}>
+                     {t('home.venueMeta', {
+                       courts: prov.totalManagedCourts,
+-                      followers: formatCompactCount(prov.followersCount ?? 128),
++                      followers: prov.followersCount == null ? '—' : formatCompactCount(prov.followersCount),
+                     })}
+                   </Text>
+                 </View>
+--- a/mobile/src/screens/LessorPortalScreen.tsx
++++ b/mobile/src/screens/LessorPortalScreen.tsx
+@@ -27,7 +27,7 @@
+ } from '@/types/domain';
+ import { mobileApiClient } from '@/services/apiClient';
+ import { COLORS, RADII, SHADOWS, SPACING, TYPOGRAPHY } from '@/theme';
+-import { formatDateTimeVi, formatVnd } from '@/utils/formatters';
++import { formatDateTimeVi, formatReviewStars, formatVnd } from '@/utils/formatters';
+ import { PrimaryButton } from '@/components/common/PrimaryButton';
+ import { PillChip } from '@/components/common/PillChip';
+ import { QrMatrixView } from '@/components/common/QrMatrixView';
+@@ -1380,7 +1380,7 @@
+                 <View style={styles.card}>
+                   <View style={styles.rowBetween}>
+                     <Text style={styles.cardTitle}>
+-                      {rev.authorName} • {'★'.repeat(Math.max(1, Math.round(rev.rating || 5)))}
++                      {rev.authorName} • {formatReviewStars(rev.rating)}
+                     </Text>
+                     <Text style={styles.badge}>{rev.groupName || t('lessorPortal.fallbackGroupBadge')}</Text>
+                   </View>
+--- a/mobile/src/services/apiClient.ts
++++ b/mobile/src/services/apiClient.ts
+@@ -134,13 +134,8 @@
+ }
+ 
+ function normalizeReviewItem(raw: Partial<CourtReviewItem> & { id: string; createdAt: string }): CourtReviewItem {
+-  const author = raw.authorDisplayName || raw.authorName || i18n.t('common.verifiedPlayer');
+-  const score =
+-    typeof raw.overallRating === 'number' && raw.overallRating > 0
+-      ? raw.overallRating
+-      : typeof raw.rating === 'number' && raw.rating > 0
+-        ? raw.rating
+-        : 5;
++  const author = raw.authorDisplayName || raw.authorName || '';
++  const score = raw.overallRating ?? raw.rating ?? 0;
+   const body = raw.commentText ?? raw.comment ?? '';
+   return {
+     ...raw,
+@@ -157,26 +152,21 @@
+   const slots: SlotListingQuote[] = (raw.upcomingSlots || []).map(enrichSlotQuoteItem);
+ 
+   const { city, district } = inferAddressLocation(raw);
+-  const resolvedRating =
+-    typeof raw.avgRating === 'number' && raw.avgRating > 0
+-      ? raw.avgRating
+-      : typeof raw.rating === 'number' && raw.rating > 0
+-        ? raw.rating
+-        : 4.9;
++  const resolvedRating = raw.avgRating ?? raw.rating ?? 0;
+ 
+   const provider = raw.provider ?? {
+     providerId: raw.tenantId,
+     providerName: raw.venueName,
+-    badge: i18n.t('common.kycPartner'),
++    badge: '',
+     city,
+     district,
+-    verified: true,
+-    yearsPartner: 2,
+-    responseRatePct: 98,
+-    responseTimeLabel: i18n.t('common.replyWithinMinutes'),
+-    totalManagedCourts: raw.totalUnits ?? 6,
+-    commissionRatePct: 10,
+-    platformGuarantee: i18n.t('common.escrowTransparency'),
++    verified: false,
++    yearsPartner: 0,
++    responseRatePct: null,
++    responseTimeLabel: '',
++    totalManagedCourts: raw.totalUnits ?? 0,
++    commissionRatePct: 0,
++    platformGuarantee: '',
+   };
+ 
+   const galleryMedia = (raw.galleryMedia || []).map((m) => ({
+--- a/mobile/src/services/chatSocket.ts
++++ b/mobile/src/services/chatSocket.ts
+@@ -2,13 +2,14 @@
+ import { io, type Socket } from 'socket.io-client';
+ import i18n from '@/i18n';
+ import type { VenueMessage } from '@/types/domain';
++import { API_BASE_URL } from './apiClient';
+ 
+ function resolveSocketUrl(): string {
+   const configured = process.env.EXPO_PUBLIC_SOCKET_URL;
+   if (configured && configured.trim().length > 0) {
+     return configured.trim().replace(/\/$/, '');
+   }
+-  return 'https://arenapulse.online';
++  return new URL(API_BASE_URL).origin;
+ }
+ 
+ export const SOCKET_SERVER_URL = resolveSocketUrl();
+--- a/mobile/src/types/domain.ts
++++ b/mobile/src/types/domain.ts
+@@ -94,7 +94,7 @@
+   district: string;
+   verified: boolean;
+   yearsPartner: number;
+-  responseRatePct: number;
++  responseRatePct: number | null;
+   responseTimeLabel: string;
+   totalManagedCourts: number;
+   commissionRatePct: number;
+--- a/mobile/src/utils/formatters.ts
++++ b/mobile/src/utils/formatters.ts
+@@ -2,6 +2,18 @@
+ 
+ function getIntlLocale(): 'en-US' | 'vi-VN' {
+   return getCurrentMobileLanguage() === 'en' ? 'en-US' : 'vi-VN';
++}
++
++export function formatRating(rating?: number | null): string {
++  return typeof rating === 'number' && Number.isFinite(rating) && rating >= 1 && rating <= 5
++    ? rating.toFixed(1)
++    : '—';
++}
++
++export function formatReviewStars(rating?: number | null): string {
++  return typeof rating === 'number' && Number.isFinite(rating) && rating >= 1 && rating <= 5
++    ? '★'.repeat(Math.round(rating))
++    : '—';
+ }
+ 
+ export function formatVnd(amount: number): string {
+--- a/realtime/chat-socket-server.mjs
++++ b/realtime/chat-socket-server.mjs
+@@ -2,8 +2,17 @@
+ import crypto from 'node:crypto';
+ import { Server } from 'socket.io';
+ 
+-const PORT = Number(process.env.CHAT_SOCKET_PORT || 18125);
+-const BACKEND_BASE = (process.env.CHAT_BACKEND_BASE || 'http://127.0.0.1:8085').replace(/\/$/, '');
++function positiveIntegerSetting(name, fallback, maximum = Number.MAX_SAFE_INTEGER) {
++  const value = Number(process.env[name]?.trim() || fallback);
++  if (!Number.isSafeInteger(value) || value < 1 || value > maximum) {
++    throw new Error(`${name} must be an integer between 1 and ${maximum}`);
++  }
++  return value;
++}
++
++const PORT = positiveIntegerSetting('CHAT_SOCKET_PORT', 18125, 65535);
++const BACKEND_BASE = (process.env.CHAT_BACKEND_BASE?.trim() || 'http://127.0.0.1:8080').replace(/\/+$/, '');
++const BACKEND_TIMEOUT_MS = positiveIntegerSetting('CHAT_BACKEND_TIMEOUT_MS', 2500, 2_147_483_647);
+ const INTERNAL_SECRET = process.env.ARENAPULSE_CHAT_SOCKET_SECRET || 'arenapulse-local-socket-bridge';
+ const deliveredMessageIds = new Set();
+ 
+@@ -57,9 +66,14 @@
+     try {
+       const res = await fetch(`${BACKEND_BASE}/api/v1/users/me`, {
+         headers: { Authorization: `Bearer ${token}` },
+-        signal: AbortSignal.timeout(2500),
++        signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
+       });
+-      if (!res.ok) return null;
++      if (!res.ok) {
++        if (res.status >= 500) {
++          console.warn(`[realtime-socket] Token verification upstream HTTP ${res.status}`);
++        }
++        return null;
++      }
+       const user = await res.json();
+       if (user && user.id) {
+         if (tokenVerifyCache.size >= TOKEN_CACHE_MAX_SIZE) {
+@@ -70,7 +84,8 @@
+         return user;
+       }
+       return null;
+-    } catch {
++    } catch (error) {
++      console.warn('[realtime-socket] Token verification unavailable:', error?.cause?.code || error?.name || 'Error');
+       return null;
+     } finally {
+       tokenVerifyInFlight.delete(key);
+@@ -85,10 +100,14 @@
+   try {
+     const res = await fetch(`${BACKEND_BASE}/api/v1/conversations/${encodeURIComponent(conversationId)}/access`, {
+       headers: { Authorization: `Bearer ${token}` },
+-      signal: AbortSignal.timeout(2500),
+-    });
++      signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
++    });
++    if (res.status >= 500) {
++      console.warn(`[realtime-socket] Conversation access upstream HTTP ${res.status}`);
++    }
+     return res.ok;
+-  } catch {
++  } catch (error) {
++    console.warn('[realtime-socket] Conversation access unavailable:', error?.cause?.code || error?.name || 'Error');
+     return false;
+   }
+ }
+--- a/src/main/java/com/yieldengine/service/RealtimeEventBridge.java
++++ b/src/main/java/com/yieldengine/service/RealtimeEventBridge.java
+@@ -33,10 +33,10 @@
+             .connectTimeout(Duration.ofMillis(800))
+             .build();
+ 
+-    @Value("${arenapulse.chat-socket.url:http://127.0.0.1:18125}")
++    @Value("${arenapulse.chat-socket.url:${ARENAPULSE_CHAT_SOCKET_URL:http://127.0.0.1:18125}}")
+     private String socketBaseUrl;
+ 
+-    @Value("${arenapulse.chat-socket.secret:arenapulse-local-socket-bridge}")
++    @Value("${arenapulse.chat-socket.secret:${ARENAPULSE_CHAT_SOCKET_SECRET:arenapulse-local-socket-bridge}}")
+     private String socketBridgeSecret;
+ 
+     public void emitAfterCommit(String eventName, List<String> rooms, Object data) {
+--- /dev/null
++++ b/frontend/.env.example
+@@ -0,0 +1,4 @@
++# Vite reads frontend/.env.local; exported shell variables take precedence.
++VITE_DEV_PORT=5174
++VITE_API_TARGET=http://localhost:8080
++VITE_SOCKET_TARGET=http://127.0.0.1:18125
+--- /dev/null
++++ b/realtime/.env.example
+@@ -0,0 +1,7 @@
++# Node does not load this file automatically. Copy to .env.local, then run:
++# node --env-file=.env.local chat-socket-server.mjs
++CHAT_SOCKET_PORT=18125
++CHAT_BACKEND_BASE=http://127.0.0.1:8080
++CHAT_BACKEND_TIMEOUT_MS=2500
++# Set the same private key in the backend and gateway environments.
++# ARENAPULSE_CHAT_SOCKET_SECRET=
+--- /dev/null
++++ b/src/test/java/com/yieldengine/service/RealtimeEventBridgeConfigurationTest.java
+@@ -0,0 +1,76 @@
++package com.yieldengine.service;
++
++import com.fasterxml.jackson.databind.ObjectMapper;
++import com.sun.net.httpserver.HttpServer;
++import org.junit.jupiter.api.Test;
++import org.springframework.boot.test.context.runner.ApplicationContextRunner;
++
++import java.net.InetSocketAddress;
++import java.time.Instant;
++import java.util.List;
++import java.util.Map;
++import java.util.UUID;
++import java.util.concurrent.LinkedBlockingQueue;
++import java.util.concurrent.TimeUnit;
++
++import static org.junit.jupiter.api.Assertions.*;
++
++class RealtimeEventBridgeConfigurationTest {
++    private record Delivery(String path, String secret) {}
++
++    @Test
++    void environmentSettingsRouteChatAndCommunityThroughTheSameGateway() throws Exception {
++        verifyDelivery(false);
++    }
++
++    @Test
++    void explicitSpringPropertiesTakePrecedenceOverEnvironmentAliases() throws Exception {
++        verifyDelivery(true);
++    }
++
++    private void verifyDelivery(boolean explicitProperties) throws Exception {
++        var deliveries = new LinkedBlockingQueue<Delivery>();
++        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
++        server.createContext("/internal/", exchange -> {
++            exchange.getRequestBody().readAllBytes();
++            deliveries.add(new Delivery(exchange.getRequestURI().getPath(),
++                    exchange.getRequestHeaders().getFirst("X-ArenaPulse-Socket-Key")));
++            exchange.sendResponseHeaders(202, -1);
++            exchange.close();
++        });
++        server.start();
++        try {
++            String url = "http://127.0.0.1:" + server.getAddress().getPort();
++            String expectedSecret = explicitProperties ? "property-fixture" : "env-fixture";
++            var runner = new ApplicationContextRunner()
++                    .withUserConfiguration(RealtimeEventBridge.class, ChatSocketNotifier.class)
++                    .withBean(ObjectMapper.class, ObjectMapper::new)
++                    .withPropertyValues("ARENAPULSE_CHAT_SOCKET_URL=" + url,
++                            "ARENAPULSE_CHAT_SOCKET_SECRET=env-fixture");
++            if (explicitProperties) {
++                runner = runner.withPropertyValues("ARENAPULSE_CHAT_SOCKET_URL=http://127.0.0.1:1",
++                        "arenapulse.chat-socket.url=" + url,
++                        "arenapulse.chat-socket.secret=" + expectedSecret);
++            }
++            runner.run(context -> {
++                assertNull(context.getStartupFailure());
++                context.getBean(RealtimeEventBridge.class).emitAfterCommit(
++                        "community:post_updated", List.of("community:feed"), Map.of("fixture", true));
++                context.getBean(ChatSocketNotifier.class).emitNewMessage(new ChatSocketNotifier.MessageCommitted(
++                        UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
++                        Instant.now(), UUID.randomUUID(), "USER", "fixture"));
++
++                var first = deliveries.poll(5, TimeUnit.SECONDS);
++                var second = deliveries.poll(5, TimeUnit.SECONDS);
++                assertNotNull(first, "Community and chat must both reach the configured gateway");
++                assertNotNull(second, "Community and chat must both reach the configured gateway");
++                assertEquals(java.util.Set.of("/internal/realtime-emit", "/internal/chat-emit"),
++                        java.util.Set.of(first.path(), second.path()));
++                assertEquals(expectedSecret, first.secret());
++                assertEquals(expectedSecret, second.secret());
++            });
++        } finally {
++            server.stop(0);
++        }
++    }
++}
+--- /dev/null
++++ b/scripts/qa/hardcode-debug/runtime-config.test.mjs
+@@ -0,0 +1,234 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { mkdtempSync, readFileSync, writeFileSync, cpSync, symlinkSync, rmSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { dirname, join, resolve } from 'node:path';
++import { fileURLToPath } from 'node:url';
++import { createRequire } from 'node:module';
++import { spawn, spawnSync } from 'node:child_process';
++import { once } from 'node:events';
++import { createServer } from 'node:http';
++import { setTimeout as delay } from 'node:timers/promises';
++import vm from 'node:vm';
++
++const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
++const require = createRequire(join(root, 'frontend/package.json'));
++const { resolveConfig } = await import(require.resolve('vite'));
++const ts = require('typescript');
++const { io } = require('socket.io-client');
++
++function tempDirectory(t) {
++  const dir = mkdtempSync(join(tmpdir(), 'arenapulse-config-test-'));
++  t.after(() => rmSync(dir, { recursive: true, force: true }));
++  return dir;
++}
++
++async function viteConfig(t, envText = '', mode = 'development') {
++  const dir = tempDirectory(t);
++  cpSync(join(root, 'frontend/vite.config.ts'), join(dir, 'vite.config.ts'));
++  writeFileSync(join(dir, 'package.json'), '{"type":"module"}');
++  symlinkSync(join(root, 'frontend/node_modules'), join(dir, 'node_modules'), 'dir');
++  writeFileSync(join(dir, `.env.${mode}.local`), envText);
++  return resolveConfig({ configFile: join(dir, 'vite.config.ts'), root: dir, mode }, 'serve');
++}
++
++function evaluateTypescript(source, environment, mocks = {}) {
++  const compiled = ts.transpileModule(source, { fileName: 'fixture.tsx', compilerOptions: {
++    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React,
++  } }).outputText;
++  const context = { exports: {}, URL, process: { env: environment }, require: name => mocks[name] || {} };
++  vm.runInNewContext(compiled, context);
++  return context.exports;
++}
++
++test('Vite defaults match backend and OAuth ports without npm overriding them', async t => {
++  const config = await viteConfig(t);
++  assert.equal(config.server.port, 5174);
++  assert.equal(config.server.strictPort, true);
++  assert.equal(config.server.proxy['/api'].target, 'http://localhost:8080');
++  assert.equal(config.server.proxy['/socket.io'].ws, true);
++  const pkg = JSON.parse(readFileSync(join(root, 'frontend/package.json'), 'utf8'));
++  assert.equal(pkg.scripts.dev, 'vite');
++});
++
++test('Vite uses mode dotenv proxy/port settings and exported shell overrides', async t => {
++  const env = 'VITE_DEV_PORT=29174\nVITE_API_TARGET=http://127.0.0.1:29180\nVITE_SOCKET_TARGET=http://127.0.0.1:29181\n';
++  const config = await viteConfig(t, env, 'staging');
++  assert.equal(config.server.port, 29174);
++  assert.equal(config.server.proxy['/api'].target, 'http://127.0.0.1:29180');
++  assert.equal(config.server.proxy['/socket.io'].target, 'http://127.0.0.1:29181');
++  const previous = process.env.VITE_API_TARGET;
++  try {
++    process.env.VITE_API_TARGET = 'http://127.0.0.1:29182';
++    const override = await viteConfig(t, env, 'staging');
++    assert.equal(override.server.proxy['/api'].target, process.env.VITE_API_TARGET);
++  } finally {
++    if (previous === undefined) delete process.env.VITE_API_TARGET;
++    else process.env.VITE_API_TARGET = previous;
++  }
++});
++
++test('Vite rejects invalid ports before starting', async t => {
++  await assert.rejects(viteConfig(t, 'VITE_DEV_PORT=invalid\n'), /VITE_DEV_PORT must be an integer/);
++});
++
++test('Mobile socket follows local/staging API origin unless explicitly overridden', () => {
++  const source = readFileSync(join(root, 'mobile/src/services/chatSocket.ts'), 'utf8');
++  for (const api of ['http://127.0.0.1:8080/api/v1', 'https://staging.example.test/api/v1', 'https://arenapulse.online/api/v1']) {
++    const exported = evaluateTypescript(source, {}, { './apiClient': { API_BASE_URL: api } });
++    assert.equal(exported.SOCKET_SERVER_URL, new URL(api).origin);
++  }
++  const explicit = evaluateTypescript(source, { EXPO_PUBLIC_SOCKET_URL: ' https://socket.example.test/ ' },
++    { './apiClient': { API_BASE_URL: 'http://127.0.0.1:8080/api/v1' } });
++  assert.equal(explicit.SOCKET_SERVER_URL, 'https://socket.example.test');
++});
++
++async function backend(t, handler) {
++  const server = createServer(handler);
++  server.listen(0, '127.0.0.1');
++  await once(server, 'listening');
++  t.after(() => { server.closeAllConnections(); server.close(); });
++  return `http://127.0.0.1:${server.address().port}`;
++}
++
++async function gateway(t, backendUrl, extraEnv = {}) {
++  const probe = createServer();
++  probe.listen(0, '127.0.0.1');
++  await once(probe, 'listening');
++  const port = probe.address().port;
++  await new Promise(resolve => probe.close(resolve));
++  const child = spawn(process.execPath, [join(root, 'realtime/chat-socket-server.mjs')], {
++    cwd: root, env: { ...process.env, CHAT_SOCKET_PORT: String(port), CHAT_BACKEND_BASE: backendUrl, ...extraEnv },
++    stdio: ['ignore', 'pipe', 'pipe'],
++  });
++  const output = { stdout: '', stderr: '' };
++  child.stdout.on('data', chunk => { output.stdout += chunk; });
++  child.stderr.on('data', chunk => { output.stderr += chunk; });
++  t.after(async () => { if (child.exitCode === null) { child.kill(); await once(child, 'exit'); } });
++  const deadline = Date.now() + 5000;
++  while (!output.stdout.includes('gateway listening')) {
++    assert.equal(child.exitCode, null, output.stderr);
++    assert.ok(Date.now() < deadline, 'Gateway startup timed out');
++    await delay(10);
++  }
++  return { url: `http://127.0.0.1:${port}`, output };
++}
++
++function socket(t, url, token = 'fixture-token-private') {
++  const client = io(url, { auth: { token }, transports: ['websocket'], reconnection: false, timeout: 3000 });
++  t.after(() => client.disconnect());
++  return client;
++}
++
++test('Realtime logs upstream failures without exposing token/body and still rejects access', async t => {
++  const upstream = await backend(t, (_req, res) => { res.writeHead(503); res.end('fixture-upstream-private'); });
++  const { url, output } = await gateway(t, upstream);
++  const client = socket(t, url);
++  const [error] = await once(client, 'connect_error');
++  assert.equal(error.message, 'UNAUTHORIZED');
++  assert.match(output.stderr, /Token verification upstream HTTP 503/);
++  assert.doesNotMatch(output.stderr, /fixture-token-private|fixture-upstream-private/);
++});
++
++test('Realtime separates normal rejected credentials from infrastructure failures', async t => {
++  const upstream = await backend(t, (_req, res) => { res.writeHead(401); res.end(); });
++  const { url, output } = await gateway(t, upstream);
++  const [error] = await once(socket(t, url), 'connect_error');
++  assert.equal(error.message, 'UNAUTHORIZED');
++  assert.equal(output.stderr, '');
++});
++
++test('Realtime timeout can be configured for debugging slow backends', async t => {
++  const upstream = await backend(t, (_req, res) => {
++    setTimeout(() => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{"id":"fixture-user","roles":[]}'); }, 180);
++  });
++  const short = await gateway(t, upstream, { CHAT_BACKEND_TIMEOUT_MS: '50' });
++  const [error] = await once(socket(t, short.url), 'connect_error');
++  assert.equal(error.message, 'UNAUTHORIZED');
++  assert.match(short.output.stderr, /Token verification unavailable: TimeoutError/);
++  const long = await gateway(t, upstream, { CHAT_BACKEND_TIMEOUT_MS: '1000' });
++  await once(socket(t, long.url), 'connect');
++  assert.equal(long.output.stderr, '');
++});
++
++test('Realtime logs conversation upstream failure while preserving room access guard', async t => {
++  const upstream = await backend(t, (req, res) => {
++    const auth = req.url === '/api/v1/users/me';
++    res.writeHead(auth ? 200 : 503, { 'Content-Type': 'application/json' });
++    res.end(auth ? '{"id":"fixture-user","roles":[]}' : '{}');
++  });
++  const { url, output } = await gateway(t, upstream);
++  const client = socket(t, url);
++  await once(client, 'connect');
++  const result = await client.timeout(2000).emitWithAck('chat:join', { conversationId: 'fixture-conversation' });
++  assert.deepEqual(result, { ok: false, error: 'FORBIDDEN' });
++  assert.match(output.stderr, /Conversation access upstream HTTP 503/);
++});
++
++test('Realtime rejects invalid timeout settings before opening a listener', () => {
++  const result = spawnSync(process.execPath, [join(root, 'realtime/chat-socket-server.mjs')], {
++    env: { ...process.env, CHAT_BACKEND_TIMEOUT_MS: 'NaN' }, encoding: 'utf8',
++  });
++  assert.equal(result.status, 1);
++  assert.match(result.stderr, /CHAT_BACKEND_TIMEOUT_MS must be an integer/);
++  assert.equal(result.stdout, '');
++});
++
++test('Mobile normalization removes fabricated ratings/trust while preserving real API data', () => {
++  const source = readFileSync(join(root, 'mobile/src/services/apiClient.ts'), 'utf8') + '\nexport { enrichListing, normalizeReviewItem };';
++  const api = evaluateTypescript(source, {}, { '@/i18n': { __esModule: true, default: { t: key => key } } });
++  const missing = api.enrichListing({ upcomingSlots: [], venueAddress: '', galleryMedia: [] });
++  assert.equal(missing.rating, 0);
++  assert.equal(missing.provider.verified, false);
++  assert.equal(missing.provider.responseRatePct, null);
++  assert.equal(missing.provider.commissionRatePct, 0);
++  assert.equal(api.enrichListing({ ...missing, avgRating: 0, rating: 4.8 }).rating, 0);
++  const real = { ...missing, avgRating: 4.2, provider: { ...missing.provider, verified: true, yearsPartner: 4, responseRatePct: 92, commissionRatePct: 12 } };
++  const actual = api.enrichListing(real);
++  assert.equal(actual.rating, 4.2);
++  assert.equal(actual.provider.verified, true);
++  assert.equal(actual.provider.commissionRatePct, 12);
++  assert.equal(api.normalizeReviewItem({ id: 'fixture', createdAt: '', rating: 0 }).rating, 0);
++  assert.equal(api.normalizeReviewItem({ id: 'fixture', createdAt: '', overallRating: 3 }).rating, 3);
++});
++
++test('Mobile rating presentation distinguishes missing/invalid values from real ratings', () => {
++  const formatters = evaluateTypescript(readFileSync(join(root, 'mobile/src/utils/formatters.ts'), 'utf8'), {});
++  for (const missing of [undefined, null, 0, NaN, Infinity, -1, 6]) {
++    assert.equal(formatters.formatRating(missing), '—');
++    assert.equal(formatters.formatReviewStars(missing), '—');
++  }
++  assert.equal(formatters.formatRating(4.2), '4.2');
++  assert.equal(formatters.formatReviewStars(4.2), '★★★★');
++});
++
++test('Mobile provider header renders only supplied trust, follower, online and voucher facts', () => {
++  const createElement = (type, props, ...children) => ({ type, props, children });
++  const header = evaluateTypescript(readFileSync(join(root, 'mobile/src/components/shop/LessorProfileHeader.tsx'), 'utf8'), {}, {
++    react: { __esModule: true, default: { createElement } },
++    'react-native': { StyleSheet: { create: x => x }, View: 'View', Text: 'Text', Pressable: 'Pressable', ImageBackground: 'ImageBackground' },
++    'react-i18next': { useTranslation: () => ({ t: key => key }) },
++    '@/theme': { COLORS: {}, RADII: {}, SHADOWS: {}, SPACING: {}, TYPOGRAPHY: {} },
++    '@/services/apiClient': { resolveMediaUrl: x => x },
++    '@/utils/formatters': { getInitials: () => 'FX', formatCompactCount: x => String(x) },
++  });
++  const props = { provider: { providerName: 'Fixture', verified: false }, isFollowed: false };
++  const missing = JSON.stringify(header.LessorProfileHeader(props));
++  assert.doesNotMatch(missing, /verifiedVenue|onlineDefault|voucherDefault|"KYC"|"128"/);
++  assert.match(missing, /lessorHeader.partner/);
++  assert.match(missing, /—/);
++  const real = JSON.stringify(header.LessorProfileHeader({ ...props, provider: {
++    ...props.provider, verified: true, followersCount: 9, onlineStatusLabel: 'Available', voucherLabel: 'Live offer',
++  } }));
++  assert.match(real, /verifiedVenue/);
++  assert.match(real, /"KYC"/);
++  assert.match(real, /"9"/);
++  assert.match(real, /Available/);
++  assert.match(real, /Live offer/);
++  for (const rate of [0, 80]) {
++    const rateOnly = JSON.stringify(header.LessorProfileHeader({ ...props, provider: {
++      ...props.provider, responseRatePct: rate, responseTimeLabel: '',
++    } }));
++    assert.ok(rateOnly.includes(`\"${rate}%\"`), 'A supplied rate does not require a response-time label');
++  }
++});

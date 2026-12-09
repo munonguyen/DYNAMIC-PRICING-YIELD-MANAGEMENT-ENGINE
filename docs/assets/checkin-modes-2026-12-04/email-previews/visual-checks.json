@@ -1,0 +1,30 @@
+[
+  {
+    "width": 390,
+    "scrollWidth": 390,
+    "pin": false,
+    "qr": true,
+    "name": "qr_staff-vi"
+  },
+  {
+    "width": 390,
+    "scrollWidth": 390,
+    "pin": true,
+    "qr": false,
+    "name": "pin_counter-vi"
+  },
+  {
+    "width": 390,
+    "scrollWidth": 390,
+    "pin": true,
+    "qr": true,
+    "name": "qr_and_pin-vi"
+  },
+  {
+    "width": 1440,
+    "scrollWidth": 1440,
+    "pin": true,
+    "qr": true,
+    "name": "qr_and_pin-en"
+  }
+]

@@ -32,7 +32,7 @@ export function CheckoutPaymentQr({ qr, provider, amount, reference, paymentUrl,
   const timeLeft = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   const { transfer } = qr;
   const resolvedProvider = provider ?? 'PAYOS';
-  const gateway = 'payOS';
+  const gateway = 'QR';
   const hostedUrl = paymentUrl && /^https:\/\/pay\.payos\.vn\//.test(paymentUrl) ? paymentUrl : null;
 
   return (

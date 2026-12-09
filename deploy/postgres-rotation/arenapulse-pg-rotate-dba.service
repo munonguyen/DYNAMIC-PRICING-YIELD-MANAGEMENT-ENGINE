@@ -1,0 +1,31 @@
+[Unit]
+Description=ArenaPulse PostgreSQL DBA Password 30-Day Rotation
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+# Optional: set ARENAPULSE_PG_ROTATE_ENV=/opt/arenapulse/config/pg-rotate.env if using TCP admin auth
+EnvironmentFile=-/opt/arenapulse/config/pg-rotate.env
+ExecStart=/usr/bin/python3 /opt/arenapulse/scripts/ops/postgres-rotation/rotate_pg_password.py \
+  --mode dba \
+  --role arenapulse_dba_admin \
+  --docker-container yield_engine_postgres \
+  --admin-user postgres \
+  --admin-db postgres \
+  --verify-db postgres \
+  --cadence-days 30 \
+  --grace-days 5 \
+  --store aws-secrets-manager \
+  --aws-secret-id arenapulse/prod/postgres/dba-admin \
+  --aws-region ap-southeast-1 \
+  --state-file /opt/arenapulse/state/pg-rotate-dba-admin.json \
+  --lock-file /var/lock/arenapulse-pg-rotate-dba.lock
+StandardOutput=journal
+StandardError=journal
+ProtectSystem=strict
+ReadWritePaths=/opt/arenapulse/state /opt/arenapulse/config /var/lock /tmp
+NoNewPrivileges=true

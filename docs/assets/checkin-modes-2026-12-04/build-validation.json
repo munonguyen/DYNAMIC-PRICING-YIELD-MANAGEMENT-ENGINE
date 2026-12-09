@@ -1,0 +1,32 @@
+{
+  "web": {
+    "typecheck": [
+      "/opt/homebrew/opt/node@24/bin/node",
+      "node_modules/typescript/bin/tsc",
+      "-b"
+    ],
+    "vite": [
+      "/opt/homebrew/opt/node@24/bin/node",
+      "node_modules/vite/bin/vite.js",
+      "build"
+    ],
+    "exitCode": 0,
+    "warning": "existing large bundles"
+  },
+  "mobile": {
+    "typecheck": [
+      "/opt/homebrew/opt/node@24/bin/node",
+      "node_modules/typescript/bin/tsc",
+      "--noEmit"
+    ],
+    "exitCode": 0
+  },
+  "fileHashes": {
+    "frontend/src/web/roles/lessor/components/LessorPartnerPortal.tsx": "157a93bea5e698f8b7523b806a24dc62bbe70285a9db7367443d55b7f78a882d",
+    "frontend/src/web/roles/staff/components/BookingOrderDetailModal.tsx": "a02c11a8f5ad7816c61e2a3cb3396f099828d8b34a17c0a0be5c269fa90efcd1",
+    "frontend/src/shared/utils/checkinMode.ts": "4e43af778cc48b8d9e79da54f73ae5e2c2a4dcef42f4f0c7b88634d9fbaa561a",
+    "mobile/src/utils/checkinMode.ts": "9776b97307e17a67a9e7d470c5ffa4a673c70f3031962a5ab23e467e77a52a84"
+  },
+  "backendDeployed": false,
+  "note": "Recorded actual completed checks; default Node25 missing simdjson library, existing Node24 used without installation changes."
+}

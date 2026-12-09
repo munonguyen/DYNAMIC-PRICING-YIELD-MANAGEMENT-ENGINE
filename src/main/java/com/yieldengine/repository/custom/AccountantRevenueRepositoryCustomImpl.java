@@ -16,6 +16,25 @@ public class AccountantRevenueRepositoryCustomImpl implements AccountantRevenueR
     private final JdbcTemplate jdbcTemplate;
 
     @Override
+    public List<DailyCashflowRow> findDailyCashflows(UUID tenantId, Instant from, Instant to) {
+        // Confirmation time is independent of the reservation's current lifecycle event.
+        return jdbcTemplate.query("""
+                SELECT to_char(p.financially_confirmed_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD') AS day,
+                       COALESCE(SUM(p.amount) FILTER (WHERE p.payment_type IN ('DEPOSIT','BALANCE','FULL_SETTLEMENT')),0) AS collected,
+                       COALESCE(SUM((SELECT COALESCE(SUM(le.amount),0) FROM ledger_entries le
+                           WHERE le.payment_id=p.id AND le.tenant_id=p.tenant_id
+                             AND le.account_code='GATEWAY_CLEARING' AND le.direction='CREDIT'))
+                           FILTER (WHERE p.payment_type='REFUND'),0) AS refunded
+                FROM payment_confirmation_facts p
+                WHERE p.status='SUCCESS' AND p.financially_confirmed_at >= ? AND p.financially_confirmed_at <= ?
+                  AND p.payment_type IN ('DEPOSIT','BALANCE','FULL_SETTLEMENT','REFUND')
+                  AND (CAST(? AS uuid) IS NULL OR p.tenant_id=CAST(? AS uuid))
+                GROUP BY day ORDER BY day
+                """, (rs, i) -> new DailyCashflowRow(rs.getString("day"), rs.getLong("collected"), rs.getLong("refunded")),
+                Timestamp.from(from), Timestamp.from(to), tenantId, tenantId);
+    }
+
+    @Override
     public CommissionAuditTotals findCommissionAuditTotals(UUID tenantId, Instant from, Instant to) {
         StringBuilder sql = new StringBuilder("""
                 WITH selected_journals AS (
@@ -272,34 +291,35 @@ public class AccountantRevenueRepositoryCustomImpl implements AccountantRevenueR
                 """
                         ),
                         booking_scope AS (
-                            SELECT DISTINCT booking_id FROM filtered_res WHERE booking_id IS NOT NULL
+                            SELECT DISTINCT booking_id, tenant_id FROM filtered_res WHERE booking_id IS NOT NULL
                         ),
                         booking_res_totals AS (
                             SELECT r2.booking_id, SUM(r2.locked_price) AS sum_locked, COUNT(*) AS res_cnt
                             FROM reservations r2
-                            JOIN booking_scope bs ON bs.booking_id = r2.booking_id
+                            JOIN booking_scope bs ON bs.booking_id = r2.booking_id AND bs.tenant_id = r2.tenant_id
                             GROUP BY r2.booking_id
                         ),
                         booking_pay_totals AS (
                             SELECT
                                 p.booking_id,
-                                COALESCE(SUM(CASE WHEN p.status = 'SUCCESS' AND p.gateway_verified_at IS NOT NULL
+                                COALESCE(SUM(CASE WHEN p.status = 'SUCCESS' AND p.financially_confirmed_at IS NOT NULL
                                     AND p.payment_type IN ('DEPOSIT', 'BALANCE', 'FULL_SETTLEMENT') THEN p.amount ELSE 0 END), 0) AS paid_amt,
-                                COALESCE(SUM(CASE WHEN p.status = 'SUCCESS' AND p.gateway_verified_at IS NOT NULL
-                                    AND p.payment_type = 'REFUND' THEN p.amount ELSE 0 END), 0) AS refunded_amt,
-                                COALESCE(MAX(CASE WHEN p.status = 'SUCCESS' AND p.gateway_verified_at IS NOT NULL
+                                COALESCE(MAX(CASE WHEN p.status = 'SUCCESS' AND p.financially_confirmed_at IS NOT NULL
                                     AND p.payment_type IN ('DEPOSIT', 'BALANCE', 'FULL_SETTLEMENT') THEN p.provider END), '—') AS provider
-                            FROM payments p
-                            JOIN booking_scope bs ON bs.booking_id = p.booking_id
+                            FROM payment_confirmation_facts p
+                            JOIN booking_scope bs ON bs.booking_id = p.booking_id AND bs.tenant_id = p.tenant_id
                             GROUP BY p.booking_id
                         ),
-                        res_ledger_comm AS (
-                            SELECT le.reservation_id, SUM(le.amount) AS comm_amt
+                        res_ledger_allocations AS (
+                            SELECT le.reservation_id, le.tenant_id,
+                                   COALESCE(SUM(CASE WHEN le.direction='CREDIT' THEN le.amount ELSE -le.amount END)
+                                       FILTER (WHERE le.account_code='PLATFORM_COMMISSION_REVENUE'), 0) AS comm_amt,
+                                   COALESCE(SUM(CASE WHEN le.direction='CREDIT' THEN le.amount ELSE -le.amount END)
+                                       FILTER (WHERE le.account_code='VENUE_PAYABLE'), 0) AS venue_payable_amt
                             FROM ledger_entries le
                             WHERE le.reservation_id IN (SELECT reservation_id FROM filtered_res)
-                              AND le.account_code = 'PLATFORM_COMMISSION_REVENUE'
-                              AND le.direction = 'CREDIT'
-                            GROUP BY le.reservation_id
+                              AND le.account_code IN ('PLATFORM_COMMISSION_REVENUE', 'VENUE_PAYABLE')
+                            GROUP BY le.reservation_id, le.tenant_id
                         )
                         SELECT
                             fr.reservation_id,
@@ -322,16 +342,21 @@ public class AccountantRevenueRepositoryCustomImpl implements AccountantRevenueR
                             fr.locked_price,
                             fr.deposit_amount,
                             fr.refund_amount,
-                            CASE WHEN COALESCE(brt.sum_locked, 0) > 0
-                                THEN round(COALESCE(bpt.refunded_amt, 0)::numeric * fr.locked_price / brt.sum_locked)::bigint
-                                ELSE 0 END AS verified_refund_amount,
+                            (SELECT COALESCE(SUM(le.amount),0) FROM ledger_entries le
+                             JOIN payment_confirmation_facts rp ON rp.id=le.payment_id AND rp.tenant_id=le.tenant_id
+                             WHERE le.reservation_id=fr.reservation_id AND le.tenant_id=fr.tenant_id
+                               AND le.account_code='GATEWAY_CLEARING' AND le.direction='CREDIT'
+                               AND rp.payment_type='REFUND' AND rp.status='SUCCESS'
+                               AND rp.financially_confirmed_at IS NOT NULL) AS verified_refund_amount,
                             fr.forfeited_amount,
                             COALESCE(b.total_amount, fr.locked_price) AS booking_total_amount,
                             COALESCE(brt.sum_locked, fr.locked_price) AS booking_sum_locked,
                             COALESCE(brt.res_cnt, 1) AS booking_res_cnt,
                             COALESCE(bpt.paid_amt, 0) AS booking_paid_amt,
                             COALESCE(bpt.provider, 'ESCROW_DEPOSIT') AS payment_provider,
-                            COALESCE(rlc.comm_amt, 0) AS ledger_comm_amt,
+                            COALESCE(rla.comm_amt, 0) AS ledger_comm_amt,
+                            rla.reservation_id IS NOT NULL AS ledger_allocation_recorded,
+                            COALESCE(rla.venue_payable_amt, 0) AS ledger_venue_payable_amt,
                             COALESCE(CASE WHEN fr.status IN ('NO_SHOW','CANCELLED') THEN (fr.policy_snapshot->>'forfeitCommissionPct')::numeric END,
                                      (fr.policy_snapshot->>'rentalCommissionPct')::numeric, rule_match.rate_percent, 10.00) AS rule_rate_pct,
                             CASE WHEN fr.policy_snapshot->>'rentalCommissionPct' IS NOT NULL THEN 'RENTAL_PRICE' ELSE COALESCE(rule_match.commission_basis, 'COLLECTED_DEPOSIT') END AS rule_basis,
@@ -351,7 +376,7 @@ public class AccountantRevenueRepositoryCustomImpl implements AccountantRevenueR
                         LEFT JOIN users usr ON usr.id = fr.user_id
                         LEFT JOIN booking_res_totals brt ON brt.booking_id = fr.booking_id
                         LEFT JOIN booking_pay_totals bpt ON bpt.booking_id = fr.booking_id
-                        LEFT JOIN res_ledger_comm rlc ON rlc.reservation_id = fr.reservation_id
+                        LEFT JOIN res_ledger_allocations rla ON rla.reservation_id = fr.reservation_id AND rla.tenant_id = fr.tenant_id
                         LEFT JOIN vat_invoices vi ON vi.booking_id = fr.booking_id AND vi.status = 'ISSUED'
                         LEFT JOIN LATERAL (
                             SELECT cr.rate_percent, cr.commission_basis, cr.applies_to_forfeit
@@ -403,7 +428,9 @@ public class AccountantRevenueRepositoryCustomImpl implements AccountantRevenueR
                 rs.getString("vat_company_name"),
                 rs.getString("vat_tax_code"),
                 rs.getString("vat_invoice_number"),
-                rs.getLong("refund_amount")
+                rs.getLong("refund_amount"),
+                rs.getBoolean("ledger_allocation_recorded"),
+                rs.getLong("ledger_venue_payable_amt")
         ), params.toArray());
     }
 
@@ -729,10 +756,11 @@ public class AccountantRevenueRepositoryCustomImpl implements AccountantRevenueR
                         SELECT
                             COALESCE(p.provider, 'OTHER') AS provider,
                             COUNT(*) FILTER (WHERE p.status = 'SUCCESS') AS tx_count,
-                            COALESCE(SUM(CASE WHEN p.status = 'SUCCESS' AND p.payment_type IN ('DEPOSIT', 'BALANCE') THEN p.amount ELSE 0 END), 0) AS collected_vol,
-                            COALESCE(SUM(CASE WHEN (p.payment_type = 'REFUND' AND p.status = 'SUCCESS') OR p.status = 'REFUNDED' THEN p.amount ELSE 0 END), 0) AS refunded_vol
-                        FROM payments p
-                        WHERE p.created_at >= ? AND p.created_at <= ?
+                            COALESCE(SUM(CASE WHEN p.status = 'SUCCESS' AND p.payment_type IN ('DEPOSIT', 'BALANCE', 'FULL_SETTLEMENT') THEN p.amount ELSE 0 END), 0) AS collected_vol,
+                            COALESCE(SUM(CASE WHEN p.payment_type = 'REFUND' AND p.status = 'SUCCESS' THEN p.amount ELSE 0 END), 0) AS refunded_vol
+                        FROM payment_confirmation_facts p
+                        WHERE p.financially_confirmed_at >= ? AND p.financially_confirmed_at <= ?
+                          AND p.financially_confirmed_at IS NOT NULL
                         """);
         params.add(Timestamp.from(from));
         params.add(Timestamp.from(to));

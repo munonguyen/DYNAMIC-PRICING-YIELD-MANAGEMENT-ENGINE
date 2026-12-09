@@ -21,6 +21,7 @@ public interface InventoryMapper {
 
     @Named("checkinMode")
     default String normalizeCheckinMode(String mode) {
+        if ("QR_AND_PIN".equalsIgnoreCase(mode)) return "QR_AND_PIN";
         if ("PIN_COUNTER".equalsIgnoreCase(mode) || "MANUAL".equalsIgnoreCase(mode)) {
             return "PIN_COUNTER";
         }

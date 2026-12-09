@@ -1,0 +1,7 @@
+{
+  "verifiedSuite": "source-verified/summary.json",
+  "sourceSnapshot": "source-final-snapshot.json",
+  "checkedFiles": 702,
+  "changedSinceSnapshot": [],
+  "productionWrites": false
+}

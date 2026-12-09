@@ -56,21 +56,7 @@ Xem `assets/auth-metered-2026-12-02/verification.json`:
 - Tổng 127 ca đạt, không lỗi/bỏ qua trong hai lượt cuối; đóng gói backend đạt và hash source main khớp snapshot đã kiểm.
 - Web TypeScript + Vite production build đạt; native TypeScript đạt. Không coi build/typecheck là kiểm chứng màn hình hoặc thiết bị thật.
 
-Chạy mặc định bộ quên mật khẩu trên PostgreSQL tạm, không cần Docker:
-
-```sh
-python3 docs/assets/auth-metered-2026-12-02/run-isolated-tests.py
-```
-
-Chạy bộ metered riêng trên DB tạm khác:
-
-```sh
-ARENA_PAYOS_TESTS=MeteredRentalServiceTest,MeteredRentalPostgresIntegrationTest \
-ARENA_PAYOS_REPORT=metered-test-summary.json \
-python3 docs/assets/auth-metered-2026-12-02/run-isolated-tests.py
-```
-
-Tên biến `ARENA_PAYOS_*` được giữ tương thích với runner PostgreSQL được tái sử dụng; chúng không bật gateway. Script chỉ copy `pom.xml`/`src` sang snapshot, không copy `.env`, bỏ các biến credential nhạy cảm, dùng loopback và dừng/xóa DB khi xong. `ARENA_PG_BIN` chỉ thư mục PostgreSQL nếu khác `/Library/PostgreSQL/18/bin`.
+Kết quả của bộ quên mật khẩu và bộ metered riêng đã được lưu trong `assets/auth-metered-2026-12-02/verification.json`; các runner một lần đã được dọn khỏi repository. Các lượt chạy dùng PostgreSQL tạm, không đọc `.env`, không bật gateway và không dùng DB production.
 
 Các báo cáo lần đầu và diagnostic được giữ để mô tả regression, không phải kết quả cuối. Log/raw OTP/token fixture chỉ nằm trong thư mục tạm, không đưa vào tài liệu hoặc bridge.
 

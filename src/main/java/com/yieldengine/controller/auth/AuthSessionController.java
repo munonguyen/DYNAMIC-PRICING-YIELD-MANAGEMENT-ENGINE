@@ -1,5 +1,6 @@
 package com.yieldengine.controller.auth;
 
+import com.yieldengine.exception.ErrorCode;
 import com.yieldengine.record.auth.*;
 import com.yieldengine.record.security.SessionPrincipal;
 import com.yieldengine.security.RbacGuard;
@@ -32,7 +33,9 @@ public class AuthSessionController {
             return ResponseEntity.ok(authService.login(request));
         } catch (com.yieldengine.exception.AppException ex) {
             // AuthService emits this only AFTER validating the pending account's password.
-            if ("AUTH_EMAIL_VERIFICATION_REQUIRED".equals(ex.getErrorCode())) turnstile.authorizePendingRegistration(request);
+            if (ErrorCode.AUTH_EMAIL_VERIFICATION_REQUIRED.getCode().equals(ex.getErrorCode())) {
+                turnstile.authorizePendingRegistration(request);
+            }
             throw ex;
         }
     }

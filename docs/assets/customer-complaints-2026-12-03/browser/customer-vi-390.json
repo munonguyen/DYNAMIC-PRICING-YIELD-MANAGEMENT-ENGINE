@@ -1,0 +1,14 @@
+{
+  "mode": "customer",
+  "lang": "vi",
+  "width": 390,
+  "checks": [
+    "Customer submits a reservation-bound refund complaint",
+    "Submitted case is visible to customer",
+    "Private evidence upload remains attached to the case",
+    "Layout fits viewport without horizontal overflow",
+    "No browser runtime errors"
+  ],
+  "errors": [],
+  "productionRequests": false
+}

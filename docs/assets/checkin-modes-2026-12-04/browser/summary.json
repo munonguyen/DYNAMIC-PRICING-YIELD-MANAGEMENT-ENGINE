@@ -1,0 +1,105 @@
+{
+  "scenarios": [
+    {
+      "mode": "QR_STAFF",
+      "width": 390,
+      "language": "vi",
+      "checks": [
+        "Customer helper QR visibility matches mode",
+        "Customer helper PIN visibility matches mode",
+        "Fixture order loaded",
+        "Mode-aware order check-in button",
+        "Single-mode modal has no forbidden method switch",
+        "No runtime errors",
+        "No page horizontal overflow"
+      ],
+      "errors": [],
+      "productionWrites": false
+    },
+    {
+      "mode": "QR_STAFF",
+      "width": 1440,
+      "language": "en",
+      "checks": [
+        "Customer helper QR visibility matches mode",
+        "Customer helper PIN visibility matches mode",
+        "Fixture order loaded",
+        "Mode-aware order check-in button",
+        "Single-mode modal has no forbidden method switch",
+        "No runtime errors",
+        "No page horizontal overflow"
+      ],
+      "errors": [],
+      "productionWrites": false
+    },
+    {
+      "mode": "PIN_COUNTER",
+      "width": 390,
+      "language": "vi",
+      "checks": [
+        "Customer helper QR visibility matches mode",
+        "Customer helper PIN visibility matches mode",
+        "Fixture order loaded",
+        "Mode-aware order check-in button",
+        "Single-mode modal has no forbidden method switch",
+        "No runtime errors",
+        "No page horizontal overflow"
+      ],
+      "errors": [],
+      "productionWrites": false
+    },
+    {
+      "mode": "PIN_COUNTER",
+      "width": 1440,
+      "language": "en",
+      "checks": [
+        "Customer helper QR visibility matches mode",
+        "Customer helper PIN visibility matches mode",
+        "Fixture order loaded",
+        "Mode-aware order check-in button",
+        "Single-mode modal has no forbidden method switch",
+        "No runtime errors",
+        "No page horizontal overflow"
+      ],
+      "errors": [],
+      "productionWrites": false
+    },
+    {
+      "mode": "QR_AND_PIN",
+      "width": 390,
+      "language": "vi",
+      "checks": [
+        "Customer helper QR visibility matches mode",
+        "Customer helper PIN visibility matches mode",
+        "Fixture order loaded",
+        "Mode-aware order check-in button",
+        "Dual-mode staff modal exposes both tabs",
+        "Can switch from QR to 6-digit PIN form",
+        "No runtime errors",
+        "No page horizontal overflow"
+      ],
+      "errors": [],
+      "productionWrites": false
+    },
+    {
+      "mode": "QR_AND_PIN",
+      "width": 1440,
+      "language": "en",
+      "checks": [
+        "Customer helper QR visibility matches mode",
+        "Customer helper PIN visibility matches mode",
+        "Fixture order loaded",
+        "Mode-aware order check-in button",
+        "Dual-mode staff modal exposes both tabs",
+        "Can switch from QR to 6-digit PIN form",
+        "No runtime errors",
+        "No page horizontal overflow"
+      ],
+      "errors": [],
+      "productionWrites": false
+    }
+  ],
+  "passed": 6,
+  "total": 6,
+  "surface": "Actual React components with isolated API fixtures; scratch cached Chromium; no live service calls"
+}

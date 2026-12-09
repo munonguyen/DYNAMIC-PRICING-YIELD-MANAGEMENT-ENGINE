@@ -1,0 +1,108 @@
+{
+  "phase": "postgres-integration",
+  "exitCode": 1,
+  "classes": [
+    {
+      "name": "com.yieldengine.controller.MeteredRentalPostgresIntegrationTest",
+      "tests": "13",
+      "failures": "3",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": [
+        {
+          "test": "startOutsideTheWindowAndStopBeforeStartDoNotConsumeThePass",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "expected: <[1, 1, 1]> but was: <[2, 1, 2]>"
+        },
+        {
+          "test": "onlyTheOwnerCanReadAndOnlyCorrectTenantStaffCanStart",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "expected: <[1, 1, 1]> but was: <[1, 1, 2]>"
+        },
+        {
+          "test": "serverCapPreventsBillingBeyondTheReservedWindow",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "expected: <[1, 1, 1]> but was: <[2, 1, 1]>"
+        }
+      ]
+    },
+    {
+      "name": "com.yieldengine.controller.CheckoutContactVerificationIntegrationTest",
+      "tests": "18",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.InternalAccuracyRegressionTest",
+      "tests": "12",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.RoleHttpRegressionTest",
+      "tests": "13",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.PasswordResetPostgresIntegrationTest",
+      "tests": "14",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.PayOsCollectionIntegrationTest",
+      "tests": "36",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.MultiHourBookingAndHorizonIntegrationTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.CustomerRefundIntegrationTest",
+      "tests": "8",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.UserSocialProfileIntegrationTest",
+      "tests": "15",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.CustomerComplaintIntegrationTest",
+      "tests": "12",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    }
+  ],
+  "totals": {
+    "tests": 142,
+    "failures": 3,
+    "errors": 0,
+    "skipped": 0
+  }
+}

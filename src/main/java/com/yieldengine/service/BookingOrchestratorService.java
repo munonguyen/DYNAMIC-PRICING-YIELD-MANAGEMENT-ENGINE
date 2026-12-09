@@ -1,5 +1,8 @@
 package com.yieldengine.service;
 
+import com.yieldengine.id.UuidV7;
+
+import com.yieldengine.exception.ErrorCode;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yieldengine.dto.SlotOccupancyChangedEvent;
@@ -181,7 +184,7 @@ public class BookingOrchestratorService {
         int durationSlots;
         if (group.getRentalMode() == com.yieldengine.enums.RentalMode.METERED) {
             if (group.getSlotMinutes() == null || group.getSlotMinutes() != 60) {
-                throw new BusinessConflictException("METERED_POLICY_INVALID", Messages.get("inventory.metered_config_invalid"));
+                throw new BusinessConflictException(ErrorCode.METERED_POLICY_INVALID);
             }
             durationSlots = group.resolvedMaxDurationHours();
             // METERED reserves this whole interval for capacity protection; billing is based on START/STOP.
@@ -218,7 +221,7 @@ public class BookingOrchestratorService {
 
         if (!OperatingHoursWindow.scheduleCovers(group.getOperatingHours(), request.getSlotStart(), blockEnd,
                 TimeAndRangeUtils.resolveZoneId(group.getTimezone()))) {
-            throw new BusinessConflictException("VENUE_CLOSED", Messages.get("booking.venue_closed_in_window"));
+            throw new BusinessConflictException(ErrorCode.VENUE_CLOSED);
         }
 
         InventoryService.requireOpenForBooking(group, firstSlot, now);
@@ -230,7 +233,7 @@ public class BookingOrchestratorService {
 
         unitTimeLockRepository.deleteExpiredHoldLocksForUnit(unit.getId());
 
-        UUID reservationId = UUID.randomUUID();
+        UUID reservationId = UuidV7.next();
         int ttlSeconds = group.getHoldTtlSeconds() != null ? group.getHoldTtlSeconds() : 600;
         boolean meteredRental = group.getRentalMode() == com.yieldengine.enums.RentalMode.METERED;
         short depositPercent = meteredRental ? (short) 100
@@ -383,10 +386,7 @@ public class BookingOrchestratorService {
                 .orElseThrow(() -> new ResourceNotFoundException("ResourceGroup not found"));
         List<String> accepted = group.getTenant().resolveAcceptedPaymentProviders();
         if (!accepted.contains(provider)) {
-            throw new BusinessConflictException(
-                    "PAYMENT_PROVIDER_NOT_ENABLED",
-                    Messages.get("booking.payment_provider_not_enabled", provider)
-            );
+            throw new BusinessConflictException(ErrorCode.PAYMENT_PROVIDER_NOT_ENABLED, Messages.get("booking.payment_provider_not_enabled", provider));
         }
         if ("FULL_PREPAY".equals(reservation.balanceMode(group))
                 && reservation.getLockedPrice() != null
@@ -629,6 +629,8 @@ public class BookingOrchestratorService {
         }
 
         currentStatus.assertCanTransitionTo(ReservationStatus.CANCELLED);
+        if(reservationRepository.hasActivePaymentSaga(reservationId))
+            throw new BusinessConflictException("Reconcile or cancel the active payment attempt before releasing this reservation.");
 
         boolean venueInitiated = actor != null
                 && (actor.hasPlatformRole("ADMIN") || actor.hasTenantRole(reservation.getTenantId(), "MANAGER"));
@@ -811,8 +813,7 @@ public class BookingOrchestratorService {
         requireOwner(reservation, owner);
         if (reservation.getPolicySnapshot() != null
                 && "METERED".equals(reservation.getPolicySnapshot().get("rentalMode"))) {
-            throw new BusinessConflictException("METERED_PREPAYMENT_REQUIRED",
-                    Messages.get("booking.metered_prepayment_online_required"));
+            throw new BusinessConflictException(ErrorCode.METERED_PREPAYMENT_REQUIRED);
         }
         if ("CONFIRMED".equals(reservation.getStatus()) && reservation.getPolicySnapshot() != null
                 && Boolean.TRUE.equals(reservation.getPolicySnapshot().get("payAtVenue"))) return;
@@ -866,6 +867,16 @@ public class BookingOrchestratorService {
     }
 
     private void confirmActiveHold(Reservation reservation, Booking booking, ResourceGroup group, Instant now) {
+        List<Instant> covered=strictCoveredSlots(reservation,group);
+        Instant end=TimeSlotSequenceHelper.effectiveSlotEnd(reservation.getSlotStart(),reservation.getSlotEnd(),
+                group.getSlotMinutes()==null?60:group.getSlotMinutes(),reservation.resolvedDurationSlots());
+        if(reservation.getUnit()==null || unitTimeLockRepository.confirmCompleteHold(reservation.getReservationId(),
+                reservation.getTenantId(),reservation.getUnit().getId(),reservation.getSlotStart(),end)!=1)
+            throw new com.yieldengine.service.saga.InventoryInvariantException();
+        for(Instant at:covered) {
+            if(slotInventoryRepository.confirmHold(reservation.getGroupId(),at)!=1)
+                throw new com.yieldengine.service.saga.InventoryInvariantException();
+        }
         ReservationStatus.valueOf(reservation.getStatus()).assertCanTransitionTo(ReservationStatus.CONFIRMED);
         reservation.setStatus(ReservationStatus.CONFIRMED.name());
         reservation.setConfirmedAt(now);
@@ -876,15 +887,15 @@ public class BookingOrchestratorService {
         booking.setStatus("CONFIRMED");
         bookingRepository.save(booking);
 
-        unitTimeLockRepository.findByReservationId(reservation.getReservationId()).ifPresent(lock -> {
-            lock.setKind("BOOKING");
-            lock.setExpiresAt(null);
-            unitTimeLockRepository.save(lock);
-        });
+    }
 
-        for (Instant slotStart : resolveCoveredSlotStarts(reservation, group)) {
-            slotInventoryRepository.confirmHold(reservation.getGroupId(), slotStart);
-        }
+    private List<Instant> strictCoveredSlots(Reservation reservation,ResourceGroup group) {
+        var found=resolveCoveredSlotStarts(reservation,group);
+        if(found.size()!=reservation.resolvedDurationSlots()) throw new com.yieldengine.service.saga.InventoryInvariantException();
+        int minutes=group.getSlotMinutes()==null?60:group.getSlotMinutes();
+        for(int i=0;i<found.size();i++) if(!found.get(i).equals(reservation.getSlotStart().plusSeconds((long)i*minutes*60)))
+            throw new com.yieldengine.service.saga.InventoryInvariantException();
+        return found;
     }
 
     private boolean isWithinRegrantGrace(Reservation reservation, Instant now) {
@@ -898,13 +909,13 @@ public class BookingOrchestratorService {
     private boolean tryRegrantExpiredHold(Reservation reservation, ResourceGroup group, Instant now) {
         UUID unitId = reservation.getUnit().getId();
         unitTimeLockRepository.deleteExpiredHoldLocksForUnit(unitId);
-        List<Instant> covered = resolveCoveredSlotStarts(reservation, group);
+        List<Instant> covered = strictCoveredSlots(reservation, group);
         int mins = group.getSlotMinutes() != null ? group.getSlotMinutes() : 60;
         Instant blockEnd = TimeSlotSequenceHelper.effectiveSlotEnd(
                 reservation.getSlotStart(), reservation.getSlotEnd(), mins, reservation.resolvedDurationSlots()
         );
         String period = TimeAndRangeUtils.toHalfOpenTstzRange(reservation.getSlotStart(), blockEnd);
-        UUID lockId = UUID.randomUUID();
+        UUID lockId = UuidV7.next();
         if (unitTimeLockRepository.insertBookingIfAvailable(lockId, reservation.getTenantId(), unitId,
                 reservation.getSlotStart(), period, reservation.getReservationId()) == 0) {
             return false;

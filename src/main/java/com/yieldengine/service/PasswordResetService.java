@@ -28,6 +28,7 @@ public class PasswordResetService {
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         user.setFailedLoginAttempts((short) 0);
         user.setLockedUntil(null);
+        user.markInfoUpdated(user.getId(), java.time.Instant.now());
         sessions.revokeAllUserSessions(user.getId());
     }
 }

@@ -1,0 +1,28 @@
+{
+  "phase": "backend-reviewed",
+  "exitCode": 0,
+  "classes": [
+    {
+      "name": "com.yieldengine.controller.CustomerRefundIntegrationTest",
+      "tests": "8",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.CustomerComplaintIntegrationTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    }
+  ],
+  "totals": {
+    "tests": 12,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  }
+}

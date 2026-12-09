@@ -27,6 +27,9 @@ public record AccountProfileResponse(
         boolean emailReceiptEnabled,
         boolean inAppNotificationsEnabled,
         String defaultCheckinNote,
+        Instant createdAt,
+        Instant profileUpdatedAt,
+        String updatedByScope,
         Instant lastLoginAt,
         List<RoleAssignmentDto> roles
 ) {

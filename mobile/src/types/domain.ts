@@ -1,3 +1,6 @@
+import type { CourtFormatOption, CourtPlayProfile } from '@/data/courtFormats';
+export type { CourtFormatOption, CourtPlayProfile };
+
 export type RoleCode = 'USER' | 'MANAGER' | 'STAFF' | 'ACCOUNTANT' | 'ADMIN' | 'MODERATOR';
 
 export type MobileTabId =
@@ -23,7 +26,7 @@ export type BalancePaymentMode =
   | 'FULL_PREPAY'
   | 'ONLINE_REQUIRED'
   | 'ONLINE_OPTIONAL';
-export type CheckinVerificationMode = 'QR_STAFF' | 'PIN_COUNTER' | 'MANUAL';
+export type CheckinVerificationMode = 'QR_STAFF' | 'PIN_COUNTER' | 'QR_AND_PIN' | 'MANUAL';
 export type AccountTabId = 'PAYMENTS' | 'BOOKINGS' | 'NOTIFICATIONS' | 'PROFILE' | 'SETTINGS';
 
 export interface RoleGrant {
@@ -94,7 +97,7 @@ export interface VenueProviderInfo {
   district: string;
   verified: boolean;
   yearsPartner: number;
-  responseRatePct: number;
+  responseRatePct: number | null;
   responseTimeLabel: string;
   totalManagedCourts: number;
   commissionRatePct: number;
@@ -144,6 +147,8 @@ export interface PublishedListing {
   surface?: string;
   lighting?: string;
   amenities?: string[];
+  rentalMode?: 'FIXED_SLOT' | 'METERED';
+  playProfile?: CourtPlayProfile | null;
   provider: VenueProviderInfo;
   upcomingSlots: SlotListingQuote[];
 }
@@ -274,17 +279,17 @@ export interface BookingPaymentStatus {
   reservationId: string;
   reservationStatus: string;
   paymentStatus:
-    | 'NOT_STARTED'
-    | 'PENDING'
-    | 'FAILED'
-    | 'VERIFIED'
-    | 'NO_DEPOSIT'
-    | 'EXPIRED'
-    | 'CANCELLED'
-    | 'UNVERIFIED'
-    | 'REVIEW_REQUIRED'
-    | 'REFUND_PENDING'
-    | 'REFUNDED';
+  | 'NOT_STARTED'
+  | 'PENDING'
+  | 'FAILED'
+  | 'VERIFIED'
+  | 'NO_DEPOSIT'
+  | 'EXPIRED'
+  | 'CANCELLED'
+  | 'UNVERIFIED'
+  | 'REVIEW_REQUIRED'
+  | 'REFUND_PENDING'
+  | 'REFUNDED';
   paidAmount: number;
   remainingAtVenue: number;
   requestedAmount: number | null;
@@ -357,6 +362,10 @@ export interface MyTicketRecord {
   qrExpiresAt?: string | null;
   checkinMode?: CheckinVerificationMode | null;
   checkinPinCode?: string | null;
+  rentalMode?: 'FIXED_SLOT' | 'METERED' | null;
+  meteredHourlyRateVnd?: number | null;
+  meteredBillingIncrementMinutes?: number | null;
+  meteredMinimumBillableMinutes?: number | null;
   paymentProvider?: CheckoutProvider | null;
   providerReference?: string | null;
   paidAt?: string | null;

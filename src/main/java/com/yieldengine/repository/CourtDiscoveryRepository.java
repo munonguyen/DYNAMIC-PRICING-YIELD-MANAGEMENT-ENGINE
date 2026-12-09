@@ -1,6 +1,7 @@
 package com.yieldengine.repository;
 
 import com.yieldengine.exception.ResourceNotFoundException;
+import com.yieldengine.record.discovery.GeoSearchArea;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
@@ -19,7 +20,7 @@ public class CourtDiscoveryRepository {
         JOIN sport_types st ON st.id=rg.sport_type_id
         LEFT JOIN court_play_profiles cp ON cp.group_id=rg.id
         """;
-    private static final String VISIBLE="rg.publish_status='PUBLISHED' AND rg.status='ACTIVE' AND t.status='ACTIVE'";
+    private static final String VISIBLE="rg.publish_status='PUBLISHED' AND rg.status='ACTIVE' AND rg.deleted_at IS NULL AND t.status='ACTIVE'";
     private static final String SELECT="""
         SELECT rg.id,rg.tenant_id,rg.code,rg.name,t.name AS venue_name,coalesce(t.address,'') AS venue_address,
         st.code AS sport_code,st.name AS sport_name,rg.base_price,rg.min_price,rg.max_price,rg.deposit_percent,
@@ -47,6 +48,48 @@ public class CourtDiscoveryRepository {
     }
     public SearchRows search(String query,String sport,UUID tenant,String rentalMode,List<String> matchingFormats,
             boolean requireFormats,List<String> queryFormats,int limit,int offset) {
+        var filter=filter(query,sport,tenant,rentalMode,matchingFormats,requireFormats,queryFormats);
+        var where=filter.sql();var p=filter.parameters();
+        Long total=jdbc.queryForObject("SELECT count(*) "+FROM+where,Long.class,p.toArray());
+        var page=new ArrayList<>(p);page.add(limit);page.add(offset);
+        var rows=jdbc.query(SELECT+FROM+where+" ORDER BY rg.name,rg.id LIMIT ? OFFSET ?",MAPPER,page.toArray());
+        return new SearchRows(total==null?0:total,rows);
+    }
+    public record NearbyRow(Row court,double latitude,double longitude,double distanceMeters) {}
+    public record NearbyRows(long total,long missingCoordinates,List<NearbyRow> rows) {}
+    private record Filter(String sql,List<Object> parameters) {}
+    private static final String VALID_COORDINATES="t.latitude IS NOT NULL AND t.longitude IS NOT NULL "
+            +"AND t.latitude BETWEEN -90 AND 90 AND t.longitude BETWEEN -180 AND 180";
+
+    public NearbyRows searchNearby(String query,String sport,UUID tenant,String rentalMode,List<String> matchingFormats,
+            boolean requireFormats,List<String> queryFormats,GeoSearchArea area,int limit,int offset) {
+        var filter=filter(query,sport,tenant,rentalMode,matchingFormats,requireFormats,queryFormats);
+        Long missing=jdbc.queryForObject("SELECT count(*) "+FROM+filter.sql()+" AND NOT ("+VALID_COORDINATES+")",
+                Long.class,filter.parameters().toArray());
+        var where=new StringBuilder(filter.sql()).append(" AND ").append(VALID_COORDINATES)
+                .append(" AND t.latitude BETWEEN ? AND ?");
+        var p=new ArrayList<Object>();
+        // SELECT placeholders precede WHERE placeholders. Clamp the Haversine argument against round-off.
+        p.add(area.latitude());p.add(area.latitude());p.add(area.longitude());p.addAll(filter.parameters());
+        p.add(area.minLatitude());p.add(area.maxLatitude());
+        if(!area.allLongitudes()) {
+            where.append(area.crossesAntimeridian()?" AND (t.longitude >= ? OR t.longitude <= ?)":" AND t.longitude BETWEEN ? AND ?");
+            p.add(area.minLongitude());p.add(area.maxLongitude());
+        }
+        String distance="2 * "+GeoSearchArea.EARTH_RADIUS_METERS+" * asin(sqrt(least(1.0,greatest(0.0,"
+                +"power(sin(radians(t.latitude::double precision - ?)/2),2) + cos(radians(?)) * "
+                +"cos(radians(t.latitude::double precision)) * power(sin(radians(t.longitude::double precision - ?)/2),2)))))";
+        String cte="WITH distances AS ("+SELECT+",t.latitude,t.longitude,"+distance+" AS distance_meters "+FROM+where+") ";
+        p.add(area.radiusMeters());
+        String within=" FROM distances WHERE distance_meters <= ?";
+        Long total=jdbc.queryForObject(cte+"SELECT count(*)"+within,Long.class,p.toArray());
+        p.add(limit);p.add(offset);
+        var rows=jdbc.query(cte+"SELECT *"+within+" ORDER BY distance_meters,id LIMIT ? OFFSET ?",
+                (rs,n)->new NearbyRow(MAPPER.mapRow(rs,n),rs.getDouble("latitude"),rs.getDouble("longitude"),rs.getDouble("distance_meters")),p.toArray());
+        return new NearbyRows(total==null?0:total,missing==null?0:missing,rows);
+    }
+    private Filter filter(String query,String sport,UUID tenant,String rentalMode,List<String> matchingFormats,
+            boolean requireFormats,List<String> queryFormats) {
         var where=new StringBuilder(" WHERE "+VISIBLE);var p=new ArrayList<Object>();
         if(sport!=null){where.append(" AND st.code=?");p.add(sport);}
         if(tenant!=null){where.append(" AND rg.tenant_id=?");p.add(tenant);}
@@ -62,10 +105,7 @@ public class CourtDiscoveryRepository {
             if(!queryFormats.isEmpty()){where.append(" OR "+hasAnyFormats(queryFormats.size()));p.addAll(queryFormats);}
             where.append(")");
         }
-        Long total=jdbc.queryForObject("SELECT count(*) "+FROM+where,Long.class,p.toArray());
-        var page=new ArrayList<>(p);page.add(limit);page.add(offset);
-        var rows=jdbc.query(SELECT+FROM+where+" ORDER BY rg.name,rg.id LIMIT ? OFFSET ?",MAPPER,page.toArray());
-        return new SearchRows(total==null?0:total,rows);
+        return new Filter(where.toString(),p);
     }
     private static String hasAnyFormats(int count) {
         return "("+String.join(" OR ",Collections.nCopies(count,"jsonb_exists(coalesce(cp.format_codes,'[]'::jsonb),?)"))+")";

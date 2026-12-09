@@ -1,0 +1,20 @@
+{
+  "phase": "source-roleplay",
+  "exitCode": 0,
+  "classes": [
+    {
+      "name": "com.yieldengine.PaymentRolePlayAcceptanceTest",
+      "tests": "14",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "1",
+      "failedCases": []
+    }
+  ],
+  "totals": {
+    "tests": 14,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  }
+}

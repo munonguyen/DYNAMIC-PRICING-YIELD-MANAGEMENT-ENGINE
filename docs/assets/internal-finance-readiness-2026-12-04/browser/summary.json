@@ -1,0 +1,235 @@
+{
+  "scenarios": [
+    {
+      "mode": "payos",
+      "language": "vi",
+      "width": 390,
+      "checks": [
+        "Actual component renders content",
+        "Unresolved receipt remains in queue",
+        "Unavailable note-only closure form is absent",
+        "No financial closure request",
+        "No page horizontal overflow",
+        "No browser runtime errors"
+      ],
+      "errors": [],
+      "externalApiCalls": false,
+      "productionWrites": false
+    },
+    {
+      "mode": "payos",
+      "language": "en",
+      "width": 1440,
+      "checks": [
+        "Actual component renders content",
+        "Unresolved receipt remains in queue",
+        "Unavailable note-only closure form is absent",
+        "No financial closure request",
+        "No page horizontal overflow",
+        "No browser runtime errors"
+      ],
+      "errors": [],
+      "externalApiCalls": false,
+      "productionWrites": false
+    },
+    {
+      "mode": "payos-empty",
+      "language": "vi",
+      "width": 390,
+      "checks": [
+        "Actual component renders content",
+        "Empty queue has explicit empty state",
+        "No page horizontal overflow",
+        "No browser runtime errors"
+      ],
+      "errors": [],
+      "externalApiCalls": false,
+      "productionWrites": false
+    },
+    {
+      "mode": "payos-empty",
+      "language": "en",
+      "width": 1440,
+      "checks": [
+        "Actual component renders content",
+        "Empty queue has explicit empty state",
+        "No page horizontal overflow",
+        "No browser runtime errors"
+      ],
+      "errors": [],
+      "externalApiCalls": false,
+      "productionWrites": false
+    },
+    {
+      "mode": "accountant",
+      "language": "vi",
+      "width": 390,
+      "checks": [
+        "Actual component renders content",
+        "Partial reconciliation failure is visible",
+        "Signed negative revenue is preserved",
+        "No page horizontal overflow",
+        "No browser runtime errors"
+      ],
+      "errors": [],
+      "externalApiCalls": false,
+      "productionWrites": false
+    },
+    {
+      "mode": "accountant",
+      "language": "en",
+      "width": 1440,
+      "checks": [
+        "Actual component renders content",
+        "Partial reconciliation failure is visible",
+        "Signed negative revenue is preserved",
+        "No page horizontal overflow",
+        "No browser runtime errors"
+      ],
+      "errors": [],
+      "externalApiCalls": false,
+      "productionWrites": false
+    },
+    {
+      "mode": "admin",
+      "language": "vi",
+      "width": 390,
+      "checks": [
+        "Actual component renders content",
+        "No fabricated growth metric",
+        "No page horizontal overflow",
+        "No browser runtime errors"
+      ],
+      "errors": [],
+      "externalApiCalls": false,
+      "productionWrites": false
+    },
+    {
+      "mode": "admin",
+      "language": "en",
+      "width": 1440,
+      "checks": [
+        "Actual component renders content",
+        "No fabricated growth metric",
+        "No page horizontal overflow",
+        "No browser runtime errors"
+      ],
+      "errors": [],
+      "externalApiCalls": false,
+      "productionWrites": false
+    },
+    {
+      "mode": "executive",
+      "language": "vi",
+      "width": 390,
+      "checks": [
+        "Actual component renders content",
+        "Analytics failure is visible",
+        "No page horizontal overflow",
+        "No browser runtime errors"
+      ],
+      "errors": [],
+      "externalApiCalls": false,
+      "productionWrites": false
+    },
+    {
+      "mode": "executive",
+      "language": "en",
+      "width": 1440,
+      "checks": [
+        "Actual component renders content",
+        "Analytics failure is visible",
+        "No page horizontal overflow",
+        "No browser runtime errors"
+      ],
+      "errors": [],
+      "externalApiCalls": false,
+      "productionWrites": false
+    },
+    {
+      "mode": "staff",
+      "language": "vi",
+      "width": 390,
+      "checks": [
+        "Actual component renders content",
+        "Counter receipt value comes from authoritative snapshot",
+        "No page horizontal overflow",
+        "No browser runtime errors"
+      ],
+      "errors": [],
+      "externalApiCalls": false,
+      "productionWrites": false
+    },
+    {
+      "mode": "staff",
+      "language": "en",
+      "width": 1440,
+      "checks": [
+        "Actual component renders content",
+        "Counter receipt value comes from authoritative snapshot",
+        "No page horizontal overflow",
+        "No browser runtime errors"
+      ],
+      "errors": [],
+      "externalApiCalls": false,
+      "productionWrites": false
+    },
+    {
+      "mode": "lessor",
+      "language": "vi",
+      "width": 390,
+      "checks": [
+        "Actual component renders content",
+        "Wallet failure is visible",
+        "No page horizontal overflow",
+        "No browser runtime errors"
+      ],
+      "errors": [],
+      "externalApiCalls": false,
+      "productionWrites": false
+    },
+    {
+      "mode": "lessor",
+      "language": "en",
+      "width": 1440,
+      "checks": [
+        "Actual component renders content",
+        "Wallet failure is visible",
+        "No page horizontal overflow",
+        "No browser runtime errors"
+      ],
+      "errors": [],
+      "externalApiCalls": false,
+      "productionWrites": false
+    },
+    {
+      "mode": "modal",
+      "language": "vi",
+      "width": 390,
+      "checks": [
+        "Actual component renders content",
+        "No page horizontal overflow",
+        "No browser runtime errors"
+      ],
+      "errors": [],
+      "externalApiCalls": false,
+      "productionWrites": false
+    },
+    {
+      "mode": "modal",
+      "language": "en",
+      "width": 1440,
+      "checks": [
+        "Actual component renders content",
+        "No page horizontal overflow",
+        "No browser runtime errors"
+      ],
+      "errors": [],
+      "externalApiCalls": false,
+      "productionWrites": false
+    }
+  ],
+  "passed": 16,
+  "total": 16,
+  "surface": "Actual React components with isolated API fixtures; scratch cached Chromium; no live service calls"
+}

@@ -1,5 +1,6 @@
 package com.yieldengine.validate;
 
+import com.yieldengine.exception.ErrorCode;
 import com.yieldengine.exception.BusinessConflictException;
 import com.yieldengine.i18n.Messages;
 import com.yieldengine.record.community.CreatePostRequest;
@@ -51,10 +52,7 @@ public class ReviewAndCommunityValidator {
             throw new IllegalArgumentException(Messages.get("review.media_limit_exceeded"));
         }
         if (scan.blockedImmediate()) {
-            throw new BusinessConflictException(
-                    "CONTENT_TOXIC_BLOCKED",
-                    Messages.get("community.toxic_blocked", formatFlags(scan.matchedFlags()))
-            );
+            throw new BusinessConflictException(ErrorCode.CONTENT_TOXIC_BLOCKED, Messages.get("community.toxic_blocked", formatFlags(scan.matchedFlags())));
         }
     }
 
@@ -66,20 +64,14 @@ public class ReviewAndCommunityValidator {
             throw new IllegalArgumentException(Messages.get("review.reply_too_long"));
         }
         if (scan.blockedImmediate()) {
-            throw new BusinessConflictException(
-                    "CONTENT_TOXIC_BLOCKED",
-                    Messages.get("community.toxic_blocked", formatFlags(scan.matchedFlags()))
-            );
+            throw new BusinessConflictException(ErrorCode.CONTENT_TOXIC_BLOCKED, Messages.get("community.toxic_blocked", formatFlags(scan.matchedFlags())));
         }
     }
 
     public void validateUserNotMuted(Instant mutedUntil, String muteReason) {
         if (mutedUntil != null && mutedUntil.isAfter(Instant.now())) {
             String untilStr = VI_TIME_FMT.format(mutedUntil);
-            throw new BusinessConflictException(
-                    "COMMUNITY_USER_MUTED",
-                    Messages.get("community.user_muted", untilStr, muteReason != null ? muteReason : Messages.get("community.default_mute_reason"))
-            );
+            throw new BusinessConflictException(ErrorCode.COMMUNITY_USER_MUTED, Messages.get("community.user_muted", untilStr, muteReason != null ? muteReason : Messages.get("community.default_mute_reason")));
         }
     }
 
@@ -102,10 +94,7 @@ public class ReviewAndCommunityValidator {
             throw new IllegalArgumentException(Messages.get("community.slots_needed_range"));
         }
         if (scan.blockedImmediate()) {
-            throw new BusinessConflictException(
-                    "CONTENT_TOXIC_BLOCKED",
-                    Messages.get("community.toxic_blocked", formatFlags(scan.matchedFlags()))
-            );
+            throw new BusinessConflictException(ErrorCode.CONTENT_TOXIC_BLOCKED, Messages.get("community.toxic_blocked", formatFlags(scan.matchedFlags())));
         }
     }
 
@@ -115,10 +104,7 @@ public class ReviewAndCommunityValidator {
             throw new IllegalArgumentException(Messages.get("community.comment_body_invalid"));
         }
         if (scan.blockedImmediate()) {
-            throw new BusinessConflictException(
-                    "CONTENT_TOXIC_BLOCKED",
-                    Messages.get("community.toxic_blocked", formatFlags(scan.matchedFlags()))
-            );
+            throw new BusinessConflictException(ErrorCode.CONTENT_TOXIC_BLOCKED, Messages.get("community.toxic_blocked", formatFlags(scan.matchedFlags())));
         }
     }
 

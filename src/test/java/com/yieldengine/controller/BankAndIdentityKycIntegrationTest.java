@@ -81,6 +81,7 @@ class BankAndIdentityKycIntegrationTest {
                 .andReturn().getResponse().getContentAsByteArray();
 
         String bankReqId = json.readTree(reqBytes).path("id").asText();
+        org.junit.jupiter.api.Assertions.assertEquals(7, UUID.fromString(bankReqId).version());
 
         // 3. Regular USER cannot access MODERATOR KYC overview
         mvc.perform(get("/api/v1/moderation/kyc-overview").header("Authorization", userToken))
@@ -105,7 +106,7 @@ class BankAndIdentityKycIntegrationTest {
                 .andExpect(jsonPath("$.bankAccountNumberRaw").value("19036888999012"))
                 .andExpect(jsonPath("$.bankVerified").value(true))
                 .andExpect(jsonPath("$.directTransferEnabled").value(false))
-                .andExpect(jsonPath("$.acceptedPaymentProviders", hasItems("VIETQR_NAPAS", "MOMO_WALLET", "VNPAY_ESCROW")));
+                .andExpect(jsonPath("$.acceptedPaymentProviders", contains("PAYOS")));
 
         // Legacy direct-transfer toggle cannot bypass Platform Escrow even after KYC approval
         mvc.perform(patch("/api/v1/tenants/" + TENANT_1 + "/direct-transfer")
@@ -132,6 +133,7 @@ class BankAndIdentityKycIntegrationTest {
                 .andReturn().getResponse().getContentAsByteArray();
 
         String subId = json.readTree(idBytes).path("id").asText();
+        org.junit.jupiter.api.Assertions.assertEquals(7, UUID.fromString(subId).version());
 
         mvc.perform(post("/api/v1/moderation/identity-kyc/" + subId + "/decision")
                         .header("Authorization", modToken)

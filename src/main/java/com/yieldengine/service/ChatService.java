@@ -1,5 +1,7 @@
 package com.yieldengine.service;
 
+import com.yieldengine.id.UuidV7;
+
 import com.yieldengine.record.ops.ConversationSummaryResponse;
 import com.yieldengine.record.ops.OpenConversationRequest;
 import com.yieldengine.record.ops.SendMessageRequest;
@@ -85,7 +87,7 @@ public class ChatService {
                     phoneLast4,
                     request.bookingId());
         }
-        conversationRepository.insertIfAbsent(UUID.randomUUID(), request.tenantId(), actor.userId(),
+        conversationRepository.insertIfAbsent(UuidV7.next(), request.tenantId(), actor.userId(),
                 request.bookingId());
         return conversationRepository.findThread(request.tenantId(), actor.userId(), request.bookingId()).orElseThrow();
     }
@@ -108,7 +110,7 @@ public class ChatService {
         }
 
         Message msg = messageRepository.save(Message.builder()
-                .id(new MessageId(UUID.randomUUID(), now))
+                .id(new MessageId(UuidV7.next(), now))
                 .conversationId(conv.getId())
                 .senderUserId(actor.userId())
                 .senderRole(senderRole)

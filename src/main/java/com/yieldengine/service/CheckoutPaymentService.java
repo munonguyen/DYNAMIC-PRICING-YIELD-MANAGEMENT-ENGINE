@@ -4,6 +4,7 @@ import com.yieldengine.config.PayOsProperties;
 import com.yieldengine.entity.Payment;
 import com.yieldengine.entity.Reservation;
 import com.yieldengine.exception.BusinessConflictException;
+import com.yieldengine.exception.ErrorCode;
 import com.yieldengine.exception.ForbiddenAccessException;
 import com.yieldengine.exception.ResourceNotFoundException;
 import com.yieldengine.record.ops.BookingPaymentStatus;
@@ -27,16 +28,18 @@ public class CheckoutPaymentService {
     private final ResourceGroupRepository groups;
     private final TenantRepository tenants;
     private final PaymentRepository payments;
+    private final com.yieldengine.repository.CustomerRefundRepository refunds;
     private final PayOsPaymentRepository links;
     private final PayOsBalanceService balances;
     private final PayOsProperties payOs;
     private final LegacyPaymentHistoryRepository legacy;
+    private final com.yieldengine.service.saga.PaymentSagaStatusService sagaStatus;
 
     public List<String> configuredProviders() { return payOs.isConfigured() ? List.of("PAYOS") : List.of(); }
 
     public void requireCheckoutProvider(String provider) {
         if (!"PAYOS".equals(provider) || !payOs.isConfigured()) {
-            throw new BusinessConflictException("PAYMENT_PROVIDER_NOT_ENABLED", "payOS is not enabled.");
+            throw new BusinessConflictException(ErrorCode.PAYMENT_PROVIDER_NOT_ENABLED, "payOS is not enabled.");
         }
     }
 
@@ -54,7 +57,8 @@ public class CheckoutPaymentService {
         Reservation reservation = reservations.findByReservationId(reservationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found."));
         if (!owner.equals(reservation.getUserId())) throw new ForbiddenAccessException("Only the booking owner can view payment status.");
-        return buildStatus(reservation).withSettlement(reservation.getLockedPrice(), payments.counterAmount(reservationId));
+        return buildStatus(reservation).withSettlement(reservation.getLockedPrice(), payments.counterAmount(reservationId))
+                .withSaga(sagaStatus.status(reservationId,owner));
     }
 
     private BookingPaymentStatus buildStatus(Reservation reservation) {
@@ -70,14 +74,17 @@ public class CheckoutPaymentService {
                     receipt.getProviderRef(),receipt.getGatewayVerifiedAt(),null,balances.status(reservation,remaining,providers),null);
         }
         var review = payments.findFirstByBookingIdAndGatewayVerifiedAtIsNotNullAndPaymentTypeNotAndStatusOrderByGatewayVerifiedAtDesc(booking,"REFUND","REVIEW_REQUIRED");
-        if ("CANCELLED".equals(status) && review.isEmpty()) {
+        if (List.of("CANCELLED","NO_SHOW").contains(status) && review.isEmpty()) {
             var refund = payments.findByProviderAndProviderRef("PLATFORM_REFUND", "REFUND_" + id);
-            State state = refund.map(p -> "PENDING".equals(p.getStatus()) ? State.REFUND_PENDING
-                    : "SUCCESS".equals(p.getStatus()) && p.getGatewayVerifiedAt()!=null ? State.REFUNDED : State.REVIEW_REQUIRED)
-                    .orElse(reservation.getRefundAmount()!=null && reservation.getRefundAmount()>0 ? State.REVIEW_REQUIRED : State.CANCELLED);
+            var progress=refunds.progress(id);
+            long due=reservation.getRefundAmount()==null?0:reservation.getRefundAmount();
+            State state = due>0
+                    ? progress.paid()>=due && refunds.outstanding(id)==0 ? State.REFUNDED
+                        : refund.isPresent() ? State.REFUND_PENDING : State.REVIEW_REQUIRED
+                    : "CANCELLED".equals(status) ? State.CANCELLED : State.REVIEW_REQUIRED;
             return new BookingPaymentStatus(id,status,state,paid.isPresent()?payments.sumSuccessfulPaidByBookingId(booking):0,0,null,
                     paid.map(Payment::getProvider).orElse(null),paid.map(Payment::getProviderRef).orElse(null),
-                    refund.map(Payment::getGatewayVerifiedAt).orElse(null),null);
+                    progress.confirmedAt(),null);
         }
         if (review.isPresent() || paid.isPresent()) {
             Payment payment = review.orElseGet(paid::orElseThrow);

@@ -87,7 +87,7 @@ export interface CourtMediaItem {
   createdAt?: string;
 }
 
-export type CheckinVerificationMode = 'QR_STAFF' | 'PIN_COUNTER' | 'MANUAL';
+export type CheckinVerificationMode = 'QR_STAFF' | 'PIN_COUNTER' | 'QR_AND_PIN' | 'MANUAL';
 
 export interface ListingSlotSummary {
   openSlotCount: number;
@@ -128,6 +128,9 @@ export interface PublishedListing {
   venueAddress: string;
   city: string;
   district: string;
+  venueLatitude?: number | null;
+  venueLongitude?: number | null;
+  locationVerificationStatus?: 'VERIFIED' | 'UNVERIFIED' | 'REVERIFY_REQUIRED' | null;
   sportCode: string;
   sportName: string;
   basePrice: number;
@@ -238,6 +241,10 @@ export interface MyTicketRecord {
   qrExpiresAt?: string | null;
   checkinMode?: CheckinVerificationMode | null;
   checkinPinCode?: string | null;
+  rentalMode?: 'FIXED_SLOT' | 'METERED' | null;
+  meteredHourlyRateVnd?: number | null;
+  meteredBillingIncrementMinutes?: number | null;
+  meteredMinimumBillableMinutes?: number | null;
   paymentProvider?: CheckoutProvider | null;
   providerReference?: string | null;
   paidAt?: string | null;
@@ -292,6 +299,7 @@ export interface PayOsReviewItem {
 }
 
 export interface BookingPaymentStatus {
+  saga?: import('./paymentSaga').PaymentSagaStatus | null;
   lockedPrice?: number;
   paidAtVenue?: number;
   reservationId: string;
@@ -726,7 +734,8 @@ export type AppPageId =
   | 'account'
   | 'login'
   | 'privacy'
-  | 'terms';
+  | 'terms'
+  | 'not-found';
 
 export type AccountTabId = 'PAYMENTS' | 'BOOKINGS' | 'NOTIFICATIONS' | 'PROFILE' | 'SETTINGS';
 
@@ -746,6 +755,9 @@ export interface AccountProfile {
   emailReceiptEnabled: boolean;
   inAppNotificationsEnabled: boolean;
   defaultCheckinNote: string | null;
+  createdAt?: string | null;
+  profileUpdatedAt?: string | null;
+  updatedByScope?: 'SELF' | 'ADMIN' | null;
   lastLoginAt: string | null;
   roles: Array<{ roleCode: RoleCode; scope: 'PLATFORM' | 'TENANT'; tenantId: string | null }>;
 }
@@ -966,6 +978,8 @@ export interface OtpChallengeResult {
   sandboxOtpHint?: string | null;
 }
 
+export type LessorLocationSource = 'GPS_ON_SITE' | 'MAP_PIN' | 'COORDS_PASTE';
+
 export interface LessorApplicationPayload {
   otpVerificationToken: string;
   businessType: LessorBusinessType;
@@ -985,6 +999,11 @@ export interface LessorApplicationPayload {
   venueAddress: string;
   city: string;
   district: string;
+  venueLatitude?: number | null;
+  venueLongitude?: number | null;
+  locationSource?: LessorLocationSource | null;
+  locationAccuracyMeters?: number | null;
+  locationCapturedAt?: string | null;
   sportCodes: string[];
   totalCourts: number;
   propertyRightType: PropertyRightType;
@@ -1119,6 +1138,16 @@ export interface AdminUserAccount {
   lockedUntil?: string | null;
   lastLoginAt?: string | null;
   createdAt: string;
+  updatedAt?: string | null;
+  profileUpdatedAt?: string | null;
+  createdBy?: string | null;
+  createdByUsername?: string | null;
+  createdSource?: 'SELF_REGISTER' | 'GOOGLE_OAUTH' | 'ADMIN_CREATED' | 'MANAGER_CREATED' | 'SYSTEM_SEED' | string | null;
+  updatedBy?: string | null;
+  updatedByUsername?: string | null;
+  deactivatedAt?: string | null;
+  deactivatedBy?: string | null;
+  deactivatedByUsername?: string | null;
   roles: {
     roleCode: RoleCode;
     scope: 'PLATFORM' | 'TENANT';

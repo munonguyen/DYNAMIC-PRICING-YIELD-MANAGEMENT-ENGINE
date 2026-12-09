@@ -89,6 +89,7 @@ public class ResourceGroupRequest {
     private String timezone = "Asia/Ho_Chi_Minh";
 
     @Builder.Default
+    @Pattern(regexp = "QR_STAFF|PIN_COUNTER|QR_AND_PIN|MANUAL")
     private String checkinMode = "QR_STAFF";
 
     @Pattern(regexp = "AT_VENUE|ONLINE_OPTIONAL|ONLINE_REQUIRED|FULL_PREPAY|DIRECT_OPTIONAL")

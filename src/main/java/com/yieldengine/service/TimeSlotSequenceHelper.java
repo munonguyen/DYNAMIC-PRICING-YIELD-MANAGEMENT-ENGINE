@@ -1,5 +1,6 @@
 package com.yieldengine.service;
 
+import com.yieldengine.exception.ErrorCode;
 import com.yieldengine.entity.ResourceGroup;
 import com.yieldengine.i18n.Messages;
 import com.yieldengine.entity.SlotId;
@@ -30,10 +31,7 @@ public final class TimeSlotSequenceHelper {
         int slots = requestedDurationSlots != null ? requestedDurationSlots : 1;
         int maxAllowed = group.resolvedMaxDurationHours();
         if (slots < 1 || slots > maxAllowed) {
-            throw new BusinessConflictException(
-                    "DURATION_OUT_OF_RANGE",
-                    Messages.get("timeslot.duration_out_of_range", maxAllowed)
-            );
+            throw new BusinessConflictException(ErrorCode.DURATION_OUT_OF_RANGE, Messages.get("timeslot.duration_out_of_range", maxAllowed));
         }
         return slots;
     }
@@ -45,12 +43,9 @@ public final class TimeSlotSequenceHelper {
         long daysAhead = ChronoUnit.DAYS.between(today, targetDate);
         int maxDays = group.resolvedMaxAdvanceDays();
         if (daysAhead > maxDays) {
-            throw new BusinessConflictException(
-                    "BOOKING_HORIZON_EXCEEDED",
-                    Boolean.TRUE.equals(group.getAllowNextMonthBooking())
+            throw new BusinessConflictException(ErrorCode.BOOKING_HORIZON_EXCEEDED, Boolean.TRUE.equals(group.getAllowNextMonthBooking())
                             ? Messages.get("timeslot.horizon_exceeded", maxDays)
-                            : Messages.get("timeslot.horizon_next_month_locked", maxDays)
-            );
+                            : Messages.get("timeslot.horizon_next_month_locked", maxDays));
         }
     }
 

@@ -1,0 +1,180 @@
+{
+  "baselinePreserved": true,
+  "files": [
+    {
+      "path": "src/main/java/com/yieldengine/service/BookingOrchestratorService.java",
+      "baselineSha256": "d12e3086e4c809b74c0d0cea6c051f571eaeea85b4ee0a650bf7f6aaffb3937c",
+      "currentSha256": "09a07a93bcb97bee36a3d6335ac621e1297a8a49c63d523a207e4e42831f0740",
+      "addedLines": 22,
+      "removedLines": 10
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/FinanceLedgerService.java",
+      "baselineSha256": "c8d7c51c9655f29ac2ef5296c8c7348d6a4829998c54bd1650e1160ced3a6b60",
+      "currentSha256": "a8b3834153dfe707b07f48dfd9309335b522393e46b99e73ad9e6ad3b7ec9ad6",
+      "addedLines": 11,
+      "removedLines": 4
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/CheckoutPaymentService.java",
+      "baselineSha256": "582cdb6a81c545cb80f7ee94c41e07685fb365169728962bd516a029c75bb5c9",
+      "currentSha256": "a82b57a0871930c79f30afd5fda32d1c2e89e2302b17ba82a5a00101c6bd2160",
+      "addedLines": 3,
+      "removedLines": 1
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/CustomerRefundService.java",
+      "baselineSha256": "7dcff124319acd28cc66e20ec7d168e8fbcbf2003ce43d4d9a1248d162ebe763",
+      "currentSha256": "f15f3b3b9c3541381049bfd6d08e0cd152566144fb65567f589da676e745eb1e",
+      "addedLines": 7,
+      "removedLines": 5
+    },
+    {
+      "path": "src/main/java/com/yieldengine/repository/PayOsPaymentRepository.java",
+      "baselineSha256": "143802910643d280d4a332a127533e7f82c372c3193257c9d9790e79575228c8",
+      "currentSha256": "143802910643d280d4a332a127533e7f82c372c3193257c9d9790e79575228c8",
+      "addedLines": 0,
+      "removedLines": 0
+    },
+    {
+      "path": "src/main/java/com/yieldengine/repository/CustomerRefundRepository.java",
+      "baselineSha256": "77217fa9900b68a8f8e99fad88a2032e67803180050b1b1638ce6c2af758cbd7",
+      "currentSha256": "1afa49b81c33ac2dc31ba75bc3d560656e13f976152af5bd73c6df05e07714b4",
+      "addedLines": 28,
+      "removedLines": 3
+    },
+    {
+      "path": "src/main/java/com/yieldengine/repository/SlotInventoryRepository.java",
+      "baselineSha256": "44cd645d9a0554c40763eeca2c4abda8e6e3a56c0c44f7c11b42aba4a18f5110",
+      "currentSha256": "44cd645d9a0554c40763eeca2c4abda8e6e3a56c0c44f7c11b42aba4a18f5110",
+      "addedLines": 0,
+      "removedLines": 0
+    },
+    {
+      "path": "src/main/java/com/yieldengine/repository/UnitTimeLockRepository.java",
+      "baselineSha256": "520beafe24db609ef9ea15ac087e68bb3355b3b5a0e8afd10bd251e997522354",
+      "currentSha256": "58eef349a9de3be19e73bd412a5bb623ed25712024d079c31901d2b0eff2effc",
+      "addedLines": 9,
+      "removedLines": 0
+    },
+    {
+      "path": "src/main/java/com/yieldengine/repository/ReservationRepository.java",
+      "baselineSha256": "e379c44984023635dad1662309330fa9539a3d7a691ea189dfe36c1c47386357",
+      "currentSha256": "14e75028bbe6f20ea187bfe0adf539ee6674f4b55038055e9fec78effd56c5e4",
+      "addedLines": 11,
+      "removedLines": 3
+    },
+    {
+      "path": "src/main/java/com/yieldengine/repository/OutboxEventRepository.java",
+      "baselineSha256": "9c531272d552b343cfb3df997c4c3480cfb493922ae7e185a6700cfd552cf8fe",
+      "currentSha256": "6f2baee64f4bc1d971f67268ba028710754dc6c48a9444e894ad6660ee33e397",
+      "addedLines": 6,
+      "removedLines": 0
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/payos/PayOsSignature.java",
+      "baselineSha256": "6a59c1bc4ec9dab1a2e453b4555c2d1cc248eddac7944f8784c07c623bb0268b",
+      "currentSha256": "6a59c1bc4ec9dab1a2e453b4555c2d1cc248eddac7944f8784c07c623bb0268b",
+      "addedLines": 0,
+      "removedLines": 0
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/payos/PayOsCollectionService.java",
+      "baselineSha256": "cd5f80b27d525b5b58bffb5483b09e98e6462e23e8abf350fc8725bbb91d4a0c",
+      "currentSha256": "635625202f0471e9b7d471350e4c0587c147124a4285d5097464c78855253e5d",
+      "addedLines": 14,
+      "removedLines": 2
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/payos/PayOsGatewayClient.java",
+      "baselineSha256": "663ac10a6d487ddf241d55603851cabf7b1cfbde25c7d6b73b012c3f62e61406",
+      "currentSha256": "37b4af0f268f6e3842ac553a4a53f7fed30e7e925ea595178e2cf90835d7f409",
+      "addedLines": 5,
+      "removedLines": 0
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/payos/PayOsHttpTransport.java",
+      "baselineSha256": "ac5cf928d500f1a5356386120e5c6f95f21f21a55351356b1c34f42108222542",
+      "currentSha256": "ac5cf928d500f1a5356386120e5c6f95f21f21a55351356b1c34f42108222542",
+      "addedLines": 0,
+      "removedLines": 0
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/payos/PayOsBalanceService.java",
+      "baselineSha256": "4c4f51ef192ec12ab158468e6a9dcfab0533415416539a2cc955cf00fd400f75",
+      "currentSha256": "4c4f51ef192ec12ab158468e6a9dcfab0533415416539a2cc955cf00fd400f75",
+      "addedLines": 0,
+      "removedLines": 0
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/payos/PayOsPaymentTransactions.java",
+      "baselineSha256": "0d192212e7db6e329d236c1d72a4116454edc15d0258e9fe87666004cd703422",
+      "currentSha256": "2b99ddd1512bd98a4fb012a0bc4ea0923d9cfc95900e31e84b03db303205abe1",
+      "addedLines": 31,
+      "removedLines": 5
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/worker/HoldExpirySweeper.java",
+      "baselineSha256": "a66483b47b7615137b7655e9b4ddd496ef453ca78bd34da9462f85fd3969a92f",
+      "currentSha256": "a66483b47b7615137b7655e9b4ddd496ef453ca78bd34da9462f85fd3969a92f",
+      "addedLines": 0,
+      "removedLines": 0
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/worker/OutboxRelayScheduler.java",
+      "baselineSha256": "81e2abc77611ca4ca531e821751388548dda3e8dbd60879f187423b91badd176",
+      "currentSha256": "bf4e41f3bc33b30a0c04ec4cfb26f135b748773bd2aa9068c1c02469c129df63",
+      "addedLines": 9,
+      "removedLines": 8
+    },
+    {
+      "path": "src/main/java/com/yieldengine/entity/OutboxEvent.java",
+      "baselineSha256": "da4d02c6bdd720dfccfbb1e8bd59a16c2cfd5d96bc9afd9f9f09ba6110a352dc",
+      "currentSha256": "2385666df90670068800162883528d698347d74d008aa18b2fc055f89347ecbc",
+      "addedLines": 3,
+      "removedLines": 0
+    },
+    {
+      "path": "src/main/java/com/yieldengine/record/ops/BookingPaymentStatus.java",
+      "baselineSha256": "2f3753aa1ac1f7b7fcffad0593bfdad8a823210ad5d6fa159c7790137b7c2f06",
+      "currentSha256": "7fdb7f6904aace08ad4805cc0e9a55f5084514c05fd92ca9320d06554d024123",
+      "addedLines": 26,
+      "removedLines": 2
+    },
+    {
+      "path": "src/test/java/com/yieldengine/service/PaymentWorkflowValidationTest.java",
+      "baselineSha256": "91beb45a4861975b8912bdf1309579cf799223f16b616cb40f79c7bf41d48b02",
+      "currentSha256": "edd926e4dbaf291cefe9143460239261757be162a304b059ba68fec3a5ad4585",
+      "addedLines": 3,
+      "removedLines": 0
+    },
+    {
+      "path": "docs/payment-saga-plan-2026-12-07.md",
+      "baselineSha256": "374b92bf73487463c1a0915fce23944903625cea3c46077cff83373f8afdf42d",
+      "currentSha256": "d67b78a6f874d8fe9beb2ac943cc93a2b9d8c5c5526405fd0ba13e1056f20a54",
+      "addedLines": 1,
+      "removedLines": 1
+    },
+    {
+      "path": "frontend/src/shared/types/marketplace.ts",
+      "baselineSha256": "75781defb11ea16cdb42ca1f301dec1a52eb788c8f6a3689f17e0441ff8a7cc5",
+      "currentSha256": "898268a37ec39bb3ca5d2e99387597be9f4ab348fed5b4342cce2da2d41ac89a",
+      "addedLines": 1,
+      "removedLines": 0
+    },
+    {
+      "path": "frontend/src/web/roles/user/components/BookingPipelineAndQrSection.tsx",
+      "baselineSha256": "26ed672970b41777a6732f8a9709a8bce127c44915a59c55dca5319412f54bbd",
+      "currentSha256": "3944df83ebf23a7bdd95bf6602a14acb825c6c0760534e79215ee6102cc68f14",
+      "addedLines": 10,
+      "removedLines": 3
+    },
+    {
+      "path": "frontend/src/web/roles/user/components/CustomerBalancePayment.tsx",
+      "baselineSha256": "bda59bab68ce6acc4844a9ac428745c7e5cf29a08438e2f60a8c0627101ae042",
+      "currentSha256": "2aa199d5eda0e0efc8b0b392e62442dd3446c141ae2e8b63a32676cc17b20e02",
+      "addedLines": 8,
+      "removedLines": 3
+    }
+  ]
+}

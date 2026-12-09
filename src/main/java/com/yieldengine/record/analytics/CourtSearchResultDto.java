@@ -1,6 +1,10 @@
 package com.yieldengine.record.analytics;
 
+import lombok.Builder;
+
 import java.util.UUID;
+
+@Builder
 public record CourtSearchResultDto(
         UUID groupId,
         String groupCode,

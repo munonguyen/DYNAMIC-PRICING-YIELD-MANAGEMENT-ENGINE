@@ -1,8 +1,11 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import { Flag, MessageSquareReply, RefreshCw, Star } from 'lucide-react';
 import { marketplaceApi } from '@shared/api/marketplaceApi';
+import { fetchLessorReviewsPage } from '@shared/api/paginationApi';
+import { usePaginatedQuery } from '@shared/hooks/usePaginatedQuery';
+import { PaginationBar } from '@shared/components/ui/PaginationBar';
 import type { CourtReviewItem } from '@shared/types/marketplace';
 import { ActionButton } from '@shared/components/ui/FairwayControls';
 import { EXPO_EASE } from '@shared/components/ui/motionPrimitives';
@@ -21,49 +24,50 @@ export const LessorReviewManager: React.FC<LessorReviewManagerProps> = ({
 }) => {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage?.startsWith('en') ? 'en-US' : 'vi-VN';
-  const [reviews, setReviews] = useState<CourtReviewItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const isEn = locale === 'en-US';
   const [starFilter, setStarFilter] = useState<number | null>(null);
   const [unrepliedOnly, setUnrepliedOnly] = useState(false);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [replyingId, setReplyingId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async (signal?: AbortSignal) => {
-    if (!tenantId) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const list = await marketplaceApi.listLessorReviews(
+  const reviewsQuery = usePaginatedQuery<CourtReviewItem, { star: number | null; unrepliedOnly: boolean }>({
+    scopeKey: tenantId,
+    enabled: Boolean(tenantId),
+    initialSize: 20,
+    filters: {
+      star: starFilter,
+      unrepliedOnly,
+    },
+    fetcher: ({ page, size, filters, signal }) =>
+      fetchLessorReviewsPage({
         tenantId,
-        { star: starFilter, unrepliedOnly, limit: 60 },
-        signal
-      );
-      if (!signal?.aborted) setReviews(list);
-    } catch (err) {
-      if (!signal?.aborted) {
-        setError(describeSystemError(err, t('lessorExtra.reviewManager.loadError')).message);
-      }
-    } finally {
-      if (!signal?.aborted) setLoading(false);
-    }
-  }, [tenantId, starFilter, unrepliedOnly, t]);
+        page,
+        size,
+        star: filters.star,
+        unrepliedOnly: filters.unrepliedOnly,
+        signal,
+      }),
+  });
 
-  useEffect(() => {
-    const controller = new AbortController();
-    void load(controller.signal);
-    return () => controller.abort();
-  }, [load]);
+  const reviews = reviewsQuery.items;
+  const loading = reviewsQuery.loading;
+  const error = reviewsQuery.error
+    ? describeSystemError(reviewsQuery.error, t('lessorExtra.reviewManager.loadError')).message
+    : null;
 
   const handleSendReply = async (reviewId: string) => {
     const text = (replyDrafts[reviewId] ?? '').trim();
     if (!text) return;
     setReplyingId(reviewId);
     try {
-      const updated = await marketplaceApi.replyToCourtReview(reviewId, text, tenantId);
-      setReviews((prev) => prev.map((r) => (r.id === reviewId ? updated : r)));
+      await marketplaceApi.replyToCourtReview(reviewId, text, tenantId);
       setReplyDrafts((prev) => ({ ...prev, [reviewId]: '' }));
       onFlashToast?.(t('lessorExtra.reviewManager.replySuccess'));
+      if (unrepliedOnly) {
+        reviewsQuery.handleRowsRemoved(1);
+      } else {
+        reviewsQuery.refresh();
+      }
     } catch (err) {
       onFlashToast?.(describeSystemError(err, t('lessorExtra.reviewManager.replyError')).message);
     } finally {
@@ -80,6 +84,7 @@ export const LessorReviewManager: React.FC<LessorReviewManagerProps> = ({
         details: t('lessorExtra.reviewManager.reportDetails'),
       });
       onFlashToast?.(t('lessorExtra.reviewManager.reportSuccess'));
+      reviewsQuery.refresh();
     } catch (err) {
       onFlashToast?.(describeSystemError(err, t('lessorExtra.reviewManager.reportError')).message);
     }
@@ -92,6 +97,9 @@ export const LessorReviewManager: React.FC<LessorReviewManagerProps> = ({
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E7F7D4] px-3 py-1 text-[11px] font-bold text-[#16422C]">
             <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
             {t('lessorExtra.reviewManager.badge')}
+            {reviewsQuery.data && (
+              <span className="ml-1 tabular-nums">({reviewsQuery.totalElements})</span>
+            )}
           </span>
           <h3 className="mt-2 text-lg font-bold text-[#0F172A]">
             {t('lessorExtra.reviewManager.heading')}
@@ -125,7 +133,12 @@ export const LessorReviewManager: React.FC<LessorReviewManagerProps> = ({
               </option>
             ))}
           </select>
-          <ActionButton variant="outline" size="sm" onClick={() => void load()}>
+          <ActionButton
+            variant="outline"
+            size="sm"
+            disabled={reviewsQuery.isFetching}
+            onClick={reviewsQuery.refresh}
+          >
             <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
             {t('lessorExtra.reviewManager.refresh')}
           </ActionButton>
@@ -133,7 +146,7 @@ export const LessorReviewManager: React.FC<LessorReviewManagerProps> = ({
       </div>
 
       {error && (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">{error}</div>
+        <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">{error}</div>
       )}
 
       {loading ? (
@@ -223,6 +236,22 @@ export const LessorReviewManager: React.FC<LessorReviewManagerProps> = ({
           ))}
         </div>
       )}
+
+      <PaginationBar
+        page={reviewsQuery.page}
+        size={reviewsQuery.size}
+        totalElements={reviewsQuery.totalElements}
+        totalPages={reviewsQuery.totalPages}
+        itemCount={reviews.length}
+        hasNext={reviewsQuery.hasNext}
+        hasPrevious={reviewsQuery.hasPrevious}
+        loading={reviewsQuery.isFetching}
+        error={error}
+        onRetry={reviewsQuery.refresh}
+        onPageChange={reviewsQuery.setPage}
+        onSizeChange={reviewsQuery.setSize}
+        itemLabel={isEn ? 'reviews' : 'đánh giá'}
+      />
     </div>
   );
 };

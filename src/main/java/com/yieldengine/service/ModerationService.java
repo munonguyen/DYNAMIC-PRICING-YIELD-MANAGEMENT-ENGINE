@@ -1,6 +1,9 @@
 package com.yieldengine.service;
 
+import com.yieldengine.id.UuidV7;
+
 import com.yieldengine.exception.ResourceNotFoundException;
+import com.yieldengine.exception.ErrorCode;
 import com.yieldengine.i18n.Messages;
 import com.yieldengine.record.account.NotificationCommand;
 import com.yieldengine.record.community.CommunityCommentDto;
@@ -59,19 +62,32 @@ public class ModerationService {
     @Transactional
     public CommunityPostDto decidePost(UUID moderatorId, UUID postId, ModerationDecisionRequest req) {
         String action = normalizeDecision(req.action());
-        UUID authorId = moderationRepository.findPostAuthorId(postId)
-                .orElseThrow(() -> new ResourceNotFoundException("COMMUNITY_POST_NOT_FOUND", Messages.get("community.post_not_found")));
+        var previous = moderationRepository.lockPostState(postId)
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorCode.COMMUNITY_POST_NOT_FOUND, Messages.get("community.post_not_found")));
+        UUID authorId = previous.authorId();
+        String nextStatus = switch (action) {
+            case "APPROVE" -> "APPROVED";
+            case "HIDE" -> "HIDDEN_BY_MOD";
+            default -> "REJECTED";
+        };
+        if (nextStatus.equals(previous.status())) {
+            moderationRepository.refreshApprovedPostCount(authorId);
+            moderationRepository.resolveOpenReportsForTarget("POST", postId, moderatorId,
+                    "APPROVE".equals(action) ? "DISMISSED" : "RESOLVED_ACTIONED", req.note());
+            return communityService.getPostById(postId, null);
+        }
         String note = req.note() != null ? req.note().trim() : null;
 
         if ("APPROVE".equals(action)) {
             moderationRepository.approvePost(postId, moderatorId, note);
-            moderationRepository.incrementApprovedPostCount(authorId);
             moderationRepository.resolveOpenReportsForTarget("POST", postId, moderatorId, "DISMISSED", note);
         } else {
             String targetStatus = "HIDE".equals(action) ? "HIDDEN_BY_MOD" : "REJECTED";
             moderationRepository.rejectOrHidePost(postId, targetStatus, moderatorId, note);
             moderationRepository.resolveOpenReportsForTarget("POST", postId, moderatorId, "RESOLVED_ACTIONED", note);
         }
+
+        moderationRepository.refreshApprovedPostCount(authorId);
 
         communityService.evictFeedCaches();
         CommunityPostDto updated = communityService.getPostById(postId, null);
@@ -132,7 +148,7 @@ public class ModerationService {
     public CommunityCommentDto decideComment(UUID moderatorId, UUID commentId, ModerationDecisionRequest req) {
         String action = normalizeDecision(req.action());
         UUID postId = moderationRepository.findCommentPostId(commentId)
-                .orElseThrow(() -> new ResourceNotFoundException("COMMUNITY_COMMENT_NOT_FOUND", Messages.get("moderation.comment_not_found")));
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorCode.COMMUNITY_COMMENT_NOT_FOUND, Messages.get("moderation.comment_not_found")));
         String nextStatus = "APPROVE".equals(action) ? "APPROVED" : "REJECTED";
 
         moderationRepository.updateCommentStatus(commentId, nextStatus);
@@ -164,7 +180,7 @@ public class ModerationService {
     public Map<String, Object> decideReview(UUID moderatorId, UUID reviewId, ModerationDecisionRequest req) {
         String action = normalizeDecision(req.action());
         var scope = moderationRepository.findReviewScope(reviewId)
-                .orElseThrow(() -> new ResourceNotFoundException("REVIEW_NOT_FOUND", Messages.get("moderation.review_not_found")));
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorCode.REVIEW_NOT_FOUND, Messages.get("moderation.review_not_found")));
         String nextStatus = "APPROVE".equals(action) ? "VISIBLE" : "HIDDEN_BY_MOD";
 
         moderationRepository.updateReviewStatus(reviewId, nextStatus, req.note());
@@ -183,12 +199,15 @@ public class ModerationService {
     @Transactional
     public Map<String, Object> resolveReport(UUID moderatorId, UUID reportId, ModerationDecisionRequest req) {
         String action = req.action() != null ? req.action().trim().toUpperCase(Locale.ROOT) : "DISMISS";
+        if (!Set.of("DISMISS", "ACTION", "HIDE", "REJECT").contains(action)) {
+            throw new IllegalArgumentException("Unsupported moderation report action.");
+        }
         String nextStatus = ("ACTION".equals(action) || "HIDE".equals(action) || "REJECT".equals(action))
                 ? "RESOLVED_ACTIONED"
                 : "DISMISSED";
 
         var target = moderationRepository.findReportTarget(reportId)
-                .orElseThrow(() -> new ResourceNotFoundException("REPORT_NOT_FOUND", Messages.get("moderation.report_not_found")));
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorCode.REPORT_NOT_FOUND, Messages.get("moderation.report_not_found")));
 
         if ("RESOLVED_ACTIONED".equals(nextStatus)) {
             String targetType = target.targetType();
@@ -239,7 +258,7 @@ public class ModerationService {
         String cat = req.category().trim().toUpperCase(Locale.ROOT);
         String sev = req.severity().trim().toUpperCase(Locale.ROOT);
         boolean active = req.active() == null || req.active();
-        UUID id = UUID.randomUUID();
+        UUID id = UuidV7.next();
 
         moderationRepository.upsertKeywordRule(id, pat, cat, sev, active, moderatorId);
         antiToxicScanner.invalidateCache();
@@ -250,7 +269,7 @@ public class ModerationService {
     public void deleteKeywordRule(UUID ruleId) {
         int removed = moderationRepository.deleteKeywordRuleById(ruleId);
         if (removed == 0) {
-            throw new ResourceNotFoundException("KEYWORD_RULE_NOT_FOUND", Messages.get("moderation.keyword_rule_not_found"));
+            throw new ResourceNotFoundException(ErrorCode.KEYWORD_RULE_NOT_FOUND, Messages.get("moderation.keyword_rule_not_found"));
         }
         antiToxicScanner.invalidateCache();
     }

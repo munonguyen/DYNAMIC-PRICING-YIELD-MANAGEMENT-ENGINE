@@ -1,0 +1,79 @@
+{
+  "scenarios": [
+    {
+      "name": "profile uses authenticated server endpoints and never trusts queued delivery",
+      "pass": true
+    },
+    {
+      "name": "send failure never opens an OTP form or retries automatically",
+      "pass": true
+    },
+    {
+      "name": "carrier sent status is never a verification callback",
+      "pass": true
+    },
+    {
+      "name": "wrong code retains unverified profile",
+      "pass": true
+    },
+    {
+      "name": "phone edit ignores late send response",
+      "pass": true
+    },
+    {
+      "name": "unmount ignores late verification response",
+      "pass": true
+    },
+    {
+      "name": "checkout waits for backend proof before proceeding",
+      "pass": true
+    },
+    {
+      "name": "changed reservation ignores late backend proof",
+      "pass": true
+    },
+    {
+      "name": "failed delivery is shown without granting verification",
+      "pass": true
+    },
+    {
+      "name": "phone send timeout allows provider synchronous response beyond twelve seconds",
+      "pass": true
+    },
+    {
+      "name": "backend unavailable disables checkout send",
+      "pass": true
+    },
+    {
+      "name": "profile Zalo uses explicit route and waits for server proof",
+      "pass": true
+    },
+    {
+      "name": "checkout Zalo request contains route without vendor request id",
+      "pass": true
+    },
+    {
+      "name": "switching route clears old challenge and shares cooldown",
+      "pass": true
+    },
+    {
+      "name": "Zalo failure never automatically sends SMS",
+      "pass": true
+    },
+    {
+      "name": "old backend disables Zalo while keeping SMS selectable",
+      "pass": true
+    },
+    {
+      "name": "route selector is disabled during verification",
+      "pass": true
+    },
+    {
+      "name": "desktop form remains usable",
+      "pass": true
+    }
+  ],
+  "realSmsSent": false,
+  "realZaloSent": false,
+  "externalRequestsAllowed": false
+}

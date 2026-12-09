@@ -1,5 +1,6 @@
 package com.yieldengine.validate;
 
+import com.yieldengine.exception.ErrorCode;
 import com.yieldengine.exception.BusinessConflictException;
 import com.yieldengine.i18n.Messages;
 import com.yieldengine.service.CourtFloorPlanService;
@@ -24,7 +25,7 @@ public class CourtFloorPlanValidator {
             List<CourtFloorPlanService.PhysicalCourt> units
     ) {
         if (draft.version() != expectedVersion) {
-            throw new BusinessConflictException("FLOORPLAN_VERSION_CONFLICT", Messages.get("booking.floorplan_stale"));
+            throw new BusinessConflictException(ErrorCode.FLOORPLAN_VERSION_CONFLICT);
         }
         validatePlacements(draft, placements, units);
         validateLandmarks(draft, landmarks);

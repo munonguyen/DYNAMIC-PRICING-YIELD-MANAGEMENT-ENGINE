@@ -45,7 +45,8 @@ const SPORT_PALETTE = ['#0E4F7E', '#0F766E', '#D97706', '#2563EB', '#6366F1', '#
 const CARD_VIEWPORT = { once: true, amount: 0.14 } as const;
 
 const isPeakTier = (tier: string) => tier === 'GI\u1edc V\u00c0NG' || tier === 'PEAK';
-const isLowTier = (tier: string) => tier === 'TH\u1ea4P \u0110I\u1ec2M' || tier === 'LOW';
+const isLowTier = (tier: string) =>
+  tier === 'TH\u1ea4P \u0110I\u1ec2M' || tier === 'LOW' || tier === 'OFF_PEAK';
 const translateTier = (tier: string, t: (key: string) => string) =>
   isPeakTier(tier)
     ? t('opsExtra.admin.dashboard.tierPeak')
@@ -73,7 +74,8 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
   isLiveDb = false,
   onJumpToTab,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isVi = i18n.language.startsWith('vi');
   const dailySeries = analytics.dailyRevenue;
   const hourlySeries = analytics.hourlyOccupancy;
   const sportBreakdown = analytics.channelBreakdown;
@@ -106,10 +108,10 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
     analytics.commissionAmount;
   const venuePayable =
     analytics.withdrawableBalance;
-  const customerRefunds = reconciliation?.totalCustomerRefunds ?? 0;
+  const customerRefunds = reconciliation ? reconciliation.totalCustomerRefunds : null;
 
-  const takeRatePct =
-    grossGmv > 0 ? ((platformCommission / grossGmv) * 100).toFixed(1) : '10.0';
+  const takeRateNum = grossGmv > 0 ? (platformCommission / grossGmv) * 100 : null;
+  const takeRatePct = takeRateNum !== null ? takeRateNum.toFixed(1) : null;
 
   const courtTotalRev = useMemo(
     () => dailySeries.reduce((s, d) => s + d.courtRevenue, 0),
@@ -119,13 +121,14 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
     () => dailySeries.reduce((s, d) => s + d.serviceRevenue, 0),
     [dailySeries]
   );
-  const totalSeriesRev = Math.max(1, courtTotalRev + serviceTotalRev);
-  const serviceSharePct = Math.round((serviceTotalRev / totalSeriesRev) * 100);
+  const seriesRevSum = courtTotalRev + serviceTotalRev;
+  const serviceSharePct = seriesRevSum > 0 ? Math.round((serviceTotalRev / seriesRevSum) * 100) : 0;
+  const courtSharePct = seriesRevSum > 0 ? 100 - serviceSharePct : 0;
   const aovVnd =
     analytics.totalBookings > 0 ? Math.round(grossGmv / analytics.totalBookings) : 0;
 
   const avgDailyRev =
-    dailySeries.length > 0 ? Math.round(totalSeriesRev / dailySeries.length) : 0;
+    dailySeries.length > 0 ? Math.round(seriesRevSum / dailySeries.length) : 0;
   const peakDay = useMemo(() => {
     if (dailySeries.length === 0) return null;
     return dailySeries.reduce((best, cur) =>
@@ -135,8 +138,8 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
     );
   }, [dailySeries]);
 
-  const momentumPct = useMemo(() => {
-    if (dailySeries.length < 4) return 12.4;
+  const momentumPct = useMemo<number | null>(() => {
+    if (dailySeries.length < 4) return null;
     const mid = Math.floor(dailySeries.length / 2);
     const firstHalf = dailySeries
       .slice(0, mid)
@@ -144,7 +147,7 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
     const secondHalf = dailySeries
       .slice(mid)
       .reduce((s, d) => s + d.courtRevenue + d.serviceRevenue, 0);
-    if (firstHalf <= 0) return 0;
+    if (firstHalf <= 0) return null;
     return Number((((secondHalf - firstHalf) / firstHalf) * 100).toFixed(1));
   }, [dailySeries]);
 
@@ -353,7 +356,9 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
               ? `Elasticsearch CQRS • ${analytics.queryLatencyMs}ms (${analytics.indexedDocuments} docs)`
               : isLiveDb
                 ? 'PostgreSQL Live Data'
-                : t('opsExtra.admin.dashboard.sessionSyncedData')}
+                : isVi
+                  ? 'Ảnh chụp cục bộ (chưa kết nối trực tiếp)'
+                  : 'Local Snapshot (unverified live link)'}
           </span>
           <span className="text-neutral-500">
             {t('opsExtra.admin.dashboard.platformScope')}:{' '}
@@ -429,12 +434,18 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
             </span>
             <span
               className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
-                momentumPct >= 0
-                  ? 'bg-emerald-400/20 text-emerald-200'
-                  : 'bg-rose-400/20 text-rose-200'
+                momentumPct === null
+                  ? 'bg-white/15 text-sky-100'
+                  : momentumPct >= 0
+                    ? 'bg-emerald-400/20 text-emerald-200'
+                    : 'bg-rose-400/20 text-rose-200'
               }`}
             >
-              {momentumPct >= 0 ? `+${momentumPct}%` : `${momentumPct}%`}
+              {momentumPct === null
+                ? '—'
+                : momentumPct >= 0
+                  ? `+${momentumPct}%`
+                  : `${momentumPct}%`}
             </span>
           </div>
 
@@ -450,7 +461,7 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/15 flex">
               <div
                 className="h-full bg-sky-300"
-                style={{ width: `${100 - serviceSharePct}%` }}
+                style={{ width: `${courtSharePct}%` }}
               />
               <div
                 className="h-full bg-teal-300"
@@ -458,8 +469,8 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
               />
             </div>
             <div className="flex justify-between text-[10px] text-sky-100/75 opacity-80 group-hover:opacity-100 transition">
-              <span>{t('opsExtra.admin.dashboard.courtShareLabel')}: {100 - serviceSharePct}%</span>
-              <span>{t('opsExtra.admin.dashboard.serviceShareLabel')}: {serviceSharePct}%</span>
+              <span>{t('opsExtra.admin.dashboard.courtShareLabel')}: {seriesRevSum > 0 ? `${courtSharePct}%` : '—'}</span>
+              <span>{t('opsExtra.admin.dashboard.serviceShareLabel')}: {seriesRevSum > 0 ? `${serviceSharePct}%` : '—'}</span>
             </div>
           </div>
         </motion.div>
@@ -482,7 +493,7 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
               </div>
             </div>
             <span className="rounded-lg bg-teal-50 px-2 py-1 text-[10.5px] font-bold text-[#0F766E] tabular-nums">
-              {takeRatePct}% take
+              {takeRatePct !== null ? `${takeRatePct}% take` : '—'}
             </span>
           </div>
 
@@ -491,13 +502,15 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
               {hoveredSparkDay ? (
                 <span className="font-semibold text-[#0F766E] tabular-nums">
                   {hoveredSparkDay.dayLabel}:{' '}
-                  {formatVnd(
-                    Math.round(
-                      ((hoveredSparkDay.courtRevenue + hoveredSparkDay.serviceRevenue) *
-                        Number(takeRatePct)) /
-                        100
-                    )
-                  )}
+                  {takeRateNum !== null
+                    ? formatVnd(
+                        Math.round(
+                          ((hoveredSparkDay.courtRevenue + hoveredSparkDay.serviceRevenue) *
+                            takeRateNum) /
+                            100
+                        )
+                      )
+                    : '—'}
                 </span>
               ) : (
                 <span>{t('opsExtra.admin.dashboard.sparkHoverHint')}</span>
@@ -541,14 +554,33 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
           <div className="flex items-start justify-between gap-2">
             <div>
               <span className="text-[11px] font-semibold text-neutral-500">
-                {t('opsExtra.admin.dashboard.kpiPayableTitle')}
+                {isVi ? 'Khả dụng đối soát đối tác' : 'Partner available balance'}
               </span>
               <div className="mt-1 text-2xl font-bold text-[#0E4F7E] tabular-nums">
                 <AnimatedCounter value={venuePayable} formatAsVnd />
               </div>
+              <p className="mt-0.5 text-[10px] text-neutral-400">
+                {isVi ? 'Tách biệt với tiền đang tạm giữ escrow & hoàn tiền' : 'Separate from held escrow & customer refunds'}
+              </p>
             </div>
-            <span className="rounded-lg bg-sky-50 px-2 py-1 text-[10.5px] font-bold text-[#0E4F7E]">
-              {reconciliation?.doubleEntryBalanced ? t('opsExtra.admin.dashboard.debitEqualsCredit') : t('opsExtra.admin.dashboard.ledgerShort')}
+            <span
+              className={`rounded-lg px-2 py-1 text-[10.5px] font-bold ${
+                !reconciliation
+                  ? 'bg-slate-100 text-slate-600'
+                  : reconciliation.doubleEntryBalanced
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : 'bg-amber-50 text-amber-800'
+              }`}
+            >
+              {!reconciliation
+                ? isVi
+                  ? 'Chưa tải sổ'
+                  : 'Unloaded'
+                : reconciliation.doubleEntryBalanced
+                  ? t('opsExtra.admin.dashboard.debitEqualsCredit')
+                  : isVi
+                    ? 'Cần kiểm tra'
+                    : 'Check ledger'}
             </span>
           </div>
 
@@ -562,7 +594,7 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
             <div className="flex justify-between text-neutral-500">
               <span>{t('opsExtra.admin.dashboard.refundsAndAdjustmentsLabel')}</span>
               <span className="font-semibold text-rose-600 tabular-nums">
-                {formatVnd(customerRefunds)}
+                {customerRefunds !== null ? formatVnd(customerRefunds) : '—'}
               </span>
             </div>
           </div>
@@ -1070,10 +1102,11 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
             </div>
           ) : (
             <div className="space-y-3">
-              <div
-                className="relative flex items-end gap-2 h-48 pt-6 px-1"
-                onMouseLeave={() => setHoveredHourIdx(null)}
-              >
+              <div className="overflow-x-auto pb-1">
+                <div
+                  className="relative flex min-w-[520px] items-end gap-2 h-48 pt-6 px-1"
+                  onMouseLeave={() => setHoveredHourIdx(null)}
+                >
                 {hourlySeries.map((pt, idx) => {
                   const isPeak = isPeakTier(pt.tier);
                   const isLow = isLowTier(pt.tier);
@@ -1141,6 +1174,7 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
                     </div>
                   );
                 })}
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-3 text-[10.5px] text-neutral-500 pt-1">
@@ -1268,6 +1302,13 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
                 </div>
               );
             })}
+            {providerRows.length > 6 && (
+              <p className="pt-1 text-right text-[11px] text-neutral-500 tabular-nums">
+                {isVi
+                  ? `Đang hiển thị top 6 / ${providerRows.length} đối tác theo doanh thu.`
+                  : `Showing top 6 of ${providerRows.length} partners by revenue.`}
+              </p>
+            )}
           </div>
         </motion.div>
       </div>
@@ -1313,7 +1354,7 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full min-w-[680px] text-left text-xs">
               <thead className="bg-[#F8FAFC] text-[10.5px] uppercase text-neutral-500 border-b border-neutral-100">
                 <tr>
                   <th className="px-5 py-2.5 font-semibold">{t('opsExtra.admin.dashboard.colGroup')}</th>
@@ -1325,6 +1366,15 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
+                {filteredCourtPerf.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-5 py-8 text-center text-neutral-400">
+                      {isVi
+                        ? 'Chưa có dữ liệu hiệu suất cụm sân theo bộ lọc hiện tại.'
+                        : 'No court group performance data for the current filter.'}
+                    </td>
+                  </tr>
+                )}
                 {filteredCourtPerf.slice(0, 7).map((court) => {
                   const rowHovered = hoveredCourtId === court.groupId;
                   const share = Math.round((court.totalRevenue / totalCourtPerfRev) * 100);
@@ -1377,8 +1427,11 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
                                 <strong>{formatVnd(avgPerBooking)}/{t('opsExtra.admin.dashboard.shiftUnit')}</strong>
                               </span>
                               <span className="text-emerald-300 font-semibold tabular-nums">
-                                {t('opsExtra.admin.dashboard.estPlatformCommLabel', { rate: takeRatePct })}:{' '}
-                                {formatVnd(Math.round((court.totalRevenue * Number(takeRatePct)) / 100))}
+                                {takeRateNum !== null
+                                  ? `${t('opsExtra.admin.dashboard.estPlatformCommLabel', { rate: takeRatePct })}: ${formatVnd(Math.round((court.totalRevenue * takeRateNum) / 100))}`
+                                  : isVi
+                                    ? 'Hoa hồng ước tính: —'
+                                    : 'Est. platform commission: —'}
                               </span>
                             </div>
                           </td>
@@ -1390,6 +1443,13 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
               </tbody>
             </table>
           </div>
+          {filteredCourtPerf.length > 7 && (
+            <div className="border-t border-neutral-100 bg-[#F8FAFC] px-5 py-2.5 text-right text-[11px] text-neutral-500 tabular-nums">
+              {isVi
+                ? `Đang hiển thị top 7 / ${filteredCourtPerf.length} cụm sân theo bộ lọc hiện tại.`
+                : `Showing top 7 of ${filteredCourtPerf.length} court groups for the current filter.`}
+            </div>
+          )}
         </motion.div>
 
         {/* Governance Pulse + Recent Platform Orders */}
@@ -1483,7 +1543,15 @@ export const AdminPlatformDashboard: React.FC<AdminPlatformDashboardProps> = ({
               <Layers className="h-3.5 w-3.5 text-[#0E4F7E]" />
               {t('opsExtra.admin.dashboard.portalSyncNote')}
             </span>
-            <span className="font-bold text-[#0F766E]">✓ Real-time</span>
+            <span className={`font-bold ${isLiveDb ? 'text-[#0F766E]' : 'text-amber-700'}`}>
+              {isLiveDb
+                ? isVi
+                  ? '✓ API trực tiếp'
+                  : '✓ Live API'
+                : isVi
+                  ? 'Ảnh chụp'
+                  : 'Snapshot'}
+            </span>
           </div>
         </motion.div>
       </div>

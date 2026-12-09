@@ -1,12 +1,12 @@
 package com.yieldengine.service.payos;
 
+import com.yieldengine.exception.ErrorCode;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.yieldengine.exception.AppException;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.Mac;
@@ -150,6 +150,6 @@ public class PayOsSignature {
     }
 
     public static AppException invalid() {
-        return new AppException("PAYOS_INVALID_SIGNATURE", "Invalid payOS signed data.", HttpStatus.BAD_REQUEST);
+        return new AppException(ErrorCode.PAYOS_INVALID_SIGNATURE);
     }
 }

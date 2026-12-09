@@ -25,6 +25,7 @@ import { PrimaryButton } from '@/components/common/PrimaryButton';
 import { PillChip } from '@/components/common/PillChip';
 import { QrMatrixView } from '@/components/common/QrMatrixView';
 import { BalancePaymentPanel } from '@/components/booking/BalancePaymentPanel';
+import { resolveTicketPassDisplay } from '@/utils/checkinMode';
 
 interface ScheduleTicketsScreenProps {
   session: AuthSession | null;
@@ -371,47 +372,59 @@ export const ScheduleTicketsScreen: React.FC<ScheduleTicketsScreenProps> = ({
                     </View>
                   </View>
 
-                  {t.checkinPinCode && t.status === 'CONFIRMED' ? (
-                    <View style={styles.pinBanner}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                        <Ionicons name="keypad-outline" size={14} color={COLORS.forest} />
-                        <Text style={styles.pinLabel}>
-                          {tr('schedule.entryPinLabel')}
-                        </Text>
-                      </View>
-                      <Text style={styles.pinCode}>{t.checkinPinCode}</Text>
-                    </View>
-                  ) : null}
+                  {(() => {
+                    const passDisplay = resolveTicketPassDisplay(
+                      t.checkinMode,
+                      t.qrToken,
+                      t.checkinPinCode,
+                      t.rentalMode
+                    );
+                    return (
+                      <>
+                        {passDisplay.showPin && t.checkinPinCode && t.status === 'CONFIRMED' ? (
+                          <View style={styles.pinBanner}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                              <Ionicons name="keypad-outline" size={14} color={COLORS.forest} />
+                              <Text style={styles.pinLabel}>
+                                {tr('schedule.entryPinLabel')}
+                              </Text>
+                            </View>
+                            <Text style={styles.pinCode}>{t.checkinPinCode}</Text>
+                          </View>
+                        ) : null}
 
-                  {t.qrToken && t.status === 'CONFIRMED' ? (
-                    <Pressable
-                      onPress={() => {
-                        triggerHaptic('selection');
-                        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-                        setExpandedQrId(expanded ? null : t.reservationId);
-                      }}
-                      style={styles.qrToggle}
-                    >
-                      <Ionicons
-                        name={expanded ? 'chevron-up-circle-outline' : 'qr-code-outline'}
-                        size={16}
-                        color={COLORS.sky}
-                      />
-                      <Text style={styles.qrToggleText}>
-                        {expanded
-                          ? tr('schedule.hideQrBtn')
-                          : tr('schedule.showQrBtn')}
-                      </Text>
-                    </Pressable>
-                  ) : null}
+                        {passDisplay.showQr && t.qrToken && t.status === 'CONFIRMED' ? (
+                          <Pressable
+                            onPress={() => {
+                              triggerHaptic('selection');
+                              LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                              setExpandedQrId(expanded ? null : t.reservationId);
+                            }}
+                            style={styles.qrToggle}
+                          >
+                            <Ionicons
+                              name={expanded ? 'chevron-up-circle-outline' : 'qr-code-outline'}
+                              size={16}
+                              color={COLORS.sky}
+                            />
+                            <Text style={styles.qrToggleText}>
+                              {expanded
+                                ? tr('schedule.hideQrBtn')
+                                : tr('schedule.showQrBtn')}
+                            </Text>
+                          </Pressable>
+                        ) : null}
 
-                  {expanded && t.qrToken ? (
-                    <QrMatrixView
-                      value={t.qrToken}
-                      size={190}
-                      caption={`#${t.reservationId.slice(0, 8)}`}
-                    />
-                  ) : null}
+                        {expanded && passDisplay.showQr && t.qrToken ? (
+                          <QrMatrixView
+                            value={t.qrToken}
+                            size={190}
+                            caption={passDisplay.isMeteredQr ? tr('checkout.meteredQrCaption') : `#${t.reservationId.slice(0, 8)}`}
+                          />
+                        ) : null}
+                      </>
+                    );
+                  })()}
 
                   {balanceOpen && t.status === 'CONFIRMED' ? (
                     <BalancePaymentPanel

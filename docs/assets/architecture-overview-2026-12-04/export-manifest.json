@@ -1,0 +1,32 @@
+[
+  {
+    "name": "system-architecture",
+    "width": 1411,
+    "height": 979,
+    "vertices": 39,
+    "edges": 9,
+    "awsStencilCount": 1050,
+    "renderer": "Installed Draw.io Integration viewer-static + stencils.min.js",
+    "pngScale": 2
+  },
+  {
+    "name": "aws-deployment",
+    "width": 1472,
+    "height": 929,
+    "vertices": 24,
+    "edges": 8,
+    "awsStencilCount": 1050,
+    "renderer": "Installed Draw.io Integration viewer-static + stencils.min.js",
+    "pngScale": 2
+  },
+  {
+    "name": "aws-organization",
+    "width": 1446,
+    "height": 924,
+    "vertices": 33,
+    "edges": 4,
+    "awsStencilCount": 1050,
+    "renderer": "Installed Draw.io Integration viewer-static + stencils.min.js",
+    "pngScale": 2
+  }
+]

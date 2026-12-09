@@ -1,0 +1,30 @@
+[
+  {
+    "width": 390,
+    "scrollWidth": 390,
+    "nowrap": "nowrap",
+    "linkRects": 1,
+    "name": "qr_staff-vi"
+  },
+  {
+    "width": 390,
+    "scrollWidth": 390,
+    "nowrap": "nowrap",
+    "linkRects": 1,
+    "name": "qr_and_pin-vi"
+  },
+  {
+    "width": 390,
+    "scrollWidth": 390,
+    "nowrap": "nowrap",
+    "linkRects": 1,
+    "name": "pin_counter-vi"
+  },
+  {
+    "width": 390,
+    "scrollWidth": 390,
+    "nowrap": "nowrap",
+    "linkRects": 1,
+    "name": "qr_staff-en"
+  }
+]

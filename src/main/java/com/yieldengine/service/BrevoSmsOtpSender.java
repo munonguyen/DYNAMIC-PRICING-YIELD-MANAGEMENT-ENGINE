@@ -7,6 +7,7 @@ import com.yieldengine.exception.OtpDeliveryException;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.context.annotation.Primary;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -18,6 +19,7 @@ import java.util.Map;
 
 /** Brevo transactional SMS transport for contact and account OTPs. */
 @Service
+@Primary
 @ConditionalOnProperty(prefix = "account.verification.sms", name = "provider", havingValue = "BREVO")
 public class BrevoSmsOtpSender implements OtpSmsSender {
     private static final URI ENDPOINT = URI.create("https://api.brevo.com/v3/transactionalSMS/send");

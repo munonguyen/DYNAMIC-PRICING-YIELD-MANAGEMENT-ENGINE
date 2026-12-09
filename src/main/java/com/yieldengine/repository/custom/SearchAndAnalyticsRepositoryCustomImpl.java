@@ -1,5 +1,8 @@
 package com.yieldengine.repository.custom;
 
+import com.yieldengine.repository.pagination.PageFilters;
+import com.yieldengine.record.pagination.PageWindow;
+import com.yieldengine.record.pagination.PageResponse;
 import com.yieldengine.i18n.Messages;
 import com.yieldengine.record.analytics.CourtSearchResultDto;
 import com.yieldengine.record.analytics.IndexDoc;
@@ -319,16 +322,79 @@ public class SearchAndAnalyticsRepositoryCustomImpl implements SearchAndAnalytic
     }
 
     @Override
+    public PageResponse<VenueOrderRow> pageVenueOrders(
+            UUID tenantId,
+            String status,
+            String q,
+            UUID groupId,
+            Instant from,
+            Instant to,
+            PageWindow window) {
+        var filters =
+                new PageFilters()
+                        .equal("r.tenant_id", tenantId)
+                        .status("r.status", status)
+                        .equal("r.group_id", groupId)
+                        .search(
+                                q,
+                                "r.id::text",
+                                "b.id::text",
+                                "b.contact_name",
+                                "b.contact_phone",
+                                "rg.name",
+                                "u.unit_number",
+                                "customer.first_name",
+                                "customer.last_name");
+        String conditions =
+                " WHERE COALESCE(r.pricing_audit->>'source', '') <> 'SEED_V10'" + filters.sql();
+        var args = new java.util.ArrayList<Object>(filters.values());
+        if (from != null) {
+            conditions += " AND r.slot_start >= ?";
+            args.add(Timestamp.from(from));
+        }
+        if (to != null) {
+            conditions += " AND r.slot_start < ?";
+            args.add(Timestamp.from(to));
+        }
+        String relation =
+                """
+                FROM reservations r
+                JOIN resource_groups rg ON rg.id=r.group_id
+                JOIN units u ON u.id=r.unit_id
+                JOIN sport_types st ON st.id=rg.sport_type_id
+                JOIN tenants t ON t.id=r.tenant_id
+                LEFT JOIN bookings b ON b.id=r.booking_id AND b.tenant_id=r.tenant_id
+                LEFT JOIN users customer ON customer.id=COALESCE(r.user_id,b.user_id)
+                """
+                        + conditions;
+        long total =
+                jdbcTemplate.queryForObject(
+                        "SELECT COUNT(*) " + relation, Long.class, args.toArray());
+        if (window.offset() >= total) return PageResponse.of(List.of(), window, total);
+        args.add(window.size());
+        args.add(window.offset());
+        var rows =
+                queryVenueOrders(
+                        "reservations",
+                        conditions
+                                + " ORDER BY r.created_at DESC, r.slot_start DESC, r.id DESC LIMIT"
+                                + " ? OFFSET ?",
+                        args.toArray());
+        return PageResponse.of(rows, window, total);
+    }
+
+    @Override
     public List<VenueOrderRow> findDayVenueOrders(UUID tenantId, Instant dayStart, Instant dayEnd, Instant asOf) {
         return queryVenueOrders("""
                 (
                     SELECT * FROM reservations
                     WHERE tenant_id = ? AND slot_start >= ? AND slot_start < ?
                     UNION ALL
-                    SELECT overnight.* FROM time_slots previous
-                    JOIN reservations overnight ON overnight.tenant_id = previous.tenant_id
-                        AND overnight.group_id = previous.group_id AND overnight.slot_start = previous.slot_start
-                    WHERE previous.tenant_id = ? AND previous.slot_start < ? AND previous.slot_end > ?
+                    SELECT overnight.* FROM reservations overnight
+                    JOIN resource_groups og ON og.id=overnight.group_id AND og.tenant_id=overnight.tenant_id
+                    WHERE overnight.tenant_id = ? AND overnight.slot_start < ?
+                      AND COALESCE(overnight.slot_end, overnight.slot_start + make_interval(
+                          mins => GREATEST(15, og.slot_minutes) * GREATEST(1, COALESCE(overnight.duration_slots, 1)))) > ?
                 )
                 """, """
                 WHERE COALESCE(r.pricing_audit->>'source', '') <> 'SEED_V10'
@@ -342,14 +408,18 @@ public class SearchAndAnalyticsRepositoryCustomImpl implements SearchAndAnalytic
         String sql = """
             SELECT r.id AS res_id, r.group_id, rg.name AS group_name, t.name AS venue_name,
                    st.name AS sport_name, u.unit_number, r.slot_start, r.status, r.created_at,
-                   COALESCE(ts.slot_end, r.slot_start + make_interval(mins => rg.slot_minutes)) AS slot_end,
+                   COALESCE(r.slot_end, r.slot_start + make_interval(
+                       mins => GREATEST(15, rg.slot_minutes) * GREATEST(1, COALESCE(r.duration_slots, 1)))) AS slot_end,
                    r.locked_price,
                    COALESCE(NULLIF(BTRIM(b.contact_name), ''),
                        NULLIF(BTRIM(CONCAT_WS(' ', customer.first_name, customer.last_name)), ''),
                        ?) AS customer_name,
                    COALESCE(b.contact_phone, '') AS customer_phone,
                    COALESCE(p.provider, '—') AS payment_provider,
-                   COALESCE(p.amount, 0) AS paid_amt, COALESCE(cash.amount,0) AS counter_amount
+                   CASE WHEN weights.total_price > 0 THEN
+                       (floor(COALESCE(p.amount,0)::numeric * weights.through_price / weights.total_price)
+                        - floor(COALESCE(p.amount,0)::numeric * (weights.through_price-r.locked_price) / weights.total_price))::bigint
+                       ELSE 0 END AS paid_amt, COALESCE(cash.amount,0) AS counter_amount
             FROM %s r
             LEFT JOIN counter_rental_receipts cash ON cash.reservation_id=r.id
             JOIN resource_groups rg ON r.group_id = rg.id
@@ -359,6 +429,11 @@ public class SearchAndAnalyticsRepositoryCustomImpl implements SearchAndAnalytic
             LEFT JOIN time_slots ts ON ts.group_id = r.group_id AND ts.slot_start = r.slot_start
             LEFT JOIN bookings b ON r.booking_id = b.id AND b.tenant_id = r.tenant_id
             LEFT JOIN users customer ON customer.id = COALESCE(r.user_id, b.user_id)
+            LEFT JOIN LATERAL (
+                SELECT SUM(sibling.locked_price) AS total_price,
+                       SUM(sibling.locked_price) FILTER (WHERE sibling.id <= r.id) AS through_price
+                FROM reservations sibling WHERE sibling.booking_id=r.booking_id AND sibling.tenant_id=r.tenant_id
+            ) weights ON true
             LEFT JOIN LATERAL (
                 SELECT (array_agg(provider ORDER BY gateway_verified_at DESC))[1] AS provider, sum(amount) AS amount
                 FROM payments WHERE booking_id = r.booking_id AND tenant_id = r.tenant_id AND status = 'SUCCESS'

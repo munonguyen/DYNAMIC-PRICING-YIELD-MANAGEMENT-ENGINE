@@ -60,7 +60,7 @@ const COURT_STATUS_BARS = [
   { key: 'UNAVAILABLE', labelKey: 'opsExtra.staff.opsDashboard.courtStatus.UNAVAILABLE', color: 'bg-slate-300' },
 ] as const;
 
-function resolveOrderHour(order: LessorBookingOrder): number {
+function resolveOrderHour(order: LessorBookingOrder): number | null {
   if (typeof order.slotHour === 'number' && Number.isFinite(order.slotHour)) {
     return order.slotHour;
   }
@@ -75,7 +75,7 @@ function resolveOrderHour(order: LessorBookingOrder): number {
     );
     if (Number.isFinite(vnHour)) return vnHour;
   }
-  return 18;
+  return null;
 }
 
 function buildSmoothAreaPaths(points: Array<{ x: number; y: number }>, baselineY = 92) {
@@ -104,7 +104,8 @@ export function VenueOperationsDashboard({
   courtSnapshot?: VenueCourtSnapshot | null;
 }) {
   const { t, i18n } = useTranslation();
-  const locale = i18n.resolvedLanguage?.startsWith('en') ? 'en-US' : 'vi-VN';
+  const isVi = !i18n.resolvedLanguage?.startsWith('en');
+  const locale = isVi ? 'vi-VN' : 'en-US';
   const timeLabel = useMemo(
     () =>
       new Intl.DateTimeFormat(locale, {
@@ -200,14 +201,20 @@ export function VenueOperationsDashboard({
       const matched = orders.filter((o) => {
         if (o.status === 'CANCELLED') return false;
         const h = resolveOrderHour(o);
-        return h >= band.min && h < band.max;
+        return h !== null && h >= band.min && h < band.max;
       });
       const revenue = matched.reduce((sum, o) => sum + (o.courtPrice || 0) + (o.addOnTotal || 0), 0);
-      return { ...band, title: t(band.titleKey), count: matched.length, revenue };
+      const title =
+        band.id === 'EVENING'
+          ? isVi
+            ? 'Chiều tối'
+            : 'Early evening'
+          : t(band.titleKey);
+      return { ...band, title, count: matched.length, revenue };
     });
     const maxCount = Math.max(1, ...counts.map((c) => c.count));
     return { counts, maxCount };
-  }, [orders, t]);
+  }, [orders, t, isVi]);
 
   const courtBreakdown = useMemo(() => {
     const allCourts = courtSnapshot?.courts ?? [];
@@ -227,18 +234,74 @@ export function VenueOperationsDashboard({
     const vietQr = valid.filter((o) => o.paymentGateway.includes('VIETQR')).reduce((s, o) => s + o.paidEscrow, 0);
     const momo = valid.filter((o) => o.paymentGateway.includes('MOMO')).reduce((s, o) => s + o.paidEscrow, 0);
     const vnPay = valid.filter((o) => o.paymentGateway.includes('VNPAY')).reduce((s, o) => s + o.paidEscrow, 0);
-    const atVenue = valid.reduce((s, o) => s + (o.remainingAtVenue || 0), 0);
-    const grandTotal = payOs + vietQr + momo + vnPay + atVenue;
-    const maxVal = Math.max(1, payOs, vietQr, momo, vnPay, atVenue);
+    const completedCounterBalance = orders
+      .filter((o) => o.status === 'COMPLETED')
+      .reduce((s, o) => s + (o.remainingAtVenue || 0), 0);
+    const confirmedCounterOutstanding = orders
+      .filter((o) => o.status === 'CONFIRMED')
+      .reduce((s, o) => s + (o.remainingAtVenue || 0), 0);
+
+    const rawRows = [
+      {
+        id: 'PAYOS',
+        label: isVi ? 'payOS (đã thu online)' : 'payOS (verified online)',
+        amount: payOs,
+        color: 'from-[#16422C] to-[#287D52]',
+        alwaysShow: true,
+      },
+      {
+        id: 'VIETQR',
+        label: t('opsExtra.staff.opsDashboard.channel.VIETQR'),
+        amount: vietQr,
+        color: 'from-[#0E4F7E] to-[#2B82C9]',
+        alwaysShow: false,
+      },
+      {
+        id: 'MOMO',
+        label: t('opsExtra.staff.opsDashboard.channel.MOMO'),
+        amount: momo,
+        color: 'from-[#A50064] to-[#D82D8B]',
+        alwaysShow: false,
+      },
+      {
+        id: 'VNPAY',
+        label: t('opsExtra.staff.opsDashboard.channel.VNPAY'),
+        amount: vnPay,
+        color: 'from-[#005BAA] to-[#2A8BE4]',
+        alwaysShow: false,
+      },
+      {
+        id: 'COUNTER_EST_COMPLETED',
+        label: isVi
+          ? 'Phần tại quầy ước tính (đơn hoàn tất — chưa xác nhận thu)'
+          : 'Estimated counter balance (completed — unverified)',
+        amount: completedCounterBalance,
+        color: 'from-[#475569] to-[#64748B]',
+        alwaysShow: completedCounterBalance > 0,
+      },
+      {
+        id: 'COUNTER_OUTSTANDING',
+        label: isVi
+          ? 'Còn phải thu tại quầy (đơn chưa nhận sân)'
+          : 'Outstanding at counter (not yet collected)',
+        amount: confirmedCounterOutstanding,
+        color: 'from-[#B45309] to-[#D97706]',
+        alwaysShow: confirmedCounterOutstanding > 0,
+      },
+    ].filter((r) => r.alwaysShow || r.amount > 0);
+
+    const grandTotal = rawRows.reduce((s, r) => s + r.amount, 0);
+    const maxVal = Math.max(1, ...rawRows.map((r) => r.amount));
     const shareOf = (amt: number) => (grandTotal > 0 ? Math.round((amt / grandTotal) * 100) : 0);
-    return [
-      { id: 'PAYOS', label: 'payOS', amount: payOs, sharePct: shareOf(payOs), color: 'from-[#16422C] to-[#287D52]', pct: (payOs / maxVal) * 100 },
-      { id: 'VIETQR', label: t('opsExtra.staff.opsDashboard.channel.VIETQR'), amount: vietQr, sharePct: shareOf(vietQr), color: 'from-[#0E4F7E] to-[#2B82C9]', pct: (vietQr / maxVal) * 100 },
-      { id: 'MOMO', label: t('opsExtra.staff.opsDashboard.channel.MOMO'), amount: momo, sharePct: shareOf(momo), color: 'from-[#A50064] to-[#D82D8B]', pct: (momo / maxVal) * 100 },
-      { id: 'VNPAY', label: t('opsExtra.staff.opsDashboard.channel.VNPAY'), amount: vnPay, sharePct: shareOf(vnPay), color: 'from-[#005BAA] to-[#2A8BE4]', pct: (vnPay / maxVal) * 100 },
-      { id: 'COUNTER', label: t('opsExtra.staff.opsDashboard.channel.COUNTER'), amount: atVenue, sharePct: shareOf(atVenue), color: 'from-[#16422C] to-[#287D52]', pct: (atVenue / maxVal) * 100 },
-    ];
-  }, [orders, t]);
+    return rawRows.map((r) => ({
+      id: r.id,
+      label: r.label,
+      amount: r.amount,
+      sharePct: shareOf(r.amount),
+      color: r.color,
+      pct: (r.amount / maxVal) * 100,
+    }));
+  }, [orders, t, isVi]);
 
   // Compute SVG Donut arcs (radius 38, circumference ~238.76)
   const donutRadius = 38;
@@ -302,7 +365,7 @@ export function VenueOperationsDashboard({
                 aria-label={t('opsExtra.staff.opsDashboard.refreshAria')}
                 title={t('opsExtra.staff.opsDashboard.refreshAria')}
                 onClick={() => setReload((value) => value + 1)}
-                className="rounded-full border border-neutral-200 p-2 text-[#16422C] hover:bg-emerald-50 transition cursor-pointer"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-neutral-200 p-2 text-[#16422C] hover:bg-emerald-50 transition cursor-pointer"
               >
                 <RefreshCw aria-hidden="true" className="h-4 w-4" />
               </button>
@@ -350,8 +413,17 @@ export function VenueOperationsDashboard({
                         </span>
                         {t(labelKey)}
                       </dt>
-                      <dd className="mt-2 break-words text-xl font-bold tracking-tight lg:text-2xl">
-                        <AnimatedVnd value={data.totalRevenue?.[key] ?? data.revenue[key]} />
+                      <dd className="mt-2 tabular-nums text-lg sm:text-xl font-bold tracking-tight lg:text-2xl">
+                        {data.totalRevenue ? (
+                          <AnimatedVnd value={data.totalRevenue[key]} />
+                        ) : (
+                          <span>
+                            <AnimatedVnd value={data.revenue[key]} />
+                            <span className={`ml-1 text-[10px] font-medium ${primary ? 'text-emerald-100/80' : 'text-neutral-500'}`}>
+                              ({isVi ? 'chỉ online' : 'online only'})
+                            </span>
+                          </span>
+                        )}
                       </dd>
                       <dd className={`mt-2 space-y-0.5 text-[10px] leading-relaxed ${primary ? 'text-emerald-100/80' : 'text-neutral-500'}`}>
                         <div>{t('opsExtra.staff.opsDashboard.onlineLabel')}: {formatVnd(data.revenue[key])}</div>
@@ -755,6 +827,11 @@ export function VenueOperationsDashboard({
                 </h4>
                 <span className="text-[10.5px] text-[#526674]">{t('opsExtra.staff.opsDashboard.hoverForPct')}</span>
               </div>
+              <p className="text-[10.5px] leading-relaxed text-[#526674]">
+                {isVi
+                  ? 'Thực thu tại quầy chính thức hiển thị ở thẻ doanh thu phía trên khi máy chủ có số liệu; các dòng tại quầy bên dưới chỉ phản ánh số dư còn lại ước tính/chờ thu trên đơn.'
+                  : 'Authoritative counter receipts appear in the revenue cards above when reported by the server; counter rows below reflect order-level estimated/outstanding balances, not verified cash receipts.'}
+              </p>
 
               <AnimatePresence>
                 {focusedChannel && (

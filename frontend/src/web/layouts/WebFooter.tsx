@@ -83,10 +83,10 @@ export const WebFooter: React.FC<WebFooterProps> = ({
       </ScrollReveal>
       <div className="mx-auto mt-4 flex max-w-[1400px] flex-wrap items-center justify-between gap-2 break-words border-t border-neutral-100 px-4 pt-4 text-xs text-neutral-500 sm:px-8 md:pr-24">
         <span>
-          © 2026 ArenaPulse (arenapulse.online) · Chịu trách nhiệm: <strong className="font-medium text-[#0F172A]">Nguyễn Thế Nam</strong>
+          © 2026 ArenaPulse (arenapulse.online) · {t('footer.responsibleOwner')}: <strong className="font-medium text-[#0F172A]">Nguyen The Nam</strong>
         </span>
         <span className="min-w-0 [overflow-wrap:anywhere]">
-          Email: <a href="mailto:munonguyen2005@gmail.com" className="hover:text-[#0284C7]">munonguyen2005@gmail.com</a> · SĐT: <a href="tel:0373457169" className="hover:text-[#0284C7]">0373457169</a>
+          Email: <a href="mailto:munonguyen2005@gmail.com" className="hover:text-[#0284C7]">munonguyen2005@gmail.com</a> · {t('footer.phoneLabel')}: <a href="tel:0373457169" className="hover:text-[#0284C7]">0373457169</a>
         </span>
       </div>
     </footer>

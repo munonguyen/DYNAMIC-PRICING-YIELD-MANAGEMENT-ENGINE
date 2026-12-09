@@ -15,7 +15,7 @@ public record UpdateCourtGroupRequest(
         @Min(1) Long minPrice,
         @Min(1) Long maxPrice,
         @Min(0) @Max(100) Short depositPercent,
-        @Pattern(regexp = "QR_STAFF|PIN_COUNTER|MANUAL") String checkinMode,
+        @Pattern(regexp = "QR_STAFF|PIN_COUNTER|QR_AND_PIN|MANUAL") String checkinMode,
         @Size(max = 100) List<@Valid CourtAddOn> addOnServices,
         @Min(1) @Max(62) Integer maxAdvanceDays,
         Boolean allowNextMonthBooking,

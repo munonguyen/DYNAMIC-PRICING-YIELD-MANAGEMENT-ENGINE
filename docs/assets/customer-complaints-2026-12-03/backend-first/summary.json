@@ -1,0 +1,49 @@
+{
+  "phase": "backend-first",
+  "exitCode": 1,
+  "classes": [
+    {
+      "name": "com.yieldengine.controller.CustomerRefundIntegrationTest",
+      "tests": "8",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.CustomerComplaintIntegrationTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "4",
+      "skipped": "0",
+      "failedCases": [
+        {
+          "test": "legacyReleaseEndpointCannotBypassComplaintDecision",
+          "type": "org.springframework.dao.DataIntegrityViolationException",
+          "message": "PreparedStatementCallback; SQL [INSERT INTO bookings(id,tenant_id,user_id,total_amount,deposit_total,status) VALUES(?,?,?,300000,90000,'COMPLETED')]; ERROR: new row for relation \"bookings\" violates check constraint \"bookings_status_check\"\n  Detail: Failing row contains (e226ce85-6519-410c-a1a7-598301d34d39, cc88a021-72cc-4f12-9c0b-7b354a755f8f, c1e210eb-dd79-429e-ab32-a2a7430b5674, COMPLETED, VND, 300000, null, null, 0, 2026-12-03 15:51:11.822991+07, 2026-12-03 15:51:11.822991+07, 90000, null, null, null, f, null, null, null)."
+        },
+        {
+          "test": "customerToReviewToPartialBankRefundIsVisibleAndBalanced",
+          "type": "org.springframework.dao.DataIntegrityViolationException",
+          "message": "PreparedStatementCallback; SQL [INSERT INTO bookings(id,tenant_id,user_id,total_amount,deposit_total,status) VALUES(?,?,?,300000,90000,'COMPLETED')]; ERROR: new row for relation \"bookings\" violates check constraint \"bookings_status_check\"\n  Detail: Failing row contains (49dd73b5-e93c-45b5-a125-2bd611d0f246, a789a34b-c099-4e78-b4a6-cea26bacc188, 8334b129-fa16-4468-b867-883a5a6c5bc6, COMPLETED, VND, 300000, null, null, 0, 2026-12-03 15:51:11.842365+07, 2026-12-03 15:51:11.842365+07, 90000, null, null, null, f, null, null, null)."
+        },
+        {
+          "test": "attachmentsAndMessagesArePrivateAndImmutable",
+          "type": "org.springframework.dao.DataIntegrityViolationException",
+          "message": "PreparedStatementCallback; SQL [INSERT INTO bookings(id,tenant_id,user_id,total_amount,deposit_total,status) VALUES(?,?,?,300000,90000,'COMPLETED')]; ERROR: new row for relation \"bookings\" violates check constraint \"bookings_status_check\"\n  Detail: Failing row contains (f31703b8-6cb5-4899-928d-c8e58e1d0e14, d63d8afe-bd19-4f27-9c26-21593ebf1762, e2ad7b5b-4007-4979-82e2-123f0755a280, COMPLETED, VND, 300000, null, null, 0, 2026-12-03 15:51:11.853771+07, 2026-12-03 15:51:11.853771+07, 90000, null, null, null, f, null, null, null)."
+        },
+        {
+          "test": "invalidClaimsAndDecisionConflictsNeverCreateRefundMoney",
+          "type": "org.springframework.dao.DataIntegrityViolationException",
+          "message": "PreparedStatementCallback; SQL [INSERT INTO bookings(id,tenant_id,user_id,total_amount,deposit_total,status) VALUES(?,?,?,300000,90000,'COMPLETED')]; ERROR: new row for relation \"bookings\" violates check constraint \"bookings_status_check\"\n  Detail: Failing row contains (14ec5416-a246-46f9-b9e8-6ca18a3d1bac, c3824bd2-89a9-4e11-82f7-5f82442739d2, d8029091-92a6-47f4-9fb0-36547c950d97, COMPLETED, VND, 300000, null, null, 0, 2026-12-03 15:51:11.86309+07, 2026-12-03 15:51:11.86309+07, 90000, null, null, null, f, null, null, null)."
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "tests": 12,
+    "failures": 0,
+    "errors": 4,
+    "skipped": 0
+  }
+}

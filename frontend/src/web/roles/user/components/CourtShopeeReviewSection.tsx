@@ -22,6 +22,7 @@ import type {
 import { ActionButton } from '@shared/components/ui/FairwayControls';
 import { EXPO_EASE, ScrollReveal } from '@shared/components/ui/motionPrimitives';
 import { describeSystemError } from '@shared/utils/systemMessages';
+import { useDynamicTranslatedLookup } from '@shared/i18n/dynamicTranslator';
 
 interface CourtShopeeReviewSectionProps {
   groupId: string;
@@ -146,6 +147,16 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
   const [filterKey, setFilterKey] = useState<ReviewFilterKey>('ALL');
   const [summary, setSummary] = useState<CourtRatingSummary | null>(null);
   const [reviews, setReviews] = useState<CourtReviewItem[]>([]);
+  const dynamicReviewTexts = useMemo(
+    () =>
+      reviews.flatMap((rev) => [
+        rev.commentText,
+        rev.lessorReply,
+        ...(rev.quickTags ?? []),
+      ]),
+    [reviews]
+  );
+  const dynTr = useDynamicTranslatedLookup(dynamicReviewTexts);
   const [eligibleBookings, setEligibleBookings] = useState<EligibleBookingForReview[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -799,14 +810,14 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
                       key={tag}
                       className="rounded-full border border-neutral-200/80 bg-[#F7F9F8] px-2.5 py-0.5 text-[11px] font-medium text-neutral-700"
                     >
-                      ✓ {tag}
+                      ✓ {dynTr(tag)}
                     </span>
                   ))}
                 </div>
               )}
 
               {rev.commentText && (
-                <p className="break-words text-sm leading-relaxed text-neutral-800 sm:pl-13">{rev.commentText}</p>
+                <p className="break-words text-sm leading-relaxed text-neutral-800 sm:pl-13">{dynTr(rev.commentText)}</p>
               )}
 
               {rev.mediaUrls.length > 0 && (
@@ -839,7 +850,7 @@ export const CourtShopeeReviewSection: React.FC<CourtShopeeReviewSectionProps> =
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 break-words leading-relaxed text-neutral-700">{rev.lessorReply}</p>
+                  <p className="mt-1 break-words leading-relaxed text-neutral-700">{dynTr(rev.lessorReply)}</p>
                 </div>
               )}
             </motion.article>

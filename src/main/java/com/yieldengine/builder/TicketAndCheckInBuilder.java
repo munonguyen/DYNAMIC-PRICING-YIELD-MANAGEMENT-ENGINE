@@ -9,6 +9,9 @@ import com.yieldengine.record.ops.TicketPassSnapshot;
 import com.yieldengine.repository.custom.ReservationRepositoryCustom.CustomerTicketRow;
 import com.yieldengine.utils.CommonTextAndPageUtils;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -19,10 +22,8 @@ import java.util.UUID;
 /**
  * Centralized builders for Ticketing, Pass Snapshot, and Check-in DTOs.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class TicketAndCheckInBuilder {
-
-    private TicketAndCheckInBuilder() {
-    }
 
     public static QrInspectResponse acceptedInspect(
             boolean valid,

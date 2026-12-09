@@ -1,0 +1,50 @@
+{
+  "handoffReceipt": {
+    "id": "e0ce651f-e7f5-4620-bb84-5423efc4da84",
+    "at": "2026-12-03T19:18:02+07:00",
+    "from": "codex-internal-fix-01a23ad2",
+    "to": "codex",
+    "scopes": [
+      "src/main/java/com/yieldengine/exception/GlobalExceptionHandler.java",
+      "src/main/java/com/yieldengine/service/CheckoutPaymentService.java",
+      "src/main/java/com/yieldengine/service/ModerationService.java"
+    ],
+    "authorization": "Current user explicitly requests handoff only of GlobalExceptionHandler.java, CheckoutPaymentService.java and ModerationService.java for BookShop ErrorCode refactor; retain financial fixes and missing multipart mapping; no deployment or external actions authorized.",
+    "sourceSha256": {
+      "src/main/java/com/yieldengine/exception/GlobalExceptionHandler.java": "2f0544c6189c174fe4c5b3ad788d94e75056edd5c6724bebfa9835d63fcfbc6d",
+      "src/main/java/com/yieldengine/service/CheckoutPaymentService.java": "5ccf096e3b1856147ee824124b497ca4c277c15a84ce10e8e9b82703fdbdb6df",
+      "src/main/java/com/yieldengine/service/ModerationService.java": "dfc83c411a31b032e86e3b1025ca8d06a46a47223699caa0b0e90620294daa68"
+    },
+    "matchesRefactorInitialSnapshot": true,
+    "sourceChanges": false,
+    "recipientClaim": "Receiver may claim these exact scopes; this handoff changes only sender reservation record.",
+    "notification": {
+      "toThread": "01a23bc7-73e9-7263-8cf8-04a9e84de4a5",
+      "queued": true,
+      "stdout": "Queued message 01a23bd7-5aed-7163-9661-89694a2aadfd for thread 01a23bc7-73e9-7263-8cf8-04a9e84de4a5.",
+      "stderr": "",
+      "resumeRequested": false
+    }
+  },
+  "baseline": "/var/folders/l6/2k48kj0x05lb8v9w0ds80z0c0000gn/T/arena-errorcode-handoff-before-no769_et",
+  "checks": {
+    "src/main/java/com/yieldengine/service/CheckoutPaymentService.java": {
+      "onlyErrorCatalogArgumentsAndImportChanged": true,
+      "namedCallsMigrated": 1,
+      "beforeSha256": "5ccf096e3b1856147ee824124b497ca4c277c15a84ce10e8e9b82703fdbdb6df",
+      "afterSha256": "582cdb6a81c545cb80f7ee94c41e07685fb365169728962bd516a029c75bb5c9"
+    },
+    "src/main/java/com/yieldengine/service/ModerationService.java": {
+      "onlyErrorCatalogArgumentsAndImportChanged": true,
+      "namedCallsMigrated": 5,
+      "beforeSha256": "dfc83c411a31b032e86e3b1025ca8d06a46a47223699caa0b0e90620294daa68",
+      "afterSha256": "ace211792ab9ab5fa7a850781ea784635d7b435c46f31399511d6846b987b789"
+    },
+    "src/main/java/com/yieldengine/exception/GlobalExceptionHandler.java": {
+      "exceptionHandlerAnnotationsIdentical": true,
+      "missingMultipartMappingRetained": true,
+      "rawHttpStatusesRemoved": true
+    }
+  },
+  "namedCallsMigrated": 6
+}

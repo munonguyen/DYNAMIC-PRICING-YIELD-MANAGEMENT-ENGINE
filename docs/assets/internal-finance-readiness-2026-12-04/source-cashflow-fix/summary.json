@@ -1,0 +1,66 @@
+{
+  "phase": "source-cashflow-fix",
+  "exitCode": 1,
+  "classes": [
+    {
+      "name": "com.yieldengine.InternalAccuracyRegressionTest",
+      "tests": "12",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.RoleHttpRegressionTest",
+      "tests": "13",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.InternalFinanceReadinessIntegrationTest",
+      "tests": "12",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.PayOsCollectionIntegrationTest",
+      "tests": "37",
+      "failures": "0",
+      "errors": "1",
+      "skipped": "0",
+      "failedCases": [
+        {
+          "test": "additionalTransferStaysInReviewUntilFinanciallyResolved",
+          "type": "org.springframework.dao.EmptyResultDataAccessException",
+          "message": "Incorrect result size: expected 1, actual 0"
+        }
+      ]
+    },
+    {
+      "name": "com.yieldengine.controller.CustomerRefundIntegrationTest",
+      "tests": "8",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.CustomerComplaintIntegrationTest",
+      "tests": "12",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    }
+  ],
+  "totals": {
+    "tests": 94,
+    "failures": 0,
+    "errors": 1,
+    "skipped": 0
+  }
+}

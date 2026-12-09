@@ -1,0 +1,51 @@
+{
+  "phase": "source-new-repro",
+  "exitCode": 1,
+  "classes": [
+    {
+      "name": "com.yieldengine.controller.InternalFinanceReadinessIntegrationTest",
+      "tests": "6",
+      "failures": "6",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": [
+        {
+          "test": "tenantFilteredAdminGroupsMustReturnOnlyThatTenant",
+          "type": "java.lang.AssertionError",
+          "message": "Status expected:<200> but was:<503>"
+        },
+        {
+          "test": "secondHourOfRentalStillOccupiesCourt",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "expected: <AWAITING_CHECK_IN> but was: <AVAILABLE>"
+        },
+        {
+          "test": "previousDayMultiSlotRentalRemainsInTodayOperationalOrders",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "expected: <1> but was: <0>"
+        },
+        {
+          "test": "retryCannotChangeAmountForSameBankReference",
+          "type": "java.lang.AssertionError",
+          "message": "Response status expected:<409> but was:<201>"
+        },
+        {
+          "test": "retryAfterFullPayoutReturnsOriginalDurableReceipt",
+          "type": "java.lang.AssertionError",
+          "message": "Response status expected:<201> but was:<409>"
+        },
+        {
+          "test": "partialPayoutRetryDoesNotInventNewTimeOrRemainingBalance",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "expected: <{\"journalId\":\"8a0f8bea-1095-4d7f-9655-88028b73317b\",\"tenantId\":\"12bb717b-3bc1-4426-bbd8-8bffb461ce40\",\"tenantName\":\"Readiness fixture\",\"disbursedAmount\":4000,\"bankTransferRef\":\"IR-PARTIAL\",\"settlementPeriodLabel\":\"Fixture period\",\"occurredAt\":\"2026-12-04T06:35:01.637127Z\",\"remainingPayableAfter\":6000}> but was: <{\"journalId\":\"8a0f8bea-1095-4d7f-9655-88028b73317b\",\"tenantId\":\"12bb717b-3bc1-4426-bbd8-8bffb461ce40\",\"tenantName\":\"Readiness fixture\",\"disbursedAmount\":4000,\"bankTransferRef\":\"IR-PARTIAL\",\"settlementPeriodLabel\":\"Fixture period\",\"occurredAt\":\"2026-12-04T06:35:01.653421Z\",\"remainingPayableAfter\":2000}>"
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "tests": 6,
+    "failures": 6,
+    "errors": 0,
+    "skipped": 0
+  }
+}

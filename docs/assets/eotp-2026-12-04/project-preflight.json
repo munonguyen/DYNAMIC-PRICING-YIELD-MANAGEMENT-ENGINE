@@ -1,0 +1,43 @@
+{
+  "httpStatus": 200,
+  "ok": true,
+  "project": {
+    "id": 44,
+    "name": "ArenaPulse",
+    "type": "web",
+    "status": "approved",
+    "tier": 1,
+    "default_channel": "sms",
+    "otp_ttl": 300,
+    "free_left": 100,
+    "today_used": 0,
+    "month_used": 0,
+    "month_quota": null,
+    "currency": "VND",
+    "balance_minor": 0
+  },
+  "projectFieldNames": [
+    "balance_bonus_minor",
+    "balance_bonus_vnd",
+    "balance_main_minor",
+    "balance_main_vnd",
+    "balance_minor",
+    "balance_vnd",
+    "currency",
+    "default_channel",
+    "free_active",
+    "free_expires_at",
+    "free_left",
+    "free_total",
+    "id",
+    "month_quota",
+    "month_used",
+    "name",
+    "otp_ttl",
+    "status",
+    "tier",
+    "today_used",
+    "type"
+  ],
+  "smsSent": false
+}

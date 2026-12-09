@@ -1,0 +1,67 @@
+{
+  "scenarios": [
+    {
+      "mode": "payos",
+      "language": "vi",
+      "width": 390,
+      "checks": [
+        "Actual component renders content",
+        "Unresolved receipt remains in queue",
+        "Unavailable note-only closure form is absent",
+        "No financial closure request",
+        "No page horizontal overflow",
+        "No browser runtime errors"
+      ],
+      "errors": [],
+      "externalApiCalls": false,
+      "productionWrites": false
+    },
+    {
+      "mode": "payos",
+      "language": "en",
+      "width": 1440,
+      "checks": [
+        "Actual component renders content",
+        "Unresolved receipt remains in queue",
+        "Unavailable note-only closure form is absent",
+        "No financial closure request",
+        "No page horizontal overflow",
+        "No browser runtime errors"
+      ],
+      "errors": [],
+      "externalApiCalls": false,
+      "productionWrites": false
+    },
+    {
+      "mode": "payos-empty",
+      "language": "vi",
+      "width": 390,
+      "checks": [
+        "Actual component renders content",
+        "Empty queue has explicit empty state",
+        "No page horizontal overflow",
+        "No browser runtime errors"
+      ],
+      "errors": [],
+      "externalApiCalls": false,
+      "productionWrites": false
+    },
+    {
+      "mode": "payos-empty",
+      "language": "en",
+      "width": 1440,
+      "checks": [
+        "Actual component renders content",
+        "Empty queue has explicit empty state",
+        "No page horizontal overflow",
+        "No browser runtime errors"
+      ],
+      "errors": [],
+      "externalApiCalls": false,
+      "productionWrites": false
+    }
+  ],
+  "passed": 4,
+  "total": 4,
+  "surface": "Actual React components with isolated API fixtures; scratch cached Chromium; no live service calls"
+}

@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "passed": 13,
+  "checks": [
+    "real hook fetches one page, changes size and resets filters",
+    "late replies and tenant transition cannot expose rows from prior scope",
+    "last-page removal clamps and re-fetches; errors retain retry",
+    "response validator refuses fabricated totals and inconsistent metadata",
+    "abort and deadline remain effective after HTTP headers",
+    "admin real component 390px vi uses paged API and global total",
+    "admin real component 1440px en uses paged API and global total",
+    "payos real component 390px vi uses paged API and global total",
+    "payos real component 1440px en uses paged API and global total",
+    "catalogue uses full live rows beyond preloaded listings and preserves slot/check-in data",
+    "compact numbered navigation 390px keeps first/current/last pages accessible",
+    "compact numbered navigation 1440px keeps first/current/last pages accessible",
+    "compact page ranges stay ordered, bounded and preserve selected page across boundaries"
+  ],
+  "errors": [],
+  "scope": "Actual React hook/control/AdminAccountManager/PayOsReviewPanel/MarketplaceExplorerSection; synthetic isolated responses, no production calls"
+}

@@ -23,7 +23,9 @@ export const LessorProfileHeader: React.FC<LessorProfileHeaderProps> = ({
   onPressChat,
 }) => {
   const { t } = useTranslation();
-  const followerTotal = (provider.followersCount ?? 128) + (isFollowed ? 1 : 0);
+  const followerTotal = provider.followersCount == null
+    ? null
+    : provider.followersCount + (isFollowed ? 1 : 0);
 
   return (
     <View style={styles.wrapper}>
@@ -48,7 +50,7 @@ export const LessorProfileHeader: React.FC<LessorProfileHeaderProps> = ({
               <View style={styles.badges}>
                 <View style={styles.badgePill}>
                   <Text style={styles.badgeText}>
-                    {provider.badge || t('lessorHeader.verifiedVenue')}
+                    {provider.badge || t(provider.verified ? 'lessorHeader.verifiedVenue' : 'lessorHeader.partner')}
                   </Text>
                 </View>
                 {provider.verified ? (
@@ -63,12 +65,12 @@ export const LessorProfileHeader: React.FC<LessorProfileHeaderProps> = ({
                 {provider.providerName}
               </Text>
 
-              <View style={styles.onlineRow}>
-                <View style={styles.onlineDot} />
-                <Text style={styles.onlineText}>
-                  {provider.onlineStatusLabel || t('lessorHeader.onlineDefault')}
-                </Text>
-              </View>
+              {provider.onlineStatusLabel ? (
+                <View style={styles.onlineRow}>
+                  <View style={styles.onlineDot} />
+                  <Text style={styles.onlineText}>{provider.onlineStatusLabel}</Text>
+                </View>
+              ) : null}
             </View>
           </View>
 
@@ -120,14 +122,16 @@ export const LessorProfileHeader: React.FC<LessorProfileHeaderProps> = ({
         <View style={styles.statCell}>
           <Text style={styles.statLabel}>{t('lessorHeader.followersLabel')}</Text>
           <Text style={[styles.statValue, { color: COLORS.forest }]}>
-            {formatCompactCount(followerTotal)}
+            {followerTotal == null ? '—' : formatCompactCount(followerTotal)}
           </Text>
         </View>
 
         <View style={styles.statCell}>
           <Text style={styles.statLabel}>{t('lessorHeader.chatResponseLabel')}</Text>
           <Text style={[styles.statValue, { color: COLORS.coral }]}>
-            {provider.responseRatePct}% ({provider.responseTimeLabel || t('common.fastResponse')})
+            {provider.responseRatePct == null
+              ? '—'
+              : `${provider.responseRatePct}%${provider.responseTimeLabel ? ` (${provider.responseTimeLabel})` : ''}`}
           </Text>
         </View>
 
@@ -139,15 +143,15 @@ export const LessorProfileHeader: React.FC<LessorProfileHeaderProps> = ({
         </View>
       </View>
 
-      <View style={styles.voucherRow}>
-        <View style={styles.voucherTag}>
-          <Ionicons name="sparkles" size={11} color={COLORS.white} />
-          <Text style={styles.voucherTagText}>{t('lessorHeader.dealTag')}</Text>
+      {provider.voucherLabel ? (
+        <View style={styles.voucherRow}>
+          <View style={styles.voucherTag}>
+            <Ionicons name="sparkles" size={11} color={COLORS.white} />
+            <Text style={styles.voucherTagText}>{t('lessorHeader.dealTag')}</Text>
+          </View>
+          <Text style={styles.voucherBody} numberOfLines={2}>{provider.voucherLabel}</Text>
         </View>
-        <Text style={styles.voucherBody} numberOfLines={2}>
-          {provider.voucherLabel || t('lessorHeader.voucherDefault')}
-        </Text>
-      </View>
+      ) : null}
     </View>
   );
 };

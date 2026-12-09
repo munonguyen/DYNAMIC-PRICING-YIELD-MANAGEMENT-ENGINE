@@ -1,5 +1,7 @@
 package com.yieldengine.service;
 
+import com.yieldengine.id.UuidV7;
+
 import com.yieldengine.entity.AuditLog;
 import com.yieldengine.entity.AuditLogId;
 import com.yieldengine.entity.Tenant;
@@ -59,7 +61,7 @@ public class AuditLogService {
             actorUsername = current.username();
         }
 
-        UUID auditId = UUID.randomUUID();
+        UUID auditId = UuidV7.next();
         Instant now = Instant.now();
         Map<String, Object> safeDetails = details != null ? details : Map.of();
 

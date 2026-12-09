@@ -1,0 +1,5 @@
+{
+  "exitCode": 1,
+  "stdout": "",
+  "stderr": "Traceback (most recent call last):\n  File \"/tmp/arena-errorcode-20261203-213532/server_rollout.py\", line 152, in <module>\n    subprocess.run(['docker', 'exec', '-i', 'yield_engine_postgres', 'pg_restore', '--list'],\n  File \"/usr/lib/python3.12/subprocess.py\", line 571, in run\n    raise CalledProcessError(retcode, process.args,\nsubprocess.CalledProcessError: Command '['docker', 'exec', '-i', 'yield_engine_postgres', 'pg_restore', '--list']' returned non-zero exit status 1.\n"
+}

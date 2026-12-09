@@ -1,0 +1,5 @@
+{
+  "mobile/src/services/apiClient.ts": "44202a2d35f79bb654cdb6e5f482430c2808a122d998315b7a0a519c857bf79f",
+  "mobile/src/components/courts/CourtCard.tsx": "88e652873ed4a427b341b9bb22328fb78ee1ad7386a0daaa2600b02b9a6faff1",
+  "mobile/src/screens/CourtDetailScreen.tsx": "e16c7060693eaa7abda220dececa696a71743ac83bc255fc802cdf7969cfca36"
+}

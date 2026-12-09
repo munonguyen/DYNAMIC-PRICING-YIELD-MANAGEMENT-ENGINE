@@ -110,12 +110,13 @@ export const LegalPolicyPage: React.FC<LegalPolicyPageProps> = ({
         <div className="space-y-5 px-6 py-7 sm:px-8 sm:py-8">
           <article className="rounded-2xl border border-[#0284C7]/20 bg-[#EFF6FF]/50 p-5">
             <h2 className="text-base font-semibold text-[#0F172A]">
-              Đơn vị / Cá nhân chịu trách nhiệm &amp; Liên hệ (Responsible Owner)
+              {t('legalPage.ownerHeading')}
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-neutral-700">
-              Dự án <strong>ArenaPulse</strong> (https://arenapulse.online) do{' '}
-              <strong>Nguyễn Thế Nam</strong> chịu trách nhiệm phát triển và hỗ trợ người dùng.
-              Email: <a href="mailto:munonguyen2005@gmail.com" className="font-semibold text-[#0284C7] hover:underline">munonguyen2005@gmail.com</a> · Số điện thoại:{' '}
+              {t('legalPage.ownerBodyPrefix')}{' '}
+              <strong>Nguyễn Thế Nam</strong>{' '}
+              {t('legalPage.ownerBodySuffix')}{' '}
+              Email: <a href="mailto:munonguyen2005@gmail.com" className="font-semibold text-[#0284C7] hover:underline">munonguyen2005@gmail.com</a> · {t('legalPage.ownerPhoneLabel')}:{' '}
               <a href="tel:0373457169" className="font-semibold text-[#0284C7] hover:underline">0373457169</a>.
             </p>
           </article>
@@ -123,14 +124,10 @@ export const LegalPolicyPage: React.FC<LegalPolicyPageProps> = ({
           {activeDoc === 'terms' && (
             <article className="rounded-2xl border border-neutral-200 bg-white p-5">
               <h2 className="text-base font-semibold text-[#0F172A]">
-                Bảng giá công khai &amp; Chính sách đổi trả / hoàn tiền
+                {t('legalPage.pricingHeading')}
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-neutral-600">
-                Giá thuê sân công khai theo ca (60–90 phút): Cầu lông 95.000đ–220.000đ/giờ (cọc 30%),
-                Pickleball 120.000đ–420.000đ/giờ (cọc 35%–40%), Tennis 210.000đ–460.000đ/giờ (cọc 40%),
-                Bóng đá 7v7 520.000đ–1.180.000đ/ca (cọc 35%). Hỗ trợ thanh toán qua payOS hoặc trực tiếp tại sân.
-                Đơn giữ chỗ 10 phút chưa thanh toán tự hủy không mất phí; hoàn tiền 100% khi sân bảo trì hoặc mưa bão không thể thi đấu,
-                xử lý đối soát hoàn tiền trong 1–5 ngày làm việc.
+                {t('legalPage.pricingBody')}
               </p>
             </article>
           )}

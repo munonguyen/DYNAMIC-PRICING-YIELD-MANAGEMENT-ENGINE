@@ -58,9 +58,11 @@ export function draftToCourtSpecs(draft: CourtPostSpecsDraft, checkinMode: strin
     .map((line) => line.trim())
     .filter(Boolean);
   const checkinAmenity =
-    checkinMode === 'PIN_COUNTER'
-      ? i18n.t('lessorExtra.courtPostSpecs.checkinPinAmenity')
-      : i18n.t('lessorExtra.courtPostSpecs.checkinQrAmenity');
+    checkinMode === 'QR_AND_PIN'
+      ? i18n.t('lessorExtra.courtPostSpecs.checkinBothAmenity')
+      : checkinMode === 'PIN_COUNTER'
+        ? i18n.t('lessorExtra.courtPostSpecs.checkinPinAmenity')
+        : i18n.t('lessorExtra.courtPostSpecs.checkinQrAmenity');
   const amenities = Array.from(
     new Set(
       [...draft.amenities.map((a) => a.trim()).filter(Boolean), checkinAmenity]

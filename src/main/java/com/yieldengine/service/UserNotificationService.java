@@ -269,7 +269,7 @@ public class UserNotificationService {
         return notificationRepository.countByUserIdAndReadFalse(userId);
     }
 
-    private UserNotificationDto toDto(UserNotification item) {
+    public UserNotificationDto toDto(UserNotification item) {
         String title = item.getTitle();
         String body = item.getBody();
         if (Messages.isEnglish()) {

@@ -88,6 +88,18 @@ public class AdminGovernanceService {
     }
 
     @Transactional(readOnly = true)
+    public List<AdminUserAccountDto> listUsers(String query, String statusFilter, int page, int size) {
+        if (page < 0 || size < 1 || size > 200) {
+            throw new IllegalArgumentException("Account pagination requires page >= 0 and size between 1 and 200.");
+        }
+        try {
+            return adminGovernanceRepository.listUsers(query, statusFilter, size, Math.multiplyExact(page, size));
+        } catch (ArithmeticException overflow) {
+            throw new IllegalArgumentException("Account page is outside the supported range.");
+        }
+    }
+
+    @Transactional(readOnly = true)
     public AdminRbacMatrixResponse getRbacMatrix() {
         return adminGovernanceRepository.getRbacMatrix();
     }

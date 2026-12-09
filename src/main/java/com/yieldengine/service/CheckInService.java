@@ -1,5 +1,6 @@
 package com.yieldengine.service;
 
+import com.yieldengine.exception.ErrorCode;
 import com.yieldengine.builder.TicketAndCheckInBuilder;
 import com.yieldengine.record.ops.CheckInHistoryItem;
 import com.yieldengine.record.ops.CheckInResponse;
@@ -177,6 +178,10 @@ public class CheckInService {
             return rejectedInspect("CANCELLED_OR_NO_SHOW", Messages.get("checkin.payment_unconfirmed"),
                     true, true, true, false, reservation.getStatus());
         }
+        if (venueMatched && !checkinMode(reservation).allowsQr()) {
+            return rejectedInspect("MODE_NOT_ALLOWED", Messages.get("checkin.mode_qr_disabled"),
+                    true, true, true, false, reservation.getStatus());
+        }
         return evaluateReservationInspect(reservation, payload.getQrJti(), venueMatched);
     }
 
@@ -203,10 +208,12 @@ public class CheckInService {
 
         if (!reservation.getTenantId().equals(payload.getTenantId())
                 || reservation.getQrJti() == null || !reservation.getQrJti().equals(payload.getQrJti())) {
-            throw new BusinessConflictException("BOOKING_QR_REVOKED_OR_MISMATCHED",
-                    Messages.get("checkin.qr_revoked_or_mismatched"));
+            throw new BusinessConflictException(ErrorCode.BOOKING_QR_REVOKED_OR_MISMATCHED);
         }
 
+        if (!checkinMode(reservation).allowsQr()) {
+            throw new BusinessConflictException(Messages.get("checkin.mode_qr_disabled"));
+        }
         if (phoneLast4 != null && !phoneLast4.isBlank()) {
             String expectedLast4 = ticketPassService.resolveCustomerPhoneLast4(reservation);
             if (!expectedLast4.isBlank() && !expectedLast4.equals(phoneLast4.trim())) {
@@ -228,6 +235,9 @@ public class CheckInService {
         Reservation reservation = lockReservation(reservationId);
 
         validatePinCheckInEligibility(reservation, staff);
+        if (!checkinMode(reservation).allowsPin()) {
+            throw new BusinessConflictException(Messages.get("checkin.mode_pin_disabled"));
+        }
         ticketPassService.requirePaymentForPass(reservation);
 
         Instant dbNow = dbClockRepository.now();
@@ -421,8 +431,7 @@ public class CheckInService {
             UUID qrJti, Long counterAmount) {
         if (reservation.getPolicySnapshot() != null
                 && "METERED".equals(reservation.getPolicySnapshot().get("rentalMode"))) {
-            throw new BusinessConflictException("METERED_REQUIRES_START_STOP",
-                    Messages.get("checkin.metered_requires_start_stop"));
+            throw new BusinessConflictException(ErrorCode.METERED_REQUIRES_START_STOP);
         }
         ticketPassService.requirePaymentForPass(reservation);
         ReservationStatus.valueOf(reservation.getStatus()).assertCanTransitionTo(ReservationStatus.COMPLETED);
@@ -435,10 +444,7 @@ public class CheckInService {
             long paid = ticketPassService.resolveEscrowSettlementAmount(reservation);
             long remaining = Math.max(0L, reservation.getLockedPrice() - paid);
             if (remaining > 0) {
-                throw new BusinessConflictException(
-                        "BALANCE_ONLINE_REQUIRED",
-                        Messages.get("checkin.balance_online_required", remaining)
-                );
+                throw new BusinessConflictException(ErrorCode.BALANCE_ONLINE_REQUIRED, Messages.get("checkin.balance_online_required", remaining));
             }
         }
         long dueAtCounter = Math.max(0, reservation.getLockedPrice() - ticketPassService.resolveTotalPaidAmount(reservation));
@@ -449,7 +455,7 @@ public class CheckInService {
         if (counterAmount != null && counterAmount > 0) {
             financeLedgerService.recordCounterReceipt(reservation, counterAmount, actor.userId());
         }
-        if ("PIN_COUNTER".equals(method)) {
+        if ("PIN_COUNTER".equals(method) || "QR_SCAN".equals(method)) {
             reservation.setPinFailedAttempts(0);
             reservation.setPinLockedUntil(null);
             reservation.setPinConsumedAt(now);
@@ -504,5 +510,11 @@ public class CheckInService {
                 method,
                 reservation.getStatus(),
                 checkIn.getScannedAt() != null ? checkIn.getScannedAt() : now);
+    }
+
+    private com.yieldengine.enums.CheckinMode checkinMode(Reservation reservation) {
+        ResourceGroup group = resourceGroupRepository.findById(reservation.getGroupId())
+                .orElseThrow(() -> new ResourceNotFoundException("ResourceGroup not found"));
+        return com.yieldengine.enums.CheckinMode.resolve(group.resolveEffectiveCheckinMode());
     }
 }

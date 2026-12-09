@@ -10,7 +10,9 @@ public record AccountVerificationRequest(
         @NotBlank(message = "{validation.account.verification_channel_required}")
         @Pattern(regexp = "EMAIL|PHONE", message = "{validation.account.verification_channel_invalid}")
         String channel,
-        String targetValue
+        String targetValue,
+        @Pattern(regexp = "sms|zalo") String deliveryChannel
 ) {
+    public AccountVerificationRequest(String channel,String targetValue) { this(channel,targetValue,null); }
 }
 

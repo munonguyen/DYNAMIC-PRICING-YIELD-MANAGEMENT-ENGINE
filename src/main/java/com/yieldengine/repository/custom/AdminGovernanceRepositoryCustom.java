@@ -15,6 +15,8 @@ public interface AdminGovernanceRepositoryCustom {
 
     List<AdminUserAccountDto> listUsers(String query, String statusFilter);
 
+    List<AdminUserAccountDto> listUsers(String query, String statusFilter, int limit, int offset);
+
     Map<UUID, List<RoleAssignmentDto>> loadAllActiveUserRoles();
 
     AdminRbacMatrixResponse getRbacMatrix();

@@ -1,0 +1,74 @@
+{
+  "date": "2026-12-04",
+  "scope": "local eOTP replacement; no deployment",
+  "backend": {
+    "tests": 89,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "browser": {
+    "passed": 12,
+    "total": 12,
+    "network": "loopback only"
+  },
+  "webBuildExitCode": 0,
+  "mobileTypecheckExitCode": 0,
+  "gitDiffCheckExitCode": 0,
+  "realProviderAcceptance": {
+    "smsSendCalls": 1,
+    "testMode": false,
+    "delivery": "sent",
+    "verification": "verified",
+    "maskedTarget": "+84***169",
+    "arenaPulseProfileChanged": false
+  },
+  "productionDeploymentPerformed": false,
+  "productionDatabaseWrites": false,
+  "secretLeakScan": {
+    "matches": [],
+    "serverFragmentMode": "0o600",
+    "fileIgnoredByGit": true
+  },
+  "vendorDocs": {
+    "requested": "https://eotp.com.vn/app/docs",
+    "authenticatedPageRead": false,
+    "readPublicDocument": "https://eotp.com.vn/docs/",
+    "htmlSha256": "6d950413296b760bade73fbdd8bde8d0b7a03ea93a6eb5a11568348c1af7de90"
+  },
+  "limitations": [
+    "SMS sender Brandname is provider-controlled; custom ArenaPulse name not supported by documented send/settings parameters.",
+    "Manual provider test is not production ArenaPulse end-to-end acceptance.",
+    "Popup and automatic DEVELOPER activation not enabled.",
+    "Provider verify response loss cannot recover a consumed code; challenge fails closed."
+  ],
+  "sha256": {
+    "docs/eotp-architecture-2026-12-04.md": "48898da2a08fa2eb22ad2bfadc725c3ff42dac4f029d185efb23f760b8b070e0",
+    "eotp.env.example": "e791ca76cdee820a9f8afaebca032790dc0aa15f025488c1624b3990ea290a32",
+    "frontend/package-lock.json": "118b246fdc4f29db0b80b5a1281c0cc25207cd2cd7de0c835a836e967f0aedcf",
+    "frontend/package.json": "f3999b13b76ffb793b43eed8a03a3495d600e75d7f73f215ac402b0ef3ce9850",
+    "frontend/src/shared/eotp/phoneApi.ts": "09ada14c3be55a12baf97f49f0652eb275aac79ff8d6d43e6e8e125faa1dc7c9",
+    "frontend/src/shared/eotp/useEotpDelivery.ts": "b75469a4e56e38efc50f663e246490fd1eb4b2e8e18e0d05f77e6c299d766859",
+    "frontend/src/web/roles/user/components/CheckoutContactFields.tsx": "1ddfc609db6823fe0b70a1c945f3b91cb9b7fd0d2762f5ab9d68871585cbec7b",
+    "frontend/src/web/roles/user/components/ContactVerificationCards.tsx": "d11a61a92dd86ea07ca07ec492925621119fb1c53e0bd4bbe0139532c043c4b9",
+    "mobile/src/services/apiClient.ts": "5ccdebb7155cf0be175fe8deda79188607144a3064c4a4f8d44012fdeef71958",
+    "scripts/qa/eotp/browser.mjs": "4d6ccd9261aa982b438ff7ebe4bce998b4cc1f7bcfa3ab0e5aafd629eb50e500",
+    "scripts/qa/eotp/browser.py": "c091ea79860e52994f2b4f797257f81851faec16ee67ec70d176aad72e8463e6",
+    "scripts/qa/eotp/fixture.tsx": "b88306619c1718b99d5c757db864e327df4df58e9096c13835a86d827e125cd9",
+    "scripts/qa/eotp/live_smoke.py": "462df9a5d02614643856338f2f769b9ae8af3427f1828255d6dbbdd9b1f70153",
+    "scripts/qa/eotp/run.py": "945363c3ac4925009db6d31b5dc4c3a32f13748e8e87ce1f651a07d3d027d32e",
+    "scripts/run-with-eotp.sh": "f966f676b7a9df9b06f5427e5a41ae2d076751ecab3057dc065b7321af12faa5",
+    "src/main/java/com/yieldengine/config/EotpProperties.java": "cf83ec970425ce5569910b1e452075e2385ccabcb418d64a1a35e01b56be96b4",
+    "src/main/java/com/yieldengine/controller/customer/EotpDeliveryController.java": "9ec578d8f11097fc75d0b6341d3ec412c8f3f46eeb044956676ba81bca7f9b69",
+    "src/main/java/com/yieldengine/controller/publicapi/EotpCallbackController.java": "bcdd719669e96a0d17b9a6235152725aebd5b8130c18ed3d3ec8a77c871780e4",
+    "src/main/java/com/yieldengine/record/account/AccountVerificationResponse.java": "51d679a60956498914b126dddf25eebe7c10a71d67fa44039217e0009d8ceb6d",
+    "src/main/java/com/yieldengine/service/AccountCenterService.java": "bcb8212062582e31e312b0ffb57214f26228668dceb6ff3046b3f9312c36b6e8",
+    "src/main/java/com/yieldengine/service/ContactVerificationService.java": "86ea699d14bfc769e3086670a989b40cb1e8275f7b93c01e7294be016c0e6e49",
+    "src/main/java/com/yieldengine/service/eotp/EotpCallbackService.java": "8b2cf21bac3bb84956c023895db35619d062729d3fd2cbdaa5a7755bfd9ac312",
+    "src/main/java/com/yieldengine/service/eotp/EotpClient.java": "7168b6ff0a36a05f1d8ca99bc4092571eb4deca43dcf9e79805feb38658dfa66",
+    "src/main/java/com/yieldengine/service/eotp/EotpPhoneService.java": "5b3c73c753d1fe2d41df5ac4d5259d459fcd85bb02a6937a90b2cf6c538f6b43",
+    "src/main/resources/db/migration/V60__eotp_phone_challenges.sql": "352e80db9c9d4b5a832c1633ef43ccd7fa1f5d6f8f4e529903497589eb75da1d",
+    "src/test/java/com/yieldengine/controller/EotpPhoneVerificationIntegrationTest.java": "cd8cf1b9081ba64f4a42eb6132abfe584db8d02bf15bd40e98f9384fdbf05399",
+    "src/test/java/com/yieldengine/service/eotp/EotpClientTest.java": "6f4e1496c201f81cda1582ca3676fbd1f5f7f82ef1068b7f3fcd554db4a2308d"
+  }
+}

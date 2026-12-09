@@ -55,8 +55,7 @@ class SpeedSmsOtpSenderTest {
     @Test
     void sendsJsonWithBasicTokenAuthenticationAndNormalizedInternationalPhone() throws Exception {
         var speedSms = new SpeedSmsOtpSender("fixture-token", 2, "", endpoint);
-        var delivery = new ContactOtpDeliveryService(null, "", "", false,
-                "", "", "", "", speedSms, "AUTO");
+        var delivery = new ContactOtpDeliveryService(null, speedSms);
         assertTrue(delivery.available("PHONE"));
         delivery.send("PHONE", "+84912345678", "123456");
         assertEquals("Basic " + Base64.getEncoder().encodeToString("fixture-token:x".getBytes(StandardCharsets.UTF_8)), authorization);
@@ -90,9 +89,7 @@ class SpeedSmsOtpSenderTest {
     })
     void rejectsProviderErrorsAndIncompleteAcknowledgmentsWithoutRetryOrCredentialLeak(String body) {
         response = body;
-        var delivery = new ContactOtpDeliveryService(null, "", "", false,
-                "AC" + "0".repeat(32), "twilio-fixture", "+14155552671", "",
-                new SpeedSmsOtpSender("fixture-token", 2, "", endpoint), "AUTO");
+        var delivery = new ContactOtpDeliveryService(null, new SpeedSmsOtpSender("fixture-token", 2, "", endpoint));
         var exception = assertThrows(OtpDeliveryException.class,
                 () -> delivery.send("PHONE", "+84912345678", "123456"));
         assertFalse(exception.toString().contains("fixture-token"));

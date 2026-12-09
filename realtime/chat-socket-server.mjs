@@ -2,8 +2,17 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import { Server } from 'socket.io';
 
-const PORT = Number(process.env.CHAT_SOCKET_PORT || 18125);
-const BACKEND_BASE = (process.env.CHAT_BACKEND_BASE || 'http://127.0.0.1:8085').replace(/\/$/, '');
+function positiveIntegerSetting(name, fallback, maximum = Number.MAX_SAFE_INTEGER) {
+  const value = Number(process.env[name]?.trim() || fallback);
+  if (!Number.isSafeInteger(value) || value < 1 || value > maximum) {
+    throw new Error(`${name} must be an integer between 1 and ${maximum}`);
+  }
+  return value;
+}
+
+const PORT = positiveIntegerSetting('CHAT_SOCKET_PORT', 18125, 65535);
+const BACKEND_BASE = (process.env.CHAT_BACKEND_BASE?.trim() || 'http://127.0.0.1:8080').replace(/\/+$/, '');
+const BACKEND_TIMEOUT_MS = positiveIntegerSetting('CHAT_BACKEND_TIMEOUT_MS', 2500, 2_147_483_647);
 const INTERNAL_SECRET = process.env.ARENAPULSE_CHAT_SOCKET_SECRET || 'arenapulse-local-socket-bridge';
 const deliveredMessageIds = new Set();
 
@@ -57,9 +66,14 @@ async function verifyUserToken(token) {
     try {
       const res = await fetch(`${BACKEND_BASE}/api/v1/users/me`, {
         headers: { Authorization: `Bearer ${token}` },
-        signal: AbortSignal.timeout(2500),
+        signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
       });
-      if (!res.ok) return null;
+      if (!res.ok) {
+        if (res.status >= 500) {
+          console.warn(`[realtime-socket] Token verification upstream HTTP ${res.status}`);
+        }
+        return null;
+      }
       const user = await res.json();
       if (user && user.id) {
         if (tokenVerifyCache.size >= TOKEN_CACHE_MAX_SIZE) {
@@ -70,7 +84,8 @@ async function verifyUserToken(token) {
         return user;
       }
       return null;
-    } catch {
+    } catch (error) {
+      console.warn('[realtime-socket] Token verification unavailable:', error?.cause?.code || error?.name || 'Error');
       return null;
     } finally {
       tokenVerifyInFlight.delete(key);
@@ -85,10 +100,14 @@ async function canAccessConversation(token, conversationId) {
   try {
     const res = await fetch(`${BACKEND_BASE}/api/v1/conversations/${encodeURIComponent(conversationId)}/access`, {
       headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(2500),
+      signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
     });
+    if (res.status >= 500) {
+      console.warn(`[realtime-socket] Conversation access upstream HTTP ${res.status}`);
+    }
     return res.ok;
-  } catch {
+  } catch (error) {
+    console.warn('[realtime-socket] Conversation access unavailable:', error?.cause?.code || error?.name || 'Error');
     return false;
   }
 }

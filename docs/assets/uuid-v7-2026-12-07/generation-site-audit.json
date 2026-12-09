@@ -1,0 +1,108 @@
+{
+  "newEntityGeneratorMappings": 14,
+  "legacyJpaUuidGeneratorsRemaining": 0,
+  "priorMigrationsChanged": [],
+  "retainedRandomSites": [
+    {
+      "path": "src/main/java/com/yieldengine/repository/PartnerSettlementRepository.java",
+      "line": 202,
+      "code": "SELECT arenapulse_uuid_v7(), 'WK-' || substr(gen_random_uuid()::text,1,32),t.id,m.user_id,"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/utils/CommunityRateLimiter.java",
+      "line": 112,
+      "code": "Long.toString(window.toMillis()), Integer.toString(maxRequests), UUID.randomUUID().toString());"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/LessorOnboardingService.java",
+      "line": 134,
+      "code": "String token = UUID.randomUUID().toString().replace(\"-\", \"\") + UUID.randomUUID().toString().replace(\"-\", \"\");"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/LessorOnboardingService.java",
+      "line": 187,
+      "code": "+ UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT);"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/LessorOnboardingService.java",
+      "line": 374,
+      "code": "String key = appRef + \"/\" + prefix + \"-\" + UUID.randomUUID() + \".\" + ext;"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/AccountantRevenueService.java",
+      "line": 166,
+      "code": "+ \"-\" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT);"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/AccountantRevenueService.java",
+      "line": 276,
+      "code": "+ \"-\" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT);"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/BankAndIdentityKycService.java",
+      "line": 72,
+      "code": "+ \"-\" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT);"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/BankAndIdentityKycService.java",
+      "line": 133,
+      "code": "+ \"-\" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT);"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/CourtMediaStorageService.java",
+      "line": 105,
+      "code": "String storageKey = group.getTenant().getId() + \"/\" + groupId + \"/\" + UUID.randomUUID() + \".\" + validated.extension();"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/AuthService.java",
+      "line": 299,
+      "code": "return \"u_\" + UUID.randomUUID().toString().replace(\"-\", \"\").substring(0, 16);"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/UserProfileMediaService.java",
+      "line": 57,
+      "code": "String previous=row.getStorageKey();UUID revision=UUID.randomUUID();String key=owner+\"/\"+revision+\".jpg\";"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/TicketPassService.java",
+      "line": 43,
+      "code": "reservation.setQrJti(UUID.randomUUID());"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/BookingOrchestratorService.java",
+      "line": 762,
+      "code": ".userId(reservation.getUserId() != null ? reservation.getUserId() : UUID.randomUUID())"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/PricingEngineService.java",
+      "line": 91,
+      "code": "UUID tokenJti = UUID.randomUUID();"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/PricingEngineService.java",
+      "line": 128,
+      "code": "UUID tokenJti = UUID.randomUUID();"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/PricingEngineService.java",
+      "line": 189,
+      "code": "UUID tokenJti = UUID.randomUUID();"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/eotp/EotpClient.java",
+      "line": 117,
+      "code": ".header(\"X-Request-Id\",UUID.randomUUID().toString()).header(\"Accept\",\"application/json\");"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/service/eotp/EotpPhoneService.java",
+      "line": 69,
+      "code": "id,owner,reservation==null?\"PROFILE\":\"CHECKOUT\",reservation,target,\"EOTP:\"+UUID.randomUUID(),Timestamp.from(now.plusSeconds(300)));"
+    },
+    {
+      "path": "src/main/java/com/yieldengine/security/turnstile/TurnstileNativeTickets.java",
+      "line": 33,
+      "code": "Ticket t=new Ticket(UUID.randomUUID(),CryptoHashUtils.sha256Hex(proof),usernameHash(username),Instant.now().plusSeconds(300),action.value());"
+    }
+  ],
+  "retainedRandomScope": "Nonces/credentials, salts, storage keys/revisions, display-code suffixes, correlation/rate-limiter members and legacy user identity fallback; see docs/uuid-v7-migration-2026-12-07.md"
+}

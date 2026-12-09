@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily age check for 30-day PostgreSQL App dual-slot password rotation (ArenaPulse)
+
+[Timer]
+# Runs daily at 03:45 UTC+7 (~20:45 UTC), offset from DBA timer; rotates only when age >= 30 days.
+OnCalendar=*-*-* 20:45:00 UTC
+RandomizedDelaySec=10m
+Persistent=true
+Unit=arenapulse-pg-rotate-app.service
+
+[Install]
+WantedBy=timers.target

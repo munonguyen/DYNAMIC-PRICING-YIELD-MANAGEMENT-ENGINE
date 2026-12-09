@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <title>{{passHeading}}</title>
+  </head>
+  <body style="margin:0; padding:0; background-color:#F4F6F5; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color:#0F172A;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F4F6F5;">
+      <tr>
+        <td align="center" style="padding:28px 14px;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px; background-color:#FFFFFF; border-radius:22px; border:1px solid #E2E8F0; overflow:hidden; box-shadow:0 12px 30px rgba(15,23,42,0.06);">
+            <tr>
+              <td style="background-color:#16422C; background-image:linear-gradient(135deg,#0F2E1F 0%,#16422C 60%,#1E563A 100%); padding:24px 28px; color:#FFFFFF;">
+                <img src="cid:arenapulseBrand" alt="ArenaPulse" width="196" height="37" style="display:block; max-width:100%; height:auto; margin:0 0 16px;" />
+                <h1 style="margin:0; font-size:20px; line-height:1.3; font-weight:700; color:#FFFFFF;">{{passHeading}}</h1>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:24px 28px;">
+                <p style="margin:0 0 18px; font-size:14px; line-height:1.6; color:#334155;">
+                  {{greetingPrefix}} <strong style="color:#0F172A;">{{customerName}}</strong>{{greetingSuffix}}
+                </p>
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F8FAFC; border:1px solid #E2E8F0; border-radius:14px;">
+                  <tr>
+                    <td style="padding:16px 18px; font-size:13px; line-height:1.75; color:#334155;">
+                      <div><strong style="color:#0F172A;">{{labelVenue}}:</strong> {{venueName}}</div>
+                      <div><strong style="color:#0F172A;">{{labelAddress}}:</strong> {{venueAddress}}</div>
+                      <div><strong style="color:#0F172A;">{{labelGroup}}:</strong> {{groupName}} • <strong style="color:#0F172A;">{{labelUnit}}:</strong> {{unitNumber}}</div>
+                      <div><strong style="color:#0F172A;">{{labelSlotTime}}:</strong> {{slotLabel}}</div>
+                      <div><strong style="color:#0F172A;">{{labelCheckinMode}}:</strong> {{checkinModeLabel}}</div>
+                      <div style="margin-top:8px; padding-top:8px; border-top:1px solid #E2E8F0;">
+                        <div><strong style="color:#0F172A;">{{labelTotalPrice}}:</strong> {{lockedPrice}}</div>
+                        <div><strong style="color:#0F172A;">{{labelPaidOnline}}:</strong> <span style="color:#16422C; font-weight:700;">{{paidAmount}}</span></div>
+                        <div><strong style="color:#0F172A;">{{labelRemainingAtVenue}}:</strong> {{remainingAtVenue}}</div>
+                      </div>
+                    </td>
+                  </tr>
+                </table>
+                {{verificationBlock}}
+                <p style="margin:18px 0 0; font-size:12px; line-height:1.55; color:#64748B;">{{footerReminder}}</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:14px 28px 20px; border-top:1px solid #F1F5F9; background-color:#FAFBFB;">
+                <p style="margin:0; font-size:11px; color:#94A3B8;">
+                  ArenaPulse • <a href="https://arenapulse.online" style="color:#16422C; text-decoration:none; font-weight:600;">arenapulse.online</a>
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

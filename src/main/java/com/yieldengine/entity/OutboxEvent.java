@@ -60,6 +60,9 @@ public class OutboxEvent {
     @Column(name = "last_error_code", length = 100)
     private String lastErrorCode;
 
+    @Column(name="lease_token")
+    private UUID leaseToken;
+
     public static OutboxEvent ofSlotOccupancyChanged(UUID tenantId, UUID groupId, Instant slotStart, UUID reservationId) {
         Map<String, Object> payload = new java.util.HashMap<>();
         payload.put("groupId", groupId.toString());

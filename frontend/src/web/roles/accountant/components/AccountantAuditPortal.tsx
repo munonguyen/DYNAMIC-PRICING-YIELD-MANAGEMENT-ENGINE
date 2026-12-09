@@ -25,7 +25,6 @@ import {
   RotateCcw,
   Scale,
   Search,
-  Send,
   ShieldCheck,
   TrendingUp,
   X,
@@ -48,8 +47,11 @@ import type {
   PayOsReviewItem,
 } from '@shared/types/marketplace';
 import { formatVnd, marketplaceApi } from '@shared/api/marketplaceApi';
+import { fetchAdminAuditLogsPage, fetchAdminLedgerEntriesPage } from '@shared/api/paginationApi';
+import { usePaginatedQuery } from '@shared/hooks/usePaginatedQuery';
 import type { AdminHeaderTabId } from '@web/layouts/FairwayHeader';
 import { ActionButton, PillSelect } from '@shared/components/ui/FairwayControls';
+import { PaginationBar } from '@shared/components/ui/PaginationBar';
 import {
   AnimatedVnd,
   DASHBOARD_STAGGER_CONTAINER,
@@ -58,6 +60,9 @@ import {
   ScrollReveal,
 } from '@shared/components/ui/motionPrimitives';
 import { PayOsReviewPanel } from './PayOsReviewPanel';
+import { CustomerRefundPanel } from './CustomerRefundPanel';
+import { ComplaintReviewPanel } from './ComplaintReviewPanel';
+import { LegacySettlementDisputePanel } from '@shared/components/complaints/LegacySettlementDisputePanel';
 
 interface AccountantAuditPortalProps {
   session: AuthSession;
@@ -333,20 +338,21 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
   const [reconciliation, setReconciliation] = useState<ReconciliationSummary | null>(null);
   const [tenants, setTenants] = useState<AdminTenantOverview[]>([]);
   const [commissionRules, setCommissionRules] = useState<AdminCommissionRule[]>([]);
-  const [ledgerEntries, setLedgerEntries] = useState<AdminLedgerEntry[]>([]);
   const [payOsQueue, setPayOsQueue] = useState<PayOsReviewItem[]>([]);
   const [kycRecords, setKycRecords] = useState<LessorApplicationRecord[]>([]);
-  const [auditLogs, setAuditLogs] = useState<AdminAuditLogEntry[]>([]);
 
   // --- Chart Tooltip State ---
   const [hoveredDayIdx, setHoveredDayIdx] = useState<number | null>(null);
 
   // --- Partner Settlement Payout Modal State ---
   const [payoutModalPartner, setPayoutModalPartner] = useState<PartnerSettlementRow | null>(null);
-  const [disputes, setDisputes] = useState<Awaited<ReturnType<typeof marketplaceApi.pendingSettlementDisputes>>>([]);
   const [payoutRequestId, setPayoutRequestId] = useState<string>();
   const [payoutAmount, setPayoutAmount] = useState<string>('');
   const [payoutBankRef, setPayoutBankRef] = useState<string>('');
+  const [rejectingRequestId, setRejectingRequestId] = useState<string | null>(null);
+  const [rejectReasonInput, setRejectReasonInput] = useState<string>('');
+  const [rejectBusy, setRejectBusy] = useState<boolean>(false);
+  const [partialLoadIssues, setPartialLoadIssues] = useState<string[]>([]);
   const [payoutPeriodLabel, setPayoutPeriodLabel] = useState<string>('');
   const [payoutNote, setPayoutNote] = useState<string>('');
   const [payoutSubmitting, setPayoutSubmitting] = useState<boolean>(false);
@@ -394,12 +400,82 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
   const [ledgerAccountFilter, setLedgerAccountFilter] = useState<string>('ALL');
   const [ledgerDirectionFilter, setLedgerDirectionFilter] = useState<string>('ALL');
   const [ledgerSearch, setLedgerSearch] = useState<string>('');
+  const [debouncedLedgerSearch, setDebouncedLedgerSearch] = useState<string>('');
   const [expandedJournalId, setExpandedJournalId] = useState<string | null>(null);
 
   // --- KYC & Audit Filter State ---
   const [kycStatusFilter, setKycStatusFilter] = useState<'ALL' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED'>('ALL');
+  const [auditActionFilter, setAuditActionFilter] = useState<string>('ALL');
+  const [debouncedAuditActionFilter, setDebouncedAuditActionFilter] = useState<string>('ALL');
   const [auditSearch, setAuditSearch] = useState<string>('');
+  const [debouncedAuditSearch, setDebouncedAuditSearch] = useState<string>('');
   const [expandedAuditId, setExpandedAuditId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedLedgerSearch(ledgerSearch.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [ledgerSearch]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedAuditSearch(auditSearch.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [auditSearch]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedAuditActionFilter(auditActionFilter), 250);
+    return () => window.clearTimeout(timer);
+  }, [auditActionFilter]);
+
+  const ledgerPageQuery = usePaginatedQuery<
+    AdminLedgerEntry,
+    { tenantId: string; accountCode: string; direction: string; q: string }
+  >({
+    scopeKey: selectedTenantId,
+    enabled: activeTab === 'FINANCE_LEDGER' && ledgerSubTab === 'DOUBLE_ENTRY',
+    initialSize: 20,
+    filters: {
+      tenantId: selectedTenantId,
+      accountCode: ledgerAccountFilter,
+      direction: ledgerDirectionFilter,
+      q: debouncedLedgerSearch,
+    },
+    fetcher: ({ page, size, filters, signal }) =>
+      fetchAdminLedgerEntriesPage({
+        page,
+        size,
+        tenantId: filters.tenantId !== 'ALL' ? filters.tenantId : undefined,
+        accountCode: filters.accountCode !== 'ALL' ? filters.accountCode : undefined,
+        direction: filters.direction !== 'ALL' ? filters.direction : undefined,
+        q: filters.q || undefined,
+        signal,
+      }),
+  });
+
+  const auditLogsPageQuery = usePaginatedQuery<
+    AdminAuditLogEntry,
+    { tenantId: string; action: string; q: string }
+  >({
+    scopeKey: selectedTenantId,
+    enabled: activeTab === 'GATEWAY_RECON' && gatewaySubTab === 'AUDIT_TRAIL',
+    initialSize: 20,
+    filters: {
+      tenantId: selectedTenantId,
+      action: debouncedAuditActionFilter,
+      q: debouncedAuditSearch,
+    },
+    fetcher: ({ page, size, filters, signal }) =>
+      fetchAdminAuditLogsPage({
+        page,
+        size,
+        tenantId: filters.tenantId !== 'ALL' ? filters.tenantId : undefined,
+        action: filters.action !== 'ALL' ? filters.action : undefined,
+        q: filters.q || undefined,
+        signal,
+      }),
+  });
+
+  const ledgerEntries = ledgerPageQuery.items;
+  const auditLogs = auditLogsPageQuery.items;
 
   // Compute ISO range for selected preset
   const computedPeriodRange = useMemo<{ from?: string; to?: string; label: string }>(() => {
@@ -440,10 +516,8 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
           reconRes,
           tenantsRes,
           rulesRes,
-          ledgerRes,
           payOsRes,
           kycRes,
-          auditRes,
         ] = await Promise.allSettled([
           marketplaceApi.fetchPlatformRevenueReportStrict({
             tenantId: tenantParam,
@@ -457,20 +531,31 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
           ),
           marketplaceApi.fetchAdminTenantsStrict(),
           marketplaceApi.fetchAdminCommissionRulesStrict(),
-          marketplaceApi.fetchAdminLedgerEntriesStrict(tenantParam, 150),
           marketplaceApi.getPayOsReviewQueue(),
           marketplaceApi.listLessorApplicationsStrict(),
-          marketplaceApi.fetchAdminAuditLogsStrict('ALL', tenantParam, 100),
         ]);
 
         if (revRes.status === 'fulfilled') setRevenueReport(revRes.value);
+        else setRevenueReport(null);
         if (reconRes.status === 'fulfilled') setReconciliation(reconRes.value);
+        else setReconciliation(null);
         if (tenantsRes.status === 'fulfilled') setTenants(tenantsRes.value);
         if (rulesRes.status === 'fulfilled') setCommissionRules(rulesRes.value);
-        if (ledgerRes.status === 'fulfilled') setLedgerEntries(ledgerRes.value);
         if (payOsRes.status === 'fulfilled') setPayOsQueue(payOsRes.value);
         if (kycRes.status === 'fulfilled') setKycRecords(kycRes.value);
-        if (auditRes.status === 'fulfilled') setAuditLogs(auditRes.value);
+
+        if (silent) {
+          ledgerPageQuery.refresh();
+          auditLogsPageQuery.refresh();
+        }
+
+        const failedSections: string[] = [];
+        if (reconRes.status === 'rejected') failedSections.push(locale === 'en-US' ? 'reconciliation' : 'đối soát tổng hợp');
+        if (tenantsRes.status === 'rejected') failedSections.push(locale === 'en-US' ? 'partners' : 'đối tác');
+        if (rulesRes.status === 'rejected') failedSections.push(locale === 'en-US' ? 'commission rules' : 'biểu hoa hồng');
+        if (payOsRes.status === 'rejected') failedSections.push('payOS');
+        if (kycRes.status === 'rejected') failedSections.push('KYC');
+        setPartialLoadIssues(failedSections);
 
         if (revRes.status === 'rejected') {
           setErrorBanner(
@@ -516,7 +601,6 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
   }, [loadCommissionAudit]);
 
   useEffect(() => {
-    void marketplaceApi.pendingSettlementDisputes().then(setDisputes).catch(error => setErrorBanner(error.message));
     void loadAllRevenueData(false);
   }, [loadAllRevenueData]);
 
@@ -543,7 +627,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
   }, [revenueReport, headlineRevenue]);
 
   const headlineNetAfterVat = useMemo(() => {
-    return Math.max(0, headlineRevenue - headlineVat);
+    return headlineRevenue - headlineVat;
   }, [headlineRevenue, headlineVat]);
 
   // --- Filtered Orders for Order Revenue Sheet ---
@@ -569,19 +653,8 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
   const visibleOrderRows = filteredOrderRows.slice((currentOrderSheetPage - 1) * orderSheetPageSize, currentOrderSheetPage * orderSheetPageSize);
   useEffect(() => setOrderSheetPage(1), [orderSearch, orderRecognitionFilter, onlyVatOrders]);
 
-  // --- Filtered Ledger Entries ---
-  const filteredLedgerEntries = useMemo(() => {
-    const q = ledgerSearch.trim().toLowerCase();
-    return ledgerEntries.filter((entry) => {
-      if (ledgerAccountFilter !== 'ALL' && entry.accountCode !== ledgerAccountFilter) return false;
-      if (ledgerDirectionFilter !== 'ALL' && entry.direction !== ledgerDirectionFilter) return false;
-      if (q) {
-        const hay = `${entry.journalId} ${entry.entryId} ${entry.tenantName} ${entry.accountCode} ${entry.entryType} ${entry.reservationId ?? ''}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-  }, [ledgerEntries, ledgerAccountFilter, ledgerDirectionFilter, ledgerSearch]);
+  // --- Server-Filtered Ledger Entries (no client-side double-filtering) ---
+  const filteredLedgerEntries = ledgerEntries;
 
   const journalPairsMap = useMemo(() => {
     const map = new Map<string, AdminLedgerEntry[]>();
@@ -1023,7 +1096,21 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
     [tenants, t]
   );
 
-  const isLedgerBalanced = revenueReport?.doubleEntryBalanced ?? reconciliation?.doubleEntryBalanced ?? true;
+  const isEn = locale === 'en-US';
+  const ledgerBalanceState: boolean | null =
+    revenueReport?.doubleEntryBalanced ?? reconciliation?.doubleEntryBalanced ?? null;
+
+  useEffect(() => {
+    if (!payoutModalPartner && !vatModalOrder) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        if (payoutModalPartner && !payoutSubmitting) setPayoutModalPartner(null);
+        if (vatModalOrder && !vatSubmitting) setVatModalOrder(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [payoutModalPartner, payoutSubmitting, vatModalOrder, vatSubmitting]);
 
   return (
     <section id="command-center" className="py-10 sm:py-12 text-[#0F172A]">
@@ -1050,21 +1137,27 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                 </span>
                 <span
                   className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium ${
-                    isLedgerBalanced
+                    ledgerBalanceState === true
                       ? 'border-white/20 bg-white/10 text-emerald-100'
-                      : 'border-amber-300/40 bg-amber-500/20 text-amber-100'
+                      : ledgerBalanceState === false
+                        ? 'border-amber-300/40 bg-amber-500/20 text-amber-100'
+                        : 'border-white/20 bg-slate-900/40 text-slate-200'
                   }`}
                 >
-                  {isLedgerBalanced
+                  {ledgerBalanceState === true
                     ? t('opsExtra.accountant.portal.hero.ledgerBalanced')
-                    : t('opsExtra.accountant.portal.hero.ledgerUnbalanced')}
+                    : ledgerBalanceState === false
+                      ? t('opsExtra.accountant.portal.hero.ledgerUnbalanced')
+                      : isEn
+                        ? 'Ledger sync pending'
+                        : 'Chờ đồng bộ sổ cái'}
                 </span>
                 <span className="rounded-full border border-white/15 bg-black/25 px-3 py-1 text-[11px] text-white/80">
                   {t('opsExtra.accountant.portal.hero.sessionUser', { username: session.username })}
                 </span>
                 {revenueReport?.queryExecutionMs !== undefined && (
                   <span className="rounded-full border border-emerald-300/30 bg-emerald-400/15 px-3 py-1 text-[11px] font-semibold text-emerald-100 tabular-nums">
-                    ⚡ PostgreSQL CTE: {revenueReport.queryExecutionMs}ms
+                    DB CTE: {revenueReport.queryExecutionMs}ms
                   </span>
                 )}
               </div>
@@ -1074,14 +1167,25 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
               </h1>
               <p className="max-w-3xl text-xs sm:text-sm text-emerald-100/85">
                 {t('opsExtra.accountant.portal.hero.grossRevenueLabel')}{' '}
-                <strong className="text-white">{formatVnd(revenueReport?.grossSystemRevenue ?? 0)}</strong> (Take-rate{' '}
-                <strong>{revenueReport?.effectiveTakeRatePct ?? 0}% GMV</strong>) •{' '}
-                {t('opsExtra.accountant.portal.hero.taxLabel')}{' '}
-                <strong className="text-amber-200">
-                  {isTaxUnconfigured ? t('opsExtra.accountant.portal.tax.unconfigured') : formatVnd(headlineNetAfterVat)}
+                <strong className="text-white tabular-nums">
+                  {revenueReport ? formatVnd(revenueReport.grossSystemRevenue) : '—'}
+                </strong>{' '}
+                ({isEn ? 'Take-rate' : 'Tỷ lệ thu'}{' '}
+                <strong className="tabular-nums">
+                  {revenueReport ? `${revenueReport.effectiveTakeRatePct}%` : '—'}
+                </strong>
+                ) • {t('opsExtra.accountant.portal.hero.taxLabel')}{' '}
+                <strong className="text-amber-200 tabular-nums">
+                  {!revenueReport
+                    ? '—'
+                    : isTaxUnconfigured
+                      ? t('opsExtra.accountant.portal.tax.unconfigured')
+                      : formatVnd(headlineVat)}
                 </strong>{' '}
                 • {t('opsExtra.accountant.portal.hero.payableLabel')}{' '}
-                <strong className="text-amber-200">{formatVnd(revenueReport?.remainingPartnerPayable ?? 0)}</strong>
+                <strong className="text-amber-200 tabular-nums">
+                  {revenueReport ? formatVnd(revenueReport.remainingPartnerPayable) : '—'}
+                </strong>
               </p>
             </div>
 
@@ -1090,7 +1194,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                 type="button"
                 onClick={exportPlatformSummaryCsv}
                 disabled={!revenueReport}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold text-white hover:bg-white/20 transition disabled:opacity-50 cursor-pointer"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold text-white hover:bg-white/20 transition disabled:opacity-50 cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5" />
                 {t('opsExtra.accountant.portal.actions.exportPeriodCsv')}
@@ -1100,7 +1204,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                 type="button"
                 onClick={() => void loadAllRevenueData(true)}
                 disabled={refreshing}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#E7F7D4] px-4 py-2 text-xs font-bold text-[#16422C] hover:bg-white transition disabled:opacity-60 cursor-pointer"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#E7F7D4] px-4 py-2 text-xs font-bold text-[#16422C] hover:bg-white transition disabled:opacity-60 cursor-pointer"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
                 {refreshing
@@ -1112,7 +1216,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                 <button
                   type="button"
                   onClick={onLogout}
-                  className="inline-flex items-center rounded-full border border-white/25 bg-black/20 px-4 py-2 text-xs font-semibold text-white hover:bg-black/35 transition cursor-pointer"
+                  className="inline-flex min-h-11 items-center rounded-full border border-white/25 bg-black/20 px-4 py-2 text-xs font-semibold text-white hover:bg-black/35 transition cursor-pointer"
                 >
                   {t('opsExtra.accountant.portal.actions.logout')}
                 </button>
@@ -1184,39 +1288,69 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
         <AnimatePresence>
           {errorBanner && (
             <motion.div
+              role="alert"
               initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               className="flex items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-3 text-xs sm:text-sm text-rose-800 shadow-xs"
             >
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
-                <span>{errorBanner}</span>
+                <span className="break-words">{errorBanner}</span>
               </div>
               <button
                 type="button"
+                aria-label={t('opsExtra.accountant.portal.common.close')}
                 onClick={() => setErrorBanner(null)}
-                className="rounded-lg p-1 hover:bg-rose-100"
+                className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg hover:bg-rose-100"
               >
                 <X className="h-4 w-4" />
               </button>
             </motion.div>
           )}
+          {partialLoadIssues.length > 0 && (
+            <motion.div
+              role="alert"
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-xs sm:text-sm text-amber-950 shadow-xs"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
+                <span className="break-words">
+                  {isEn
+                    ? `Some accounting feeds could not sync (${partialLoadIssues.join(', ')}). Affected panels may show incomplete or prior data until reloaded.`
+                    : `Một số nguồn dữ liệu kế toán chưa đồng bộ được (${partialLoadIssues.join(', ')}). Dữ liệu tại các mục này có thể chưa cập nhật cho tới khi tải lại.`}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void loadAllRevenueData(true)}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-amber-300 bg-white px-3.5 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100/60"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                {isEn ? 'Retry' : 'Thử lại'}
+              </button>
+            </motion.div>
+          )}
           {successBanner && (
             <motion.div
+              role="status"
               initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               className="flex items-center justify-between gap-3 rounded-2xl border border-[#16422C]/30 bg-[#E7F7D4]/70 px-5 py-3 text-xs sm:text-sm font-semibold text-[#16422C] shadow-xs"
             >
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-[#16422C]" />
-                <span>{successBanner}</span>
+                <span className="break-words">{successBanner}</span>
               </div>
               <button
                 type="button"
+                aria-label={t('opsExtra.accountant.portal.common.close')}
                 onClick={() => setSuccessBanner(null)}
-                className="rounded-lg p-1 hover:bg-emerald-200/50"
+                className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg hover:bg-emerald-200/50"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1252,9 +1386,11 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                         : tab.id === 'COMMISSION_RULES'
                           ? t('opsExtra.accountant.portal.sidebar.badges.rules', { count: commissionRules.length })
                           : tab.id === 'FINANCE_LEDGER'
-                            ? isLedgerBalanced
+                            ? ledgerBalanceState === true
                               ? t('opsExtra.accountant.portal.sidebar.badges.balanced')
-                              : t('opsExtra.accountant.portal.sidebar.badges.unbalanced')
+                              : ledgerBalanceState === false
+                                ? t('opsExtra.accountant.portal.sidebar.badges.unbalanced')
+                                : undefined
                             : payOsQueue.length > 0
                               ? t('opsExtra.accountant.portal.sidebar.badges.pendingQueue', { count: payOsQueue.length })
                               : undefined;
@@ -1302,15 +1438,29 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                 <span className="font-bold text-[#0F172A]">{t('opsExtra.accountant.portal.sidebar.summaryTitle')}</span>
                 <span
                   className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                    isLedgerBalanced
+                    ledgerBalanceState === true
                       ? 'bg-[#E7F7D4] text-[#16422C]'
-                      : 'bg-amber-100 text-amber-800'
+                      : ledgerBalanceState === false
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-slate-100 text-slate-600'
                   }`}
                 >
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
-                  {isLedgerBalanced
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      ledgerBalanceState === true
+                        ? 'bg-emerald-600'
+                        : ledgerBalanceState === false
+                          ? 'bg-amber-600'
+                          : 'bg-slate-400'
+                    }`}
+                  />
+                  {ledgerBalanceState === true
                     ? t('opsExtra.accountant.portal.sidebar.debitEqCredit')
-                    : t('opsExtra.accountant.portal.sidebar.reviewRequired')}
+                    : ledgerBalanceState === false
+                      ? t('opsExtra.accountant.portal.sidebar.reviewRequired')
+                      : isEn
+                        ? 'Pending sync'
+                        : 'Chưa đồng bộ'}
                 </span>
               </div>
 
@@ -1318,13 +1468,13 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                 <div className="flex items-center justify-between">
                   <span className="text-neutral-500">{t('opsExtra.accountant.portal.sidebar.periodGmv')}</span>
                   <strong className="text-[#0F172A] tabular-nums">
-                    {formatVnd(revenueReport?.grossMerchandiseValue ?? 0)}
+                    {revenueReport ? formatVnd(revenueReport.grossMerchandiseValue) : '—'}
                   </strong>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-neutral-500">{t('opsExtra.accountant.portal.sidebar.grossPlatformRev')}</span>
                   <strong className="text-[#16422C] tabular-nums">
-                    {formatVnd(revenueReport?.grossSystemRevenue ?? 0)}
+                    {revenueReport ? formatVnd(revenueReport.grossSystemRevenue) : '—'}
                   </strong>
                 </div>
                 <div className="flex items-center justify-between">
@@ -1334,7 +1484,15 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                       : t('opsExtra.accountant.portal.sidebar.vat10Label')}
                   </span>
                   <strong className="text-amber-700 tabular-nums">
-                    {isTaxUnconfigured ? t('opsExtra.accountant.portal.tax.unconfigured') : `-${formatVnd(headlineVat)}`}
+                    {!revenueReport
+                      ? '—'
+                      : isTaxUnconfigured
+                        ? t('opsExtra.accountant.portal.tax.unconfigured')
+                        : headlineVat > 0
+                          ? `-${formatVnd(headlineVat)}`
+                          : headlineVat < 0
+                            ? `+${formatVnd(Math.abs(headlineVat))}`
+                            : formatVnd(0)}
                   </strong>
                 </div>
                 <div className="flex items-center justify-between border-t border-slate-100 pt-2">
@@ -1344,7 +1502,9 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                       : t('opsExtra.accountant.portal.sidebar.netRevenue')}
                   </span>
                   <strong className="text-[#16422C] tabular-nums">
-                    {formatVnd(isTaxUnconfigured ? headlineRevenue : headlineNetAfterVat)}
+                    {!revenueReport
+                      ? '—'
+                      : formatVnd(isTaxUnconfigured ? headlineRevenue : headlineNetAfterVat)}
                   </strong>
                 </div>
               </div>
@@ -1482,8 +1642,14 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                           ? t('opsExtra.accountant.portal.operations.step4TitleUnconfigured')
                           : t('opsExtra.accountant.portal.operations.step4TitleConfigured')}
                       </p>
-                      <p className="mt-1.5 text-lg font-extrabold text-amber-950">
-                        {isTaxUnconfigured ? t('opsExtra.accountant.portal.tax.unconfigured') : `-${formatVnd(headlineVat)}`}
+                      <p className="mt-1.5 text-lg font-extrabold tabular-nums text-amber-950">
+                        {isTaxUnconfigured
+                          ? t('opsExtra.accountant.portal.tax.unconfigured')
+                          : headlineVat > 0
+                            ? `-${formatVnd(headlineVat)}`
+                            : headlineVat < 0
+                              ? `+${formatVnd(Math.abs(headlineVat))}`
+                              : formatVnd(0)}
                       </p>
                       <p className="mt-1 text-[11.5px] text-amber-800">
                         {isTaxUnconfigured
@@ -1503,16 +1669,16 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                           ? t('opsExtra.accountant.portal.operations.step5TitleUnconfigured')
                           : t('opsExtra.accountant.portal.operations.step5TitleConfigured')}
                       </p>
-                      <p className="mt-1.5 text-xl font-extrabold text-white">
+                      <p className="mt-1.5 text-xl font-extrabold tabular-nums text-white">
                         {formatVnd(isTaxUnconfigured ? headlineRevenue : headlineNetAfterVat)}
                       </p>
-                      <p className="mt-1 text-[11.5px] text-emerald-100/90">
+                      <p className="mt-1 text-[11.5px] tabular-nums text-emerald-100/90">
                         {isTaxUnconfigured
                           ? t('opsExtra.accountant.portal.operations.step5SubUnconfigured', {
-                              amount: formatVnd(Math.max(0, headlineRevenue - revenueReport.estimatedGatewayFeeCost)),
+                              amount: formatVnd(headlineRevenue - revenueReport.estimatedGatewayFeeCost),
                             })
                           : t('opsExtra.accountant.portal.operations.step5SubConfigured', {
-                              amount: formatVnd(Math.max(0, headlineNetAfterVat - revenueReport.estimatedGatewayFeeCost)),
+                              amount: formatVnd(headlineNetAfterVat - revenueReport.estimatedGatewayFeeCost),
                             })}
                       </p>
                     </div>
@@ -2179,28 +2345,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                     </div>
                   )}
 
-                  {disputes.map(item => (
-                    <div key={item.reservationId} className="my-2 rounded-xl border p-3">
-                      <strong>
-                        {t('opsExtra.accountant.portal.settlement.disputeItemTitle', { id: item.reservationId })}
-                      </strong>
-                      <p>{item.reason}</p>
-                      <button onClick={async () => {
-                        const reason = window.prompt(t('opsExtra.accountant.portal.settlement.disputePrompt'));
-                        if (!reason?.trim()) return;
-                        try {
-                          await marketplaceApi.releaseDispute(item.reservationId, reason);
-                          setDisputes(await marketplaceApi.pendingSettlementDisputes());
-                        } catch (error) {
-                          setErrorBanner(
-                            error instanceof Error
-                              ? error.message
-                              : t('opsExtra.accountant.portal.errors.releaseDisputeFailed')
-                          );
-                        }
-                      }}>{t('opsExtra.accountant.portal.settlement.releaseDisputeBtn')}</button>
-                    </div>
-                  ))}
+                  <LegacySettlementDisputePanel />
                   {(revenueReport.pendingPayoutRequests?.length ?? 0) > 0 && (
                     <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50/80 p-4 space-y-2.5">
                       <div className="text-xs font-extrabold uppercase tracking-wider text-amber-900">
@@ -2229,39 +2374,90 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                                   <span className="text-slate-500"> — "{req.note}"</span>
                                 )}
                               </div>
-                              <button className="rounded-xl border px-3 py-1.5" onClick={async () => {
-                                const note = window.prompt(t('opsExtra.accountant.portal.settlement.rejectPrompt'));
-                                if (!note?.trim()) return;
-                                try {
-                                  await marketplaceApi.rejectPayout(req.requestId, note.trim());
-                                  await loadAllRevenueData(true);
-                                } catch (error) {
-                                  setErrorBanner(
-                                    error instanceof Error
-                                      ? error.message
-                                      : t('opsExtra.accountant.portal.errors.rejectPayoutFailed')
-                                  );
-                                }
-                              }}>{t('opsExtra.accountant.portal.settlement.returnRequestBtn')}</button>
-                              {matchedPartner && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    openPartnerPayoutModal(matchedPartner);
-                                    setPayoutRequestId(req.requestId);
-                                    setPayoutAmount(String(req.requestedAmount));
-                                    setPayoutNote(
-                                      t('opsExtra.accountant.portal.payout.requestNoteTemplate', {
-                                        code: req.requestCode,
-                                        noteSuffix: req.note ? `: ${req.note}` : '',
-                                      })
-                                    );
-                                  }}
-                                  className="rounded-xl bg-[#16422C] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#1E563A] cursor-pointer"
-                                >
-                                  {t('opsExtra.accountant.portal.settlement.reconcileTransferBtn')}
-                                </button>
-                              )}
+                              <div className="flex flex-wrap items-center gap-2">
+                                {rejectingRequestId === req.requestId ? (
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <input
+                                      type="text"
+                                      value={rejectReasonInput}
+                                      onChange={(e) => setRejectReasonInput(e.target.value)}
+                                      aria-label={t('opsExtra.accountant.portal.settlement.rejectPrompt')}
+                                      placeholder={t('opsExtra.accountant.portal.settlement.rejectPrompt')}
+                                      disabled={rejectBusy}
+                                      className="min-h-10 min-w-[180px] rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                                    />
+                                    <button
+                                      type="button"
+                                      disabled={rejectBusy || !rejectReasonInput.trim()}
+                                      onClick={async () => {
+                                        if (!rejectReasonInput.trim() || rejectBusy) return;
+                                        setRejectBusy(true);
+                                        setErrorBanner(null);
+                                        try {
+                                          await marketplaceApi.rejectPayout(req.requestId, rejectReasonInput.trim());
+                                          setRejectingRequestId(null);
+                                          setRejectReasonInput('');
+                                          await loadAllRevenueData(true);
+                                        } catch (error) {
+                                          setErrorBanner(
+                                            error instanceof Error
+                                              ? error.message
+                                              : t('opsExtra.accountant.portal.errors.rejectPayoutFailed')
+                                          );
+                                        } finally {
+                                          setRejectBusy(false);
+                                        }
+                                      }}
+                                      className="inline-flex min-h-10 items-center rounded-xl bg-rose-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-rose-800 disabled:opacity-50"
+                                    >
+                                      {isEn ? 'Confirm return' : 'Xác nhận trả lại'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={rejectBusy}
+                                      onClick={() => {
+                                        setRejectingRequestId(null);
+                                        setRejectReasonInput('');
+                                      }}
+                                      className="inline-flex min-h-10 items-center rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600"
+                                    >
+                                      {t('opsExtra.accountant.portal.common.cancel')}
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={rejectBusy}
+                                    className="inline-flex min-h-10 items-center rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                    onClick={() => {
+                                      setRejectingRequestId(req.requestId);
+                                      setRejectReasonInput('');
+                                    }}
+                                  >
+                                    {t('opsExtra.accountant.portal.settlement.returnRequestBtn')}
+                                  </button>
+                                )}
+                                {matchedPartner && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      openPartnerPayoutModal(matchedPartner);
+                                      setPayoutRequestId(req.requestId);
+                                      setPayoutAmount(String(req.requestedAmount));
+                                      setPayoutNote(
+                                        t('opsExtra.accountant.portal.payout.requestNoteTemplate', {
+                                          code: req.requestCode,
+                                          noteSuffix: req.note ? `: ${req.note}` : '',
+                                        })
+                                      );
+                                    }}
+                                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[#16422C] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#1E563A] cursor-pointer"
+                                  >
+                                    <FileCheck2 className="h-3.5 w-3.5" />
+                                    {isEn ? 'Record bank payout' : 'Ghi sổ khoản đã chi'}
+                                  </button>
+                                )}
+                              </div>
                             </div>
                           );
                         })}
@@ -2270,7 +2466,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                   )}
 
                   <div className="mt-5 overflow-x-auto">
-                    <table className="w-full text-left text-xs">
+                    <table className="w-full min-w-[960px] text-left text-xs tabular-nums">
                       <thead>
                         <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase text-slate-600">
                           <th className="py-3 pl-3 pr-2">{t('opsExtra.accountant.portal.settlement.cols.partnerTax')}</th>
@@ -2337,7 +2533,9 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                               <div className="font-extrabold text-[#16422C]">
                                 {p.realizedCommission > 0
                                   ? `-${formatVnd(p.realizedCommission)}`
-                                  : formatVnd(0)}
+                                  : p.realizedCommission < 0
+                                    ? `+${formatVnd(Math.abs(p.realizedCommission))}`
+                                    : formatVnd(0)}
                               </div>
                               {p.accruedCommission > 0 && (
                                 <div className="text-[10px] text-amber-700">
@@ -2360,7 +2558,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                             </td>
                             <td className="py-3.5 px-2 text-right">
                               <span
-                                className={`font-extrabold ${
+                                className={`font-extrabold tabular-nums ${
                                   p.remainingPayable > 0 ? 'text-amber-700' : 'text-emerald-700'
                                 }`}
                               >
@@ -2372,15 +2570,17 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                                 type="button"
                                 onClick={() => openPartnerPayoutModal(p)}
                                 disabled={p.remainingPayable <= 0}
-                                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                                className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
                                   p.remainingPayable > 0
-                                    ? 'bg-[#16422C] text-white hover:bg-[#1E563A] shadow-sm'
+                                    ? 'bg-[#16422C] text-white hover:bg-[#1E563A] shadow-sm cursor-pointer'
                                     : 'bg-slate-100 text-slate-400 cursor-not-allowed'
                                 }`}
                               >
-                                <Send className="h-3 w-3" />
+                                <FileCheck2 className="h-3.5 w-3.5" />
                                 {p.remainingPayable > 0
-                                  ? t('opsExtra.accountant.portal.settlement.settleDisburseBtn')
+                                  ? isEn
+                                    ? 'Record external transfer'
+                                    : 'Ghi nhận đã chuyển khoản'
                                   : t('opsExtra.accountant.portal.settlement.settledBadge')}
                               </button>
                             </td>
@@ -2740,7 +2940,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                   </div>
 
                   <div className="mt-4 overflow-x-auto">
-                    <table className="w-full text-left text-xs">
+                    <table className="w-full min-w-[980px] text-left text-xs tabular-nums">
                       <thead>
                         <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase text-slate-600">
                           <th className="py-3 pl-3 pr-2">{t('opsExtra.accountant.portal.orderSheet.cols.orderSlot')}</th>
@@ -3050,7 +3250,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                     </select>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
                         {t('opsExtra.accountant.portal.commissionRules.rateLabel')}
@@ -3062,7 +3262,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                         max="100"
                         value={ruleRatePercent}
                         onChange={(e) => setRuleRatePercent(e.target.value)}
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-extrabold text-[#16422C]"
+                        className="w-full min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-extrabold tabular-nums text-[#16422C]"
                       />
                     </div>
 
@@ -3075,7 +3275,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                         onChange={(e) =>
                           setRuleBasis(e.target.value as 'LOCKED_PRICE' | 'COLLECTED_DEPOSIT')
                         }
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800"
+                        className="w-full min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800"
                       >
                         <option value="LOCKED_PRICE">
                           {t('opsExtra.accountant.portal.commissionRules.lockedPriceOption')}
@@ -3087,7 +3287,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
                         {t('opsExtra.accountant.portal.commissionRules.effectiveFromLabel')}
@@ -3096,7 +3296,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                         type="date"
                         value={ruleEffectiveFrom}
                         onChange={(e) => setRuleEffectiveFrom(e.target.value)}
-                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                        className="w-full min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-xs"
                       />
                     </div>
                     <div>
@@ -3107,7 +3307,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                         type="date"
                         value={ruleEffectiveTo}
                         onChange={(e) => setRuleEffectiveTo(e.target.value)}
-                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                        className="w-full min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-xs"
                       />
                     </div>
                   </div>
@@ -3664,7 +3864,7 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                   </div>
 
                   <div className="mt-4 overflow-x-auto">
-                    <table className="w-full text-left text-xs">
+                    <table className="w-full min-w-[760px] text-left text-xs tabular-nums">
                       <thead>
                         <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase text-slate-600">
                           <th className="py-3 pl-3 pr-2">{t('opsExtra.accountant.portal.ledger.doubleEntryCols.time')}</th>
@@ -3676,6 +3876,29 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
+                        {ledgerPageQuery.loading && (
+                          <tr>
+                            <td colSpan={6} className="py-8 text-center text-slate-400">
+                              {isEn ? 'Loading double-entry ledger…' : 'Đang tải sổ cái kép…'}
+                            </td>
+                          </tr>
+                        )}
+                        {!ledgerPageQuery.loading && ledgerPageQuery.errorMessage && ledgerEntries.length === 0 && (
+                          <tr>
+                            <td colSpan={6} className="py-8 text-center text-rose-700">
+                              {ledgerPageQuery.errorMessage}
+                            </td>
+                          </tr>
+                        )}
+                        {!ledgerPageQuery.loading && !ledgerPageQuery.errorMessage && filteredLedgerEntries.length === 0 && (
+                          <tr>
+                            <td colSpan={6} className="py-8 text-center text-slate-400">
+                              {isEn
+                                ? 'No double-entry journal rows match the current filter.'
+                                : 'Không có bút toán sổ cái kép nào khớp bộ lọc hiện tại.'}
+                            </td>
+                          </tr>
+                        )}
                         {filteredLedgerEntries.map((entry) => {
                           const isExpanded = expandedJournalId === entry.journalId;
                           const siblings = journalPairsMap.get(entry.journalId) ?? [];
@@ -3765,6 +3988,23 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                       </tbody>
                     </table>
                   </div>
+
+                  <PaginationBar
+                    className="mt-4"
+                    page={ledgerPageQuery.page}
+                    size={ledgerPageQuery.size}
+                    totalElements={ledgerPageQuery.totalElements}
+                    totalPages={ledgerPageQuery.totalPages}
+                    itemCount={ledgerEntries.length}
+                    hasNext={ledgerPageQuery.hasNext}
+                    hasPrevious={ledgerPageQuery.hasPrevious}
+                    loading={ledgerPageQuery.isFetching}
+                    error={ledgerPageQuery.errorMessage}
+                    onRetry={ledgerPageQuery.refresh}
+                    onPageChange={ledgerPageQuery.setPage}
+                    onSizeChange={ledgerPageQuery.setSize}
+                    itemLabel={isEn ? 'entries' : 'bút toán'}
+                  />
                 </div>
                 )}
               </motion.div>
@@ -3815,13 +4055,21 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                         : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    {t('opsExtra.accountant.portal.gateway.tabs.auditTrail', { count: auditLogs.length })}
+                    {auditLogsPageQuery.data
+                      ? t('opsExtra.accountant.portal.gateway.tabs.auditTrail', {
+                          count: auditLogsPageQuery.totalElements,
+                        })
+                      : isEn
+                        ? 'Audit trail'
+                        : 'Nhật ký kiểm toán'}
                   </button>
                 </div>
 
                 {gatewaySubTab === 'PAYOS' && (
                   <div className="space-y-6">
                     <PayOsReviewPanel />
+                    <ComplaintReviewPanel />
+                    <CustomerRefundPanel />
 
                   </div>
                 )}
@@ -3907,44 +4155,64 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                           {t('opsExtra.accountant.portal.gateway.auditTrail.subtitle')}
                         </p>
                       </div>
-                      <input
-                        type="text"
-                        value={auditSearch}
-                        onChange={(e) => setAuditSearch(e.target.value)}
-                        placeholder={t('opsExtra.accountant.portal.gateway.auditTrail.searchPlaceholder')}
-                        className="rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-xs min-w-[260px]"
-                      />
+                      <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                        <input
+                          type="text"
+                          aria-label={isEn ? 'Filter by action code (server)' : 'Lọc mã hành động (máy chủ)'}
+                          value={auditActionFilter === 'ALL' ? '' : auditActionFilter}
+                          onChange={(e) => setAuditActionFilter(e.target.value.trim() ? e.target.value.trim().toUpperCase() : 'ALL')}
+                          placeholder={isEn ? 'Action code (server)…' : 'Mã hành động (toàn hệ thống)…'}
+                          className="min-h-10 w-full sm:w-48 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-mono"
+                        />
+                        <input
+                          type="text"
+                          aria-label={isEn ? 'Search audit logs (actor, action, tenant, details)' : 'Tìm nhật ký kiểm toán (tài khoản, hành động, đối tác, chi tiết)'}
+                          value={auditSearch}
+                          onChange={(e) => setAuditSearch(e.target.value)}
+                          placeholder={isEn ? 'Search actor, action, tenant, details…' : 'Tìm tài khoản, hành động, đối tác, chi tiết…'}
+                          className="min-h-10 w-full sm:w-auto sm:min-w-[220px] rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-xs"
+                        />
+                      </div>
                     </div>
 
                     <div className="space-y-2">
-                      {auditLogs
-                        .filter((a) => {
-                          const q = auditSearch.trim().toLowerCase();
-                          if (!q) return true;
-                          return `${a.action} ${a.actorUsername} ${a.tenantName} ${a.detailsJson}`
-                            .toLowerCase()
-                            .includes(q);
-                        })
-                        .map((log) => {
+                      {auditLogsPageQuery.loading && (
+                        <p className="py-8 text-center text-xs text-slate-500">
+                          {isEn ? 'Loading audit trail…' : 'Đang tải nhật ký kiểm toán…'}
+                        </p>
+                      )}
+                      {!auditLogsPageQuery.loading && auditLogsPageQuery.errorMessage && auditLogs.length === 0 && (
+                        <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800">
+                          {auditLogsPageQuery.errorMessage}
+                        </div>
+                      )}
+                      {!auditLogsPageQuery.loading && !auditLogsPageQuery.errorMessage && auditLogs.length === 0 && (
+                        <p className="py-8 text-center text-xs text-slate-400">
+                          {isEn ? 'No audit events match the current filter.' : 'Không có sự kiện kiểm toán phù hợp.'}
+                        </p>
+                      )}
+                      {auditLogs.map((log) => {
                           const open = expandedAuditId === log.auditId;
                           return (
                             <div
                               key={log.auditId}
                               className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-3.5 text-xs"
                             >
-                              <div
+                              <button
+                                type="button"
+                                aria-expanded={open}
                                 onClick={() => setExpandedAuditId(open ? null : log.auditId)}
-                                className="flex flex-wrap items-center justify-between gap-2 cursor-pointer"
+                                className="flex w-full flex-wrap items-center justify-between gap-2 text-left cursor-pointer"
                               >
-                                <div className="flex items-center gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
                                   <span className="rounded-lg bg-[#16422C] px-2 py-0.5 font-mono text-[10.5px] font-bold text-white">
                                     {log.action}
                                   </span>
                                   <span className="font-bold text-slate-800">@{log.actorUsername}</span>
                                   <span className="text-slate-500">• {log.tenantName}</span>
                                 </div>
-                                <span className="text-slate-400">{formatDateTimeLocale(log.createdAt, locale)}</span>
-                              </div>
+                                <span className="text-slate-400 tabular-nums">{formatDateTimeLocale(log.createdAt, locale)}</span>
+                              </button>
                               {open && (
                                 <pre className="mt-2.5 rounded-xl bg-slate-900 p-3 text-[11px] text-emerald-300 overflow-x-auto">
                                   {prettyJson(log.detailsJson)}
@@ -3954,6 +4222,23 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
                           );
                         })}
                     </div>
+
+                    <PaginationBar
+                      className="mt-4"
+                      page={auditLogsPageQuery.page}
+                      size={auditLogsPageQuery.size}
+                      totalElements={auditLogsPageQuery.totalElements}
+                      totalPages={auditLogsPageQuery.totalPages}
+                      itemCount={auditLogs.length}
+                      hasNext={auditLogsPageQuery.hasNext}
+                      hasPrevious={auditLogsPageQuery.hasPrevious}
+                      loading={auditLogsPageQuery.isFetching}
+                      error={auditLogsPageQuery.errorMessage}
+                      onRetry={auditLogsPageQuery.refresh}
+                      onPageChange={auditLogsPageQuery.setPage}
+                      onSizeChange={auditLogsPageQuery.setSize}
+                      itemLabel={isEn ? 'events' : 'sự kiện'}
+                    />
                   </div>
                 )}
               </motion.div>
@@ -3976,119 +4261,139 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
           >
             <motion.form
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="accountant-payout-modal-title"
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
               onSubmit={handleExecutePartnerPayout}
-              className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4"
+              className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl space-y-4"
             >
               <div className="flex items-start justify-between gap-3">
-                <div>
+                <div className="min-w-0">
                   <span className="text-[11px] font-bold uppercase text-[#16422C]">
-                    {t('opsExtra.accountant.portal.payoutModal.eyebrow')}
+                    {isEn ? 'External Bank Payout Reconciliation' : 'Đối soát ghi sổ chuyển khoản đã chi'}
                   </span>
-                  <h3 className="text-lg font-extrabold text-slate-900">
+                  <h3 id="accountant-payout-modal-title" className="text-lg font-extrabold text-slate-900">
                     {payoutModalPartner.tenantName}
                   </h3>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-500 break-words">
                     {t('opsExtra.accountant.portal.payoutModal.bankLabel')}{' '}
                     <strong>{payoutModalPartner.bankCode}</strong> •{' '}
                     {t('opsExtra.accountant.portal.payoutModal.accountLabel')}{' '}
-                    <strong>{payoutModalPartner.bankAccountNumber}</strong> ({payoutModalPartner.bankAccountHolder})
+                    <strong className="font-mono">{payoutModalPartner.bankAccountNumber}</strong> ({payoutModalPartner.bankAccountHolder})
                   </p>
                 </div>
                 <button
                   type="button"
+                  aria-label={t('opsExtra.accountant.portal.common.close')}
                   onClick={() => setPayoutModalPartner(null)}
-                  className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100"
+                  className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
+              <div className="rounded-2xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs leading-relaxed text-amber-950">
+                {isEn
+                  ? 'Ledger recording only: clicking submit records an external bank transfer you have already completed using its real bank reference. It does not send or initiate a bank transfer.'
+                  : 'Chỉ ghi sổ kế toán: thao tác này ghi nhận giao dịch chuyển khoản ngân hàng bạn đã thực hiện bên ngoài kèm mã UNC thật. Hệ thống không tự động gửi lệnh chuyển tiền ngân hàng.'}
+              </div>
+
               <div className="rounded-2xl bg-[#F4F8F4] border border-[#16422C]/15 p-3.5 text-xs space-y-1">
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-2">
                   <span>
                     {t('opsExtra.accountant.portal.payoutModal.grossPayable', {
                       rate: payoutModalPartner.commissionRatePct,
                     })}
                   </span>
-                  <strong>{formatVnd(payoutModalPartner.grossPartnerPayable)}</strong>
+                  <strong className="tabular-nums">{formatVnd(payoutModalPartner.grossPartnerPayable)}</strong>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-2">
                   <span>{t('opsExtra.accountant.portal.payoutModal.alreadyDisbursed')}</span>
-                  <strong>{formatVnd(payoutModalPartner.alreadyDisbursed)}</strong>
+                  <strong className="tabular-nums">{formatVnd(payoutModalPartner.alreadyDisbursed)}</strong>
                 </div>
-                <div className="flex justify-between text-sm pt-1 border-t border-[#16422C]/15 text-[#16422C]">
+                <div className="flex justify-between gap-2 text-sm pt-1 border-t border-[#16422C]/15 text-[#16422C]">
                   <span className="font-bold">{t('opsExtra.accountant.portal.payoutModal.maxRemaining')}</span>
-                  <span className="font-extrabold">{formatVnd(payoutModalPartner.remainingPayable)}</span>
+                  <span className="font-extrabold tabular-nums">{formatVnd(payoutModalPartner.remainingPayable)}</span>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label htmlFor="payout-amount-input" className="block text-xs font-bold text-slate-700 mb-1">
                     {t('opsExtra.accountant.portal.payoutModal.amountInputLabel')}
                   </label>
                   <input
+                    id="payout-amount-input"
                     type="number"
+                    required
                     min={1000}
                     max={payoutModalPartner.remainingPayable}
                     value={payoutAmount}
                     onChange={(e) => setPayoutAmount(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-extrabold text-[#16422C]"
+                    className="w-full min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-sm font-extrabold tabular-nums text-[#16422C]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    {t('opsExtra.accountant.portal.payoutModal.bankRefInputLabel')}
+                  <label htmlFor="payout-bank-ref-input" className="block text-xs font-bold text-slate-700 mb-1">
+                    {t('opsExtra.accountant.portal.payoutModal.bankRefInputLabel')} *
                   </label>
                   <input
+                    id="payout-bank-ref-input"
                     type="text"
+                    required
+                    placeholder={isEn ? 'e.g. UNC-VCB-20261204-001' : 'VD: UNC-VCB-20261204-001'}
                     value={payoutBankRef}
                     onChange={(e) => setPayoutBankRef(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-mono font-bold"
+                    className="w-full min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-xs font-mono font-bold"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label htmlFor="payout-period-input" className="block text-xs font-bold text-slate-700 mb-1">
                   {t('opsExtra.accountant.portal.payoutModal.periodLabelInput')}
                 </label>
                 <input
+                  id="payout-period-input"
                   type="text"
                   value={payoutPeriodLabel}
                   onChange={(e) => setPayoutPeriodLabel(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  className="w-full min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label htmlFor="payout-note-input" className="block text-xs font-bold text-slate-700 mb-1">
                   {t('opsExtra.accountant.portal.payoutModal.journalNoteInput')}
                 </label>
                 <input
+                  id="payout-note-input"
                   type="text"
                   value={payoutNote}
                   onChange={(e) => setPayoutNote(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  className="w-full min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-xs"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2">
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
+                  disabled={payoutSubmitting}
                   onClick={() => setPayoutModalPartner(null)}
-                  className="rounded-full border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                  className="inline-flex min-h-11 items-center rounded-full border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
                 >
                   {t('opsExtra.accountant.portal.common.cancel')}
                 </button>
-                <ActionButton type="submit" disabled={payoutSubmitting}>
-                  <Send className="h-4 w-4" />
+                <ActionButton type="submit" disabled={payoutSubmitting || !payoutBankRef.trim()}>
+                  <FileCheck2 className="h-4 w-4" />
                   {payoutSubmitting
                     ? t('opsExtra.accountant.portal.payoutModal.submittingBtn')
-                    : t('opsExtra.accountant.portal.payoutModal.submitBtn')}
+                    : isEn
+                      ? 'Record completed bank transfer'
+                      : 'Ghi sổ khoản ngân hàng đã chi'}
                 </ActionButton>
               </div>
             </motion.form>
@@ -4108,92 +4413,101 @@ export const AccountantAuditPortal: React.FC<AccountantAuditPortalProps> = ({
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
           >
             <motion.form
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="accountant-vat-modal-title"
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
               onSubmit={handleIssueVatInvoice}
-              className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4"
+              className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl space-y-4"
             >
-              <div className="flex items-start justify-between">
-                <div>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
                   <span className="text-[11px] font-bold uppercase text-purple-700">
                     {t('opsExtra.accountant.portal.vatModal.eyebrow')}
                   </span>
-                  <h3 className="text-lg font-extrabold text-slate-900">
+                  <h3 id="accountant-vat-modal-title" className="text-lg font-extrabold text-slate-900">
                     {t('opsExtra.accountant.portal.vatModal.title', { orderCode: vatModalOrder.orderCode })}
                   </h3>
                 </div>
                 <button
                   type="button"
+                  aria-label={t('opsExtra.accountant.portal.common.close')}
                   onClick={() => setVatModalOrder(null)}
-                  className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100"
+                  className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
               <div className="rounded-2xl bg-purple-50/70 border border-purple-200 p-3 text-xs space-y-1">
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-2">
                   <span>{t('opsExtra.accountant.portal.vatModal.orderGmvLabel')}</span>
-                  <strong>{formatVnd(vatModalOrder.grossOrderAmount)}</strong>
+                  <strong className="tabular-nums">{formatVnd(vatModalOrder.grossOrderAmount)}</strong>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-2">
                   <span>
                     {t('opsExtra.accountant.portal.vatModal.platformFeeLabel', {
                       rate: vatModalOrder.commissionRatePct,
                     })}
                   </span>
-                  <strong>{formatVnd(vatModalOrder.platformCommissionAmount)}</strong>
+                  <strong className="tabular-nums">{formatVnd(vatModalOrder.platformCommissionAmount)}</strong>
                 </div>
-                <div className="flex justify-between text-purple-900">
+                <div className="flex justify-between gap-2 text-purple-900">
                   <span>{t('opsExtra.accountant.portal.vatModal.vat10Label')}</span>
-                  <strong>{formatVnd(vatModalOrder.vatComponentAmount)}</strong>
+                  <strong className="tabular-nums">
+                    {isTaxUnconfigured ? t('opsExtra.accountant.portal.tax.unconfigured') : formatVnd(vatModalOrder.vatComponentAmount)}
+                  </strong>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label htmlFor="vat-invoice-number-input" className="block text-xs font-bold text-slate-700 mb-1">
                   {t('opsExtra.accountant.portal.vatModal.invoiceNumberLabel')}
                 </label>
                 <input
+                  id="vat-invoice-number-input"
                   type="text"
                   value={vatInvoiceNumber}
                   onChange={(e) => setVatInvoiceNumber(e.target.value)}
-                  placeholder="VD: 1C26TAA-000128"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-mono font-bold"
+                  placeholder={isEn ? 'e.g. 1C26TAA-000128' : 'VD: 1C26TAA-000128'}
+                  className="w-full min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-xs font-mono font-bold"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label htmlFor="vat-company-input" className="block text-xs font-bold text-slate-700 mb-1">
                   {t('opsExtra.accountant.portal.vatModal.companyNameLabel')}
                 </label>
                 <input
+                  id="vat-company-input"
                   type="text"
                   value={vatCompanyInput}
                   onChange={(e) => setVatCompanyInput(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  className="w-full min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label htmlFor="vat-tax-code-input" className="block text-xs font-bold text-slate-700 mb-1">
                   {t('opsExtra.accountant.portal.vatModal.taxCodeLabel')}
                 </label>
                 <input
+                  id="vat-tax-code-input"
                   type="text"
                   value={vatTaxCodeInput}
                   onChange={(e) => setVatTaxCodeInput(e.target.value)}
-                  placeholder="VD: 0101234567"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-mono"
+                  placeholder={isEn ? 'e.g. 0101234567' : 'VD: 0101234567'}
+                  className="w-full min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-xs font-mono"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2">
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setVatModalOrder(null)}
-                  className="rounded-full border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600"
+                  className="inline-flex min-h-11 items-center rounded-full border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600"
                 >
                   {t('opsExtra.accountant.portal.common.close')}
                 </button>

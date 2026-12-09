@@ -89,7 +89,7 @@ Các sai lệch read model quan trọng trong báo cáo 30/11 (tổng thu có pr
 
 **Source local chưa có bộ kiểm tra xanh hoàn chỉnh:** 3 test adapter OTP cũ lệch constructor nên bị loại khỏi test compilation **chỉ trong bản sao audit**, có ghi tên tại [source-build-limitations.json](assets/internal-system-audit-2026-12-03/source-build-limitations.json). Sau đó source integration vẫn không dựng được context: `ContactOtpDeliveryService` gọi `ObjectProvider<OtpSmsSender>.getIfAvailable()` nhưng cấu hình mặc định/test hiện tạo cả Brevo và SpeedSMS, gây `NoUniqueBeanDefinitionException`. Đây là blocker của candidate source/cấu hình đã thử, **không suy ra production đang chết**, vì JAR OTP đang chạy khác source local. Scope OTP đang thuộc tác vụ khác nên audit không ghi đè bản refactor.
 
-Thư mục bằng chứng: [internal-system-audit-2026-12-03](assets/internal-system-audit-2026-12-03/), [kết quả máy đọc](assets/internal-system-audit-2026-12-03/final-result.json). Runner/fixture: [scripts/qa/internal-system-audit](../scripts/qa/internal-system-audit/). Các summary giữ tách riêng source/deployed, kết quả đầu và kết quả đã hiệu chỉnh.
+Thư mục bằng chứng: [internal-system-audit-2026-12-03](assets/internal-system-audit-2026-12-03/), [kết quả máy đọc](assets/internal-system-audit-2026-12-03/final-result.json). Fixture Java: [scripts/qa/internal-system-audit](../scripts/qa/internal-system-audit/); one-off runners đã được dọn. Các summary giữ tách riêng source/deployed, kết quả đầu và kết quả đã hiệu chỉnh.
 
 ## 6. Production và các bước cần hoàn tất
 

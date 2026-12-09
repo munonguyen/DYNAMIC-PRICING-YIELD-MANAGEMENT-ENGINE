@@ -1,0 +1,15 @@
+{
+  "mode": "finance",
+  "lang": "vi",
+  "width": 390,
+  "checks": [
+    "Reviewer sees verified collection alongside requested refund",
+    "Rejected decision preserves input and leaves case unchanged",
+    "Finance decision submits version, reason and approved amount",
+    "Approval leads to reconciliation without claiming a completed bank refund",
+    "Layout fits viewport without horizontal overflow",
+    "No browser runtime errors"
+  ],
+  "errors": [],
+  "productionRequests": false
+}

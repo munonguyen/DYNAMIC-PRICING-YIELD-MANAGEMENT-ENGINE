@@ -1,0 +1,325 @@
+{
+  "sourceFiles": {
+    "src/main/java/com/yieldengine/controller/auth/AuthSessionController.java": {
+      "workingSha256": "50ac3bb0da927a92abfebb9a77b7993cac311b0d25e70cf6fa70d4fa356971f0",
+      "releaseSourceSha256": "50ac3bb0da927a92abfebb9a77b7993cac311b0d25e70cf6fa70d4fa356971f0",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/exception/AppException.java": {
+      "workingSha256": "493375c07a17c5f4c421172bb8e8e78dd6512e97532201d7e4f6d631bc2050b0",
+      "releaseSourceSha256": "493375c07a17c5f4c421172bb8e8e78dd6512e97532201d7e4f6d631bc2050b0",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/exception/BusinessConflictException.java": {
+      "workingSha256": "4fb805f408cf69ad1984dbaed4a5a73d6fdccf6711b9e382d50ca57a5234ec7a",
+      "releaseSourceSha256": "4fb805f408cf69ad1984dbaed4a5a73d6fdccf6711b9e382d50ca57a5234ec7a",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/exception/ErrorCode.java": {
+      "workingSha256": "a4b93d3e3a84b0ee1b867228e589f8aced5425ceb0905941464336383803c739",
+      "releaseSourceSha256": "a4b93d3e3a84b0ee1b867228e589f8aced5425ceb0905941464336383803c739",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/exception/ForbiddenAccessException.java": {
+      "workingSha256": "6c494b0ae7f1e5860d3bd028e909f2d485e8062d02b398c4003b8801858072a7",
+      "releaseSourceSha256": "6c494b0ae7f1e5860d3bd028e909f2d485e8062d02b398c4003b8801858072a7",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/exception/GlobalExceptionHandler.java": {
+      "workingSha256": "4021f4ca018fb485d580df48a82e77fe0f35d47da1349eafad4c5207ead286dd",
+      "releaseSourceSha256": "4021f4ca018fb485d580df48a82e77fe0f35d47da1349eafad4c5207ead286dd",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/exception/IdempotencyConflictException.java": {
+      "workingSha256": "39bae729f18138aa3bdd255f96a210a790031d50753737ed451978b1ce0ac0db",
+      "releaseSourceSha256": "39bae729f18138aa3bdd255f96a210a790031d50753737ed451978b1ce0ac0db",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/exception/InvalidTokenSignatureException.java": {
+      "workingSha256": "8adc71225f1ffe6f03ae858ff632f91943130669a7be78e77ef388aaa06f909b",
+      "releaseSourceSha256": "8adc71225f1ffe6f03ae858ff632f91943130669a7be78e77ef388aaa06f909b",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/exception/OtpDeliveryException.java": {
+      "workingSha256": "f1c71b55ad942e6e231ca019a867b107dac91e7d1f6e1a5485cce1b9157e80a1",
+      "releaseSourceSha256": "f1c71b55ad942e6e231ca019a867b107dac91e7d1f6e1a5485cce1b9157e80a1",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/exception/ResourceNotFoundException.java": {
+      "workingSha256": "e5491e7c59fce25a90030a00484cfc0860c3573fe03090445139e0a5d0fda946",
+      "releaseSourceSha256": "e5491e7c59fce25a90030a00484cfc0860c3573fe03090445139e0a5d0fda946",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/exception/SlotUnavailableException.java": {
+      "workingSha256": "60f14c50b39a4f09a61ad1643af0d7c9fa4dbce7428c7b76cdddc204b7e6ca6c",
+      "releaseSourceSha256": "60f14c50b39a4f09a61ad1643af0d7c9fa4dbce7428c7b76cdddc204b7e6ca6c",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/exception/TokenAlreadyConsumedException.java": {
+      "workingSha256": "930172de7e81273c38b8e65dea975c7c7468a91ebedefa8ecc4abfc9c7cf707b",
+      "releaseSourceSha256": "930172de7e81273c38b8e65dea975c7c7468a91ebedefa8ecc4abfc9c7cf707b",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/exception/TokenExpiredException.java": {
+      "workingSha256": "7c7d66e09ad331b25b3b9b10913e6729577ac6500e87596b638e0c38ecec8866",
+      "releaseSourceSha256": "7c7d66e09ad331b25b3b9b10913e6729577ac6500e87596b638e0c38ecec8866",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/exception/UnauthorizedException.java": {
+      "workingSha256": "de2684feec537881b4336bff4a4aea3377807a71e49418dbdb82c65aa3714cd9",
+      "releaseSourceSha256": "de2684feec537881b4336bff4a4aea3377807a71e49418dbdb82c65aa3714cd9",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/i18n/Messages.java": {
+      "workingSha256": "1ff58e66362c3b917b135686fdda741a4119b42968c010d2e1088aae9e7532cc",
+      "releaseSourceSha256": "1ff58e66362c3b917b135686fdda741a4119b42968c010d2e1088aae9e7532cc",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/security/RbacGuard.java": {
+      "workingSha256": "f2b5aeb05215cea9d3741d47b3f13ea3b81bdc768fd0a087b534f75b803c044b",
+      "releaseSourceSha256": "f2b5aeb05215cea9d3741d47b3f13ea3b81bdc768fd0a087b534f75b803c044b",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/security/turnstile/TurnstileErrors.java": {
+      "workingSha256": "4d25bf7aa790e879206f4d63f0fc0d3aff21224d4ef5c20ce6be4779e6b28112",
+      "releaseSourceSha256": "4d25bf7aa790e879206f4d63f0fc0d3aff21224d4ef5c20ce6be4779e6b28112",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/service/AccountCenterService.java": {
+      "workingSha256": "6d1597c3fe7ad7c480a5b052197344acfd308465c708d37746bc0e75ecd0e203",
+      "releaseSourceSha256": "6d1597c3fe7ad7c480a5b052197344acfd308465c708d37746bc0e75ecd0e203",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/service/AccountantRevenueService.java": {
+      "workingSha256": "207188a9c75198f85e0f9cfc1698efaffacd99fdab5c04b86b2a7f2259273146",
+      "releaseSourceSha256": "207188a9c75198f85e0f9cfc1698efaffacd99fdab5c04b86b2a7f2259273146",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/service/AuthService.java": {
+      "workingSha256": "b2cc89e9582639a4d62b118659ca3b18e354775ae8f724da06dcd7b20268952a",
+      "releaseSourceSha256": "b2cc89e9582639a4d62b118659ca3b18e354775ae8f724da06dcd7b20268952a",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/service/BankAndIdentityKycService.java": {
+      "workingSha256": "af8951dc19fda49dd22a42f803bfb29084013880297e9b408e474dcd2843f2c2",
+      "releaseSourceSha256": "af8951dc19fda49dd22a42f803bfb29084013880297e9b408e474dcd2843f2c2",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/service/BookingOrchestratorService.java": {
+      "workingSha256": "d5c6e373bf25c2892df4909635f2d8c43c19e9f96ab4a25021ef3a0032925ce5",
+      "releaseSourceSha256": "d5c6e373bf25c2892df4909635f2d8c43c19e9f96ab4a25021ef3a0032925ce5",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/service/CheckInService.java": {
+      "workingSha256": "09df113d0bdf177c563bb36368bb9f452d83e617e0daa45abe4022fbe67dafbc",
+      "releaseSourceSha256": "09df113d0bdf177c563bb36368bb9f452d83e617e0daa45abe4022fbe67dafbc",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/service/CheckoutPaymentService.java": {
+      "workingSha256": "582cdb6a81c545cb80f7ee94c41e07685fb365169728962bd516a029c75bb5c9",
+      "releaseSourceSha256": "4dda9c90cfaae4998afbba4b204c6688e1e47ce0c0ae28a9f6fc413ae617b183",
+      "usesProductionBusinessVariant": true
+    },
+    "src/main/java/com/yieldengine/service/CommunityHubService.java": {
+      "workingSha256": "201ee775ba5cfc4ec0f3f4de537f8e43ca874c2a11b81837d1143890bfad5c93",
+      "releaseSourceSha256": "201ee775ba5cfc4ec0f3f4de537f8e43ca874c2a11b81837d1143890bfad5c93",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/service/ContactVerificationService.java": {
+      "workingSha256": "bbcfee4dd8dd5fed6f07951b4998a17b43a3210d14727a2437b4643850c8715f",
+      "releaseSourceSha256": "7640f379fe580723f9c1aa94b39f05521eed3981c287fb09de8d253c4b0279c7",
+      "usesProductionBusinessVariant": true
+    },
+    "src/main/java/com/yieldengine/service/CourtDiscoveryService.java": {
+      "workingSha256": "c757121e7e27170af6f1d47fa8be524f7245a9782aba8ede9ed19da18b6df30e",
+      "releaseSourceSha256": "c757121e7e27170af6f1d47fa8be524f7245a9782aba8ede9ed19da18b6df30e",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/service/CourtFloorPlanService.java": {
+      "workingSha256": "e346d76d879bbb1f28a1a92e773558741024c8af6e997b300b90ecdd0af5c7f2",
+      "releaseSourceSha256": "e346d76d879bbb1f28a1a92e773558741024c8af6e997b300b90ecdd0af5c7f2",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/service/CourtReviewService.java": {
+      "workingSha256": "491e572b6bbf292cf392ad729a29b8abaac9084b045d9c5000d7f5338288e366",
+      "releaseSourceSha256": "491e572b6bbf292cf392ad729a29b8abaac9084b045d9c5000d7f5338288e366",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/service/GoogleOAuthService.java": {
+      "workingSha256": "16d78964bdfcf875e94c7e7eb91e5bb5e0f7860414b452e394b2418fafecf362",
+      "releaseSourceSha256": "16d78964bdfcf875e94c7e7eb91e5bb5e0f7860414b452e394b2418fafecf362",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/service/InventoryService.java": {
+      "workingSha256": "8ae81c8fb73affffbe9b4d57202c7e847973fc58581cd6471e87d2b21ecb53f9",
+      "releaseSourceSha256": "8ae81c8fb73affffbe9b4d57202c7e847973fc58581cd6471e87d2b21ecb53f9",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/service/MeteredRentalService.java": {
+      "workingSha256": "957e503efebe4cf0fabb48a34d0bdb5a41a02cadca87b22b2f9d626380bbd204",
+      "releaseSourceSha256": "957e503efebe4cf0fabb48a34d0bdb5a41a02cadca87b22b2f9d626380bbd204",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/service/ModerationService.java": {
+      "workingSha256": "ace211792ab9ab5fa7a850781ea784635d7b435c46f31399511d6846b987b789",
+      "releaseSourceSha256": "16937d8668604d68531dab85261913ede587a8d8cef345f22fd524c67a22b10a",
+      "usesProductionBusinessVariant": true
+    },
+    "src/main/java/com/yieldengine/service/PricingEngineService.java": {
+      "workingSha256": "5ddaf8d8573ba2dabddbb9d4a5c743ee6abaf861b5a9d1e94dde7e94a8492921",
+      "releaseSourceSha256": "5ddaf8d8573ba2dabddbb9d4a5c743ee6abaf861b5a9d1e94dde7e94a8492921",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/service/QrTicketEmailService.java": {
+      "workingSha256": "41eef8c3ba4f1c6520fbbf1b6428f39368ab62b4309ebc048bd541deafe7094f",
+      "releaseSourceSha256": "41eef8c3ba4f1c6520fbbf1b6428f39368ab62b4309ebc048bd541deafe7094f",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/service/TimeSlotSequenceHelper.java": {
+      "workingSha256": "d1d29e10196daf0410be8f3975cab0cd70f8be30369b1e0c56aee10136b1eff9",
+      "releaseSourceSha256": "d1d29e10196daf0410be8f3975cab0cd70f8be30369b1e0c56aee10136b1eff9",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/service/VenueMasterFloorService.java": {
+      "workingSha256": "bebee9042f31aff061149f8fee6861fa1d2282d634e663386ef17dc322b1806c",
+      "releaseSourceSha256": "bebee9042f31aff061149f8fee6861fa1d2282d634e663386ef17dc322b1806c",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/service/payos/PayOsBalanceService.java": {
+      "workingSha256": "4c4f51ef192ec12ab158468e6a9dcfab0533415416539a2cc955cf00fd400f75",
+      "releaseSourceSha256": "4c4f51ef192ec12ab158468e6a9dcfab0533415416539a2cc955cf00fd400f75",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/service/payos/PayOsGatewayClient.java": {
+      "workingSha256": "663ac10a6d487ddf241d55603851cabf7b1cfbde25c7d6b73b012c3f62e61406",
+      "releaseSourceSha256": "663ac10a6d487ddf241d55603851cabf7b1cfbde25c7d6b73b012c3f62e61406",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/service/payos/PayOsPaymentTransactions.java": {
+      "workingSha256": "20a9a8d82e9ce16763485181c5e72425421995bcd77a01fc7f035cebf18356e6",
+      "releaseSourceSha256": "20a9a8d82e9ce16763485181c5e72425421995bcd77a01fc7f035cebf18356e6",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/service/payos/PayOsSignature.java": {
+      "workingSha256": "6a59c1bc4ec9dab1a2e453b4555c2d1cc248eddac7944f8784c07c623bb0268b",
+      "releaseSourceSha256": "6a59c1bc4ec9dab1a2e453b4555c2d1cc248eddac7944f8784c07c623bb0268b",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/utils/CommunityRateLimiter.java": {
+      "workingSha256": "d6c603828aca35041e6d67625190e2893022c05bf1d3755e980e7bee2017a663",
+      "releaseSourceSha256": "d6c603828aca35041e6d67625190e2893022c05bf1d3755e980e7bee2017a663",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/validate/AuthAndRbacValidator.java": {
+      "workingSha256": "2bc2c2beedbfc0dce94d39e575ae7e4ff2f9fcd4ac5319bd98d268e13f5d5ffd",
+      "releaseSourceSha256": "2bc2c2beedbfc0dce94d39e575ae7e4ff2f9fcd4ac5319bd98d268e13f5d5ffd",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/validate/BookingAndOpsValidator.java": {
+      "workingSha256": "7a6778aba8461e948435fc543c4f33647dcadf9be2a9efb917bd98d6f187498d",
+      "releaseSourceSha256": "7a6778aba8461e948435fc543c4f33647dcadf9be2a9efb917bd98d6f187498d",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/validate/CourtFloorPlanValidator.java": {
+      "workingSha256": "c6e1c653768485396cbf809f666612f906d70c605ce418807da6082e6d8e4a54",
+      "releaseSourceSha256": "c6e1c653768485396cbf809f666612f906d70c605ce418807da6082e6d8e4a54",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/validate/InventoryAndPolicyValidator.java": {
+      "workingSha256": "1b18a3694a54b04f16b32619ce5520b076d490634bad302f44818520975e6709",
+      "releaseSourceSha256": "1b18a3694a54b04f16b32619ce5520b076d490634bad302f44818520975e6709",
+      "usesProductionBusinessVariant": false
+    },
+    "src/main/java/com/yieldengine/validate/ReviewAndCommunityValidator.java": {
+      "workingSha256": "417fb301a1f8ad46fa51ec7d386d6282c825808dc44f95a8251c8cdbc6b256cf",
+      "releaseSourceSha256": "417fb301a1f8ad46fa51ec7d386d6282c825808dc44f95a8251c8cdbc6b256cf",
+      "usesProductionBusinessVariant": false
+    }
+  },
+  "javaHome": "/Users/munonguyen/Library/Java/JavaVirtualMachines/ms-17.0.19/Contents/Home",
+  "overlayClasses": [
+    "com/yieldengine/controller/auth/AuthSessionController.class",
+    "com/yieldengine/exception/AppException.class",
+    "com/yieldengine/exception/BusinessConflictException.class",
+    "com/yieldengine/exception/ErrorCode.class",
+    "com/yieldengine/exception/ForbiddenAccessException.class",
+    "com/yieldengine/exception/GlobalExceptionHandler.class",
+    "com/yieldengine/exception/IdempotencyConflictException.class",
+    "com/yieldengine/exception/InvalidTokenSignatureException.class",
+    "com/yieldengine/exception/OtpDeliveryException.class",
+    "com/yieldengine/exception/ResourceNotFoundException.class",
+    "com/yieldengine/exception/SlotUnavailableException.class",
+    "com/yieldengine/exception/TokenAlreadyConsumedException.class",
+    "com/yieldengine/exception/TokenExpiredException.class",
+    "com/yieldengine/exception/UnauthorizedException.class",
+    "com/yieldengine/i18n/Messages.class",
+    "com/yieldengine/security/RbacGuard.class",
+    "com/yieldengine/security/turnstile/TurnstileErrors.class",
+    "com/yieldengine/service/AccountCenterService.class",
+    "com/yieldengine/service/AccountantRevenueService.class",
+    "com/yieldengine/service/AuthService.class",
+    "com/yieldengine/service/BankAndIdentityKycService.class",
+    "com/yieldengine/service/BookingOrchestratorService$1.class",
+    "com/yieldengine/service/BookingOrchestratorService.class",
+    "com/yieldengine/service/CheckInService.class",
+    "com/yieldengine/service/CheckoutPaymentService.class",
+    "com/yieldengine/service/CommunityHubService$1.class",
+    "com/yieldengine/service/CommunityHubService$2.class",
+    "com/yieldengine/service/CommunityHubService.class",
+    "com/yieldengine/service/ContactVerificationService$NormalizedContact.class",
+    "com/yieldengine/service/ContactVerificationService.class",
+    "com/yieldengine/service/CourtDiscoveryService$1.class",
+    "com/yieldengine/service/CourtDiscoveryService.class",
+    "com/yieldengine/service/CourtFloorPlanService$1.class",
+    "com/yieldengine/service/CourtFloorPlanService$2.class",
+    "com/yieldengine/service/CourtFloorPlanService$BookingAvailability.class",
+    "com/yieldengine/service/CourtFloorPlanService$BookingCourt.class",
+    "com/yieldengine/service/CourtFloorPlanService$BookingStatus.class",
+    "com/yieldengine/service/CourtFloorPlanService$CourtPlacement.class",
+    "com/yieldengine/service/CourtFloorPlanService$Draft.class",
+    "com/yieldengine/service/CourtFloorPlanService$Editor.class",
+    "com/yieldengine/service/CourtFloorPlanService$FloorLandmark.class",
+    "com/yieldengine/service/CourtFloorPlanService$Layout.class",
+    "com/yieldengine/service/CourtFloorPlanService$PhysicalCourt.class",
+    "com/yieldengine/service/CourtFloorPlanService$VenueModelSpec.class",
+    "com/yieldengine/service/CourtFloorPlanService.class",
+    "com/yieldengine/service/CourtReviewService$1.class",
+    "com/yieldengine/service/CourtReviewService$2.class",
+    "com/yieldengine/service/CourtReviewService.class",
+    "com/yieldengine/service/GoogleOAuthService.class",
+    "com/yieldengine/service/InventoryService.class",
+    "com/yieldengine/service/MeteredRentalService.class",
+    "com/yieldengine/service/ModerationService.class",
+    "com/yieldengine/service/PricingEngineService.class",
+    "com/yieldengine/service/QrTicketEmailService.class",
+    "com/yieldengine/service/TimeSlotSequenceHelper.class",
+    "com/yieldengine/service/VenueMasterFloorService$Action.class",
+    "com/yieldengine/service/VenueMasterFloorService$Court.class",
+    "com/yieldengine/service/VenueMasterFloorService$Editor.class",
+    "com/yieldengine/service/VenueMasterFloorService$Group.class",
+    "com/yieldengine/service/VenueMasterFloorService$InternalViews.class",
+    "com/yieldengine/service/VenueMasterFloorService$Landmark.class",
+    "com/yieldengine/service/VenueMasterFloorService$LandmarkType.class",
+    "com/yieldengine/service/VenueMasterFloorService$Layout.class",
+    "com/yieldengine/service/VenueMasterFloorService$Placement.class",
+    "com/yieldengine/service/VenueMasterFloorService$Plan.class",
+    "com/yieldengine/service/VenueMasterFloorService$Save.class",
+    "com/yieldengine/service/VenueMasterFloorService$Stored.class",
+    "com/yieldengine/service/VenueMasterFloorService$Unit.class",
+    "com/yieldengine/service/VenueMasterFloorService.class",
+    "com/yieldengine/service/payos/PayOsBalanceService$Attempt.class",
+    "com/yieldengine/service/payos/PayOsBalanceService.class",
+    "com/yieldengine/service/payos/PayOsGatewayClient$GatewayLink.class",
+    "com/yieldengine/service/payos/PayOsGatewayClient$Rejected.class",
+    "com/yieldengine/service/payos/PayOsGatewayClient.class",
+    "com/yieldengine/service/payos/PayOsPaymentTransactions.class",
+    "com/yieldengine/service/payos/PayOsSignature.class",
+    "com/yieldengine/utils/CommunityRateLimiter$LocalBucket.class",
+    "com/yieldengine/utils/CommunityRateLimiter.class",
+    "com/yieldengine/validate/AuthAndRbacValidator.class",
+    "com/yieldengine/validate/BookingAndOpsValidator.class",
+    "com/yieldengine/validate/CourtFloorPlanValidator.class",
+    "com/yieldengine/validate/InventoryAndPolicyValidator.class",
+    "com/yieldengine/validate/ReviewAndCommunityValidator.class"
+  ]
+}

@@ -1,5 +1,7 @@
 package com.yieldengine.entity;
 
+import com.yieldengine.id.UuidV7Generated;
+
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -25,7 +27,7 @@ import java.util.UUID;
 public class Tenant {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
+    @UuidV7Generated
     private UUID id;
 
     @Column(nullable = false, unique = true, length = 50)

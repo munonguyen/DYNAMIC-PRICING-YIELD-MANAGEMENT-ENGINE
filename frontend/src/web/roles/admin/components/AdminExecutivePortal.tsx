@@ -27,6 +27,7 @@ import type {
   VenueProviderInfo,
 } from '@shared/types/marketplace';
 import { formatVnd, marketplaceApi } from '@shared/api/marketplaceApi';
+import { fetchAdminAuditLogsPage, fetchAdminUsersPage } from '@shared/api/paginationApi';
 import { EXPO_EASE, ScrollReveal } from '@shared/components/ui/motionPrimitives';
 import { ActionButton } from '@shared/components/ui/FairwayControls';
 import { AdminPlatformDashboard } from './AdminPlatformDashboard';
@@ -174,7 +175,8 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
   onToggleListingPublished,
   onLogout,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isVi = i18n.language.startsWith('vi');
   const isAdmin = activeRole === 'ADMIN';
   const [internalTabState, setInternalTabState] = useState<AdminHeaderTabId>('OPERATIONS');
   const activeTab = controlledTab ?? internalTabState;
@@ -188,21 +190,36 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [platformDays, setPlatformDays] = useState<number>(7);
   const [platformAnalytics, setPlatformAnalytics] = useState<AnalyticsDashboardData | null>(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState<boolean>(true);
+  const [analyticsError, setAnalyticsError] = useState<string | null>(null);
   const [reindexingEs, setReindexingEs] = useState<boolean>(false);
   const [tenants, setTenants] = useState<import('@shared/types/marketplace').AdminTenantOverview[]>([]);
-  const [accounts, setAccounts] = useState<AdminUserAccount[]>([]);
+  const [accountTotals, setAccountTotals] = useState<{ total: number; active: number }>({
+    total: 0,
+    active: 0,
+  });
   const [accountsLive, setAccountsLive] = useState<boolean>(false);
   const [accountsLoading, setAccountsLoading] = useState<boolean>(false);
   const [recentAuditLogs, setRecentAuditLogs] = useState<AdminAuditLogEntry[]>([]);
 
   const loadPlatformAnalytics = async () => {
     setReindexingEs(true);
+    setAnalyticsLoading(true);
+    setAnalyticsError(null);
     try {
       const data = await marketplaceApi.fetchPlatformAnalytics(platformDays, listings);
       setPlatformAnalytics(data);
-    } catch {
+    } catch (err) {
       setPlatformAnalytics(null);
+      setAnalyticsError(
+        err instanceof Error && err.message
+          ? err.message
+          : isVi
+            ? 'Không thể tải dữ liệu phân tích nền tảng.'
+            : 'Unable to load platform analytics.'
+      );
     } finally {
+      setAnalyticsLoading(false);
       setReindexingEs(false);
     }
   };
@@ -210,19 +227,22 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
   const loadAdminAccounts = useCallback(async () => {
     setAccountsLoading(true);
     try {
-      const res = await marketplaceApi.listAdminAccounts();
-      setAccounts(res.accounts);
-      setAccountsLive(res.live);
-      if (res.live) {
-        marketplaceApi
-          .fetchAdminAuditLogsStrict(undefined, undefined, 8)
-          .then((logs) => setRecentAuditLogs(logs))
-          .catch(() => {
-            // Silently ignore if backend audit endpoint is unavailable
-          });
-      }
+      const [allPage, activePage] = await Promise.all([
+        fetchAdminUsersPage({ page: 0, size: 1 }),
+        fetchAdminUsersPage({ page: 0, size: 1, status: 'ACTIVE' }),
+      ]);
+      setAccountTotals({
+        total: allPage.totalElements,
+        active: activePage.totalElements,
+      });
+      setAccountsLive(true);
+      fetchAdminAuditLogsPage({ page: 0, size: 8 })
+        .then((pageRes) => setRecentAuditLogs(pageRes.items))
+        .catch(() => {
+          // Silently ignore if backend audit endpoint is unavailable
+        });
     } catch {
-      setAccounts([]);
+      setAccountTotals({ total: 0, active: 0 });
       setAccountsLive(false);
     } finally {
       setAccountsLoading(false);
@@ -238,11 +258,24 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
       loading = true;
       try {
         const data = await marketplaceApi.fetchPlatformAnalytics(platformDays, listings);
-        if (active) setPlatformAnalytics(data);
-      } catch {
-        if (active) setPlatformAnalytics(null);
+        if (active) {
+          setPlatformAnalytics(data);
+          setAnalyticsError(null);
+        }
+      } catch (err) {
+        if (active) {
+          setPlatformAnalytics(null);
+          setAnalyticsError(
+            err instanceof Error && err.message
+              ? err.message
+              : isVi
+                ? 'Không thể đồng bộ dữ liệu phân tích nền tảng.'
+                : 'Unable to sync platform analytics.'
+          );
+        }
       } finally {
         loading = false;
+        if (active) setAnalyticsLoading(false);
       }
     };
     void poll();
@@ -260,32 +293,15 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
   };
 
   const accountStats = useMemo(() => {
-    const activeAccounts = accounts.filter((a) => a.status === 'ACTIVE').length;
-    const lockedAccounts = accounts.length - activeAccounts;
-    const byRole: Record<RoleCode, number> = {
-      ADMIN: 0,
-      MANAGER: 0,
-      ACCOUNTANT: 0,
-      STAFF: 0,
-      MODERATOR: 0,
-      USER: 0,
-    };
-    for (const acc of accounts) {
-      const seen = new Set<RoleCode>();
-      for (const r of acc.roles) {
-        if (!seen.has(r.roleCode)) {
-          seen.add(r.roleCode);
-          byRole[r.roleCode] = (byRole[r.roleCode] ?? 0) + 1;
-        }
-      }
-    }
+    const totalAccounts = accountTotals.total;
+    const activeAccounts = accountTotals.active;
+    const lockedAccounts = Math.max(0, totalAccounts - activeAccounts);
     return {
-      totalAccounts: accounts.length,
+      totalAccounts,
       activeAccounts,
       lockedAccounts,
-      byRole,
     };
-  }, [accounts]);
+  }, [accountTotals]);
 
   useEffect(() => {
     let active = true;
@@ -316,7 +332,7 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
       id: 'OPERATIONS',
       label: isAdmin ? t('opsExtra.admin.execPortal.nav.opsAdmin') : t('opsExtra.admin.execPortal.nav.opsAccountant'),
       subtitle: t('opsExtra.admin.execPortal.nav.opsSub'),
-      badge: t('opsExtra.admin.execPortal.nav.opsBadge', { count: platformStats.totalProviders }),
+      badge: `${platformStats.publishedCount}/${platformStats.totalGroups}`,
     },
     {
       id: 'USER_ACCOUNTS',
@@ -380,7 +396,7 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
                   ✓ Scope: PLATFORM (Multi-Tenant Governance)
                 </span>
                 <span className="rounded-full border border-white/15 bg-black/25 px-3 py-1 text-[11px] text-white/80">
-                  {t('opsExtra.admin.execPortal.hero.sessionPrefix')}: @{session.username}
+                  {t('opsExtra.admin.execPortal.hero.sessionPrefix').replace(/:+\s*$/, '')}: @{session.username}
                 </span>
               </div>
 
@@ -494,16 +510,46 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
             <div className="rounded-[24px] border border-neutral-200/90 bg-white p-5 shadow-xs space-y-3 text-xs">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-[#0F172A]">{t('opsExtra.admin.execPortal.pod.title')}</span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#E6F1F8] px-2.5 py-0.5 text-[10px] font-bold text-[#0E4F7E]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  {platformAnalytics ? t('opsExtra.admin.execPortal.pod.dataReady') : t('opsExtra.admin.execPortal.pod.loading')}
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                    analyticsError
+                      ? 'bg-rose-50 text-rose-700'
+                      : platformAnalytics
+                        ? 'bg-[#E6F1F8] text-[#0E4F7E]'
+                        : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      analyticsError
+                        ? 'bg-rose-500'
+                        : platformAnalytics
+                          ? 'bg-emerald-500'
+                          : 'bg-slate-400'
+                    }`}
+                  />
+                  {analyticsError
+                    ? isVi
+                      ? 'Lỗi đồng bộ'
+                      : 'Sync error'
+                    : platformAnalytics
+                      ? t('opsExtra.admin.execPortal.pod.dataReady')
+                      : t('opsExtra.admin.execPortal.pod.loading')}
                 </span>
               </div>
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between rounded-xl bg-[#F8FAFC] px-3 py-2 border border-neutral-200/60">
                   <span className="text-neutral-600">{t('opsExtra.admin.execPortal.pod.doubleEntryLabel')}</span>
-                  <span className="font-bold text-[#0F766E]">
+                  <span
+                    className={`font-bold ${
+                      !reconciliation
+                        ? 'text-slate-500'
+                        : reconciliation.doubleEntryBalanced
+                          ? 'text-[#0F766E]'
+                          : 'text-amber-700'
+                    }`}
+                  >
                     {reconciliation
                       ? reconciliation.doubleEntryBalanced
                         ? t('opsExtra.admin.execPortal.pod.debitEqualsCredit')
@@ -529,9 +575,17 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
                 {t('opsExtra.admin.execPortal.pod.partnerChatBtn')}
               </button>
 
-              <div className="flex items-center justify-center gap-1.5 pt-1 text-[10.5px] font-semibold text-neutral-500">
-                <Database className="h-3 w-3 text-[#0E4F7E]" />
-                {accountsLive ? t('opsExtra.admin.execPortal.pod.dbLive') : t('opsExtra.admin.execPortal.pod.sessionSynced')}
+              <div
+                className={`flex items-center justify-center gap-1.5 pt-1 text-[10.5px] font-semibold ${
+                  accountsLive ? 'text-neutral-500' : 'text-amber-700'
+                }`}
+              >
+                <Database className={`h-3 w-3 ${accountsLive ? 'text-[#0E4F7E]' : 'text-amber-600'}`} />
+                {accountsLive
+                  ? t('opsExtra.admin.execPortal.pod.dbLive')
+                  : isVi
+                    ? 'Chưa đồng bộ danh sách tài khoản'
+                    : 'Account directory not synced'}
               </div>
             </div>
           </aside>
@@ -542,6 +596,8 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
             <AnimatePresence>
               {toastMsg && (
                 <motion.div
+                  role="status"
+                  aria-live="polite"
                   initial={{ opacity: 0, y: -8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
@@ -563,6 +619,35 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
                   transition={{ duration: 0.24, ease: EXPO_EASE }}
                   className="space-y-6"
                 >
+                  {analyticsError && !platformAnalytics && (
+                    <div
+                      role="alert"
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[24px] border border-rose-200 bg-rose-50 px-5 py-4 text-xs text-rose-900"
+                    >
+                      <div>
+                        <p className="font-bold">
+                          {isVi ? 'Không thể tải phân tích nền tảng' : 'Platform analytics unavailable'}
+                        </p>
+                        <p className="mt-0.5 text-rose-700">{analyticsError}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void loadPlatformAnalytics()}
+                        disabled={reindexingEs}
+                        className="min-h-10 shrink-0 rounded-full border border-rose-300 bg-white px-4 py-2 text-xs font-bold text-rose-900 hover:bg-rose-100 disabled:opacity-50 cursor-pointer"
+                      >
+                        {isVi ? 'Thử tải lại' : 'Retry'}
+                      </button>
+                    </div>
+                  )}
+                  {!platformAnalytics && !analyticsError && analyticsLoading && (
+                    <div
+                      role="status"
+                      className="rounded-[24px] border border-neutral-200 bg-white px-5 py-8 text-center text-xs text-neutral-500"
+                    >
+                      {isVi ? 'Đang tải phân tích nền tảng…' : 'Loading platform analytics…'}
+                    </div>
+                  )}
                   {platformAnalytics && (
                     <AdminPlatformDashboard
                       analytics={platformAnalytics}
@@ -728,9 +813,10 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
               transition={{ duration: 0.24, ease: EXPO_EASE }}
             >
               <AdminAccountManager
-                accounts={accounts}
                 liveFromDb={accountsLive}
                 loading={accountsLoading}
+                totalAccountsGlobal={accountStats.totalAccounts}
+                activeAccountsGlobal={accountStats.activeAccounts}
                 currentUsername={session.username}
                 isAdmin={isAdmin}
                 onRefresh={loadAdminAccounts}
@@ -756,7 +842,7 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
                 onJumpToKyc={() => setActiveTab('ADMIN_KYC')}
                 onJumpToAccounts={() => setActiveTab('USER_ACCOUNTS')}
                 pendingKycCount={platformStats.pendingKycCount}
-                managerAccountsCount={accountStats.byRole.MANAGER}
+                managerAccountsCount={accountStats.totalAccounts}
                 onFlashToast={flashToast}
               />
             </motion.div>
@@ -800,7 +886,15 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
                       {t('opsExtra.admin.execPortal.ledger.heading')}
                     </h3>
                   </div>
-                  <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-bold text-[#0F766E]">
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-bold ${
+                      !reconciliation
+                        ? 'bg-slate-100 text-slate-600'
+                        : reconciliation.doubleEntryBalanced
+                          ? 'bg-teal-50 text-[#0F766E]'
+                          : 'bg-amber-50 text-amber-800'
+                    }`}
+                  >
                     {reconciliation
                       ? reconciliation.doubleEntryBalanced
                         ? t('opsExtra.admin.execPortal.ledger.balancedBadge')
@@ -859,6 +953,13 @@ export const AdminExecutivePortal: React.FC<AdminExecutivePortalProps> = ({
                   </p>
                 </div>
                 <div className="divide-y divide-neutral-100">
+                  {tenants.length === 0 && (
+                    <div className="px-6 py-8 text-center text-xs text-neutral-500">
+                      {isVi
+                        ? 'Chưa có đối tác nào hoặc không tải được biểu phí hoa hồng.'
+                        : 'No partner tenants loaded for the commission schedule.'}
+                    </div>
+                  )}
                   {tenants.map((prov) => (
                     <div
                       key={prov.id}

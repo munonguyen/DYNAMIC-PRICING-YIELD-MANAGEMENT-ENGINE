@@ -147,6 +147,7 @@ class CheckInPinSecurityTest {
         lenient().when(rbacGuard.requireAuthenticated()).thenReturn(staffPrincipal);
         lenient().when(reservationRepository.lockByReservationId(reservationId)).thenReturn(Optional.of(reservation));
         lenient().when(reservationRepository.findByReservationId(reservationId)).thenReturn(Optional.of(reservation));
+        lenient().when(resourceGroupRepository.findById(groupId)).thenReturn(Optional.of(group));
         lenient().when(checkInRepository.existsByReservationId(reservationId)).thenReturn(false);
         lenient().when(jdbcTemplate.queryForObject(anyString(), eq(Timestamp.class)))
                 .thenReturn(Timestamp.from(Instant.now()));

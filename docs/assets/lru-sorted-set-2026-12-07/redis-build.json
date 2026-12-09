@@ -1,0 +1,5 @@
+{
+  "sourceUrl": "https://codeload.github.com/redis/redis/tar.gz/refs/tags/7.4.2",
+  "sha256": "199ebc73ff858ae3ac122ebea7e483d5da0c1ee2f1de73b6404d4780036e9474",
+  "reason": "Local Docker daemon was offline; native Redis used only for disposable loopback fixtures."
+}

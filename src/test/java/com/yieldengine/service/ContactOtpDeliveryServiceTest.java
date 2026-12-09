@@ -10,6 +10,20 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ContactOtpDeliveryServiceTest {
     @Test
+    void brevoSelectionDoesNotCreateAnAmbiguousSmsDependency() {
+        new ApplicationContextRunner().withUserConfiguration(ContactOtpDeliveryService.class, SpeedSmsOtpSender.class,
+                        BrevoSmsOtpSender.class, SmtpOtpEmailSender.class, OtpEmailTemplateRenderer.class)
+                .withBean(com.yieldengine.config.BrevoSmsProperties.class, () -> new com.yieldengine.config.BrevoSmsProperties("", "", false))
+                .withBean(com.fasterxml.jackson.databind.ObjectMapper.class, com.fasterxml.jackson.databind.ObjectMapper::new)
+                .withPropertyValues("account.verification.sms.provider=BREVO")
+                .run(context -> {
+                    assertNull(context.getStartupFailure());
+                    assertNotNull(context.getBean(ContactOtpDeliveryService.class));
+                    assertFalse(context.getBean(ContactOtpDeliveryService.class).available("PHONE"));
+                });
+    }
+
+    @Test
     void springWiresSpeedSmsAndExposesPhoneReadinessWithoutTwilio() {
         new ApplicationContextRunner().withUserConfiguration(ContactOtpDeliveryService.class, SpeedSmsOtpSender.class,
                         SmtpOtpEmailSender.class, OtpEmailTemplateRenderer.class)
@@ -25,17 +39,12 @@ class ContactOtpDeliveryServiceTest {
 
     @Test
     void explicitProviderDoesNotSilentlySwitchToAnotherConfiguredService() {
-        var speedSms = new SpeedSmsOtpSender("fixture-token", 2, "");
-        assertFalse(new ContactOtpDeliveryService(null, "", "", false,
-                "", "", "", "", speedSms, "TWILIO").available("PHONE"));
-        assertFalse(new ContactOtpDeliveryService(null, "", "", false,
-                "AC" + "0".repeat(32), "fixture", "+14155552671", "",
-                new SpeedSmsOtpSender("", 2, ""), "SPEEDSMS").available("PHONE"));
-        assertFalse(new ContactOtpDeliveryService(null, "", "", false,
-                "", "", "", "", speedSms, "INVALID").available("PHONE"));
-        assertFalse(new ContactOtpDeliveryService(null, "", "", false,
-                "AC" + "0".repeat(32), "fixture", "+14155552671", "",
-                new SpeedSmsOtpSender("fixture-token", 3, ""), "AUTO").available("PHONE"));
+        for (String provider : java.util.List.of("TWILIO", "INVALID", "BREVO")) {
+            assertFalse(new ContactOtpDeliveryService(null,
+                    new SpeedSmsOtpSender("fixture-token",2,"",true,provider)).available("PHONE"));
+        }
+        assertFalse(new ContactOtpDeliveryService(null,new SpeedSmsOtpSender("",2,"",true,"SPEEDSMS")).available("PHONE"));
+        assertFalse(new ContactOtpDeliveryService(null,new SpeedSmsOtpSender("fixture-token",3,"",true,"AUTO")).available("PHONE"));
     }
 
     @Test

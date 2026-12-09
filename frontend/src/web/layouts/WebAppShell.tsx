@@ -8,7 +8,12 @@ import type {
   VenueAnnouncement,
 } from '@shared/types/marketplace';
 import type { LessorPortalTabId } from '@web/roles/lessor/components/LessorPartnerPortal';
-import { SystemToast, type SystemNotice } from '@shared/components/ui/SystemToast';
+import {
+  SystemConnectivityBanner,
+  SystemToast,
+  type ConnectivityBannerState,
+  type SystemNotice,
+} from '@shared/components/ui/SystemToast';
 import { FairwayHeader, type AdminHeaderTabId } from './FairwayHeader';
 import { WebFooter } from './WebFooter';
 
@@ -20,6 +25,9 @@ interface WebAppShellProps {
   adminTab: AdminHeaderTabId;
   operationNotice: SystemNotice | null;
   onDismissNotice: () => void;
+  connectivityBanner?: ConnectivityBannerState | null;
+  onRetryConnectivity?: () => void;
+  onDismissConnectivity?: () => void;
   onNavigate: (page: AppPageId) => void;
   onSelectRole: (role: RoleCode) => void;
   onOpenAuthModal: () => void;
@@ -44,6 +52,9 @@ export const WebAppShell: React.FC<WebAppShellProps> = ({
   adminTab,
   operationNotice,
   onDismissNotice,
+  connectivityBanner,
+  onRetryConnectivity,
+  onDismissConnectivity,
   onNavigate,
   onSelectRole,
   onOpenAuthModal,
@@ -93,6 +104,13 @@ export const WebAppShell: React.FC<WebAppShellProps> = ({
             </div>
           }
         >
+          {connectivityBanner && (
+            <SystemConnectivityBanner
+              state={connectivityBanner}
+              onRetry={onRetryConnectivity}
+              onDismiss={onDismissConnectivity}
+            />
+          )}
           {operationNotice && <SystemToast notice={operationNotice} onDismiss={onDismissNotice} />}
           {children}
         </Suspense>

@@ -4,6 +4,18 @@ function getIntlLocale(): 'en-US' | 'vi-VN' {
   return getCurrentMobileLanguage() === 'en' ? 'en-US' : 'vi-VN';
 }
 
+export function formatRating(rating?: number | null): string {
+  return typeof rating === 'number' && Number.isFinite(rating) && rating >= 1 && rating <= 5
+    ? rating.toFixed(1)
+    : '—';
+}
+
+export function formatReviewStars(rating?: number | null): string {
+  return typeof rating === 'number' && Number.isFinite(rating) && rating >= 1 && rating <= 5
+    ? '★'.repeat(Math.round(rating))
+    : '—';
+}
+
 export function formatVnd(amount: number): string {
   return `${Math.round(amount || 0).toLocaleString(getIntlLocale())}₫`;
 }

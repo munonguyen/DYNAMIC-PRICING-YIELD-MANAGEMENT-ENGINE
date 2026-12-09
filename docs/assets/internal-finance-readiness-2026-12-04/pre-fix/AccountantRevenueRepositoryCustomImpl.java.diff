@@ -1,0 +1,87 @@
+diff --git a/src/main/java/com/yieldengine/repository/custom/AccountantRevenueRepositoryCustomImpl.java b/src/main/java/com/yieldengine/repository/custom/AccountantRevenueRepositoryCustomImpl.java
+index 59dfc86..d5d32a6 100644
+--- a/src/main/java/com/yieldengine/repository/custom/AccountantRevenueRepositoryCustomImpl.java
++++ b/src/main/java/com/yieldengine/repository/custom/AccountantRevenueRepositoryCustomImpl.java
+@@ -283,23 +283,26 @@ public class AccountantRevenueRepositoryCustomImpl implements AccountantRevenueR
+                         booking_pay_totals AS (
+                             SELECT
+                                 p.booking_id,
+-                                COALESCE(SUM(CASE WHEN p.status = 'SUCCESS' AND p.gateway_verified_at IS NOT NULL
++                                COALESCE(SUM(CASE WHEN p.status = 'SUCCESS' AND p.financially_confirmed_at IS NOT NULL
+                                     AND p.payment_type IN ('DEPOSIT', 'BALANCE', 'FULL_SETTLEMENT') THEN p.amount ELSE 0 END), 0) AS paid_amt,
+-                                COALESCE(SUM(CASE WHEN p.status = 'SUCCESS' AND p.gateway_verified_at IS NOT NULL
++                                COALESCE(SUM(CASE WHEN p.status = 'SUCCESS' AND p.financially_confirmed_at IS NOT NULL
+                                     AND p.payment_type = 'REFUND' THEN p.amount ELSE 0 END), 0) AS refunded_amt,
+-                                COALESCE(MAX(CASE WHEN p.status = 'SUCCESS' AND p.gateway_verified_at IS NOT NULL
++                                COALESCE(MAX(CASE WHEN p.status = 'SUCCESS' AND p.financially_confirmed_at IS NOT NULL
+                                     AND p.payment_type IN ('DEPOSIT', 'BALANCE', 'FULL_SETTLEMENT') THEN p.provider END), '—') AS provider
+-                            FROM payments p
++                            FROM payment_confirmation_facts p
+                             JOIN booking_scope bs ON bs.booking_id = p.booking_id
+                             GROUP BY p.booking_id
+                         ),
+-                        res_ledger_comm AS (
+-                            SELECT le.reservation_id, SUM(le.amount) AS comm_amt
++                        res_ledger_allocations AS (
++                            SELECT le.reservation_id, le.tenant_id,
++                                   COALESCE(SUM(CASE WHEN le.direction='CREDIT' THEN le.amount ELSE -le.amount END)
++                                       FILTER (WHERE le.account_code='PLATFORM_COMMISSION_REVENUE'), 0) AS comm_amt,
++                                   COALESCE(SUM(CASE WHEN le.direction='CREDIT' THEN le.amount ELSE -le.amount END)
++                                       FILTER (WHERE le.account_code='VENUE_PAYABLE'), 0) AS venue_payable_amt
+                             FROM ledger_entries le
+                             WHERE le.reservation_id IN (SELECT reservation_id FROM filtered_res)
+-                              AND le.account_code = 'PLATFORM_COMMISSION_REVENUE'
+-                              AND le.direction = 'CREDIT'
+-                            GROUP BY le.reservation_id
++                              AND le.account_code IN ('PLATFORM_COMMISSION_REVENUE', 'VENUE_PAYABLE')
++                            GROUP BY le.reservation_id, le.tenant_id
+                         )
+                         SELECT
+                             fr.reservation_id,
+@@ -331,7 +334,9 @@ public class AccountantRevenueRepositoryCustomImpl implements AccountantRevenueR
+                             COALESCE(brt.res_cnt, 1) AS booking_res_cnt,
+                             COALESCE(bpt.paid_amt, 0) AS booking_paid_amt,
+                             COALESCE(bpt.provider, 'ESCROW_DEPOSIT') AS payment_provider,
+-                            COALESCE(rlc.comm_amt, 0) AS ledger_comm_amt,
++                            COALESCE(rla.comm_amt, 0) AS ledger_comm_amt,
++                            rla.reservation_id IS NOT NULL AS ledger_allocation_recorded,
++                            COALESCE(rla.venue_payable_amt, 0) AS ledger_venue_payable_amt,
+                             COALESCE(CASE WHEN fr.status IN ('NO_SHOW','CANCELLED') THEN (fr.policy_snapshot->>'forfeitCommissionPct')::numeric END,
+                                      (fr.policy_snapshot->>'rentalCommissionPct')::numeric, rule_match.rate_percent, 10.00) AS rule_rate_pct,
+                             CASE WHEN fr.policy_snapshot->>'rentalCommissionPct' IS NOT NULL THEN 'RENTAL_PRICE' ELSE COALESCE(rule_match.commission_basis, 'COLLECTED_DEPOSIT') END AS rule_basis,
+@@ -351,7 +356,7 @@ public class AccountantRevenueRepositoryCustomImpl implements AccountantRevenueR
+                         LEFT JOIN users usr ON usr.id = fr.user_id
+                         LEFT JOIN booking_res_totals brt ON brt.booking_id = fr.booking_id
+                         LEFT JOIN booking_pay_totals bpt ON bpt.booking_id = fr.booking_id
+-                        LEFT JOIN res_ledger_comm rlc ON rlc.reservation_id = fr.reservation_id
++                        LEFT JOIN res_ledger_allocations rla ON rla.reservation_id = fr.reservation_id AND rla.tenant_id = fr.tenant_id
+                         LEFT JOIN vat_invoices vi ON vi.booking_id = fr.booking_id AND vi.status = 'ISSUED'
+                         LEFT JOIN LATERAL (
+                             SELECT cr.rate_percent, cr.commission_basis, cr.applies_to_forfeit
+@@ -403,7 +408,9 @@ public class AccountantRevenueRepositoryCustomImpl implements AccountantRevenueR
+                 rs.getString("vat_company_name"),
+                 rs.getString("vat_tax_code"),
+                 rs.getString("vat_invoice_number"),
+-                rs.getLong("refund_amount")
++                rs.getLong("refund_amount"),
++                rs.getBoolean("ledger_allocation_recorded"),
++                rs.getLong("ledger_venue_payable_amt")
+         ), params.toArray());
+     }
+ 
+@@ -729,10 +736,11 @@ public class AccountantRevenueRepositoryCustomImpl implements AccountantRevenueR
+                         SELECT
+                             COALESCE(p.provider, 'OTHER') AS provider,
+                             COUNT(*) FILTER (WHERE p.status = 'SUCCESS') AS tx_count,
+-                            COALESCE(SUM(CASE WHEN p.status = 'SUCCESS' AND p.payment_type IN ('DEPOSIT', 'BALANCE') THEN p.amount ELSE 0 END), 0) AS collected_vol,
+-                            COALESCE(SUM(CASE WHEN (p.payment_type = 'REFUND' AND p.status = 'SUCCESS') OR p.status = 'REFUNDED' THEN p.amount ELSE 0 END), 0) AS refunded_vol
+-                        FROM payments p
+-                        WHERE p.created_at >= ? AND p.created_at <= ?
++                            COALESCE(SUM(CASE WHEN p.status = 'SUCCESS' AND p.payment_type IN ('DEPOSIT', 'BALANCE', 'FULL_SETTLEMENT') THEN p.amount ELSE 0 END), 0) AS collected_vol,
++                            COALESCE(SUM(CASE WHEN p.payment_type = 'REFUND' AND p.status = 'SUCCESS' THEN p.amount ELSE 0 END), 0) AS refunded_vol
++                        FROM payment_confirmation_facts p
++                        WHERE p.financially_confirmed_at >= ? AND p.financially_confirmed_at <= ?
++                          AND p.financially_confirmed_at IS NOT NULL
+                         """);
+         params.add(Timestamp.from(from));
+         params.add(Timestamp.from(to));

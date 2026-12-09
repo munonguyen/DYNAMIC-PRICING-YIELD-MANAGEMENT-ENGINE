@@ -66,6 +66,7 @@ class MeteredRentalPostgresIntegrationTest {
     String ownerToken,staffToken,otherStaffToken,outsiderToken,foreignStaffToken,email,qr;
     Map<String,Object> original;
     HoldSlotResponse hold;
+    List<Integer> initialConfirmedCounts;
 
     @BeforeEach void setup() {
         now.set(Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS));
@@ -89,6 +90,9 @@ class MeteredRentalPostgresIntegrationTest {
         assertEquals(300_000L,quote.getCurrentPrice());
         hold=bookings.holdSlot(HoldSlotRequest.builder().groupId(GROUP).slotStart(start).userId(owner.toString()).durationSlots(1)
                 .priceLockToken(quote.getPriceLockToken()).build(),"metered-"+UUID.randomUUID());
+        assertEquals(7,hold.getReservationId().version());
+        // Other integration fixtures may already own capacity in these slots. Assert this rental's delta.
+        initialConfirmedCounts=rawConfirmedCounts();
         AuthContext.clear();
     }
     @AfterEach void restore(){
@@ -247,6 +251,10 @@ class MeteredRentalPostgresIntegrationTest {
     int checkInCount(){return jdbc.queryForObject("SELECT count(*) FROM check_ins WHERE reservation_id=?",Integer.class,hold.getReservationId());}
     int eventCount(String type){return jdbc.queryForObject("SELECT count(*) FROM metered_rental_session_events e JOIN metered_rental_sessions s ON s.id=e.session_id WHERE s.reservation_id=? AND e.event_type=?",Integer.class,hold.getReservationId(),type);}
     long journals(){return jdbc.queryForObject("SELECT count(*) FROM ledger_journals WHERE reservation_id=?",Long.class,hold.getReservationId());}
-    List<Integer> confirmedCounts(){return jdbc.queryForList("SELECT confirmed_count FROM slot_inventory WHERE group_id=? AND slot_start>=? AND slot_start<? ORDER BY slot_start",Integer.class,GROUP,Timestamp.from(hold.getSlotStart()),Timestamp.from(hold.getSlotEnd()));}
+    List<Integer> rawConfirmedCounts(){return jdbc.queryForList("SELECT confirmed_count FROM slot_inventory WHERE group_id=? AND slot_start>=? AND slot_start<? ORDER BY slot_start",Integer.class,GROUP,Timestamp.from(hold.getSlotStart()),Timestamp.from(hold.getSlotEnd()));}
+    List<Integer> confirmedCounts(){
+        var actual=rawConfirmedCounts();assertEquals(initialConfirmedCounts.size(),actual.size());
+        return java.util.stream.IntStream.range(0,actual.size()).mapToObj(i->actual.get(i)-initialConfirmedCounts.get(i)).toList();
+    }
     record Result(int status,JsonNode body){}
 }

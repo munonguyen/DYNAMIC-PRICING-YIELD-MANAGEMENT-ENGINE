@@ -6,6 +6,9 @@ import { marketplaceApi } from '@shared/api/marketplaceApi';
 import { InternationalPhoneInput } from '@shared/components/ui/InternationalPhoneInput';
 import { ActionButton } from '@shared/components/ui/FairwayControls';
 import { contactNameError, contactPhoneCountry, normalizedContactEmail, normalizedContactPhone } from '@shared/utils/contactDetails';
+import { useEotpDelivery } from '@shared/eotp/useEotpDelivery';
+import { phoneApi } from '@shared/eotp/phoneApi';
+import { PhoneChannelChoice, usePhoneChannels, type PhoneDeliveryChannel } from '@shared/eotp/PhoneChannelChoice';
 
 interface Props {
   ownerId?: string;
@@ -25,7 +28,7 @@ interface Props {
 }
 
 export function CheckoutContactFields(props: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { ownerId, reservationId, locked, holdExpired, name, phone, country,
     onNameChange, onPhoneChange, onCountryChange, onAutofill, onVerifiedChange } = props;
   const [profile, setProfile] = useState<CheckoutContactProfile | null>(null);
@@ -42,6 +45,9 @@ export function CheckoutContactFields(props: Props) {
   const [lastSent, setLastSent] = useState({ PHONE: 0 });
   const [touched, setTouched] = useState({ name: false, phone: false, email: false });
   const verificationEpoch = useRef(0);
+  const [deliveryChannel, setDeliveryChannel] = useState<PhoneDeliveryChannel>('sms');
+  const phoneChannels = usePhoneChannels(ownerId);
+  const zaloAvailable = phoneChannels.zalo && country === 'VN';
   const normalizedPhone = normalizedContactPhone(phone, country);
   const profilePhone = profile?.phone ? normalizedContactPhone(profile.phone, contactPhoneCountry(profile.phone)) : null;
   const profileEmail = profile?.email ? normalizedContactEmail(profile.email) : null;
@@ -55,7 +61,8 @@ export function CheckoutContactFields(props: Props) {
   const verified = profileVerified || grantMatches;
   const verifiedLabel = profileVerified ? t('userExtra.contactVerify.verifiedSourceProfile') : t('userExtra.contactVerify.verifiedSourceOrder');
   const target = normalizedPhone;
-  const available = profile?.phoneOtpAvailable !== false;
+  const available = profile?.phoneOtpAvailable !== false && (deliveryChannel !== 'zalo' || zaloAvailable);
+  const phoneDelivery = useEotpDelivery(challenge?.challengeId, i18n.language);
   const cooldown = Math.max(0, Math.ceil((lastSent.PHONE + 60_000 - now) / 1000));
   const otpSeconds = challenge ? Math.max(0, Math.ceil((challenge.expiresAt - now) / 1000)) : 0;
   const hasSentOtp = lastSent.PHONE > 0 || Boolean(challenge);
@@ -97,14 +104,16 @@ export function CheckoutContactFields(props: Props) {
   useEffect(() => {
     verificationEpoch.current += 1;
     setChallenge(null); setOtp(''); setNotice(null); setError(null); setBusy(false);
-  }, [ownerId, target, reservationId]);
+    return () => { verificationEpoch.current += 1; };
+  }, [ownerId, target, reservationId, deliveryChannel]);
 
   const requestOtp = async () => {
     if (!reservationId || !target || !available || cooldown || disabled || holdExpired) return;
     setBusy(true); setError(null); setNotice(null); setOtp(''); setChallenge(null);
+    setLastSent(prev => ({ ...prev, PHONE: Date.now() })); setNow(Date.now());
     const epoch = verificationEpoch.current;
     try {
-      const value = await marketplaceApi.requestCheckoutContactOtp(reservationId, 'PHONE', target, country);
+      const value = await phoneApi.requestCheckout(reservationId, target, country, deliveryChannel);
       if (verificationEpoch.current !== epoch) return;
       if (!value.deliveredViaExternalChannel || value.sandboxHintOtp) throw Error(t('userExtra.contactVerify.otpExternalChannelRequired'));
       const sentAt = Date.now();
@@ -118,12 +127,12 @@ export function CheckoutContactFields(props: Props) {
   };
 
   const verifyOtp = async () => {
-    if (!reservationId || !challenge || challenge.channel !== 'PHONE' || challenge.target !== target
+    if (busy || !reservationId || !challenge || challenge.channel !== 'PHONE' || challenge.target !== target
       || !/^[0-9]{6}$/.test(otp) || !otpSeconds || disabled || holdExpired) return;
     setBusy(true); setError(null);
     const epoch = verificationEpoch.current;
     try {
-      const value = await marketplaceApi.verifyCheckoutContactOtp(reservationId, challenge.challengeId, otp);
+      const value = await phoneApi.verifyCheckout(reservationId, challenge.challengeId, otp);
       if (verificationEpoch.current !== epoch) return;
       setGrant(value); setOtp(''); setChallenge(null); setNotice(t('userExtra.contactVerify.otpVerifiedNotice'));
     } catch (exception) { if (verificationEpoch.current === epoch) setError(exception instanceof Error ? exception.message : t('userExtra.contactVerify.otpInvalidError')); }
@@ -180,6 +189,8 @@ export function CheckoutContactFields(props: Props) {
         )}
       </div>
 
+      {!verified && !locked && <div className="mt-3"><PhoneChannelChoice value={deliveryChannel} onChange={setDeliveryChannel}
+        disabled={busy} zaloAvailable={zaloAvailable} language={i18n.language} /></div>}
       <div className="mt-2.5 flex flex-col gap-2.5 sm:flex-row sm:items-stretch">
         <div className="min-w-0 flex-1">
           <InternationalPhoneInput
@@ -271,6 +282,7 @@ export function CheckoutContactFields(props: Props) {
         </div>
       )}
 
+      {!verified && phoneDelivery.message && <p role="status" className="mt-2 text-xs text-neutral-600">{phoneDelivery.message}</p>}
       {notice && <p role="status" className="mt-2.5 text-xs font-medium text-[#16422C]">{notice}</p>}
       {error && <p role="alert" className="mt-2.5 text-xs font-medium text-rose-700">{error}</p>}
     </div>

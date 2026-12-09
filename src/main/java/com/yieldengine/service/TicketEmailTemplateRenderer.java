@@ -15,7 +15,7 @@ import java.util.Map;
 
 /**
  * Loads the externalized HTML ticket email template and renders strictly mode-specific
- * verification passes: numeric PIN pass only for no-scanner venues, or QR pass only for scanner venues.
+ * verification passes: QR only, counter PIN only, or either credential for dual-mode venues.
  */
 @Component
 public class TicketEmailTemplateRenderer {
@@ -47,16 +47,18 @@ public class TicketEmailTemplateRenderer {
             Locale locale
     ) {
         Locale effectiveLocale = Messages.normalizeLocale(locale);
+        var mode = com.yieldengine.enums.CheckinMode.resolve(pass.checkinMode());
         boolean pinOnly = isPinOnlyMode(pass);
+        boolean both = mode == com.yieldengine.enums.CheckinMode.QR_AND_PIN;
         String passHeading = Messages.getForLocale(
                 effectiveLocale,
-                pinOnly ? "email.ticket.heading.pin" : "email.ticket.heading.qr"
+                both ? "email.ticket.heading.both" : pinOnly ? "email.ticket.heading.pin" : "email.ticket.heading.qr"
         );
         String checkinModeLabel = Messages.getForLocale(
                 effectiveLocale,
-                pinOnly ? "email.ticket.mode.pin" : "email.ticket.mode.qr"
+                both ? "email.ticket.mode.both" : pinOnly ? "email.ticket.mode.pin" : "email.ticket.mode.qr"
         );
-        String verificationBlock = pinOnly
+        String verificationBlock = both ? buildQrAndPinBlock(pass, effectiveLocale) : pinOnly
                 ? buildNumericPinBlock(pass.checkinPinCode(), effectiveLocale)
                 : buildQrBlock(String.valueOf(pass.qrJti()), effectiveLocale);
 
@@ -65,6 +67,9 @@ public class TicketEmailTemplateRenderer {
                 .withZone(VN_ZONE);
 
         Map<String, String> values = Map.ofEntries(
+                Map.entry("language", escape(effectiveLocale.getLanguage())),
+                Map.entry("brandTagline", escape(Messages.getForLocale(effectiveLocale, "email.ticket.brand_tagline"))),
+                Map.entry("confirmedLabel", escape(Messages.getForLocale(effectiveLocale, "email.ticket.confirmed"))),
                 Map.entry("passHeading", escape(passHeading)),
                 Map.entry("greetingPrefix", escape(Messages.getForLocale(effectiveLocale, "email.ticket.greeting_prefix"))),
                 Map.entry("greetingSuffix", escape(Messages.getForLocale(effectiveLocale, "email.ticket.greeting_suffix"))),
@@ -91,11 +96,10 @@ public class TicketEmailTemplateRenderer {
                 Map.entry("footerReminder", escape(Messages.getForLocale(effectiveLocale, "email.ticket.footer_reminder")))
         );
 
-        String rendered = cachedTemplate;
-        for (Map.Entry<String, String> entry : values.entrySet()) {
-            rendered = rendered.replace("{{" + entry.getKey() + "}}", entry.getValue());
-        }
-        return rendered;
+        // Substitute template tokens once; user text containing a token is never reinterpreted.
+        return java.util.regex.Pattern.compile("\\{\\{(\\w+)\\}\\}").matcher(cachedTemplate)
+                .replaceAll(match -> java.util.regex.Matcher.quoteReplacement(
+                        java.util.Objects.requireNonNull(values.get(match.group(1)), "Unknown ticket template token")));
     }
 
     private static String buildNumericPinBlock(String checkinPinCode, Locale locale) {
@@ -110,6 +114,13 @@ public class TicketEmailTemplateRenderer {
                 escape(checkinPinCode),
                 escape(Messages.getForLocale(locale, "email.ticket.pin_block.hint"))
         );
+    }
+
+    private static String buildQrAndPinBlock(TicketPassSnapshot pass, Locale locale) {
+        return buildQrBlock(String.valueOf(pass.qrJti()), locale)
+                + buildNumericPinBlock(pass.checkinPinCode(), locale)
+                + "<p style=\"text-align:center;font-size:12px;color:#475569;\">"
+                + escape(Messages.getForLocale(locale, "email.ticket.both_hint")) + "</p>";
     }
 
     private static String buildQrBlock(String qrJti, Locale locale) {

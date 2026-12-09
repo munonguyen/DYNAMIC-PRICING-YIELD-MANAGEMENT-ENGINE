@@ -1,5 +1,6 @@
 package com.yieldengine.service.payos;
 
+import com.yieldengine.exception.ErrorCode;
 import com.yieldengine.config.PayOsProperties;
 import com.yieldengine.entity.Payment;
 import com.yieldengine.entity.Reservation;
@@ -37,25 +38,25 @@ public class PayOsBalanceService {
         if (!owner.equals(reservation.getUserId())) throw new ForbiddenAccessException("Only the booking owner can pay.");
         var group = groups.findById(reservation.getGroupId()).orElseThrow();
         if (!group.getTenant().resolveAcceptedPaymentProviders().contains("PAYOS")) {
-            throw new BusinessConflictException("PAYMENT_PROVIDER_NOT_ENABLED", "payOS is not enabled for this venue.");
+            throw new BusinessConflictException(ErrorCode.PAYMENT_PROVIDER_NOT_ENABLED, "payOS is not enabled for this venue.");
         }
         Instant now = clock.now();
         long remaining = amountDue(reservation);
         if (!canPay(reservation, remaining) || !deadline(reservation).isAfter(now)) {
-            throw new BusinessConflictException("PAYOS_BALANCE_NOT_PAYABLE", "No payable balance remains in this payment window.");
+            throw new BusinessConflictException(ErrorCode.PAYOS_BALANCE_NOT_PAYABLE);
         }
         var current = pendingFor(reservation);
         if (current.isPresent()) {
             Payment payment = current.get();
             if (!"PAYOS".equals(payment.getProvider())) {
-                throw new BusinessConflictException("LEGACY_PAYMENT_REVIEW_REQUIRED", "Reconcile the historical pending payment first.");
+                throw new BusinessConflictException(ErrorCode.LEGACY_PAYMENT_REVIEW_REQUIRED);
             }
             if (links.hasPendingReview(reservationId, payment.getProviderRef())
                     || (payment.getCheckoutQrExpiresAt().isAfter(now) && payment.getAmount() == remaining)) {
                 return new Attempt(payment.getProviderRef(), payment.getAmount(), false);
             }
             // The collection facade first verifies remote expiry/zero collection before replacing a payOS link.
-            throw new BusinessConflictException("PAYOS_PAYMENT_CONFLICT", "Reconcile the existing payOS balance first.");
+            throw new BusinessConflictException(ErrorCode.PAYOS_PAYMENT_CONFLICT);
         }
         var booking = bookings.findById(reservation.getBookingId()).orElseThrow();
         Instant limit = deadline(reservation), expiry = now.plusSeconds(600);
@@ -100,7 +101,7 @@ public class PayOsBalanceService {
 
     public void requireNoActiveAttempt(Reservation reservation, Instant now) {
         if (pendingFor(reservation).isPresent()) {
-            throw new BusinessConflictException("PAYOS_BALANCE_PENDING", "Resolve the pending online balance before collecting at the venue.");
+            throw new BusinessConflictException(ErrorCode.PAYOS_BALANCE_PENDING);
         }
     }
 

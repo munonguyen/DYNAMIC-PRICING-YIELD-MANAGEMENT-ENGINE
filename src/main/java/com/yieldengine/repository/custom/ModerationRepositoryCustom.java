@@ -28,11 +28,11 @@ public interface ModerationRepositoryCustom {
 
     List<ModerationReportDto> findOpenReports(int limit);
 
-    Optional<UUID> findPostAuthorId(UUID postId);
+    Optional<PostState> lockPostState(UUID postId);
+
+    void refreshApprovedPostCount(UUID authorId);
 
     void approvePost(UUID postId, UUID moderatorId, String note);
-
-    void incrementApprovedPostCount(UUID authorId);
 
     void rejectOrHidePost(UUID postId, String status, UUID moderatorId, String note);
 
@@ -65,6 +65,8 @@ public interface ModerationRepositoryCustom {
     int deleteKeywordRuleById(UUID ruleId);
 
     record ReviewScope(UUID groupId, UUID tenantId) {}
+
+    record PostState(UUID authorId, String status) {}
 
     record ReportTarget(String targetType, UUID targetId) {}
 }

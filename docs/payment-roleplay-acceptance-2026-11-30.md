@@ -90,16 +90,10 @@ Ca phụ về tiền về muộn: khi còn QR tất toán đang hiệu lực, st
 
 Kết quả cuối cùng: **92 kiểm thử hồi quy hiện có đạt**, **11 nhóm acceptance API mới đạt**, **5 luồng UI đạt**; frontend TypeScript/Vite build thành công. Kết quả được xác minh qua các lượt chạy nối tiếp; test PIN được sửa fixture để trả nhất quán tổng online và tổng escrow, rồi chạy lại đạt. Chi tiết các test hồi quy nằm trong [verification-summary.json](assets/payment-roleplay/verification-summary.json). Không cộng số lần chạy lặp vào số test độc lập.
 
-Mã tái hiện: `src/test/java/com/yieldengine/PaymentRolePlayAcceptanceTest.java`, `scripts/qa/payment-roleplay-browser.mjs`, `scripts/qa/run-payment-roleplay.py`.
+Mã kiểm thử chính: `src/test/java/com/yieldengine/PaymentRolePlayAcceptanceTest.java` và browser fixture `scripts/qa/payment-roleplay-browser.mjs`. Runner Python một lần đã được dọn; bằng chứng lịch sử vẫn nằm trong `docs/assets/payment-roleplay/`.
 
-```bash
-# API + PostgreSQL tạm, không đọc .env:
-python3 scripts/qa/run-payment-roleplay.py
+Kết quả API và browser đã lưu trong `docs/assets/payment-roleplay/`; không còn runner Python tái lập.
 
-# Thêm checkout + STAFF scanner trên Chrome riêng:
-python3 scripts/qa/run-payment-roleplay.py --browser
-```
-
-Runner dùng PostgreSQL 18 tại `/Library/PostgreSQL/18/bin`, có thể đặt `ARENA_PG_BIN`; Chrome có thể đặt `ARENA_CHROME_BIN`. Cần dependencies frontend đã cài và cổng Vite 5188 trống. Runner tự dừng/xóa cluster, fixture frontend và hồ sơ Chrome; không dùng DB production. API vẫn dùng session fallback bộ nhớ của một instance trong bài test; chưa kiểm chứng triển khai nhiều instance/Redis thật.
+Bộ kiểm chứng lịch sử dùng PostgreSQL 18 tại `/Library/PostgreSQL/18/bin`, có thể đặt `ARENA_PG_BIN`, và Chrome profile cô lập; không dùng DB production. API vẫn dùng session fallback bộ nhớ của một instance trong bài test; chưa kiểm chứng triển khai nhiều instance/Redis thật.
 
 Chưa kiểm chứng chuyển/hoàn tiền hoặc chi trả ngân hàng thật, callback qua domain production, KYC ngân hàng/đối tác thật, camera vật lý, hoặc giao email vé qua SMTP production. Kết quả kỹ thuật này không thay thế chứng từ ngân hàng hay hợp đồng thu hộ/ký quỹ thực tế.

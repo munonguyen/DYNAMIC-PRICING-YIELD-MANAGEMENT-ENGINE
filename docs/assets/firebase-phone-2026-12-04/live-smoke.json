@@ -1,0 +1,22 @@
+{
+  "observedAt": "2026-12-04T04:40:07.676Z",
+  "projectId": "se2-group02",
+  "maskedTarget": "+84***169",
+  "phase": "send-failed",
+  "firebaseErrorCode": "auth/billing-not-enabled",
+  "realSdk": true,
+  "smsRequestAccepted": false,
+  "smsDeliveryVerified": false,
+  "arenaPulseProfileChanged": false,
+  "deployed": false,
+  "preflight": {
+    "authorizedDomains": [
+      "localhost",
+      "se2-group02.firebaseapp.com",
+      "se2-group02.web.app",
+      "arenapulse.online"
+    ],
+    "projectNumberMatchesUserConfig": true,
+    "publicArenaPulseFirebaseStatusHttp": 404
+  }
+}

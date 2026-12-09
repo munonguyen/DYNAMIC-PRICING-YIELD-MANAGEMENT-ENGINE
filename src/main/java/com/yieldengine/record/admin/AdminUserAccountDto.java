@@ -16,6 +16,16 @@ public record AdminUserAccountDto(
         Instant lockedUntil,
         Instant lastLoginAt,
         Instant createdAt,
+        Instant updatedAt,
+        Instant profileUpdatedAt,
+        UUID createdBy,
+        String createdByUsername,
+        String createdSource,
+        UUID updatedBy,
+        String updatedByUsername,
+        Instant deactivatedAt,
+        UUID deactivatedBy,
+        String deactivatedByUsername,
         List<RoleAssignmentDto> roles
 ) {
 }

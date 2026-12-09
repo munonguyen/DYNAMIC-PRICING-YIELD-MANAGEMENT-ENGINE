@@ -1,11 +1,8 @@
 import React from 'react';
-import { MonteCarloAndRoleCenterSection } from './MonteCarloAndRoleCenterSection';
+import { RolePortalRouter, type RolePortalRouterProps } from './RolePortalRouter';
 
-type GovernancePageProps = React.ComponentProps<typeof MonteCarloAndRoleCenterSection>;
+export type GovernancePageProps = RolePortalRouterProps;
 
 export const GovernancePage: React.FC<GovernancePageProps> = (props) => (
-  <div className="pt-14 sm:pt-16">
-    <MonteCarloAndRoleCenterSection {...props} />
-  </div>
+  <RolePortalRouter {...props} />
 );
-

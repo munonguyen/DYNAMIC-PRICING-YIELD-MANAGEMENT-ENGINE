@@ -66,7 +66,6 @@ public final class PartnerAccumulator {
             String status,
             long grossOrderAmount,
             long forfeitedAmount,
-            long depositAmount,
             long onlinePaid,
             long refundAmount,
             long platformCommission,
@@ -84,7 +83,7 @@ public final class PartnerAccumulator {
         } else {
             cancelledOrNoShowOrders++;
             if ("NO_SHOW".equals(status)) {
-                grossGmv += Math.max(forfeitedAmount, depositAmount);
+                grossGmv += forfeitedAmount;
             }
             realizedCommission += platformCommission;
             grossPartnerPayable += partnerNet;

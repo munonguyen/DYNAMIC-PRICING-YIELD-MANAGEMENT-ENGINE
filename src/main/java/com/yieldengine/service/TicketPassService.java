@@ -72,11 +72,15 @@ public class TicketPassService {
         );
         Instant qrExpiresAt = slotEnd.plus(Duration.ofMinutes(graceMinutes));
 
-        UUID qrJti = reservation.getQrJti() != null ? reservation.getQrJti() : UUID.randomUUID();
-        boolean pinOnly = "PIN_COUNTER".equalsIgnoreCase(effectiveMode) || "MANUAL".equalsIgnoreCase(effectiveMode);
-        String qrToken = pinOnly ? null : signQrToken(qrJti, reservation.getTenantId(),
+        UUID qrJti = reservation.getQrJti();
+        if (qrJti == null) {
+            throw new BusinessConflictException(Messages.get("booking.qr_not_issued"));
+        }
+        var mode = com.yieldengine.enums.CheckinMode.resolve(effectiveMode);
+        String qrToken = !mode.allowsQr() ? null : signQrToken(qrJti, reservation.getTenantId(),
                 reservation.getReservationId(), reservation.getSlotStart(), qrExpiresAt);
-        String pinCode = priceLockTokenService.deriveCheckInPin(reservation.getReservationId(), qrJti);
+        String pinCode = mode.allowsPin() && reservation.getPinConsumedAt() == null
+                ? priceLockTokenService.deriveCheckInPin(reservation.getReservationId(), qrJti) : null;
 
         long paidAmount = resolveTotalPaidAmount(reservation);
         long remainingAtVenue = Math.max(0L, reservation.getLockedPrice() - paidAmount

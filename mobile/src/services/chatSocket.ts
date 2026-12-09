@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import i18n from '@/i18n';
 import type { VenueMessage } from '@/types/domain';
+import { API_BASE_URL } from './apiClient';
 
 function resolveSocketUrl(): string {
   const configured = process.env.EXPO_PUBLIC_SOCKET_URL;
   if (configured && configured.trim().length > 0) {
     return configured.trim().replace(/\/$/, '');
   }
-  return 'https://arenapulse.online';
+  return new URL(API_BASE_URL).origin;
 }
 
 export const SOCKET_SERVER_URL = resolveSocketUrl();

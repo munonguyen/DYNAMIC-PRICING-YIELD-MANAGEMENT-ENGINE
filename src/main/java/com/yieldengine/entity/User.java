@@ -81,6 +81,18 @@ public class User extends BaseEntity {
     @Column(name = "deactivated_by")
     private UUID deactivatedBy;
 
+    @Column(name = "created_by")
+    private UUID createdBy;
+
+    @Column(name = "created_source", length = 24)
+    private String createdSource;
+
+    @Column(name = "updated_by")
+    private UUID updatedBy;
+
+    @Column(name = "profile_updated_at")
+    private Instant profileUpdatedAt;
+
     @Column(length = 300)
     private String bio;
 
@@ -115,5 +127,14 @@ public class User extends BaseEntity {
 
     public boolean isTemporarilyLocked(Instant now) {
         return lockedUntil != null && lockedUntil.isAfter(now);
+    }
+
+    /**
+     * Marks a genuine user profile/account/role/security update without being polluted by
+     * routine login or failed-attempt saves to {@code users.updated_at}.
+     */
+    public void markInfoUpdated(UUID actorUserId, Instant at) {
+        this.updatedBy = actorUserId;
+        this.profileUpdatedAt = at != null ? at : Instant.now();
     }
 }

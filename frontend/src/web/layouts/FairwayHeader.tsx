@@ -52,48 +52,18 @@ import { EXPO_EASE } from '@shared/components/ui/motionPrimitives';
 import { MobileHeaderDrawer } from '@mobile/layouts/MobileHeaderDrawer';
 import { LanguageSwitcher } from '@shared/components/ui/LanguageSwitcher';
 import { NOTIFICATIONS_UPDATED_EVENT } from '@shared/hooks/useNotificationSocket';
+import { resolveTicketPassDisplay } from '@shared/utils/checkinMode';
+import {
+  PAGE_NAV_ITEMS,
+  getInternalNavOptionsForRole,
+  getVisibleUserNavItems,
+  type AdminHeaderTabId,
+  type InternalNavOption,
+  type PageNavItem,
+} from './roleNavigationRegistry';
 
-export interface PageNavItem {
-  id: AppPageId;
-  path: string;
-  sectionId: string;
-  label: string;
-  labelEn: string;
-}
-
-export const PAGE_NAV_ITEMS: PageNavItem[] = [
-  { id: 'home', path: '/', sectionId: 'hero', label: 'Home', labelEn: 'Home' },
-  { id: 'courts', path: '/courts', sectionId: 'marketplace', label: 'Book Courts', labelEn: 'Book Courts' },
-  { id: 'community', path: '/community', sectionId: 'community', label: 'Community', labelEn: 'Community' },
-  { id: 'news', path: '/news', sectionId: 'news', label: 'News', labelEn: 'News' },
-  { id: 'announcements', path: '/announcements', sectionId: 'announcements', label: 'Notices', labelEn: 'Notices' },
-  { id: 'rankings', path: '/rankings', sectionId: 'rankings', label: 'Rankings', labelEn: 'Rankings' },
-  { id: 'schedule', path: '/my-schedule', sectionId: 'my-schedule', label: 'My Schedule', labelEn: 'My Schedule' },
-  { id: 'checkout', path: '/checkout', sectionId: 'booking-flow', label: 'Checkout & Passes', labelEn: 'Checkout & Pass' },
-  { id: 'pricing', path: '/pricing', sectionId: 'yield-matrix', label: 'Dynamic Pricing', labelEn: 'Dynamic Pricing' },
-  { id: 'governance', path: '/governance', sectionId: 'command-center', label: 'Partner With Us', labelEn: 'Partner Portal' },
-];
-
-export type AdminHeaderTabId =
-  | 'OPERATIONS'
-  | 'PARTNER_SETTLEMENT'
-  | 'ORDER_REVENUE_SHEET'
-  | 'USER_ACCOUNTS'
-  | 'LESSOR_INSPECTOR'
-  | 'FINANCE_LEDGER'
-  | 'GATEWAY_RECON'
-  | 'COMMISSION_RULES'
-  | 'ADMIN_KYC'
-  | 'COMMUNITY_MODERATION'
-  | 'AUDIT_TRAIL';
-
-interface InternalNavOption {
-  key: string;
-  label: string;
-  targetPage: AppPageId;
-  lessorTab?: LessorPortalTabId;
-  adminTab?: AdminHeaderTabId;
-}
+export { PAGE_NAV_ITEMS };
+export type { AdminHeaderTabId, PageNavItem };
 
 interface FairwayHeaderProps {
   currentPage: AppPageId;
@@ -372,14 +342,14 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
             activeRole === 'STAFF'
               ? ord.remainingAtVenue > 0
                 ? t('header.staffCollectDesk', {
-                    amount: formatVnd(ord.remainingAtVenue),
-                    orderId: ord.orderId,
-                  })
+                  amount: formatVnd(ord.remainingAtVenue),
+                  orderId: ord.orderId,
+                })
                 : t('header.staffPaidOnline', { orderId: ord.orderId })
               : t('header.mgrOrderBody', {
-                  paid: formatVnd(ord.paidEscrow),
-                  remaining: formatVnd(ord.remainingAtVenue),
-                }),
+                paid: formatVnd(ord.paidEscrow),
+                remaining: formatVnd(ord.remainingAtVenue),
+              }),
           timeLabel: ord.orderId,
           unread: true,
           onClick: () => {
@@ -475,13 +445,13 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
         tickets.map((ticket) =>
           status?.reservationId === ticket.reservationId
             ? {
-                ...ticket,
-                paidOnlineAmount: status.paidAmount,
-                remainingAtVenue: status.remainingAtVenue,
-                paymentProvider: status.provider,
-                providerReference: status.providerReference,
-                paidAt: status.verifiedAt,
-              }
+              ...ticket,
+              paidOnlineAmount: status.paidAmount,
+              remainingAtVenue: status.remainingAtVenue,
+              paymentProvider: status.provider,
+              providerReference: status.providerReference,
+              paidAt: status.verifiedAt,
+            }
             : ticket
         )
       );
@@ -532,223 +502,7 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
   const isInternalWorkspaceMode = Boolean(session && activeRole !== 'USER');
   const canSwitchToInternal = Boolean(session && nativeRole !== 'USER');
 
-  const internalNavOptions: InternalNavOption[] =
-    activeRole === 'MANAGER'
-      ? [
-          {
-            key: 'lessor-overview',
-            label: t('header.internalNav.overview'),
-            targetPage: 'governance',
-            lessorTab: 'OVERVIEW',
-          },
-          {
-            key: 'lessor-qr-checkin',
-            label: t('header.internalNav.qrCheckin'),
-            targetPage: 'governance',
-            lessorTab: 'QR_CHECKIN',
-          },
-          {
-            key: 'lessor-orders',
-            label: t('header.internalNav.bookings'),
-            targetPage: 'governance',
-            lessorTab: 'ORDERS_CHECKIN',
-          },
-          {
-            key: 'lessor-live-courts',
-            label: t('header.internalNav.todaySlots'),
-            targetPage: 'governance',
-            lessorTab: 'LIVE_COURTS',
-          },
-          {
-            key: 'lessor-weekly',
-            label: t('header.internalNav.weeklySchedule'),
-            targetPage: 'governance',
-            lessorTab: 'WEEKLY_SCHEDULE',
-          },
-          {
-            key: 'lessor-courts',
-            label: t('header.internalNav.courtGroups'),
-            targetPage: 'governance',
-            lessorTab: 'COURTS_INVENTORY',
-          },
-          {
-            key: 'lessor-addons',
-            label: t('header.internalNav.services'),
-            targetPage: 'governance',
-            lessorTab: 'ADDON_PRODUCTS',
-          },
-          {
-            key: 'lessor-pricing',
-            label: t('header.internalNav.pricing'),
-            targetPage: 'pricing',
-          },
-          {
-            key: 'lessor-shop',
-            label: t('header.internalNav.storefront'),
-            targetPage: 'governance',
-            lessorTab: 'SHOP_AND_STAFF',
-          },
-          {
-            key: 'lessor-wallet',
-            label: t('header.internalNav.settlementWallet'),
-            targetPage: 'governance',
-            lessorTab: 'ESCROW_WALLET',
-          },
-          {
-            key: 'lessor-community',
-            label: t('header.internalNav.community'),
-            targetPage: 'community',
-          },
-        ]
-      : activeRole === 'STAFF'
-        ? [
-            {
-              key: 'staff-overview',
-              label: t('header.internalNav.overview'),
-              targetPage: 'governance',
-              lessorTab: 'OVERVIEW',
-            },
-            {
-              key: 'staff-qr-checkin',
-              label: t('header.internalNav.qrCheckin'),
-              targetPage: 'governance',
-              lessorTab: 'QR_CHECKIN',
-            },
-            {
-              key: 'staff-qr',
-              label: t('header.internalNav.bookings'),
-              targetPage: 'governance',
-              lessorTab: 'ORDERS_CHECKIN',
-            },
-            {
-              key: 'staff-live-courts',
-              label: t('header.internalNav.todaySlots'),
-              targetPage: 'governance',
-              lessorTab: 'LIVE_COURTS',
-            },
-            {
-              key: 'staff-weekly',
-              label: t('header.internalNav.weeklySchedule'),
-              targetPage: 'governance',
-              lessorTab: 'WEEKLY_SCHEDULE',
-            },
-            {
-              key: 'staff-courts',
-              label: t('header.internalNav.courtGroups'),
-              targetPage: 'governance',
-              lessorTab: 'COURTS_INVENTORY',
-            },
-            {
-              key: 'staff-community',
-              label: t('header.internalNav.community'),
-              targetPage: 'community',
-            },
-          ]
-        : activeRole === 'ADMIN'
-          ? [
-              {
-                key: 'admin-ops',
-                label: t('header.internalNav.overview'),
-                targetPage: 'governance',
-                adminTab: 'OPERATIONS',
-              },
-              {
-                key: 'admin-accounts',
-                label: t('header.internalNav.accounts'),
-                targetPage: 'governance',
-                adminTab: 'USER_ACCOUNTS',
-              },
-              {
-                key: 'admin-lessors',
-                label: t('header.internalNav.partners'),
-                targetPage: 'governance',
-                adminTab: 'LESSOR_INSPECTOR',
-              },
-              {
-                key: 'admin-kyc',
-                label: t('header.internalNav.kycReview'),
-                targetPage: 'governance',
-                adminTab: 'ADMIN_KYC',
-              },
-              {
-                key: 'admin-ledger',
-                label: t('header.internalNav.ledger'),
-                targetPage: 'governance',
-                adminTab: 'FINANCE_LEDGER',
-              },
-              {
-                key: 'admin-pricing',
-                label: t('header.internalNav.adminPricing'),
-                targetPage: 'pricing',
-              },
-              {
-                key: 'admin-moderation',
-                label: t('header.internalNav.moderationKyc'),
-                targetPage: 'governance',
-                adminTab: 'COMMUNITY_MODERATION',
-              },
-              {
-                key: 'admin-community',
-                label: t('header.internalNav.community'),
-                targetPage: 'community',
-              },
-            ]
-          : activeRole === 'MODERATOR'
-            ? [
-                {
-                  key: 'mod-queue',
-                  label: t('header.internalNav.modFull'),
-                  targetPage: 'governance',
-                },
-                {
-                  key: 'mod-community',
-                  label: t('header.internalNav.community'),
-                  targetPage: 'community',
-                },
-              ]
-            : [
-                {
-                  key: 'acc-ops',
-                  label: t('header.internalNav.platformRevenue'),
-                  targetPage: 'governance',
-                  adminTab: 'OPERATIONS',
-                },
-                {
-                  key: 'acc-settlement',
-                  label: t('header.internalNav.partnerSettlement'),
-                  targetPage: 'governance',
-                  adminTab: 'PARTNER_SETTLEMENT',
-                },
-                {
-                  key: 'acc-orders-vat',
-                  label: t('header.internalNav.ordersVat'),
-                  targetPage: 'governance',
-                  adminTab: 'ORDER_REVENUE_SHEET',
-                },
-                {
-                  key: 'acc-commission',
-                  label: t('header.internalNav.commissionRules'),
-                  targetPage: 'governance',
-                  adminTab: 'COMMISSION_RULES',
-                },
-                {
-                  key: 'acc-ledger',
-                  label: t('header.internalNav.ledger'),
-                  targetPage: 'governance',
-                  adminTab: 'FINANCE_LEDGER',
-                },
-                {
-                  key: 'acc-gateway',
-                  label: t('header.internalNav.gatewayKyc'),
-                  targetPage: 'governance',
-                  adminTab: 'GATEWAY_RECON',
-                },
-                {
-                  key: 'acc-community',
-                  label: t('header.internalNav.community'),
-                  targetPage: 'community',
-                },
-              ];
+  const internalNavOptions: InternalNavOption[] = getInternalNavOptionsForRole(activeRole, t);
 
   const handleInternalNavClick = (opt: InternalNavOption) => {
     if (opt.lessorTab) onSelectLessorTab(opt.lessorTab);
@@ -765,13 +519,7 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
     return false;
   };
 
-  const customerNavItems = PAGE_NAV_ITEMS.filter(
-    (item) =>
-      item.id !== 'pricing' &&
-      item.id !== 'announcements' &&
-      (item.id !== 'checkout' || Boolean(session)) &&
-      (item.id !== 'governance' || !session || nativeRole === 'USER')
-  ).map((item) => ({
+  const customerNavItems = getVisibleUserNavItems(session, nativeRole).map((item) => ({
     ...item,
     label: t(`nav.${item.id}`),
   }));
@@ -807,24 +555,21 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
           opacity: isRetracted ? 0 : 1,
         }}
         transition={{ duration: 0.36, ease: EXPO_EASE }}
-        className={`mobile-site-header fixed inset-x-0 z-50 px-3 sm:px-6 transition-[top] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          isCompact ? 'top-2' : 'top-3'
-        } ${isRetracted ? 'pointer-events-none' : 'pointer-events-auto'}`}
+        className={`mobile-site-header fixed inset-x-0 z-50 px-3 sm:px-6 transition-[top] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${isCompact ? 'top-2' : 'top-3'
+          } ${isRetracted ? 'pointer-events-none' : 'pointer-events-auto'}`}
       >
         <div
-          className={`relative mx-auto overflow-visible rounded-[20px] md:rounded-full border transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            isCompact
-              ? 'max-w-[1320px] border-[#16422C]/14 bg-white/92 px-3 py-1.5 sm:px-4 shadow-[0_14px_36px_rgba(15,23,42,0.12)] backdrop-blur-xl'
-              : 'max-w-[1440px] border-neutral-200/90 bg-white/96 px-3 py-1.5 sm:px-6 sm:py-2.5 shadow-[0_10px_28px_rgba(15,23,42,0.07)] backdrop-blur-lg'
-          }`}
+          className={`relative mx-auto overflow-visible rounded-[20px] md:rounded-full border transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${isCompact
+            ? 'max-w-[1320px] border-[#16422C]/14 bg-white/92 px-3 py-1.5 sm:px-4 shadow-[0_14px_36px_rgba(15,23,42,0.12)] backdrop-blur-xl'
+            : 'max-w-[1440px] border-neutral-200/90 bg-white/96 px-3 py-1.5 sm:px-6 sm:py-2.5 shadow-[0_10px_28px_rgba(15,23,42,0.07)] backdrop-blur-lg'
+            }`}
         >
           <div className="flex items-center justify-between gap-1.5 sm:gap-3">
             <button
               type="button"
               onClick={() => onNavigate(isInternalWorkspaceMode ? 'governance' : 'home')}
-              className={`flex min-h-11 items-center gap-2 text-left text-[#0F172A] shrink-0 rounded-lg focus:outline-none transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                isCompact ? 'scale-[0.94] origin-left' : 'scale-100 origin-left'
-              }`}
+              className={`flex min-h-11 items-center gap-2 text-left text-[#0F172A] shrink-0 rounded-lg focus:outline-none transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${isCompact ? 'scale-[0.94] origin-left' : 'scale-100 origin-left'
+                }`}
             >
               <ArenaPulseLogo
                 variant="dark"
@@ -833,9 +578,8 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
               />
               {isInternalWorkspaceMode && (
                 <span
-                  className={`rounded-full bg-[#16422C]/10 border border-[#16422C]/20 px-2.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-[#16422C] ${
-                    isCompact ? 'hidden 2xl:inline-flex' : 'hidden lg:inline-flex'
-                  }`}
+                  className={`rounded-full bg-[#16422C]/10 border border-[#16422C]/20 px-2.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-[#16422C] ${isCompact ? 'hidden 2xl:inline-flex' : 'hidden lg:inline-flex'
+                    }`}
                 >
                   {activeRole === 'ADMIN'
                     ? t('header.portalBadgeAdmin')
@@ -852,67 +596,62 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
                   ? t('header.navAriaInternal')
                   : t('header.navAriaCustomer')
               }
-              className={`hidden xl:flex min-w-0 max-w-full items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-full border transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                isCompact
-                  ? 'bg-[#F3F4F6]/80 border-neutral-200/60 p-0.5'
-                  : 'bg-[#F3F4F6] border-neutral-200/70 p-1'
-              }`}
+              className={`hidden xl:flex min-w-0 max-w-full items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-full border transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${isCompact
+                ? 'bg-[#F3F4F6]/80 border-neutral-200/60 p-0.5'
+                : 'bg-[#F3F4F6] border-neutral-200/70 p-1'
+                }`}
             >
               {isInternalWorkspaceMode
                 ? internalNavOptions.map((opt) => {
-                    const isActive = isInternalOptionActive(opt);
-                    return (
-                      <button
-                        key={opt.key}
-                        type="button"
-                        onClick={() => handleInternalNavClick(opt)}
-                        className={`relative shrink-0 whitespace-nowrap rounded-full text-center font-medium transition-all duration-300 ${
-                          isCompact ? 'px-2.5 py-1 text-[11.5px]' : 'px-3 py-1.5 text-[12px]'
-                        } ${
-                          isActive
-                            ? 'text-white font-semibold'
-                            : 'text-neutral-600 hover:text-[#0F172A]'
+                  const isActive = isInternalOptionActive(opt);
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => handleInternalNavClick(opt)}
+                      className={`relative shrink-0 whitespace-nowrap rounded-full text-center font-medium transition-all duration-300 ${isCompact ? 'px-2.5 py-1 text-[11.5px]' : 'px-3 py-1.5 text-[12px]'
+                        } ${isActive
+                          ? 'text-white font-semibold'
+                          : 'text-neutral-600 hover:text-[#0F172A]'
                         }`}
-                      >
-                        {isActive && (
-                          <motion.span
-                            layoutId="internal-header-pill"
-                            transition={{ type: 'spring', stiffness: 400, damping: 34 }}
-                            className="absolute inset-0 rounded-full bg-[#16422C]"
-                          />
-                        )}
-                        <span className="relative z-10">{opt.label}</span>
-                      </button>
-                    );
-                  })
+                    >
+                      {isActive && (
+                        <motion.span
+                          layoutId="internal-header-pill"
+                          transition={{ type: 'spring', stiffness: 400, damping: 34 }}
+                          className="absolute inset-0 rounded-full bg-[#16422C]"
+                        />
+                      )}
+                      <span className="relative z-10">{opt.label}</span>
+                    </button>
+                  );
+                })
                 : customerNavItems.map((item) => {
-                    const isActive =
-                      (!isViewingProfile && currentPage === item.id) ||
-                      (currentPage === 'lessors' && item.id === 'courts');
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => onNavigate(item.id)}
-                        className={`relative shrink-0 whitespace-nowrap rounded-full text-center font-medium transition-all duration-300 ${
-                          isCompact ? 'px-2.5 py-1 text-[11.5px]' : 'px-3 py-1.5 text-[12px]'
-                        } ${
-                          isActive
-                            ? 'text-white font-semibold'
-                            : 'text-neutral-600 hover:text-[#0F172A]'
+                  const isActive =
+                    (!isViewingProfile && currentPage === item.id) ||
+                    (currentPage === 'lessors' && item.id === 'courts');
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onNavigate(item.id)}
+                      className={`relative shrink-0 whitespace-nowrap rounded-full text-center font-medium transition-all duration-300 ${isCompact ? 'px-2.5 py-1 text-[11.5px]' : 'px-3 py-1.5 text-[12px]'
+                        } ${isActive
+                          ? 'text-white font-semibold'
+                          : 'text-neutral-600 hover:text-[#0F172A]'
                         }`}
-                      >
-                        {isActive && (
-                          <motion.span
-                            layoutId="customer-header-pill"
-                            transition={{ type: 'spring', stiffness: 400, damping: 34 }}
-                            className="absolute inset-0 rounded-full bg-[#16422C]"
-                          />
-                        )}
-                        <span className="relative z-10">{item.label}</span>
-                      </button>
-                    );
-                  })}
+                    >
+                      {isActive && (
+                        <motion.span
+                          layoutId="customer-header-pill"
+                          transition={{ type: 'spring', stiffness: 400, damping: 34 }}
+                          className="absolute inset-0 rounded-full bg-[#16422C]"
+                        />
+                      )}
+                      <span className="relative z-10">{item.label}</span>
+                    </button>
+                  );
+                })}
             </nav>
 
             <div className="flex items-center gap-1 sm:gap-2 shrink-0" ref={accountMenuRef}>
@@ -935,26 +674,23 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
                       setNotifHoverOpen(false);
                       onNavigate('announcements');
                     }}
-                    className={`group relative inline-flex h-11 w-11 md:h-9 md:w-9 items-center justify-center rounded-full border transition-all duration-300 cursor-pointer ${
-                      currentPage === 'announcements'
-                        ? 'border-[#16422C] bg-[#16422C] text-[#E7F7D4] shadow-sm'
-                        : isInternalWorkspaceMode
-                          ? 'border-[#16422C]/25 bg-[#F4F8F4] text-[#16422C] hover:border-[#16422C] hover:bg-[#E7F7D4]/60'
-                          : 'border-neutral-200/95 bg-white text-[#0F172A] hover:border-[#16422C]/50 hover:bg-[#F4F8F4] hover:text-[#16422C]'
-                    }`}
+                    className={`group relative inline-flex h-11 w-11 md:h-9 md:w-9 items-center justify-center rounded-full border transition-all duration-300 cursor-pointer ${currentPage === 'announcements'
+                      ? 'border-[#16422C] bg-[#16422C] text-[#E7F7D4] shadow-sm'
+                      : isInternalWorkspaceMode
+                        ? 'border-[#16422C]/25 bg-[#F4F8F4] text-[#16422C] hover:border-[#16422C] hover:bg-[#E7F7D4]/60'
+                        : 'border-neutral-200/95 bg-white text-[#0F172A] hover:border-[#16422C]/50 hover:bg-[#F4F8F4] hover:text-[#16422C]'
+                      }`}
                   >
                     <Bell
-                      className={`h-4 w-4 transition-transform duration-300 ${
-                        currentPage === 'announcements' ? '' : 'group-hover:rotate-12'
-                      }`}
+                      className={`h-4 w-4 transition-transform duration-300 ${currentPage === 'announcements' ? '' : 'group-hover:rotate-12'
+                        }`}
                     />
                     {roleAlertCount > 0 && (
                       <span
-                        className={`pointer-events-none absolute -right-1 -top-1 flex min-w-[18px] h-[18px] items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums ring-2 ring-white ${
-                          currentPage === 'announcements'
-                            ? 'bg-[#E7F7D4] text-[#16422C]'
-                            : 'bg-rose-600 text-white'
-                        }`}
+                        className={`pointer-events-none absolute -right-1 -top-1 flex min-w-[18px] h-[18px] items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums ring-2 ring-white ${currentPage === 'announcements'
+                          ? 'bg-[#E7F7D4] text-[#16422C]'
+                          : 'bg-rose-600 text-white'
+                          }`}
                       >
                         {roleAlertCount > 99 ? '99+' : roleAlertCount}
                       </span>
@@ -1018,11 +754,10 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
                                       e.stopPropagation();
                                       setNotifPreviewTab(tab.id);
                                     }}
-                                    className={`rounded-lg px-2 py-1 text-[10.5px] font-semibold transition cursor-pointer ${
-                                      active
-                                        ? 'bg-[#16422C] text-white'
-                                        : 'text-neutral-600 hover:text-[#0F172A]'
-                                    }`}
+                                    className={`rounded-lg px-2 py-1 text-[10.5px] font-semibold transition cursor-pointer ${active
+                                      ? 'bg-[#16422C] text-white'
+                                      : 'text-neutral-600 hover:text-[#0F172A]'
+                                      }`}
                                   >
                                     {tab.label}
                                   </button>
@@ -1058,16 +793,14 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
                                   key={item.id}
                                   type="button"
                                   onClick={item.onClick}
-                                  className={`flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-[#F4F8F4] cursor-pointer ${
-                                    item.unread ? 'bg-[#F4F8F4]/45' : 'bg-white'
-                                  }`}
+                                  className={`flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-[#F4F8F4] cursor-pointer ${item.unread ? 'bg-[#F4F8F4]/45' : 'bg-white'
+                                    }`}
                                 >
                                   <span
-                                    className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border ${
-                                      item.stream === 'CHAT'
-                                        ? 'border-[#0E4F7E]/25 bg-[#E6F1F8] text-[#0E4F7E]'
-                                        : 'border-[#16422C]/20 bg-[#F4F8F4] text-[#16422C]'
-                                    }`}
+                                    className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border ${item.stream === 'CHAT'
+                                      ? 'border-[#0E4F7E]/25 bg-[#E6F1F8] text-[#0E4F7E]'
+                                      : 'border-[#16422C]/20 bg-[#F4F8F4] text-[#16422C]'
+                                      }`}
                                   >
                                     {item.stream === 'CHAT' ? (
                                       <MessageSquare className="h-3.5 w-3.5" />
@@ -1079,11 +812,10 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
                                   <div className="min-w-0 flex-1">
                                     <div className="flex items-center justify-between gap-2">
                                       <span
-                                        className={`rounded-full px-2 py-0.5 text-[9.5px] font-bold ${
-                                          item.stream === 'CHAT'
-                                            ? 'bg-[#E6F1F8] text-[#0E4F7E]'
-                                            : 'bg-[#E7F7D4] text-[#16422C]'
-                                        }`}
+                                        className={`rounded-full px-2 py-0.5 text-[9.5px] font-bold ${item.stream === 'CHAT'
+                                          ? 'bg-[#E6F1F8] text-[#0E4F7E]'
+                                          : 'bg-[#E7F7D4] text-[#16422C]'
+                                          }`}
                                       >
                                         {item.tag}
                                       </span>
@@ -1138,11 +870,10 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
                     aria-expanded={accountMenuOpen}
                     aria-label={session.fullName}
                     onClick={() => setAccountMenuOpen((v) => !v)}
-                    className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 sm:gap-2 rounded-full border px-1.5 py-1 sm:px-3 sm:py-1.5 text-left transition ${
-                      isInternalWorkspaceMode
-                        ? 'border-[#16422C]/25 bg-[#F4F8F4] text-[#0F172A] hover:border-[#16422C]'
-                        : 'border-neutral-200 bg-white text-[#0F172A] hover:border-[#16422C]'
-                    }`}
+                    className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 sm:gap-2 rounded-full border px-1.5 py-1 sm:px-3 sm:py-1.5 text-left transition ${isInternalWorkspaceMode
+                      ? 'border-[#16422C]/25 bg-[#F4F8F4] text-[#0F172A] hover:border-[#16422C]'
+                      : 'border-neutral-200 bg-white text-[#0F172A] hover:border-[#16422C]'
+                      }`}
                   >
                     <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#16422C] text-[11px] font-bold text-[#E7F7D4]">
                       {session.fullName.charAt(0).toUpperCase()}
@@ -1151,15 +882,14 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
                       {session.fullName}
                     </span>
                     <span
-                      className={`hidden sm:inline-flex rounded-full px-1.5 py-0.5 text-[9.5px] sm:px-2 sm:text-[10px] font-bold ${
-                        activeRole === 'MANAGER'
-                          ? 'bg-[#E7F7D4] text-[#16422C]'
-                          : activeRole === 'ADMIN'
-                            ? 'bg-amber-100 text-amber-900'
-                            : activeRole === 'USER'
-                              ? 'bg-neutral-100 text-neutral-700'
-                              : 'bg-[#E6F1F8] text-[#0E4F7E]'
-                      }`}
+                      className={`hidden sm:inline-flex rounded-full px-1.5 py-0.5 text-[9.5px] sm:px-2 sm:text-[10px] font-bold ${activeRole === 'MANAGER'
+                        ? 'bg-[#E7F7D4] text-[#16422C]'
+                        : activeRole === 'ADMIN'
+                          ? 'bg-amber-100 text-amber-900'
+                          : activeRole === 'USER'
+                            ? 'bg-neutral-100 text-neutral-700'
+                            : 'bg-[#E6F1F8] text-[#0E4F7E]'
+                        }`}
                     >
                       <span className="sm:hidden">
                         {activeRole === 'ACCOUNTANT'
@@ -1241,8 +971,8 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
                         )}
 
                         <div className="my-2.5 space-y-2">
-                          <button type="button" onClick={() => {setAccountMenuOpen(false);onOpenUserProfile?.(session.userId);}} className="flex w-full items-center justify-between rounded-2xl border border-[#16422C]/25 bg-[#F4F8F4] px-3.5 py-2.5 text-left text-[#16422C] hover:bg-[#E7F7D4]/70">
-                            <span className="inline-flex items-center gap-2 font-bold"><UserCheck className="h-4 w-4"/>{t('header.myProfileTitle')}</span><span className="text-[11px] font-semibold">{t('header.openArrow')}</span>
+                          <button type="button" onClick={() => { setAccountMenuOpen(false); onOpenUserProfile?.(session.userId); }} className="flex w-full items-center justify-between rounded-2xl border border-[#16422C]/25 bg-[#F4F8F4] px-3.5 py-2.5 text-left text-[#16422C] hover:bg-[#E7F7D4]/70">
+                            <span className="inline-flex items-center gap-2 font-bold"><UserCheck className="h-4 w-4" />{t('header.myProfileTitle')}</span><span className="text-[11px] font-semibold">{t('header.openArrow')}</span>
                           </button>
                           <button
                             type="button"
@@ -1562,48 +1292,55 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
                                           {formatVnd(ticket.paidOnlineAmount)}
                                         </div>
                                         <span
-                                          className={`inline-block rounded-full px-1.5 py-0.5 text-[9.5px] font-bold ${
-                                            isCancelled
-                                              ? 'bg-rose-100 text-rose-700'
-                                              : 'bg-emerald-50 text-emerald-700'
-                                          }`}
+                                          className={`inline-block rounded-full px-1.5 py-0.5 text-[9.5px] font-bold ${isCancelled
+                                            ? 'bg-rose-100 text-rose-700'
+                                            : 'bg-emerald-50 text-emerald-700'
+                                            }`}
                                         >
                                           {statusLabel}
                                         </span>
                                       </div>
                                     </button>
 
-                                    {isExpanded && !isCancelled && (ticket.qrToken || ticket.checkinPinCode) && (
-                                      <div className="mt-2.5 flex items-center gap-3 border-t border-neutral-200/80 pt-2.5 bg-white rounded-xl p-2.5">
-                                        {ticket.qrToken && (
-                                          <QRCodeSVG
-                                            value={ticket.qrToken}
-                                            size={68}
-                                            marginSize={1}
-                                            className="shrink-0 rounded-lg border border-neutral-100"
-                                          />
-                                        )}
-                                        <div className="min-w-0 space-y-1 text-[10.5px]">
-                                          <div className="font-bold text-[#16422C]">
-                                            {t('header.entryPassUnit', { unit: ticket.unitNumber })}
-                                          </div>
-                                          {ticket.providerReference && (
-                                            <div className="text-neutral-500 font-mono truncate">
-                                              {t('header.txnRefPrefix')} {ticket.providerReference}
-                                            </div>
+                                    {isExpanded && !isCancelled && (() => {
+                                      const passDisplay = resolveTicketPassDisplay(
+                                        ticket.checkinMode,
+                                        ticket.qrToken,
+                                        ticket.checkinPinCode
+                                      );
+                                      if (!passDisplay.showQr && !passDisplay.showPin) return null;
+                                      return (
+                                        <div className="mt-2.5 flex items-center gap-3 border-t border-neutral-200/80 pt-2.5 bg-white rounded-xl p-2.5">
+                                          {passDisplay.showQr && ticket.qrToken && (
+                                            <QRCodeSVG
+                                              value={ticket.qrToken}
+                                              size={68}
+                                              marginSize={1}
+                                              className="shrink-0 rounded-lg border border-neutral-100"
+                                            />
                                           )}
-                                          {ticket.checkinPinCode && (
-                                            <div className="font-mono font-bold text-[#0E4F7E]">
-                                              PIN: {ticket.checkinPinCode}
+                                          <div className="min-w-0 space-y-1 text-[10.5px]">
+                                            <div className="font-bold text-[#16422C]">
+                                              {t('header.entryPassUnit', { unit: ticket.unitNumber })}
                                             </div>
-                                          )}
-                                          <div className="text-neutral-500">
-                                            {t('header.remainingLabel')}{' '}
-                                            <strong>{formatVnd(ticket.remainingAtVenue)}</strong>
+                                            {ticket.providerReference && (
+                                              <div className="text-neutral-500 font-mono truncate">
+                                                {t('header.txnRefPrefix')} {ticket.providerReference}
+                                              </div>
+                                            )}
+                                            {passDisplay.showPin && ticket.checkinPinCode && (
+                                              <div className="font-mono font-bold text-[#0E4F7E]">
+                                                PIN: {ticket.checkinPinCode}
+                                              </div>
+                                            )}
+                                            <div className="text-neutral-500">
+                                              {t('header.remainingLabel')}{' '}
+                                              <strong>{formatVnd(ticket.remainingAtVenue)}</strong>
+                                            </div>
                                           </div>
                                         </div>
-                                      </div>
-                                    )}
+                                      );
+                                    })()}
                                     {isExpanded &&
                                       ticket.status === 'CONFIRMED' &&
                                       ticket.remainingAtVenue === 0 &&
@@ -1667,9 +1404,8 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
                   variant="outline"
                   size="sm"
                   onClick={onOpenAuthModal}
-                  className={`min-h-11 px-3 py-2 text-xs sm:px-4 sm:py-1.5 sm:text-xs transition-all duration-300 ${
-                    isCompact ? 'sm:py-1.5 sm:text-[11.5px]' : ''
-                  }`}
+                  className={`min-h-11 px-3 py-2 text-xs sm:px-4 sm:py-1.5 sm:text-xs transition-all duration-300 ${isCompact ? 'sm:py-1.5 sm:text-[11.5px]' : ''
+                    }`}
                 >
                   {t('nav.login')}
                 </ActionButton>
@@ -1692,9 +1428,8 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
                       onNavigate('courts');
                     }
                   }}
-                  className={`hidden sm:inline-flex transition-all duration-300 ${
-                    isCompact ? 'py-1.5 text-[11.5px]' : ''
-                  }`}
+                  className={`hidden sm:inline-flex transition-all duration-300 ${isCompact ? 'py-1.5 text-[11.5px]' : ''
+                    }`}
                 >
                   {currentPage === 'courts'
                     ? session
@@ -1710,11 +1445,10 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
                 onClick={() => setMobileOpen((v) => !v)}
                 aria-expanded={mobileOpen}
                 aria-controls="mobile-header-navigation"
-                className={`inline-flex h-10 w-10 items-center justify-center gap-1.5 xl:hidden rounded-full border text-xs font-semibold transition-colors sm:h-auto sm:w-auto sm:min-h-11 sm:px-3.5 sm:py-2 ${
-                  mobileOpen
-                    ? 'border-[#16422C] bg-[#16422C] text-white'
-                    : 'border-neutral-200 bg-white text-neutral-800 hover:border-[#16422C]'
-                }`}
+                className={`inline-flex h-10 w-10 items-center justify-center gap-1.5 xl:hidden rounded-full border text-xs font-semibold transition-colors sm:h-auto sm:w-auto sm:min-h-11 sm:px-3.5 sm:py-2 ${mobileOpen
+                  ? 'border-[#16422C] bg-[#16422C] text-white'
+                  : 'border-neutral-200 bg-white text-neutral-800 hover:border-[#16422C]'
+                  }`}
               >
                 {mobileOpen ? (
                   <X className="h-4 w-4" aria-hidden="true" />
@@ -1730,9 +1464,8 @@ export const FairwayHeader: React.FC<FairwayHeaderProps> = ({
 
           <motion.div
             style={{ scaleX: smoothProgress }}
-            className={`pointer-events-none absolute bottom-0 left-6 right-6 h-[2px] origin-left rounded-full bg-gradient-to-r from-[#16422C] via-emerald-500 to-[#84CC16] transition-opacity duration-300 ${
-              isCompact ? 'opacity-85' : 'opacity-0'
-            }`}
+            className={`pointer-events-none absolute bottom-0 left-6 right-6 h-[2px] origin-left rounded-full bg-gradient-to-r from-[#16422C] via-emerald-500 to-[#84CC16] transition-opacity duration-300 ${isCompact ? 'opacity-85' : 'opacity-0'
+              }`}
             aria-hidden="true"
           />
         </div>

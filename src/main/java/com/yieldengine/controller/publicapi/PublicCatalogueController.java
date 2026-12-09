@@ -90,6 +90,13 @@ public class PublicCatalogueController {
         return ResponseEntity.ok().body(discovery.catalogue());
     }
 
+    @Operation(summary = "[PUBLIC] Nearby published rentals; estimated straight-line distance, not availability")
+    @PostMapping("/search/courts/nearby")
+    public ResponseEntity<com.yieldengine.record.discovery.NearbyCourtSearchResponse> nearbyCourts(
+            @jakarta.validation.Valid @RequestBody com.yieldengine.record.discovery.NearbyCourtSearchRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(discovery.searchNearby(request));
+    }
+
     @GetMapping("/catalogue/court-play-profiles")
     public ResponseEntity<List<com.yieldengine.record.discovery.CourtPlayProfileResponse>> courtProfiles(
             @RequestParam(required=false) List<UUID> groupIds) {

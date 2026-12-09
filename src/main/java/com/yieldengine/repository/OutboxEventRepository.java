@@ -27,6 +27,12 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEvent, Long> 
         """, nativeQuery = true)
     Optional<OutboxEvent> lockReadyEvent(@Param("id") Long id);
 
+    @Query(value="""
+        SELECT * FROM outbox_events WHERE id=:id AND lease_token=:token AND published_at IS NULL
+          AND failed_at IS NULL AND next_attempt_at>clock_timestamp() FOR UPDATE
+        """,nativeQuery=true)
+    Optional<OutboxEvent> lockByLease(@Param("id") Long id,@Param("token") java.util.UUID token);
+
     @org.springframework.data.jpa.repository.Modifying
     @Query(value = """
         DELETE FROM outbox_events

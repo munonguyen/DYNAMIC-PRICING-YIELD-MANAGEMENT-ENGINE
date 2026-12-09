@@ -1,13 +1,21 @@
 package com.yieldengine.exception;
 
-import org.springframework.http.HttpStatus;
-
 public class BusinessConflictException extends AppException {
     public BusinessConflictException(String message) {
-        super(message, HttpStatus.CONFLICT);
+        super(ErrorCode.BUSINESS_CONFLICT, message);
     }
 
+    public BusinessConflictException(ErrorCode error) {
+        this(error, error.getMessage());
+    }
+
+    public BusinessConflictException(ErrorCode error, String message) {
+        super(error, ErrorCode.BUSINESS_CONFLICT, message);
+    }
+
+    /** @deprecated Use a typed ErrorCode. Retained for independently reserved source callers. */
+    @Deprecated
     public BusinessConflictException(String errorCode, String message) {
-        super(errorCode, message, HttpStatus.CONFLICT);
+        this(ErrorCode.fromLegacy(errorCode, ErrorCode.BUSINESS_CONFLICT.getStatusCode()), message);
     }
 }

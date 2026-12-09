@@ -5,7 +5,9 @@ import com.yieldengine.i18n.Messages;
 import com.yieldengine.record.profile.*;
 import com.yieldengine.repository.UserRepository;
 import com.yieldengine.repository.custom.CommunityHubRepositoryCustom;
+import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.net.URI;
@@ -15,11 +17,13 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.*;
 
-@Service @RequiredArgsConstructor
+@Service
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class UserSocialProfileService {
-    private final UserRepository users;
-    private final UserProfileMediaService media;
-    private final CommunityHubRepositoryCustom posts;
+    UserRepository users;
+    UserProfileMediaService media;
+    CommunityHubRepositoryCustom posts;
     @Transactional(readOnly=true)
     public PublicUserProfile getPublic(UUID id){return publicView(active(id,false));}
     @Transactional(readOnly=true)
@@ -47,6 +51,7 @@ public class UserSocialProfileService {
         user.setCity(clean(request.city(),80,false));user.setHometown(clean(request.hometown(),80,false));
         user.setWebsite(website);user.setFavoriteSports(List.copyOf(new LinkedHashSet<>(sports)));
         user.setDateOfBirth(birthday);user.setGender(gender);
+        user.markInfoUpdated(owner, Instant.now());
         // This flow deliberately never mutates email, phone, password or their verification proof.
         users.saveAndFlush(user);media.invalidateFeedAfterCommit();
         return personalView(user);
@@ -76,16 +81,44 @@ public class UserSocialProfileService {
         var found=lock?users.lockForContactVerification(id):users.findById(id);
         return found.filter(User::isActive).orElseThrow(()->new ResourceNotFoundException(Messages.get("social_profile.user_not_found")));
     }
-    private PublicUserProfile publicView(User user){
-        Map<String,String> images=media.urls(user.getId());
-        return new PublicUserProfile(user.getId(),publicHandle(user),name(user),images.get("AVATAR"),images.get("COVER"),
-                user.getBio(),user.getCity(),user.getHometown(),user.getWebsite(),user.getFavoriteSports()==null?List.of():List.copyOf(user.getFavoriteSports()),
-                user.getCreatedAt(),posts.countProfilePosts(user.getId(),false));
+    private PublicUserProfile publicView(User user) {
+        Map<String, String> images = media.urls(user.getId());
+        return PublicUserProfile.builder()
+                .id(user.getId())
+                .username(publicHandle(user))
+                .fullName(name(user))
+                .avatarUrl(images.get("AVATAR"))
+                .coverUrl(images.get("COVER"))
+                .bio(user.getBio())
+                .city(user.getCity())
+                .hometown(user.getHometown())
+                .website(user.getWebsite())
+                .favoriteSports(user.getFavoriteSports() == null ? List.of() : List.copyOf(user.getFavoriteSports()))
+                .joinedAt(user.getCreatedAt())
+                .publishedPostCount(posts.countProfilePosts(user.getId(), false))
+                .build();
     }
-    private PersonalUserProfile personalView(User user){
-        var value=publicView(user);
-        return new PersonalUserProfile(value.id(),value.username(),value.fullName(),value.avatarUrl(),value.coverUrl(),value.bio(),value.city(),value.hometown(),
-                value.website(),value.favoriteSports(),value.joinedAt(),value.publishedPostCount(),user.getFirstName(),user.getLastName(),user.getDateOfBirth(),user.getGender());
+    private PersonalUserProfile personalView(User user) {
+        var value = publicView(user);
+        return PersonalUserProfile.builder()
+                .id(value.id())
+                .username(value.username())
+                .fullName(value.fullName())
+                .avatarUrl(value.avatarUrl())
+                .coverUrl(value.coverUrl())
+                .bio(value.bio())
+                .city(value.city())
+                .hometown(value.hometown())
+                .website(value.website())
+                .favoriteSports(value.favoriteSports())
+                .joinedAt(value.joinedAt())
+                .profileUpdatedAt(user.getProfileUpdatedAt())
+                .publishedPostCount(value.publishedPostCount())
+                .firstName(user.getFirstName())
+                .lastName(user.getLastName())
+                .dateOfBirth(user.getDateOfBirth())
+                .gender(user.getGender())
+                .build();
     }
     // Legacy login identifiers can be emails or phone numbers. Never publish those as handles.
     private String publicHandle(User user){

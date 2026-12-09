@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { formatVnd, marketplaceApi } from '@shared/api/marketplaceApi';
 import type { BookingPaymentStatus, CheckoutProvider } from '@shared/types/marketplace';
 import { CheckoutPaymentQr } from './CheckoutPaymentQr';
+import { PaymentSagaNotice } from '@shared/components/ui/PaymentSagaNotice';
 import { ActionButton } from '@shared/components/ui/FairwayControls';
 import { InlineAlertBanner } from '@shared/components/ui/SystemToast';
 import { describeSystemError } from '@shared/utils/systemMessages';
@@ -16,7 +17,7 @@ function isPaidInFull(status: BookingPaymentStatus | null) {
 }
 
 export function CustomerBalancePayment({ reservationId }: { reservationId: string }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const providerLabel = (code: string) => t(`userExtra.balancePay.providers.${code}`);
   const [payment, setPayment] = useState<BookingPaymentStatus | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
@@ -41,7 +42,8 @@ export function CustomerBalancePayment({ reservationId }: { reservationId: strin
   const balance = payment?.balancePayment;
   const watchingLateNotice = payment?.reservationStatus === 'CONFIRMED' && payment.remainingAtVenue > 0
     && Date.now() < watchUntil.current;
-  const refreshInterval = balance?.state === 'PENDING' ? PENDING_REFRESH_MS
+  const sagaPending = payment?.saga?.purpose === 'BALANCE' && !['BOOKING_CONFIRMED','REFUNDED','EXPIRED_UNPAID','CANCELLED_UNPAID'].includes(payment.saga.state);
+  const refreshInterval = sagaPending || balance?.state === 'PENDING' ? PENDING_REFRESH_MS
     : balance?.state === 'REVIEW_REQUIRED' || watchingLateNotice ? REVIEW_REFRESH_MS : null;
 
   useEffect(() => {
@@ -87,6 +89,7 @@ export function CustomerBalancePayment({ reservationId }: { reservationId: strin
   const transferAvailable = availableProviders.includes('PAYOS');
 
   const startBalancePayment = async () => {
+    if (payment?.saga && !['EXPIRED_UNPAID','CANCELLED_UNPAID'].includes(payment.saga.state) && payment.saga.purpose === 'BALANCE') return;
     if (createRequest.current) return;
     const request = new AbortController();
     createRequest.current = request;
@@ -107,12 +110,14 @@ export function CustomerBalancePayment({ reservationId }: { reservationId: strin
 
   const error = statusError || (balance?.qr ? null : actionError);
   const paidInFull = isPaidInFull(payment);
-  if (!balance && !error && !paidInFull) return null;
+  if (!balance && !error && !paidInFull && payment?.saga?.purpose !== 'BALANCE') return null;
 
   const activeProvider: CheckoutProvider = balance?.provider ?? 'PAYOS';
 
   return (
     <section aria-label={t('userExtra.balancePay.sectionAria')} className="mt-4 space-y-3 rounded-2xl border border-[#16422C]/20 bg-[#F5F9F5] p-3.5 sm:p-4">
+      {payment?.saga?.purpose === 'BALANCE' && <PaymentSagaNotice status={payment.saga}
+        lang={i18n.language.startsWith('en') ? 'en' : 'vi'} onRefresh={() => setRevision(value => value + 1)} refreshing={busy} />}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-sm font-semibold text-[#16422C]">{t('userExtra.balancePay.heading')}</h4>
         {balance && (

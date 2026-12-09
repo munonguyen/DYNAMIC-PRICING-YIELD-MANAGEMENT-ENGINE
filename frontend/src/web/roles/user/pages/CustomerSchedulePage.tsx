@@ -28,6 +28,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { formatVnd, marketplaceApi } from '@shared/api/marketplaceApi';
 import { ActionButton } from '@shared/components/ui/FairwayControls';
 import type { CustomerSchedule, MyTicketRecord } from '@shared/types/marketplace';
+import { resolveTicketPassDisplay } from '@shared/utils/checkinMode';
 import {
   asCalendarDate,
   calendarDay,
@@ -320,11 +321,10 @@ export function CustomerSchedulePage({
                 <button
                   type="button"
                   onClick={() => setFilter((f) => (f === 'CONFIRMED' ? 'ALL' : 'CONFIRMED'))}
-                  className={`group min-w-0 rounded-2xl border p-3 sm:p-4 text-left transition cursor-pointer ${
-                    filter === 'CONFIRMED'
-                      ? 'border-[#16422C] bg-[#F1F8F3] ring-1 ring-[#16422C]/25'
-                      : 'border-[#DCE7DE] bg-white hover:border-[#9CC0AA]'
-                  }`}
+                  className={`group min-w-0 rounded-2xl border p-3 sm:p-4 text-left transition cursor-pointer ${filter === 'CONFIRMED'
+                    ? 'border-[#16422C] bg-[#F1F8F3] ring-1 ring-[#16422C]/25'
+                    : 'border-[#DCE7DE] bg-white hover:border-[#9CC0AA]'
+                    }`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-neutral-600">
@@ -345,11 +345,10 @@ export function CustomerSchedulePage({
                 <button
                   type="button"
                   onClick={() => setFilter((f) => (f === 'HELD' ? 'ALL' : 'HELD'))}
-                  className={`group min-w-0 rounded-2xl border p-3 sm:p-4 text-left transition cursor-pointer ${
-                    filter === 'HELD'
-                      ? 'border-amber-500 bg-amber-50/60 ring-1 ring-amber-400/40'
-                      : 'border-[#DCE7DE] bg-white hover:border-amber-300'
-                  }`}
+                  className={`group min-w-0 rounded-2xl border p-3 sm:p-4 text-left transition cursor-pointer ${filter === 'HELD'
+                    ? 'border-amber-500 bg-amber-50/60 ring-1 ring-amber-400/40'
+                    : 'border-[#DCE7DE] bg-white hover:border-amber-300'
+                    }`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-neutral-600">
@@ -373,11 +372,10 @@ export function CustomerSchedulePage({
                 <button
                   type="button"
                   onClick={() => setFilter((f) => (f === 'COMPLETED' ? 'ALL' : 'COMPLETED'))}
-                  className={`group min-w-0 rounded-2xl border p-3 sm:p-4 text-left transition cursor-pointer ${
-                    filter === 'COMPLETED'
-                      ? 'border-sky-500 bg-sky-50/50 ring-1 ring-sky-400/35'
-                      : 'border-[#DCE7DE] bg-white hover:border-sky-300'
-                  }`}
+                  className={`group min-w-0 rounded-2xl border p-3 sm:p-4 text-left transition cursor-pointer ${filter === 'COMPLETED'
+                    ? 'border-sky-500 bg-sky-50/50 ring-1 ring-sky-400/35'
+                    : 'border-[#DCE7DE] bg-white hover:border-sky-300'
+                    }`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-neutral-600">
@@ -398,11 +396,10 @@ export function CustomerSchedulePage({
                 <button
                   type="button"
                   onClick={() => setFilter((f) => (f === 'INACTIVE' ? 'ALL' : 'INACTIVE'))}
-                  className={`group min-w-0 rounded-2xl border p-3 sm:p-4 text-left transition cursor-pointer ${
-                    filter === 'INACTIVE'
-                      ? 'border-neutral-500 bg-neutral-100 ring-1 ring-neutral-400/35'
-                      : 'border-[#DCE7DE] bg-white hover:border-neutral-300'
-                  }`}
+                  className={`group min-w-0 rounded-2xl border p-3 sm:p-4 text-left transition cursor-pointer ${filter === 'INACTIVE'
+                    ? 'border-neutral-500 bg-neutral-100 ring-1 ring-neutral-400/35'
+                    : 'border-[#DCE7DE] bg-white hover:border-neutral-300'
+                    }`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-neutral-600">
@@ -465,11 +462,10 @@ export function CustomerSchedulePage({
                     <button
                       type="button"
                       onClick={() => goToWeek(thisWeek)}
-                      className={`h-9 rounded-xl border px-3 text-xs font-semibold transition cursor-pointer ${
-                        weekStart === thisWeek
-                          ? 'border-[#16422C] bg-[#16422C] text-white'
-                          : 'border-[#DCE7DE] bg-white text-[#16422C] hover:bg-emerald-50'
-                      }`}
+                      className={`h-9 rounded-xl border px-3 text-xs font-semibold transition cursor-pointer ${weekStart === thisWeek
+                        ? 'border-[#16422C] bg-[#16422C] text-white'
+                        : 'border-[#DCE7DE] bg-white text-[#16422C] hover:bg-emerald-50'
+                        }`}
                     >
                       {t('userExtra.schedulePage.thisWeekBtn')}
                     </button>
@@ -505,16 +501,14 @@ export function CustomerSchedulePage({
                       type="button"
                       aria-pressed={collapseInactive}
                       onClick={() => setCollapseInactive((v) => !v)}
-                      className={`inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-xs font-semibold transition cursor-pointer ${
-                        collapseInactive
-                          ? 'border-[#16422C]/25 bg-[#EEF6F0] text-[#16422C]'
-                          : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300'
-                      }`}
+                      className={`inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-xs font-semibold transition cursor-pointer ${collapseInactive
+                        ? 'border-[#16422C]/25 bg-[#EEF6F0] text-[#16422C]'
+                        : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300'
+                        }`}
                     >
                       <span
-                        className={`h-2 w-2 rounded-full ${
-                          collapseInactive ? 'bg-[#16422C]' : 'bg-neutral-300'
-                        }`}
+                        className={`h-2 w-2 rounded-full ${collapseInactive ? 'bg-[#16422C]' : 'bg-neutral-300'
+                          }`}
                         aria-hidden="true"
                       />
                       {t('userExtra.schedulePage.hideInactiveLabel')}
@@ -525,11 +519,10 @@ export function CustomerSchedulePage({
                     <button
                       type="button"
                       onClick={() => setViewMode('GRID')}
-                      className={`inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                        viewMode === 'GRID'
-                          ? 'bg-white text-[#16422C] shadow-2xs'
-                          : 'text-neutral-600 hover:text-[#16422C]'
-                      }`}
+                      className={`inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${viewMode === 'GRID'
+                        ? 'bg-white text-[#16422C] shadow-2xs'
+                        : 'text-neutral-600 hover:text-[#16422C]'
+                        }`}
                     >
                       <LayoutGrid aria-hidden="true" className="h-3.5 w-3.5" />
                       {t('userExtra.schedulePage.viewGrid')}
@@ -537,11 +530,10 @@ export function CustomerSchedulePage({
                     <button
                       type="button"
                       onClick={() => setViewMode('AGENDA')}
-                      className={`inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                        viewMode === 'AGENDA'
-                          ? 'bg-white text-[#16422C] shadow-2xs'
-                          : 'text-neutral-600 hover:text-[#16422C]'
-                      }`}
+                      className={`inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${viewMode === 'AGENDA'
+                        ? 'bg-white text-[#16422C] shadow-2xs'
+                        : 'text-neutral-600 hover:text-[#16422C]'
+                        }`}
                     >
                       <List aria-hidden="true" className="h-3.5 w-3.5" />
                       {t('userExtra.schedulePage.viewAgenda')}
@@ -561,17 +553,15 @@ export function CustomerSchedulePage({
                           key={tab.id}
                           type="button"
                           onClick={() => setFilter(tab.id)}
-                          className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                            active
-                              ? 'bg-[#16422C] text-white shadow-2xs'
-                              : 'bg-[#F3F7F4] text-[#355243] hover:bg-[#E6EFE9]'
-                          }`}
+                          className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${active
+                            ? 'bg-[#16422C] text-white shadow-2xs'
+                            : 'bg-[#F3F7F4] text-[#355243] hover:bg-[#E6EFE9]'
+                            }`}
                         >
                           <span>{tab.label}</span>
                           <span
-                            className={`rounded-full px-1.5 py-0.2 text-[10px] tabular-nums ${
-                              active ? 'bg-white/20 text-white' : 'bg-white text-[#16422C]'
-                            }`}
+                            className={`rounded-full px-1.5 py-0.2 text-[10px] tabular-nums ${active ? 'bg-white/20 text-white' : 'bg-white text-[#16422C]'
+                              }`}
                           >
                             {tab.count}
                           </span>
@@ -710,11 +700,10 @@ export function CustomerSchedulePage({
                           return (
                             <div
                               key={booking.reservationId}
-                              className={`group relative overflow-hidden rounded-2xl border transition-all ${
-                                isSelected
-                                  ? 'border-[#16422C] bg-[#ECF6F0] shadow-[0_6px_18px_rgba(22,66,44,0.12)] ring-1 ring-[#16422C]/30'
-                                  : `${meta.cardBg} shadow-[0_2px_6px_rgba(15,23,42,0.03)] hover:shadow-sm`
-                              }`}
+                              className={`group relative overflow-hidden rounded-2xl border transition-all ${isSelected
+                                ? 'border-[#16422C] bg-[#ECF6F0] shadow-[0_6px_18px_rgba(22,66,44,0.12)] ring-1 ring-[#16422C]/30'
+                                : `${meta.cardBg} shadow-[0_2px_6px_rgba(15,23,42,0.03)] hover:shadow-sm`
+                                }`}
                             >
                               <span
                                 aria-hidden="true"
@@ -779,9 +768,8 @@ export function CustomerSchedulePage({
                             className={`flex min-w-0 flex-col ${isToday ? 'bg-[#F5FAF7]/80' : 'bg-white'}`}
                           >
                             <div
-                              className={`relative border-b border-[#E9EFEA] px-3 py-3 ${
-                                isToday ? 'bg-[#E9F5EE]' : 'bg-[#F8FAF8]'
-                              }`}
+                              className={`relative border-b border-[#E9EFEA] px-3 py-3 ${isToday ? 'bg-[#E9F5EE]' : 'bg-[#F8FAF8]'
+                                }`}
                             >
                               {isToday && (
                                 <span
@@ -792,9 +780,8 @@ export function CustomerSchedulePage({
                               <div className="flex items-center justify-between gap-1">
                                 <time
                                   dateTime={day}
-                                  className={`text-xs font-bold tabular-nums ${
-                                    isToday ? 'text-[#16422C]' : 'text-[#254437]'
-                                  }`}
+                                  className={`text-xs font-bold tabular-nums ${isToday ? 'text-[#16422C]' : 'text-[#254437]'
+                                    }`}
                                 >
                                   {calendarDay.format(date)} · {shortDate.format(date)}
                                 </time>
@@ -827,8 +814,8 @@ export function CustomerSchedulePage({
                                         {isDayExpanded
                                           ? t('userExtra.schedulePage.collapseInactiveHideBtn')
                                           : t('userExtra.schedulePage.collapsedInactiveBtn', {
-                                              count: collapsedList.length,
-                                            })}
+                                            count: collapsedList.length,
+                                          })}
                                       </span>
                                       {isDayExpanded ? (
                                         <ChevronUp aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
@@ -914,11 +901,10 @@ export function CustomerSchedulePage({
                                   return (
                                     <div
                                       key={booking.reservationId}
-                                      className={`relative flex items-center justify-between gap-4 overflow-hidden rounded-2xl border px-5 py-3.5 transition ${
-                                        isSelected
-                                          ? 'border-[#16422C] bg-[#ECF6F0] ring-1 ring-[#16422C]/25'
-                                          : `${meta.cardBg}`
-                                      }`}
+                                      className={`relative flex items-center justify-between gap-4 overflow-hidden rounded-2xl border px-5 py-3.5 transition ${isSelected
+                                        ? 'border-[#16422C] bg-[#ECF6F0] ring-1 ring-[#16422C]/25'
+                                        : `${meta.cardBg}`
+                                        }`}
                                     >
                                       <span
                                         aria-hidden="true"
@@ -1413,9 +1399,22 @@ function ScheduleBookingDetail({
                     <p className="rounded-xl bg-amber-50 p-3 text-xs font-medium text-amber-900">
                       {t('userExtra.schedulePage.ticketExpired')}
                     </p>
-                  ) : ticket.qrToken || ticket.checkinPinCode ? (
+                  ) : (() => {
+                    const passDisplay = resolveTicketPassDisplay(
+                      ticket.checkinMode,
+                      ticket.qrToken,
+                      ticket.checkinPinCode,
+                      ticket.rentalMode
+                    );
+                    if (!passDisplay.showQr && !passDisplay.showPin) return null;
+                    return (
                     <div className="flex flex-col items-center rounded-2xl bg-[#F5F9F6] p-4 text-center">
-                      {ticket.qrToken && (
+                      {passDisplay.isMeteredQr && (
+                        <span className="mb-2.5 inline-flex items-center rounded-full border border-[#16422C]/25 bg-[#E7F7D4] px-3 py-0.5 text-[10.5px] font-bold text-[#16422C]">
+                          {t('courtDetail.meteredQrBadge')}
+                        </span>
+                      )}
+                      {passDisplay.showQr && ticket.qrToken && (
                         <div className="rounded-2xl border border-[#DCE7DE] bg-white p-3 shadow-2xs">
                           <QRCodeSVG
                             value={ticket.qrToken}
@@ -1427,40 +1426,56 @@ function ScheduleBookingDetail({
                         </div>
                       )}
 
-                      {ticket.checkinPinCode && (
-                        <div className="mt-3 flex max-w-full flex-wrap items-center justify-center gap-2 rounded-xl border border-[#DCE7DE] bg-white px-3 py-2">
-                          <span className="text-xs text-neutral-600">
-                            {t('userExtra.schedulePage.checkinPinLabel')}:
-                          </span>
-                          <strong className="select-all font-mono text-base font-bold tracking-widest text-[#16422C]">
-                            {ticket.checkinPinCode}
-                          </strong>
-                          <button
-                            type="button"
-                            onClick={() => copyValue(ticket.checkinPinCode!, 'PIN')}
-                            className="ml-1 min-h-11 rounded-md bg-[#EEF5F0] px-2 py-0.5 text-[11px] font-semibold text-[#16422C] hover:bg-[#E1EDE5] cursor-pointer"
-                          >
-                            {copiedField === 'PIN'
-                              ? t('userExtra.schedulePage.copiedBtn')
-                              : t('userExtra.schedulePage.copyBtn')}
-                          </button>
+                      {passDisplay.isMeteredQr && (
+                        <div className="mt-3 w-full space-y-1.5 rounded-xl border border-[#CBE0D2] bg-white px-3.5 py-2.5 text-left text-[11.5px] text-neutral-700">
+                          <p className="font-semibold text-[#16422C]">1. {t('courtDetail.meteredQrStep1')}</p>
+                          <p className="font-semibold text-[#0E4F7E]">2. {t('courtDetail.meteredQrStep2')}</p>
+                          {ticket.meteredBillingIncrementMinutes && ticket.meteredMinimumBillableMinutes && (
+                            <p className="text-[11px] text-neutral-500">
+                              {t('courtDetail.meteredQrRule', {
+                                inc: ticket.meteredBillingIncrementMinutes,
+                                min: ticket.meteredMinimumBillableMinutes,
+                              })}
+                            </p>
+                          )}
                         </div>
                       )}
 
-                      <p className="mt-2.5 text-[11px] leading-relaxed text-neutral-600">
-                        {t('userExtra.schedulePage.qrScanHint')}
-                      </p>
-                      {ticket.qrExpiresAt && (
-                        <p className="mt-1 text-[11px] font-medium tabular-nums text-[#365B47]">
-                          {t('userExtra.schedulePage.qrValidUntil', {
-                            time: `${time.format(new Date(ticket.qrExpiresAt))} · ${shortDate.format(
-                              asCalendarDate(dateInVietnam(new Date(ticket.qrExpiresAt)))
-                            )}`,
-                          })}
+                        {passDisplay.showPin && ticket.checkinPinCode && (
+                          <div className="mt-3 flex max-w-full flex-wrap items-center justify-center gap-2 rounded-xl border border-[#DCE7DE] bg-white px-3 py-2">
+                            <span className="text-xs text-neutral-600">
+                              {t('userExtra.schedulePage.checkinPinLabel')}:
+                            </span>
+                            <strong className="select-all font-mono text-base font-bold tracking-widest text-[#16422C]">
+                              {ticket.checkinPinCode}
+                            </strong>
+                            <button
+                              type="button"
+                              onClick={() => copyValue(ticket.checkinPinCode!, 'PIN')}
+                              className="ml-1 min-h-11 rounded-md bg-[#EEF5F0] px-2 py-0.5 text-[11px] font-semibold text-[#16422C] hover:bg-[#E1EDE5] cursor-pointer"
+                            >
+                              {copiedField === 'PIN'
+                                ? t('userExtra.schedulePage.copiedBtn')
+                                : t('userExtra.schedulePage.copyBtn')}
+                            </button>
+                          </div>
+                        )}
+
+                        <p className="mt-2.5 text-[11px] leading-relaxed text-neutral-600">
+                          {t('userExtra.schedulePage.qrScanHint')}
                         </p>
-                      )}
-                    </div>
-                  ) : (
+                        {ticket.qrExpiresAt && (
+                          <p className="mt-1 text-[11px] font-medium tabular-nums text-[#365B47]">
+                            {t('userExtra.schedulePage.qrValidUntil', {
+                              time: `${time.format(new Date(ticket.qrExpiresAt))} · ${shortDate.format(
+                                asCalendarDate(dateInVietnam(new Date(ticket.qrExpiresAt)))
+                              )}`,
+                            })}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })() || (
                     <p className="text-xs text-neutral-600">{t('userExtra.schedulePage.ticketUnavailable')}</p>
                   )}
                 </div>

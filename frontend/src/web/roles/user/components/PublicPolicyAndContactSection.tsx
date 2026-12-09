@@ -13,8 +13,10 @@ const PUBLIC_PRICING_TIERS = [
     sportEn: 'Badminton (BWF Yonex Mat)',
     durationVi: '60 phút',
     durationEn: '60 mins',
-    range: '95.000đ – 220.000đ / giờ',
-    base: '140.000đ',
+    rangeVi: '95.000đ – 220.000đ / giờ',
+    rangeEn: '95,000 – 220,000 VND / hr',
+    baseVi: '140.000đ',
+    baseEn: '140,000 VND',
     depositVi: '30% hoặc trả đủ / tại sân',
     depositEn: '30% deposit, full online, or at venue',
   },
@@ -23,8 +25,10 @@ const PUBLIC_PRICING_TIERS = [
     sportEn: 'Pickleball (Tournament / Covered)',
     durationVi: '60 phút',
     durationEn: '60 mins',
-    range: '120.000đ – 420.000đ / giờ',
-    base: '200.000đ – 280.000đ',
+    rangeVi: '120.000đ – 420.000đ / giờ',
+    rangeEn: '120,000 – 420,000 VND / hr',
+    baseVi: '200.000đ – 280.000đ',
+    baseEn: '200,000 – 280,000 VND',
     depositVi: '35% – 40% hoặc trả đủ',
     depositEn: '35% – 40% deposit or full online',
   },
@@ -33,8 +37,10 @@ const PUBLIC_PRICING_TIERS = [
     sportEn: 'Tennis (US Open Acrylic)',
     durationVi: '60 phút',
     durationEn: '60 mins',
-    range: '210.000đ – 460.000đ / giờ',
-    base: '310.000đ',
+    rangeVi: '210.000đ – 460.000đ / giờ',
+    rangeEn: '210,000 – 460,000 VND / hr',
+    baseVi: '310.000đ',
+    baseEn: '310,000 VND',
     depositVi: '40% hoặc trả đủ',
     depositEn: '40% deposit or full online',
   },
@@ -43,8 +49,10 @@ const PUBLIC_PRICING_TIERS = [
     sportEn: '7v7 Football (FIFA Quality Pro Turf)',
     durationVi: '90 phút',
     durationEn: '90 mins',
-    range: '520.000đ – 1.180.000đ / ca',
-    base: '780.000đ',
+    rangeVi: '520.000đ – 1.180.000đ / ca',
+    rangeEn: '520,000 – 1,180,000 VND / slot',
+    baseVi: '780.000đ',
+    baseEn: '780,000 VND',
     depositVi: '35% hoặc trả đủ / tại sân',
     depositEn: '35% deposit, full online, or at venue',
   },
@@ -114,7 +122,7 @@ export const PublicPolicyAndContactSection: React.FC<PublicPolicyAndContactSecti
               <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-neutral-100 pt-3 text-sm">
                 <div className="col-span-2 min-w-0">
                   <dt className="text-xs text-neutral-500">{isEn ? 'Public Price Range' : 'Bảng giá công khai'}</dt>
-                  <dd className="mt-1 font-semibold tabular-nums text-[#16422C]">{row.range}</dd>
+                  <dd className="mt-1 font-semibold tabular-nums text-[#16422C]">{isEn ? row.rangeEn : row.rangeVi}</dd>
                 </div>
                 <div className="min-w-0">
                   <dt className="text-xs text-neutral-500">{isEn ? 'Slot Duration' : 'Thời lượng ca'}</dt>
@@ -122,7 +130,7 @@ export const PublicPolicyAndContactSection: React.FC<PublicPolicyAndContactSecti
                 </div>
                 <div className="min-w-0">
                   <dt className="text-xs text-neutral-500">{isEn ? 'Base Rate' : 'Giá cơ sở'}</dt>
-                  <dd className="mt-1 font-medium tabular-nums text-neutral-700">{row.base}</dd>
+                  <dd className="mt-1 font-medium tabular-nums text-neutral-700">{isEn ? row.baseEn : row.baseVi}</dd>
                 </div>
                 <div className="col-span-2 min-w-0">
                   <dt className="text-xs text-neutral-500">{isEn ? 'Deposit / Payment' : 'Đặt cọc / Thanh toán'}</dt>
@@ -152,8 +160,8 @@ export const PublicPolicyAndContactSection: React.FC<PublicPolicyAndContactSecti
                       {isEn ? row.sportEn : row.sportVi}
                     </td>
                     <td className="px-5 py-3.5">{isEn ? row.durationEn : row.durationVi}</td>
-                    <td className="px-5 py-3.5 font-semibold text-[#16422C]">{row.range}</td>
-                    <td className="px-5 py-3.5">{row.base}</td>
+                    <td className="px-5 py-3.5 font-semibold text-[#16422C]">{isEn ? row.rangeEn : row.rangeVi}</td>
+                    <td className="px-5 py-3.5">{isEn ? row.baseEn : row.baseVi}</td>
                     <td className="px-5 py-3.5">{isEn ? row.depositEn : row.depositVi}</td>
                   </tr>
                 ))}

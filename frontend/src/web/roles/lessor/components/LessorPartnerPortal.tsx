@@ -58,6 +58,13 @@ import {
   type VenueStaffAccount,
 } from '@shared/api/marketplaceApi';
 import {
+  buildVietnamDateRangeIso,
+  fetchCheckInHistoryPage,
+  fetchVenueOrdersPage,
+} from '@shared/api/paginationApi';
+import { usePaginatedQuery } from '@shared/hooks/usePaginatedQuery';
+import { PaginationBar } from '@shared/components/ui/PaginationBar';
+import {
   AnimatedCounter,
   DASHBOARD_STAGGER_CONTAINER,
   DASHBOARD_STAGGER_ITEM,
@@ -296,7 +303,8 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
   embeddedForAdmin = false,
 }) => {
   const { t, i18n } = useTranslation();
-  const locale = i18n.resolvedLanguage?.startsWith('en') ? 'en-US' : 'vi-VN';
+  const isVi = !i18n.resolvedLanguage?.startsWith('en');
+  const locale = isVi ? 'vi-VN' : 'en-US';
   const presetCovers = useMemo(
     () => PRESET_COURT_COVER_SPECS.map((c) => ({ label: t(c.labelKey), url: c.url })),
     [t]
@@ -360,25 +368,129 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
   const [courtSnapshot, setCourtSnapshot] = useState<VenueCourtSnapshot | null>(null);
   const [courtStatusError, setCourtStatusError] = useState<string | null>(null);
   const currentCourtSnapshot = courtSnapshot?.tenantId === tenantId ? courtSnapshot : null;
-  const actionableOrders = useMemo(() => {
-    if (!courtWorkspaceActive || !currentCourtSnapshot) return providerOrders;
-    const latest = new Map(providerOrders.map(order => [order.reservationId, order]));
-    for (const order of currentCourtSnapshot.bookings) latest.set(order.reservationId, order);
-    return [...latest.values()];
-  }, [providerOrders, currentCourtSnapshot, courtWorkspaceActive]);
   const [orderFilter, setOrderFilter] = useState<
     'ALL' | 'HELD' | 'CONFIRMED' | 'COMPLETED' | 'NO_SHOW' | 'CANCELLED'
   >('ALL');
+  const [orderSearchInput, setOrderSearchInput] = useState<string>('');
   const [orderSearchQuery, setOrderSearchQuery] = useState<string>('');
   const [orderCourtFilter, setOrderCourtFilter] = useState<string>('ALL');
   const [orderDateScope, setOrderDateScope] = useState<'ALL' | 'TODAY' | 'WEEK'>('ALL');
-  const [orderPage, setOrderPage] = useState<number>(1);
-  const ORDERS_PAGE_SIZE = 10;
   const [qrScanInput, setQrScanInput] = useState<string>('');
   const [qrGroupScope, setQrGroupScope] = useState<string>('ALL');
-  const [checkinHistory, setCheckinHistory] = useState<CheckInHistoryItem[]>([]);
-  const [checkinHistoryLoading, setCheckinHistoryLoading] = useState<boolean>(false);
   const [checkinHistoryFilter, setCheckinHistoryFilter] = useState<'ALL' | 'QR_SCAN' | 'PIN_COUNTER'>('ALL');
+  const [serverOrderStatusCounts, setServerOrderStatusCounts] = useState<{
+    ALL: number;
+    HELD: number;
+    CANCELLED: number;
+    CONFIRMED: number;
+    COMPLETED: number;
+    NO_SHOW: number;
+  } | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setOrderSearchQuery(orderSearchInput.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [orderSearchInput]);
+
+  const ordersPageQuery = usePaginatedQuery<
+    LessorBookingOrder,
+    {
+      status: string;
+      q: string;
+      groupId: string;
+      dateScope: 'ALL' | 'TODAY' | 'WEEK';
+    }
+  >({
+    scopeKey: tenantId,
+    enabled: Boolean(tenantId) && activeTab === 'ORDERS_CHECKIN',
+    initialSize: 20,
+    pollIntervalMs: 15_000,
+    filters: {
+      status: orderFilter,
+      q: orderSearchQuery,
+      groupId: orderCourtFilter,
+      dateScope: orderDateScope,
+    },
+    fetcher: ({ page, size, filters, signal }) => {
+      const range = buildVietnamDateRangeIso(filters.dateScope);
+      return fetchVenueOrdersPage({
+        tenantId,
+        page,
+        size,
+        status: filters.status === 'ALL' ? undefined : filters.status,
+        q: filters.q || undefined,
+        groupId: filters.groupId === 'ALL' ? undefined : filters.groupId,
+        from: range.from,
+        to: range.to,
+        signal,
+      });
+    },
+  });
+
+  const checkinHistoryQuery = usePaginatedQuery<CheckInHistoryItem, { method: string; groupId: string }>({
+    scopeKey: tenantId,
+    enabled: Boolean(tenantId) && activeTab === 'QR_CHECKIN',
+    initialSize: 20,
+    filters: {
+      method: checkinHistoryFilter,
+      groupId: qrGroupScope,
+    },
+    fetcher: ({ page, size, filters, signal }) =>
+      fetchCheckInHistoryPage({
+        tenantId,
+        page,
+        size,
+        method: filters.method === 'ALL' ? undefined : filters.method,
+        groupId: filters.groupId === 'ALL' ? undefined : filters.groupId,
+        signal,
+      }),
+  });
+
+  const checkinHistory = checkinHistoryQuery.items;
+  const checkinHistoryLoading = checkinHistoryQuery.isFetching;
+
+  useEffect(() => {
+    if (!tenantId) {
+      setServerOrderStatusCounts(null);
+      return;
+    }
+    if (activeTab !== 'ORDERS_CHECKIN') return;
+    const controller = new AbortController();
+    Promise.all([
+      fetchVenueOrdersPage({ tenantId, page: 0, size: 1, signal: controller.signal }),
+      fetchVenueOrdersPage({ tenantId, page: 0, size: 1, status: 'HELD', signal: controller.signal }),
+      fetchVenueOrdersPage({ tenantId, page: 0, size: 1, status: 'CANCELLED', signal: controller.signal }),
+      fetchVenueOrdersPage({ tenantId, page: 0, size: 1, status: 'CONFIRMED', signal: controller.signal }),
+      fetchVenueOrdersPage({ tenantId, page: 0, size: 1, status: 'COMPLETED', signal: controller.signal }),
+      fetchVenueOrdersPage({ tenantId, page: 0, size: 1, status: 'NO_SHOW', signal: controller.signal }),
+    ])
+      .then(([allP, heldP, cancelledP, confirmedP, completedP, noShowP]) => {
+        if (!controller.signal.aborted) {
+          setServerOrderStatusCounts({
+            ALL: allP.totalElements,
+            HELD: heldP.totalElements,
+            CANCELLED: cancelledP.totalElements,
+            CONFIRMED: confirmedP.totalElements,
+            COMPLETED: completedP.totalElements,
+            NO_SHOW: noShowP.totalElements,
+          });
+        }
+      })
+      .catch(() => {
+        // Keep previous summary counts; paginated orders table surfaces load error explicitly.
+      });
+    return () => controller.abort();
+  }, [tenantId, activeTab, orderRevision]);
+
+  const actionableOrders = useMemo(() => {
+    const latest = new Map<string, LessorBookingOrder>();
+    for (const order of providerOrders) latest.set(order.reservationId, order);
+    for (const order of ordersPageQuery.items) latest.set(order.reservationId, order);
+    if (courtWorkspaceActive && currentCourtSnapshot) {
+      for (const order of currentCourtSnapshot.bookings) latest.set(order.reservationId, order);
+    }
+    return [...latest.values()];
+  }, [providerOrders, ordersPageQuery.items, currentCourtSnapshot, courtWorkspaceActive]);
   const [chatUnreadCount, setChatUnreadCount] = useState<number>(0);
   const [analyticsDays, setAnalyticsDays] = useState<number>(7);
   const [analyticsData, setAnalyticsData] = useState<AnalyticsDashboardData | null>(null);
@@ -477,10 +589,20 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
     }
   };
 
+  // Preserve full-order polling only on tabs that require unpaginated aggregates/schedule/live queue.
+  const needsLegacyOrdersSnapshot =
+    activeTab === 'OVERVIEW' ||
+    activeTab === 'QR_CHECKIN' ||
+    activeTab === 'LIVE_COURTS' ||
+    activeTab === 'WEEKLY_SCHEDULE';
+
   useEffect(() => {
     let active = true;
-    setProviderOrders([]);
-    if (!tenantId) return;
+    if (!tenantId) {
+      setProviderOrders([]);
+      return;
+    }
+    if (!needsLegacyOrdersSnapshot) return;
     const poll = async () => {
       if (document.visibilityState === 'hidden') return;
       try {
@@ -496,25 +618,21 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
       active = false;
       window.clearInterval(timer);
     };
-  }, [tenantId, orderRevision]);
+  }, [tenantId, orderRevision, needsLegacyOrdersSnapshot]);
 
   useEffect(() => {
-    if (!tenantId || activeTab !== 'QR_CHECKIN') return;
-    const controller = new AbortController();
-    setCheckinHistoryLoading(true);
-    void marketplaceApi
-      .getCheckInHistory(tenantId, undefined, 50, controller.signal)
-      .then((rows) => {
-        if (!controller.signal.aborted) setCheckinHistory(rows);
-      })
-      .catch(() => {
-        // Silent fallback if transient network error; orders table still tracks check-ins
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setCheckinHistoryLoading(false);
-      });
-    return () => controller.abort();
-  }, [tenantId, activeTab, orderRevision]);
+    if (orderRevision === 0) return;
+    if (activeTab === 'ORDERS_CHECKIN') {
+      if (orderFilter === 'CONFIRMED') {
+        ordersPageQuery.handleRowsRemoved(1);
+      } else {
+        ordersPageQuery.refresh();
+      }
+    }
+    if (activeTab === 'QR_CHECKIN') {
+      checkinHistoryQuery.refresh();
+    }
+  }, [orderRevision]);
 
   useEffect(() => {
     if (!tenantId) return;
@@ -655,33 +773,85 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
   const handleUpdateOrderAddOns = () =>
     flashToast(t('lessorExtra.portal.toasts.editOrderAddonsUnsupported'));
 
-  const venueSupportsQr = myListings.some((l) => l.checkinMode === 'QR_STAFF');
-  const venueSupportsPin = myListings.some(
-    (l) => l.checkinMode === 'PIN_COUNTER' || l.checkinMode === 'MANUAL'
+  const venueSupportsQr = myListings.some(
+    (l) => !l.checkinMode || l.checkinMode === 'QR_STAFF' || l.checkinMode === 'QR_AND_PIN'
   );
+  const venueSupportsPin = myListings.some(
+    (l) =>
+      l.checkinMode === 'PIN_COUNTER' ||
+      l.checkinMode === 'MANUAL' ||
+      l.checkinMode === 'QR_AND_PIN'
+  );
+
+  const openCheckInModalForOrder = (
+    order: LessorBookingOrder,
+    mode: CheckinVerificationMode
+  ) => {
+    setQrModalOrder(order);
+    if (mode === 'QR_AND_PIN') {
+      setQrModalTab('SCANNER');
+      setQrModalAllowedModes(['SCANNER', 'PIN_VERIFY']);
+      setQrModalQuery(order.qrToken || order.qrCode);
+    } else if (mode === 'PIN_COUNTER' || mode === 'MANUAL') {
+      setQrModalTab('PIN_VERIFY');
+      setQrModalAllowedModes(['PIN_VERIFY']);
+      setQrModalQuery('');
+    } else {
+      setQrModalTab('SCANNER');
+      setQrModalAllowedModes(['SCANNER']);
+      setQrModalQuery(order.qrToken || order.qrCode);
+    }
+    setQrModalOpen(true);
+  };
 
   const handlePinFailedAttempt = () => setOrderRevision((revision) => revision + 1);
 
   const handleManualQrVerify = (e: React.FormEvent) => {
     e.preventDefault();
     const q = qrScanInput.trim();
-    const matchedPinOrder = !venueSupportsQr
-      ? providerOrders.find(
-          (o) =>
-            o.orderId.toLowerCase() === q.toLowerCase() ||
-            o.orderId.replace('#', '').toLowerCase() === q.replace('#', '').toLowerCase()
-        ) ?? null
-      : null;
+    const scopedListings =
+      qrGroupScope === 'ALL'
+        ? myListings
+        : myListings.filter((l) => l.groupId === qrGroupScope);
+    const activeListings = scopedListings.length > 0 ? scopedListings : myListings;
+    const scopedSupportsQr =
+      activeListings.length > 0
+        ? activeListings.some(
+            (l) => !l.checkinMode || l.checkinMode === 'QR_STAFF' || l.checkinMode === 'QR_AND_PIN'
+          )
+        : venueSupportsQr;
+    const scopedSupportsPin =
+      activeListings.length > 0
+        ? activeListings.some(
+            (l) =>
+              l.checkinMode === 'PIN_COUNTER' ||
+              l.checkinMode === 'MANUAL' ||
+              l.checkinMode === 'QR_AND_PIN'
+          )
+        : venueSupportsPin;
+
+    const matchedPinOrder =
+      scopedSupportsPin && q
+        ? providerOrders.find(
+            (o) =>
+              o.orderId.toLowerCase() === q.toLowerCase() ||
+              o.orderId.replace('#', '').toLowerCase() === q.replace('#', '').toLowerCase()
+          ) ?? null
+        : null;
 
     setQrModalOrder(matchedPinOrder);
-    if (venueSupportsQr) {
+    if (scopedSupportsQr && scopedSupportsPin) {
       setQrModalTab('SCANNER');
-      setQrModalAllowedModes(['SCANNER']);
+      setQrModalAllowedModes(['SCANNER', 'PIN_VERIFY']);
       setQrModalQuery(q);
-    } else {
+    } else if (scopedSupportsPin) {
       setQrModalTab('PIN_VERIFY');
       setQrModalAllowedModes(['PIN_VERIFY']);
       setQrModalQuery('');
+    } else {
+      setQrModalTab('SCANNER');
+      setQrModalAllowedModes(['SCANNER']);
+      setQrModalQuery(q);
     }
     setQrModalOpen(true);
   };
@@ -852,6 +1022,9 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
     return () => { active = false; window.clearInterval(timer); };
   }, [debtQr, tenantId]);
   const [escrowWallet, setEscrowWallet] = useState<PartnerEscrowWallet | null>(null);
+  const [escrowWalletLoading, setEscrowWalletLoading] = useState<boolean>(false);
+  const [escrowWalletError, setEscrowWalletError] = useState<string | null>(null);
+  const [walletRefreshTick, setWalletRefreshTick] = useState<number>(0);
   const [payoutReqAmount, setPayoutReqAmount] = useState<string>('');
   const [payoutReqNote, setPayoutReqNote] = useState<string>('');
   const [payoutReqSubmitting, setPayoutReqSubmitting] = useState<boolean>(false);
@@ -859,30 +1032,57 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
   useEffect(() => {
     let active = true;
     if (tenantId && !isStaffOnly) {
+      setEscrowWalletLoading(true);
+      setEscrowWalletError(null);
       marketplaceApi
         .getTenantEscrowWallet(tenantId)
         .then((w) => {
           if (!active) return;
           setEscrowWallet(w);
+          setEscrowWalletError(null);
           if (w.withdrawableBalance > 0) {
             setPayoutReqAmount(String(w.withdrawableBalance));
           }
         })
-        .catch(() => {
-          if (active) setEscrowWallet(null);
+        .catch((err) => {
+          if (active) {
+            setEscrowWallet(null);
+            setEscrowWalletError(
+              err instanceof Error && err.message
+                ? err.message
+                : isVi
+                  ? 'Không thể tải dữ liệu ví ký quỹ đối tác.'
+                  : 'Unable to load partner escrow wallet.'
+            );
+          }
+        })
+        .finally(() => {
+          if (active) setEscrowWalletLoading(false);
         });
     }
     return () => {
       active = false;
     };
-  }, [tenantId, isStaffOnly, activeTab, orderRevision]);
+  }, [tenantId, isStaffOnly, activeTab, orderRevision, walletRefreshTick, isVi]);
 
   const handleSubmitPayoutRequest = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!tenantId) return;
+    if (!tenantId || !escrowWallet) return;
     const amt = Number(payoutReqAmount);
     if (!Number.isFinite(amt) || amt < 1000) {
-      flashToast(t('lessorExtra.portal.toasts.minPayoutError'));
+      flashToast(
+        isVi
+          ? 'Số tiền đề nghị đối soát tối thiểu là 1.000₫.'
+          : 'Minimum payout request amount is 1,000 VND.'
+      );
+      return;
+    }
+    if (amt > escrowWallet.withdrawableBalance) {
+      flashToast(
+        isVi
+          ? `Số tiền yêu cầu vượt quá số dư khả dụng (${formatVnd(escrowWallet.withdrawableBalance)}).`
+          : `Requested amount exceeds available balance (${formatVnd(escrowWallet.withdrawableBalance)}).`
+      );
       return;
     }
     setPayoutReqSubmitting(true);
@@ -911,7 +1111,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
   const metrics = useMemo(() => {
     const publishedGroups = myListings.filter((l) => l.published !== false);
     const totalPhysicalCourts = myListings.reduce(
-      (sum, l) => sum + (l.upcomingSlots[0]?.totalCapacity ?? 4),
+      (sum, l) => sum + (l.totalUnits ?? l.upcomingSlots[0]?.totalCapacity ?? 0),
       0
     );
     const totalActiveAddons = myListings.reduce(
@@ -921,8 +1121,10 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
     const useRemoteAnalytics =
       analyticsData && analyticsData.dataSource !== 'LOCAL_SESSION_DB';
 
-    const activeOrders = providerOrders.filter((o) => o.status !== 'CANCELLED');
-    const localGross = activeOrders.reduce((s, o) => s + o.courtPrice + o.addOnTotal, 0);
+    const confirmedOrCompleted = providerOrders.filter(
+      (o) => o.status === 'CONFIRMED' || o.status === 'COMPLETED'
+    );
+    const localGross = confirmedOrCompleted.reduce((s, o) => s + o.courtPrice + o.addOnTotal, 0);
     const localEscrow = providerOrders
       .filter((o) => o.status === 'CONFIRMED' || o.status === 'HELD')
       .reduce((s, o) => s + o.paidEscrow, 0);
@@ -978,7 +1180,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
       id: 'ORDERS_CHECKIN',
       label: t('lessorExtra.portal.nav.ordersLabel'),
       sub: t('lessorExtra.portal.nav.ordersSub'),
-      badge: t('lessorExtra.portal.nav.ordersBadge', { count: providerOrders.length }),
+      badge: t('lessorExtra.portal.nav.ordersBadge', { count: serverOrderStatusCounts?.ALL ?? providerOrders.length }),
       staffAllowed: true,
     },
     {
@@ -1039,18 +1241,10 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
 
   const visibleNavItems = navItems.filter((item) => !isStaffOnly || item.staffAllowed);
 
-  const todayIsoLocal = useMemo(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }, []);
-
-  const sevenDaysAgoIsoLocal = useMemo(() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 6);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }, []);
-
   const orderStatusCounts = useMemo(() => {
+    if (serverOrderStatusCounts) {
+      return serverOrderStatusCounts;
+    }
     return {
       ALL: providerOrders.length,
       HELD: providerOrders.filter((o) => o.status === 'HELD').length,
@@ -1059,57 +1253,9 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
       COMPLETED: providerOrders.filter((o) => o.status === 'COMPLETED').length,
       NO_SHOW: providerOrders.filter((o) => o.status === 'NO_SHOW').length,
     };
-  }, [providerOrders]);
+  }, [serverOrderStatusCounts, providerOrders]);
 
-  const filteredOrders = useMemo(() => {
-    const q = orderSearchQuery.trim().toLowerCase();
-    return providerOrders.filter((o) => {
-      if (orderFilter !== 'ALL' && o.status !== orderFilter) return false;
-      if (orderCourtFilter !== 'ALL' && o.groupId !== orderCourtFilter) return false;
-      if (orderDateScope === 'TODAY') {
-        const isToday = o.dateIso
-          ? o.dateIso === todayIsoLocal
-          : o.slotLabel.includes('H\u00f4m nay') || o.slotLabel.toLowerCase().includes('today');
-        if (!isToday) return false;
-      } else if (orderDateScope === 'WEEK') {
-        if (o.dateIso && o.dateIso < sevenDaysAgoIsoLocal) return false;
-      }
-      if (q) {
-        const matchText =
-          o.orderId.toLowerCase().includes(q) ||
-          o.qrCode.toLowerCase().includes(q) ||
-          o.customerName.toLowerCase().includes(q) ||
-          o.customerPhone.toLowerCase().includes(q) ||
-          (o.customerEmail ?? '').toLowerCase().includes(q) ||
-          o.unitNumber.toLowerCase().includes(q);
-        if (!matchText) return false;
-      }
-      return true;
-    });
-  }, [
-    providerOrders,
-    orderFilter,
-    orderCourtFilter,
-    orderDateScope,
-    orderSearchQuery,
-    todayIsoLocal,
-    sevenDaysAgoIsoLocal,
-  ]);
-
-  const totalOrderPages = Math.max(1, Math.ceil(filteredOrders.length / ORDERS_PAGE_SIZE));
-  const safeOrderPage = Math.min(orderPage, totalOrderPages);
-  const paginatedOrders = useMemo(
-    () =>
-      filteredOrders.slice(
-        (safeOrderPage - 1) * ORDERS_PAGE_SIZE,
-        safeOrderPage * ORDERS_PAGE_SIZE
-      ),
-    [filteredOrders, safeOrderPage, ORDERS_PAGE_SIZE]
-  );
-
-  useEffect(() => {
-    setOrderPage(1);
-  }, [orderFilter, orderSearchQuery, orderCourtFilter, orderDateScope, activeProvider.providerId]);
+  const paginatedOrders = ordersPageQuery.items;
 
   return (
     <section id="command-center" className={embeddedForAdmin ? 'py-2' : 'py-10 sm:py-14'}>
@@ -1137,7 +1283,8 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                       : t('lessorExtra.portal.header.roleLessor')}
                 </span>
                 <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-medium text-emerald-100">
-                  ✓ {activeProvider.legalEntityType || t('lessorExtra.portal.header.kycVerifiedFallback')}
+                  {activeProvider.verified ? '✓ ' : ''}
+                  {activeProvider.legalEntityType || (isVi ? 'Đối tác cụm sân' : 'Venue Partner')}
                 </span>
                 <span className="rounded-full border border-white/15 bg-black/25 px-3 py-1 text-[11px] text-white/80">
                   {t('lessorExtra.portal.header.accountLabel', { username: session.username })}
@@ -1216,6 +1363,8 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
         <AnimatePresence>
           {toastMsg && (
             <motion.div
+              role="status"
+              aria-live="polite"
               initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
@@ -1370,7 +1519,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                           <span className="text-[11px] font-semibold text-neutral-500">
                             {t('lessorExtra.portal.overview.kpiRevenueLabel', { days: analyticsDays })}
                           </span>
-                          <div className="mt-1.5 text-xl sm:text-2xl font-bold text-[#0F172A]">
+                          <div className="mt-1.5 text-xl sm:text-2xl font-bold tabular-nums text-[#0F172A]">
                             <AnimatedCounter value={metrics.grossRevenue} formatAsVnd />
                           </div>
                           <span className="mt-1 inline-block text-[11px] font-semibold text-[#16422C]">
@@ -1383,13 +1532,16 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                           className="rounded-[24px] border border-neutral-200/90 bg-white p-5 shadow-xs"
                         >
                           <span className="text-[11px] font-semibold text-neutral-500">
-                            {t('lessorExtra.portal.overview.kpiEscrowLabel')}
+                            {isVi ? 'Tạm giữ Escrow (chờ hoàn tất)' : 'Held in Escrow (pending release)'}
                           </span>
-                          <div className="mt-1.5 text-xl sm:text-2xl font-bold text-[#0E4F7E]">
+                          <div className="mt-1.5 text-xl sm:text-2xl font-bold tabular-nums text-[#0E4F7E]">
                             <AnimatedCounter value={metrics.escrowHeld} formatAsVnd />
                           </div>
-                          <span className="mt-1 inline-block text-[11px] text-neutral-500">
-                            {t('lessorExtra.portal.overview.kpiEscrowHint')}
+                          <span className="mt-1 inline-block text-[11px] tabular-nums text-neutral-600">
+                            {isVi ? 'Khả dụng đề nghị đối soát:' : 'Available to request:'}{' '}
+                            <strong className="text-[#16422C]">
+                              {escrowWallet ? formatVnd(escrowWallet.withdrawableBalance) : '—'}
+                            </strong>
                           </span>
                         </motion.div>
 
@@ -1400,7 +1552,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                           <span className="text-[11px] font-semibold text-neutral-500">
                             {t('lessorExtra.portal.overview.kpiPendingLabel')}
                           </span>
-                          <div className="mt-1.5 text-xl sm:text-2xl font-bold text-[#16422C]">
+                          <div className="mt-1.5 text-xl sm:text-2xl font-bold tabular-nums text-[#16422C]">
                             <AnimatedCounter value={metrics.pendingCheckins} suffix={t('lessorExtra.portal.slotCountSuffix')} />
                           </div>
                           <span className="mt-1 inline-block text-[11px] text-neutral-500">
@@ -1542,9 +1694,14 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                       qrGroupScope === 'ALL'
                         ? myListings
                         : myListings.filter((l) => l.groupId === qrGroupScope);
-                    const deskQr = scopedListings.some((l) => l.checkinMode === 'QR_STAFF');
+                    const deskQr = scopedListings.some(
+                      (l) => !l.checkinMode || l.checkinMode === 'QR_STAFF' || l.checkinMode === 'QR_AND_PIN'
+                    );
                     const deskPin = scopedListings.some(
-                      (l) => l.checkinMode === 'PIN_COUNTER' || l.checkinMode === 'MANUAL'
+                      (l) =>
+                        l.checkinMode === 'PIN_COUNTER' ||
+                        l.checkinMode === 'MANUAL' ||
+                        l.checkinMode === 'QR_AND_PIN'
                     );
                     const pinOnlyDesk = deskPin && !deskQr;
                     const qrOnlyDesk = deskQr && !deskPin;
@@ -1599,7 +1756,13 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                     { value: 'ALL', label: t('lessorExtra.portal.qrDesk.scopeAll', { count: myListings.length }) },
                                     ...myListings.map((l) => ({
                                       value: l.groupId,
-                                      label: `${l.groupName} (${l.checkinMode === 'PIN_COUNTER' || l.checkinMode === 'MANUAL' ? 'PIN' : 'QR'})`,
+                                      label: `${l.groupName} (${
+                                        l.checkinMode === 'QR_AND_PIN'
+                                          ? 'QR + PIN'
+                                          : l.checkinMode === 'PIN_COUNTER' || l.checkinMode === 'MANUAL'
+                                            ? 'PIN'
+                                            : 'QR'
+                                      })`,
                                     })),
                                   ]}
                                 />
@@ -1615,7 +1778,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                   setQrModalOrder(null);
                                   setQrModalQuery('');
                                   setQrModalTab('SCANNER');
-                                  setQrModalAllowedModes(['SCANNER']);
+                                  setQrModalAllowedModes(deskPin ? ['SCANNER', 'PIN_VERIFY'] : ['SCANNER']);
                                   setQrModalOpen(true);
                                 }}
                               >
@@ -1634,7 +1797,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                   setQrModalOrder(null);
                                   setQrModalQuery('');
                                   setQrModalTab('PIN_VERIFY');
-                                  setQrModalAllowedModes(['PIN_VERIFY']);
+                                  setQrModalAllowedModes(deskQr ? ['SCANNER', 'PIN_VERIFY'] : ['PIN_VERIFY']);
                                   setQrModalOpen(true);
                                 }}
                               >
@@ -1688,9 +1851,14 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                       qrGroupScope === 'ALL'
                         ? myListings
                         : myListings.filter((l) => l.groupId === qrGroupScope);
-                    const deskQr = scopedListings.some((l) => l.checkinMode === 'QR_STAFF');
+                    const deskQr = scopedListings.some(
+                      (l) => !l.checkinMode || l.checkinMode === 'QR_STAFF' || l.checkinMode === 'QR_AND_PIN'
+                    );
                     const deskPin = scopedListings.some(
-                      (l) => l.checkinMode === 'PIN_COUNTER' || l.checkinMode === 'MANUAL'
+                      (l) =>
+                        l.checkinMode === 'PIN_COUNTER' ||
+                        l.checkinMode === 'MANUAL' ||
+                        l.checkinMode === 'QR_AND_PIN'
                     );
                     const pinOnlyDesk = deskPin && !deskQr;
                     const qrOnlyDesk = deskQr && !deskPin;
@@ -1699,18 +1867,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                       (o) => o.status === 'CONFIRMED' && (qrGroupScope === 'ALL' || o.groupId === qrGroupScope)
                     );
 
-                    const scopedHistory = checkinHistory.filter(
-                      (row) => qrGroupScope === 'ALL' || row.groupId === qrGroupScope
-                    );
-                    const effectiveHistory = scopedHistory.filter((row) => {
-                      if (pinOnlyDesk) return row.method !== 'QR_SCAN';
-                      if (qrOnlyDesk) return row.method === 'QR_SCAN';
-                      if (checkinHistoryFilter === 'QR_SCAN') return row.method === 'QR_SCAN';
-                      if (checkinHistoryFilter === 'PIN_COUNTER') return row.method !== 'QR_SCAN';
-                      return true;
-                    });
-                    const qrHistoryCount = scopedHistory.filter((r) => r.method === 'QR_SCAN').length;
-                    const pinHistoryCount = scopedHistory.filter((r) => r.method !== 'QR_SCAN').length;
+                    const effectiveHistory = checkinHistory;
 
                     const formatCheckinClock = (iso?: string) => {
                       if (!iso) return '—';
@@ -1766,7 +1923,9 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                 myListings.find((l) => l.groupId === order.groupId) ??
                                 listings.find((l) => l.groupId === order.groupId) ??
                                 null;
-                              const mode = matchedListing?.checkinMode ?? order.checkinMode ?? 'QR_STAFF';
+                              const mode: CheckinVerificationMode =
+                                matchedListing?.checkinMode ?? order.checkinMode ?? 'QR_STAFF';
+                              const isDualMode = mode === 'QR_AND_PIN';
                               const usesPin = mode === 'PIN_COUNTER' || mode === 'MANUAL';
                               return (
                                 <div
@@ -1808,23 +1967,26 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => {
-                                        setQrModalOrder(order);
-                                        if (usesPin) {
-                                          setQrModalTab('PIN_VERIFY');
-                                          setQrModalAllowedModes(['PIN_VERIFY']);
-                                          setQrModalQuery('');
-                                        } else {
-                                          setQrModalTab('SCANNER');
-                                          setQrModalAllowedModes(['SCANNER']);
-                                          setQrModalQuery(order.qrToken || order.qrCode);
-                                        }
-                                        setQrModalOpen(true);
-                                      }}
+                                      onClick={() => openCheckInModalForOrder(order, mode)}
                                       className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#16422C] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#23563C]"
                                     >
-                                      {usesPin ? <KeyRound className="h-3.5 w-3.5" /> : <QrCode className="h-3.5 w-3.5" />}
-                                      {usesPin ? t('lessorExtra.portal.qrDesk.actionPinCheckin') : t('lessorExtra.portal.qrDesk.actionQrCheckin')}
+                                      {isDualMode ? (
+                                        <>
+                                          <QrCode className="h-3.5 w-3.5" />
+                                          <KeyRound className="h-3.5 w-3.5" />
+                                          {isVi ? 'Quét QR / Nhập PIN' : 'Scan QR / Enter PIN'}
+                                        </>
+                                      ) : usesPin ? (
+                                        <>
+                                          <KeyRound className="h-3.5 w-3.5" />
+                                          {t('lessorExtra.portal.qrDesk.actionPinCheckin')}
+                                        </>
+                                      ) : (
+                                        <>
+                                          <QrCode className="h-3.5 w-3.5" />
+                                          {t('lessorExtra.portal.qrDesk.actionQrCheckin')}
+                                        </>
+                                      )}
                                     </button>
                                   </div>
                                 </div>
@@ -1832,6 +1994,24 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                             })}
                           </div>
                         )}
+                        <div className="border-t border-[#E6EFEC] p-3.5 sm:px-6">
+                          <PaginationBar
+                            compact
+                            page={checkinHistoryQuery.page}
+                            size={checkinHistoryQuery.size}
+                            totalElements={checkinHistoryQuery.totalElements}
+                            totalPages={checkinHistoryQuery.totalPages}
+                            itemCount={checkinHistory.length}
+                            hasNext={checkinHistoryQuery.hasNext}
+                            hasPrevious={checkinHistoryQuery.hasPrevious}
+                            loading={checkinHistoryLoading}
+                            error={checkinHistoryQuery.errorMessage}
+                            onRetry={checkinHistoryQuery.refresh}
+                            onPageChange={checkinHistoryQuery.setPage}
+                            onSizeChange={checkinHistoryQuery.setSize}
+                            itemLabel={isVi ? 'lượt check-in' : 'check-ins'}
+                          />
+                        </div>
                       </div>
                       </ScrollReveal>
 
@@ -1852,10 +2032,10 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                             </div>
                             <h3 className="mt-1 text-base sm:text-lg font-bold text-[#152938]">
                               {pinOnlyDesk
-                                ? t('lessorExtra.portal.qrDesk.historyHeadingPin', { count: effectiveHistory.length })
+                                ? t('lessorExtra.portal.qrDesk.historyHeadingPin', { count: checkinHistoryQuery.totalElements })
                                 : qrOnlyDesk
-                                  ? t('lessorExtra.portal.qrDesk.historyHeadingQr', { count: effectiveHistory.length })
-                                  : t('lessorExtra.portal.qrDesk.historyHeadingMixed', { count: effectiveHistory.length })}
+                                  ? t('lessorExtra.portal.qrDesk.historyHeadingQr', { count: checkinHistoryQuery.totalElements })
+                                  : t('lessorExtra.portal.qrDesk.historyHeadingMixed', { count: checkinHistoryQuery.totalElements })}
                             </h3>
                             <p className="text-xs text-[#526674]">
                               {pinOnlyDesk
@@ -1869,9 +2049,9 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                           {!pinOnlyDesk && !qrOnlyDesk && (
                             <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('lessorExtra.portal.qrDesk.historyFilterAria')}>
                               {[
-                                { id: 'ALL' as const, label: t('lessorExtra.portal.qrDesk.historyFilterAll', { count: scopedHistory.length }) },
-                                { id: 'QR_SCAN' as const, label: t('lessorExtra.portal.qrDesk.historyFilterQr', { count: qrHistoryCount }) },
-                                { id: 'PIN_COUNTER' as const, label: t('lessorExtra.portal.qrDesk.historyFilterPin', { count: pinHistoryCount }) },
+                                { id: 'ALL' as const, label: isVi ? 'Tất cả' : 'All' },
+                                { id: 'QR_SCAN' as const, label: 'QR' },
+                                { id: 'PIN_COUNTER' as const, label: 'PIN' },
                               ].map((chip) => (
                                 <button
                                   key={chip.id}
@@ -1894,6 +2074,13 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                           <p className="px-6 py-8 text-center text-xs text-[#526674]">
                             {t('lessorExtra.portal.qrDesk.historyLoading')}
                           </p>
+                        ) : checkinHistoryQuery.errorMessage && effectiveHistory.length === 0 ? (
+                          <div role="alert" className="px-6 py-6 text-center text-xs text-rose-700 space-y-2">
+                            <p>{checkinHistoryQuery.errorMessage}</p>
+                            <ActionButton type="button" variant="outline" size="sm" onClick={checkinHistoryQuery.refresh}>
+                              {isVi ? 'Thử lại' : 'Retry'}
+                            </ActionButton>
+                          </div>
                         ) : effectiveHistory.length === 0 ? (
                           <div className="px-6 py-10 text-center space-y-1.5">
                             <p className="text-sm font-semibold text-[#15382A]">
@@ -1981,6 +2168,24 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                             })}
                           </div>
                         )}
+                        <div className="border-t border-[#E6EFEC] p-3.5 sm:px-6">
+                          <PaginationBar
+                            compact
+                            page={checkinHistoryQuery.page}
+                            size={checkinHistoryQuery.size}
+                            totalElements={checkinHistoryQuery.totalElements}
+                            totalPages={checkinHistoryQuery.totalPages}
+                            itemCount={checkinHistory.length}
+                            hasNext={checkinHistoryQuery.hasNext}
+                            hasPrevious={checkinHistoryQuery.hasPrevious}
+                            loading={checkinHistoryLoading}
+                            error={checkinHistoryQuery.errorMessage}
+                            onRetry={checkinHistoryQuery.refresh}
+                            onPageChange={checkinHistoryQuery.setPage}
+                            onSizeChange={checkinHistoryQuery.setSize}
+                            itemLabel={isVi ? 'lượt check-in' : 'check-ins'}
+                          />
+                        </div>
                       </div>
                       </ScrollReveal>
                       </>
@@ -2064,7 +2269,10 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                             {t('lessorExtra.portal.orders.badge')}
                           </span>
                           <h3 className="mt-1 text-lg sm:text-xl font-bold text-[#152938]">
-                            {t('lessorExtra.portal.orders.heading', { filtered: filteredOrders.length, total: providerOrders.length })}
+                            {t('lessorExtra.portal.orders.heading', {
+                              filtered: ordersPageQuery.totalElements,
+                              total: orderStatusCounts.ALL,
+                            })}
                           </h3>
                           <p className="text-xs text-neutral-500">
                             {t('lessorExtra.portal.orders.subtitle')}
@@ -2101,8 +2309,8 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                         <div className="md:col-span-5">
                           <input
                             type="search"
-                            value={orderSearchQuery}
-                            onChange={(e) => setOrderSearchQuery(e.target.value)}
+                            value={orderSearchInput}
+                            onChange={(e) => setOrderSearchInput(e.target.value)}
                             placeholder={t('lessorExtra.portal.orders.searchPlaceholder')}
                             className="w-full rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3.5 py-2 text-xs text-[#0F172A] focus:border-[#16422C] focus:bg-white focus:outline-none"
                           />
@@ -2150,8 +2358,9 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                           myListings.find((l) => l.groupId === order.groupId) ??
                           listings.find((l) => l.groupId === order.groupId) ??
                           null;
-                        const orderListingMode =
+                        const orderListingMode: CheckinVerificationMode =
                           matchedListing?.checkinMode ?? order.checkinMode ?? 'QR_STAFF';
+                        const isDualMode = orderListingMode === 'QR_AND_PIN';
                         const usesPinCounter =
                           orderListingMode === 'PIN_COUNTER' || orderListingMode === 'MANUAL';
                         const courtServiceCount = getActiveLessorServices(matchedListing).length;
@@ -2203,9 +2412,13 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                       }`}
                                     >
                                       {order.status === 'CONFIRMED'
-                                        ? usesPinCounter
-                                          ? t('lessorExtra.portal.orders.statusConfirmedPin')
-                                          : t('lessorExtra.portal.orders.statusConfirmedQr')
+                                        ? isDualMode
+                                          ? isVi
+                                            ? 'Chờ check-in QR / PIN'
+                                            : 'Awaiting QR / PIN check-in'
+                                          : usesPinCounter
+                                            ? t('lessorExtra.portal.orders.statusConfirmedPin')
+                                            : t('lessorExtra.portal.orders.statusConfirmedQr')
                                         : order.status === 'COMPLETED'
                                           ? t('lessorExtra.portal.orders.statusCompleted')
                                           : order.status === 'HELD'
@@ -2216,12 +2429,20 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                     </span>
                                     <span
                                       className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
-                                        usesPinCounter
-                                          ? 'bg-[#E6F1F8] text-[#0E4F7E]'
-                                          : 'bg-[#F4F8F4] text-[#16422C]'
+                                        isDualMode
+                                          ? 'bg-emerald-50 text-emerald-900'
+                                          : usesPinCounter
+                                            ? 'bg-[#E6F1F8] text-[#0E4F7E]'
+                                            : 'bg-[#F4F8F4] text-[#16422C]'
                                       }`}
                                     >
-                                      {usesPinCounter ? (
+                                      {isDualMode ? (
+                                        <>
+                                          <QrCode className="h-3 w-3" />
+                                          <KeyRound className="h-3 w-3" />
+                                          {isVi ? 'QR hoặc PIN 6 số' : 'QR or 6-digit PIN'}
+                                        </>
+                                      ) : usesPinCounter ? (
                                         <>
                                           <KeyRound className="h-3 w-3" /> {t('lessorExtra.portal.orders.modePinTag')}
                                         </>
@@ -2319,22 +2540,16 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                   {order.status === 'CONFIRMED' && (
                                     <button
                                       type="button"
-                                      onClick={() => {
-                                        setQrModalOrder(order);
-                                        if (usesPinCounter) {
-                                          setQrModalTab('PIN_VERIFY');
-                                          setQrModalAllowedModes(['PIN_VERIFY']);
-                                          setQrModalQuery('');
-                                        } else {
-                                          setQrModalTab('SCANNER');
-                                          setQrModalAllowedModes(['SCANNER']);
-                                          setQrModalQuery(order.qrToken || order.qrCode);
-                                        }
-                                        setQrModalOpen(true);
-                                      }}
+                                      onClick={() => openCheckInModalForOrder(order, orderListingMode)}
                                       className="inline-flex items-center gap-1.5 rounded-full bg-[#16422C] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#0F172A] cursor-pointer"
                                     >
-                                      {usesPinCounter ? (
+                                      {isDualMode ? (
+                                        <>
+                                          <QrCode className="h-3.5 w-3.5" />
+                                          <KeyRound className="h-3.5 w-3.5" />
+                                          {isVi ? 'Quét QR / Nhập PIN' : 'Scan QR / Enter PIN'}
+                                        </>
+                                      ) : usesPinCounter ? (
                                         <>
                                           <KeyRound className="h-3.5 w-3.5" /> {t('lessorExtra.portal.orders.enterPinAction')}
                                         </>
@@ -2352,45 +2567,45 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                         );
                       })}
 
-                      {filteredOrders.length === 0 && (
+                      {ordersPageQuery.loading && (
+                        <div className="p-8 text-center text-xs text-neutral-500">
+                          {isVi ? 'Đang tải danh sách đơn…' : 'Loading orders…'}
+                        </div>
+                      )}
+
+                      {!ordersPageQuery.loading && ordersPageQuery.errorMessage && paginatedOrders.length === 0 && (
+                        <div role="alert" className="p-8 text-center text-xs text-rose-700 space-y-2">
+                          <p>{ordersPageQuery.errorMessage}</p>
+                          <ActionButton type="button" variant="outline" size="sm" onClick={ordersPageQuery.refresh}>
+                            {isVi ? 'Thử lại' : 'Retry'}
+                          </ActionButton>
+                        </div>
+                      )}
+
+                      {!ordersPageQuery.loading && !ordersPageQuery.errorMessage && paginatedOrders.length === 0 && (
                         <div className="p-8 text-center text-xs text-neutral-500">
                           {t('lessorExtra.portal.orders.emptyFiltered')}
                         </div>
                       )}
                     </div>
 
-                    {totalOrderPages > 1 && (
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 bg-[#F8FAFC] px-5 py-3.5 text-xs">
-                        <span className="text-neutral-500 tabular-nums">
-                          {t('lessorExtra.portal.orders.paginationSummary', {
-                            from: (safeOrderPage - 1) * ORDERS_PAGE_SIZE + 1,
-                            to: Math.min(safeOrderPage * ORDERS_PAGE_SIZE, filteredOrders.length),
-                            total: filteredOrders.length,
-                          })}
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            disabled={safeOrderPage <= 1}
-                            onClick={() => setOrderPage((p) => Math.max(1, p - 1))}
-                            className="rounded-full border border-neutral-200 bg-white px-3 py-1 font-semibold text-[#0F172A] disabled:opacity-40 hover:bg-neutral-50 cursor-pointer"
-                          >
-                            {t('lessorExtra.portal.orders.prevPage')}
-                          </button>
-                          <span className="px-2 font-bold text-[#16422C] tabular-nums">
-                            {t('lessorExtra.portal.orders.pageIndicator', { page: safeOrderPage, totalPages: totalOrderPages })}
-                          </span>
-                          <button
-                            type="button"
-                            disabled={safeOrderPage >= totalOrderPages}
-                            onClick={() => setOrderPage((p) => Math.min(totalOrderPages, p + 1))}
-                            className="rounded-full border border-neutral-200 bg-white px-3 py-1 font-semibold text-[#0F172A] disabled:opacity-40 hover:bg-neutral-50 cursor-pointer"
-                          >
-                            {t('lessorExtra.portal.orders.nextPage')}
-                          </button>
-                        </div>
-                      </div>
-                    )}
+                    <div className="border-t border-neutral-100 p-4 sm:px-6">
+                      <PaginationBar
+                        page={ordersPageQuery.page}
+                        size={ordersPageQuery.size}
+                        totalElements={ordersPageQuery.totalElements}
+                        totalPages={ordersPageQuery.totalPages}
+                        itemCount={paginatedOrders.length}
+                        hasNext={ordersPageQuery.hasNext}
+                        hasPrevious={ordersPageQuery.hasPrevious}
+                        loading={ordersPageQuery.isFetching}
+                        error={ordersPageQuery.errorMessage}
+                        onRetry={ordersPageQuery.refresh}
+                        onPageChange={ordersPageQuery.setPage}
+                        onSizeChange={ordersPageQuery.setSize}
+                        itemLabel={isVi ? 'đơn' : 'orders'}
+                      />
+                    </div>
                   </div>
                   </ScrollReveal>
                 </motion.div>
@@ -2419,19 +2634,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                     walkInLocksByUnit={walkInLocksByUnit}
                     onToggleWalkInLock={handleToggleWalkInLock}
                     onOpenOrderDetail={(orderId) => setDetailOrderId(orderId)}
-                    onStartCheckIn={(order, mode) => {
-                      setQrModalOrder(order);
-                      if (mode === 'PIN_COUNTER' || mode === 'MANUAL') {
-                        setQrModalTab('PIN_VERIFY');
-                        setQrModalAllowedModes(['PIN_VERIFY']);
-                        setQrModalQuery('');
-                      } else {
-                        setQrModalTab('SCANNER');
-                        setQrModalAllowedModes(['SCANNER']);
-                        setQrModalQuery(order.qrToken || order.qrCode);
-                      }
-                      setQrModalOpen(true);
-                    }}
+                    onStartCheckIn={(order, mode) => openCheckInModalForOrder(order, mode)}
                     onCompleteActiveOrder={(orderId) => {
                       flashToast(t('lessorExtra.portal.toasts.openedVenueCheckout', { orderId }));
                       setDetailOrderId(orderId);
@@ -2620,6 +2823,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                           (s) => s.enabled !== false
                         ).length;
                         const isEditingPrice = editingPriceGroupId === court.groupId;
+                        const isBothMode = court.checkinMode === 'QR_AND_PIN';
                         const isPinMode =
                           court.checkinMode === 'PIN_COUNTER' || court.checkinMode === 'MANUAL';
                         const loadedUnits = groupUnitsByGroup[court.groupId];
@@ -2808,9 +3012,11 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                       type="button"
                                       disabled={isStaffOnly}
                                       onClick={() => {
-                                        const nextMode: CheckinVerificationMode = isPinMode
+                                        const nextMode: CheckinVerificationMode = isBothMode
                                           ? 'QR_STAFF'
-                                          : 'PIN_COUNTER';
+                                          : isPinMode
+                                            ? 'QR_AND_PIN'
+                                            : 'PIN_COUNTER';
                                         onUpdateListingPricing(court.groupId, {
                                           basePrice: court.basePrice,
                                           minPrice: court.minPrice,
@@ -2819,19 +3025,29 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                           checkinMode: nextMode,
                                         });
                                         flashToast(
-                                          nextMode === 'PIN_COUNTER'
-                                            ? t('lessorExtra.portal.toasts.switchedToPin', { groupName: court.groupName })
-                                            : t('lessorExtra.portal.toasts.switchedToQr', { groupName: court.groupName })
+                                          nextMode === 'QR_AND_PIN'
+                                            ? t('lessorExtra.portal.toasts.switchedToBoth', { groupName: court.groupName })
+                                            : nextMode === 'PIN_COUNTER'
+                                              ? t('lessorExtra.portal.toasts.switchedToPin', { groupName: court.groupName })
+                                              : t('lessorExtra.portal.toasts.switchedToQr', { groupName: court.groupName })
                                         );
                                       }}
                                       title={isStaffOnly ? undefined : t('lessorExtra.portal.inventory.toggleCheckinTitle')}
                                       className={`mt-1 inline-flex w-fit items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
-                                        isPinMode
-                                          ? 'border-[#0E4F7E]/30 bg-[#E6F1F8] text-[#0E4F7E]'
-                                          : 'border-[#16422C]/25 bg-[#E7F7D4]/70 text-[#16422C]'
+                                        isBothMode
+                                          ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                                          : isPinMode
+                                            ? 'border-[#0E4F7E]/30 bg-[#E6F1F8] text-[#0E4F7E]'
+                                            : 'border-[#16422C]/25 bg-[#E7F7D4]/70 text-[#16422C]'
                                       } ${isStaffOnly ? 'cursor-default' : 'cursor-pointer hover:opacity-85'}`}
                                     >
-                                      {isPinMode ? (
+                                      {isBothMode ? (
+                                        <>
+                                          <QrCode className="h-3 w-3" />
+                                          <KeyRound className="h-3 w-3" />
+                                          {t('lessorExtra.portal.inventory.checkinBothLabel')}
+                                        </>
+                                      ) : isPinMode ? (
                                         <>
                                           <KeyRound className="h-3 w-3" />
                                           {t('lessorExtra.portal.inventory.checkinPinLabel')}
@@ -2843,7 +3059,9 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                                         </>
                                       )}
                                       {!isStaffOnly && (
-                                        <span className="text-[10px] opacity-65">{t('lessorExtra.portal.inventory.changeTag')}</span>
+                                        <span className="text-[10px] opacity-65">
+                                          · {isVi ? 'Đổi chế độ' : 'Switch mode'}
+                                        </span>
                                       )}
                                     </button>
                                   </div>
@@ -3952,7 +4170,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                       </p>
                     </div>
 
-                    <form onSubmit={handleCreateStaffAccount} className="grid grid-cols-2 gap-3 text-xs">
+                    <form onSubmit={handleCreateStaffAccount} className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                       <div>
                         <label className="mb-1 block font-semibold text-neutral-700">
                           {t('lessorExtra.portal.shopAndStaff.staffNameLabel')}
@@ -4004,7 +4222,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                           className="w-full rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3 py-2 font-mono text-[#0F172A]"
                         />
                       </div>
-                      <div className="col-span-2">
+                      <div className="sm:col-span-2">
                         <ActionButton type="submit" variant="ink" size="sm" fullWidth>
                           {t('lessorExtra.portal.shopAndStaff.createStaffBtn')}
                         </ActionButton>
@@ -4064,14 +4282,35 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                   transition={{ duration: 0.24, ease: EXPO_EASE }}
                   className="space-y-6"
                 >
+                  {escrowWalletError && (
+                    <div
+                      role="alert"
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-3.5 text-xs text-rose-900"
+                    >
+                      <span>{escrowWalletError}</span>
+                      <button
+                        type="button"
+                        onClick={() => setWalletRefreshTick((n) => n + 1)}
+                        disabled={escrowWalletLoading}
+                        className="min-h-9 shrink-0 rounded-full border border-rose-300 bg-white px-4 py-1.5 font-bold text-rose-900 hover:bg-rose-100 disabled:opacity-50 cursor-pointer"
+                      >
+                        {isVi ? 'Thử tải lại ví' : 'Retry wallet sync'}
+                      </button>
+                    </div>
+                  )}
+
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                     <div className="rounded-[26px] border border-[#16422C]/25 bg-[#F4F8F4] p-6">
                       <span className="text-xs font-bold text-[#16422C]">
-                        {t('lessorExtra.portal.wallet.availableTitle')}
+                        {isVi ? 'Số dư khả dụng đề nghị đối soát' : 'Available balance for payout request'}
                       </span>
                       <div className="mt-2 tabular-nums text-2xl sm:text-3xl font-bold text-[#16422C]">
-                        {escrowWallet ? formatVnd(escrowWallet.withdrawableBalance) : t('lessorExtra.portal.wallet.unverifiedBalance')}
-                        {escrowWallet && <small className="block text-xs font-normal">
+                        {escrowWallet
+                          ? formatVnd(escrowWallet.withdrawableBalance)
+                          : escrowWalletError
+                            ? '—'
+                            : t('lessorExtra.portal.wallet.unverifiedBalance')}
+                        {escrowWallet && <small className="mt-1 block text-xs font-normal text-neutral-700">
                           {t('lessorExtra.portal.wallet.balanceBreakdown', {
                             held: formatVnd(escrowWallet.heldBalance),
                             reserved: formatVnd(escrowWallet.reservedBalance),
@@ -4079,22 +4318,37 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                           })}
                         </small>}
                       </div>
-                      <p className="mt-1 text-xs text-neutral-600">
-                        {escrowWallet && escrowWallet.commissionDebt > 0 && <button type="button" onClick={async () => {
-                          if (!tenantId) return;
-                          try { setDebtQr(await marketplaceApi.requestCommissionDebtQr(tenantId)); setDebtError(''); }
-                          catch (err) { setDebtError(err instanceof Error ? err.message : t('lessorExtra.portal.wallet.debtQrError')); }
-                        }}>{t('lessorExtra.portal.wallet.generateDebtQrBtn')}</button>}
-                        {debtQr && <span className="block">{t('lessorExtra.portal.wallet.debtQrTitle', { amount: formatVnd(debtQr.amount), reference: debtQr.reference })}
+                      <div className="mt-2 space-y-2 text-xs text-neutral-600">
+                        {escrowWallet && escrowWallet.commissionDebt > 0 && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!tenantId) return;
+                              try { setDebtQr(await marketplaceApi.requestCommissionDebtQr(tenantId)); setDebtError(''); }
+                              catch (err) { setDebtError(err instanceof Error ? err.message : t('lessorExtra.portal.wallet.debtQrError')); }
+                            }}
+                            className="inline-flex min-h-10 items-center justify-center rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100 cursor-pointer"
+                          >
+                            {t('lessorExtra.portal.wallet.generateDebtQrBtn')}
+                          </button>
+                        )}
+                        {debtQr && <div className="rounded-xl border border-amber-200 bg-white p-3 space-y-2">
+                          <span className="block font-semibold text-[#0F172A]">{t('lessorExtra.portal.wallet.debtQrTitle', { amount: formatVnd(debtQr.amount), reference: debtQr.reference })}</span>
                           <QRCodeSVG value={debtQr.payload} size={160} />
-                          {debtQr.sandbox && t('lessorExtra.portal.wallet.debtQrSandbox')}
-                        </span>}
-                        {debtError && <span role="alert">{debtError}</span>}
-                        {t('lessorExtra.portal.wallet.disbursedSummary', {
-                          disbursed: formatVnd(escrowWallet?.alreadyDisbursed ?? 0),
-                          commission: formatVnd(escrowWallet?.realizedCommissionDeducted ?? metrics.commissionAmt),
-                        })}
-                      </p>
+                          {debtQr.sandbox && <span className="block text-[11px] text-amber-800">{t('lessorExtra.portal.wallet.debtQrSandbox')}</span>}
+                        </div>}
+                        {debtError && <p role="alert" className="font-semibold text-rose-700">{debtError}</p>}
+                        <p className="tabular-nums">
+                          {escrowWallet
+                            ? t('lessorExtra.portal.wallet.disbursedSummary', {
+                                disbursed: formatVnd(escrowWallet.alreadyDisbursed),
+                                commission: formatVnd(escrowWallet.realizedCommissionDeducted),
+                              })
+                            : isVi
+                              ? 'Số liệu đã ghi sổ chi trả & khấu trừ hoa hồng sẽ hiển thị sau khi đồng bộ ví.'
+                              : 'Recorded payouts and deducted commission appear once the wallet syncs.'}
+                        </p>
+                      </div>
                       <form onSubmit={handleSubmitPayoutRequest} className="mt-4 space-y-2">
                         <div className="flex gap-2">
                           <input
@@ -4104,7 +4358,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                             value={payoutReqAmount}
                             onChange={(e) => setPayoutReqAmount(e.target.value)}
                             placeholder={t('lessorExtra.portal.wallet.payoutAmountPlaceholder')}
-                            className="w-full rounded-xl border border-[#16422C]/25 bg-white px-3 py-2 text-xs font-bold text-[#0F172A]"
+                            className="min-h-10 w-full rounded-xl border border-[#16422C]/25 bg-white px-3 py-2 text-xs font-bold tabular-nums text-[#0F172A]"
                           />
                         </div>
                         <input
@@ -4112,7 +4366,7 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                           value={payoutReqNote}
                           onChange={(e) => setPayoutReqNote(e.target.value)}
                           placeholder={t('lessorExtra.portal.wallet.payoutNotePlaceholder')}
-                          className="w-full rounded-xl border border-[#16422C]/20 bg-white px-3 py-1.5 text-xs text-[#0F172A]"
+                          className="min-h-10 w-full rounded-xl border border-[#16422C]/20 bg-white px-3 py-1.5 text-xs text-[#0F172A]"
                         />
                         <button
                           type="submit"
@@ -4120,12 +4374,17 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                             payoutReqSubmitting ||
                             (!escrowWallet || escrowWallet.withdrawableBalance <= 0)
                           }
-                          className="w-full rounded-full bg-[#16422C] py-2.5 text-xs font-bold text-white hover:bg-[#0F172A] transition disabled:opacity-50 cursor-pointer"
+                          className="min-h-11 w-full rounded-full bg-[#16422C] py-2.5 text-xs font-bold text-white hover:bg-[#0F172A] transition disabled:opacity-50 cursor-pointer"
                         >
                           {payoutReqSubmitting
                             ? t('lessorExtra.portal.wallet.payoutSubmittingBtn')
                             : t('lessorExtra.portal.wallet.payoutSubmitBtn')}
                         </button>
+                        <p className="text-[11px] leading-relaxed text-neutral-500">
+                          {isVi
+                            ? 'Yêu cầu sẽ chuyển tới Kế toán kiểm tra, thực hiện chuyển khoản ngân hàng bên ngoài và ghi nhận mã UNC trên hệ thống.'
+                            : 'Requests are queued for Finance review; bank transfers happen externally and are recorded with a bank reference.'}
+                        </p>
                       </form>
                     </div>
 
@@ -4134,13 +4393,19 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                         {t('lessorExtra.portal.wallet.gmvTitle')}
                       </span>
                       <div className="mt-2 tabular-nums text-2xl font-bold text-[#0F172A]">
-                        {formatVnd(escrowWallet?.grossGmv ?? metrics.weeklyGross)}
+                        {escrowWallet
+                          ? formatVnd(escrowWallet.grossGmv)
+                          : escrowWalletError
+                            ? '—'
+                            : formatVnd(metrics.weeklyGross)}
                       </div>
-                      <p className="mt-2 text-xs text-neutral-500 leading-relaxed">
-                        {t('lessorExtra.portal.wallet.gmvBreakdown', {
-                          collected: formatVnd(escrowWallet?.onlineEscrowCollected ?? 0),
-                          payable: formatVnd(escrowWallet?.grossPartnerPayable ?? 0),
-                        })}
+                      <p className="mt-2 text-xs tabular-nums text-neutral-500 leading-relaxed">
+                        {escrowWallet
+                          ? t('lessorExtra.portal.wallet.gmvBreakdown', {
+                              collected: formatVnd(escrowWallet.onlineEscrowCollected),
+                              payable: formatVnd(escrowWallet.grossPartnerPayable),
+                            })
+                          : '—'}
                       </p>
                       {(escrowWallet?.pendingRequests?.length ?? 0) > 0 && (
                         <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-900">
@@ -4156,7 +4421,11 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                       <div className="mt-2 text-base font-bold text-[#0F172A]">
                         {escrowWallet
                           ? `${escrowWallet.bankCode} • ${escrowWallet.maskedBankAccountNumber}`
-                          : t('lessorExtra.portal.wallet.bankSyncing')}
+                          : escrowWalletError
+                            ? isVi
+                              ? 'Chưa tải được thông tin NH'
+                              : 'Bank details unavailable'
+                            : t('lessorExtra.portal.wallet.bankSyncing')}
                       </div>
                       <p className="mt-1 text-xs text-neutral-600">
                         {t('lessorExtra.portal.wallet.bankHolderLabel', { holder: escrowWallet?.bankAccountHolder ?? activeProvider.providerName.toUpperCase() })}
@@ -4254,21 +4523,10 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
         courtListing={selectedDetailCourt}
         isStaffOnly={isStaffOnly}
         onClose={() => setDetailOrderId(null)}
-        onStartCheckIn={(order, mode) => {
-          setQrModalOrder(order);
-          if (mode === 'PIN_COUNTER' || mode === 'MANUAL') {
-            setQrModalTab('PIN_VERIFY');
-            setQrModalAllowedModes(['PIN_VERIFY']);
-            setQrModalQuery('');
-          } else {
-            setQrModalTab('SCANNER');
-            setQrModalAllowedModes(['SCANNER']);
-            setQrModalQuery(order.qrToken || order.qrCode);
-          }
-          setQrModalOpen(true);
-        }}
+        onStartCheckIn={(order, mode) => openCheckInModalForOrder(order, mode)}
         onMarkNoShow={orderId => void updateOrderStatus(orderId, 'NO_SHOW')}
         onUpdateOrderAddOns={handleUpdateOrderAddOns}
+        allowEditAddOns={false}
         onOpenManageCourtServices={(groupId) => {
           setFocusedServiceGroupId(groupId);
           setActiveTab('ADDON_PRODUCTS');

@@ -1,7 +1,7 @@
 import type { CountryCode } from 'libphonenumber-js/max';
 import { InternationalPhoneInput } from '@shared/components/ui/InternationalPhoneInput';
 import { contactNameError, contactPhoneCountry, normalizedContactPhone } from '@shared/utils/contactDetails';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
@@ -31,10 +31,19 @@ import type {
   MyTicketRecord,
 } from '@shared/types/marketplace';
 import { formatSlotWindow, formatVnd, marketplaceApi } from '@shared/api/marketplaceApi';
+import {
+  fetchAccountNotificationsPage,
+  fetchMyTicketsPage,
+  fetchPaymentHistoryPage,
+} from '@shared/api/paginationApi';
+import { usePaginatedQuery } from '@shared/hooks/usePaginatedQuery';
+import { PaginationBar } from '@shared/components/ui/PaginationBar';
 import { PaymentMethodLogo } from '@shared/components/ui/PaymentMethodLogo';
 import { ActionButton } from '@shared/components/ui/FairwayControls';
 import { ContactVerificationCards } from '../components/ContactVerificationCards';
 import { PersonalIdentityKycCard } from '../components/PersonalIdentityKycCard';
+import { CustomerComplaintPanel } from '../components/CustomerComplaintPanel';
+import { resolveTicketPassDisplay } from '@shared/utils/checkinMode';
 
 interface AccountCenterPageProps {
   session: AuthSession;
@@ -123,24 +132,98 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
   const [passwordBusy, setPasswordBusy] = useState(false);
   const [passwordFeedback, setPasswordFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  const [payments, setPayments] = useState<MyTicketRecord[]>([]);
-  const [paymentsLoading, setPaymentsLoading] = useState(true);
-  const [paymentFilter, setPaymentFilter] = useState<'ALL' | 'CONFIRMED' | 'HELD' | 'CANCELLED'>('ALL');
-  const [paymentsPage, setPaymentsPage] = useState(0);
+  const [paymentFilter, setPaymentFilter] = useState<'ALL' | 'CONFIRMED' | 'HELD' | 'CANCELLED' | 'EXPIRED'>('ALL');
+  const [paymentSearchInput, setPaymentSearchInput] = useState('');
+  const [paymentSearch, setPaymentSearch] = useState('');
 
-  const [bookings, setBookings] = useState<MyTicketRecord[]>([]);
-  const [bookingsLoading, setBookingsLoading] = useState(true);
   const [bookingFilter, setBookingFilter] = useState<'ALL' | 'CONFIRMED' | 'HELD' | 'COMPLETED' | 'CANCELLED'>('ALL');
+  const [bookingSearchInput, setBookingSearchInput] = useState('');
+  const [bookingSearch, setBookingSearch] = useState('');
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
+  const [selectedBookingFallback, setSelectedBookingFallback] = useState<MyTicketRecord | null>(null);
   const [resendEmailInput, setResendEmailInput] = useState('');
   const [bookingActionBusy, setBookingActionBusy] = useState(false);
   const [bookingActionNotice, setBookingActionNotice] = useState<string | null>(null);
   const [lastCancelReceipt, setLastCancelReceipt] = useState<CancelBookingResult | null>(null);
 
-  const [notifications, setNotifications] = useState<AccountNotificationItem[]>([]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setPaymentSearch(paymentSearchInput.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [paymentSearchInput]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setBookingSearch(bookingSearchInput.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [bookingSearchInput]);
+
+  const paymentsQuery = usePaginatedQuery<MyTicketRecord, { status: string; q: string; lang: string }>({
+    scopeKey: session.userId,
+    filters: {
+      status: paymentFilter,
+      q: paymentSearch,
+      lang: currentLang,
+    },
+    initialSize: 20,
+    enabled: activeTab === 'PAYMENTS',
+    fetcher: ({ page, size, filters, signal }) =>
+      fetchPaymentHistoryPage({
+        page,
+        size,
+        status: filters.status === 'ALL' ? undefined : filters.status,
+        q: filters.q || undefined,
+        signal,
+      }),
+  });
+
+  const bookingsQuery = usePaginatedQuery<MyTicketRecord, { status: string; q: string; lang: string }>({
+    scopeKey: session.userId,
+    filters: {
+      status: bookingFilter,
+      q: bookingSearch,
+      lang: currentLang,
+    },
+    initialSize: 20,
+    enabled: activeTab === 'BOOKINGS',
+    fetcher: ({ page, size, filters, signal }) =>
+      fetchMyTicketsPage({
+        page,
+        size,
+        status: filters.status === 'ALL' ? undefined : filters.status,
+        q: filters.q || undefined,
+        signal,
+      }),
+  });
+
+  const payments = paymentsQuery.items;
+  const paymentsLoading = paymentsQuery.isFetching;
+  const bookings = bookingsQuery.items;
+  const bookingsLoading = bookingsQuery.isFetching;
+
   const [unreadCount, setUnreadCount] = useState(0);
-  const [notifLoading, setNotifLoading] = useState(true);
   const [unreadOnly, setUnreadOnly] = useState(false);
+
+  const notificationsQuery = usePaginatedQuery<
+    AccountNotificationItem,
+    { unreadOnly: boolean; lang: string }
+  >({
+    scopeKey: session.userId,
+    filters: {
+      unreadOnly,
+      lang: currentLang,
+    },
+    initialSize: 20,
+    enabled: activeTab === 'NOTIFICATIONS',
+    fetcher: ({ page, size, filters, signal }) =>
+      fetchAccountNotificationsPage({
+        page,
+        size,
+        unreadOnly: filters.unreadOnly,
+        signal,
+      }),
+  });
+
+  const notifications = notificationsQuery.items;
+  const notifLoading = notificationsQuery.loading;
 
   const hydrateProfileFields = useCallback((p: AccountProfile) => {
     setProfile(p);
@@ -156,36 +239,43 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
     setDefaultCheckinNote(p.defaultCheckinNote ?? '');
   }, []);
 
-  const loadNotifications = useCallback(
-    async (onlyUnread = unreadOnly) => {
-      setNotifLoading(true);
-      try {
-        const feed = await marketplaceApi.getAccountNotifications(onlyUnread, 0, 50);
-        setNotifications(feed.items);
-        setUnreadCount(feed.unreadCount);
-      } finally {
-        setNotifLoading(false);
-      }
-    },
-    [unreadOnly, currentLang]
-  );
+  const unreadSeqRef = useRef(0);
+  const activeUserIdRef = useRef(session.userId);
+  activeUserIdRef.current = session.userId;
 
-  const loadBookingsAndPayments = useCallback(async () => {
-    setPaymentsLoading(true);
-    setBookingsLoading(true);
+  /**
+   * Fetches the authoritative global unread badge count from `/account/notifications`
+   * without ever deriving unread totals from the current page length.
+   */
+  const loadUnreadCount = useCallback(async () => {
+    const reqSeq = ++unreadSeqRef.current;
+    const targetUserId = session.userId;
     try {
-      const [payRows, bookRows] = await Promise.all([
-        marketplaceApi.getPaymentHistory(paymentsPage, 25),
-        marketplaceApi.getMyBookings(0, 50),
-      ]);
-      setPayments(payRows);
-      setBookings(bookRows);
-      setSelectedBookingId((prev) => prev ?? bookRows[0]?.reservationId ?? null);
-    } finally {
-      setPaymentsLoading(false);
-      setBookingsLoading(false);
+      const feed = await marketplaceApi.getAccountNotifications(false, 0, 1);
+      if (reqSeq === unreadSeqRef.current && activeUserIdRef.current === targetUserId) {
+        setUnreadCount(feed.unreadCount);
+      }
+    } catch {
+      // Keep last known global unread count when badge refresh fails.
     }
-  }, [paymentsPage, currentLang]);
+  }, [currentLang, session.userId]);
+
+  const refreshNotificationsAndBadge = useCallback(async () => {
+    notificationsQuery.refresh();
+    await loadUnreadCount();
+  }, [notificationsQuery, loadUnreadCount]);
+
+  const refreshBookingsAndPayments = useCallback(
+    (removedFromBookingsFilter = false) => {
+      if (removedFromBookingsFilter) {
+        bookingsQuery.handleRowsRemoved(1);
+      } else {
+        bookingsQuery.refresh();
+      }
+      paymentsQuery.refresh();
+    },
+    [bookingsQuery, paymentsQuery]
+  );
 
   useEffect(() => {
     let active = true;
@@ -213,30 +303,18 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
   }, [hydrateProfileFields, session.userId, currentLang, t]);
 
   useEffect(() => {
-    void loadBookingsAndPayments();
-  }, [loadBookingsAndPayments]);
+    setUnreadCount(0);
+    void loadUnreadCount();
+  }, [loadUnreadCount, session.userId]);
 
-  useEffect(() => {
-    void loadNotifications(unreadOnly);
-  }, [loadNotifications, unreadOnly]);
-
-  const filteredPayments = useMemo(() => {
-    if (paymentFilter === 'ALL') return payments;
-    if (paymentFilter === 'CANCELLED') {
-      return payments.filter((p) => p.status === 'CANCELLED' || p.status === 'EXPIRED');
+  const selectedBooking = useMemo(() => {
+    const matchInPage = bookings.find((b) => b.reservationId === selectedBookingId);
+    if (matchInPage) return matchInPage;
+    if (selectedBookingFallback && selectedBookingFallback.reservationId === selectedBookingId) {
+      return selectedBookingFallback;
     }
-    return payments.filter((p) => p.status === paymentFilter);
-  }, [paymentFilter, payments]);
-
-  const filteredBookings = useMemo(() => {
-    if (bookingFilter === 'ALL') return bookings;
-    return bookings.filter((b) => b.status === bookingFilter);
-  }, [bookingFilter, bookings]);
-
-  const selectedBooking = useMemo(
-    () => filteredBookings.find((b) => b.reservationId === selectedBookingId) ?? filteredBookings[0] ?? null,
-    [filteredBookings, selectedBookingId]
-  );
+    return bookings[0] ?? null;
+  }, [bookings, selectedBookingId, selectedBookingFallback]);
 
   const emailChangedFromSaved = Boolean(
     profile && email.trim().toLowerCase() !== profile.email.trim().toLowerCase()
@@ -247,8 +325,8 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
   const verifiedEmailIsCurrent = Boolean(profile?.emailVerified && emailMatchesSaved);
   const phoneMatchesSaved = Boolean(
     profile &&
-      normalizedContactPhone(phone, phoneCountry) ===
-        normalizedContactPhone(profile.phone ?? '', contactPhoneCountry(profile.phone))
+    normalizedContactPhone(phone, phoneCountry) ===
+    normalizedContactPhone(profile.phone ?? '', contactPhoneCountry(profile.phone))
   );
   const verifiedPhoneIsCurrent = Boolean(profile?.phoneVerified && phoneMatchesSaved && phone.trim());
 
@@ -276,7 +354,7 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
         email: updated.email,
       });
       setProfileNotice(t('account.profile.saveSuccess'));
-      void loadNotifications();
+      void refreshNotificationsAndBadge();
     } catch (err) {
       setProfileError(err instanceof Error ? err.message : t('account.profile.saveError'));
     } finally {
@@ -325,7 +403,7 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
       setNewPassword('');
       setConfirmNewPassword('');
       setPasswordFeedback({ type: 'ok', text: res.message });
-      void loadNotifications();
+      void refreshNotificationsAndBadge();
     } catch (err) {
       setPasswordFeedback({
         type: 'err',
@@ -369,8 +447,10 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
           ? t('account.bookings.refundEligible', { amount: formatVnd(res.refundAmount) })
           : t('account.bookings.cancelReleased')
       );
-      await loadBookingsAndPayments();
-      await loadNotifications();
+      const leavesFilteredPage = bookingFilter === 'CONFIRMED' || bookingFilter === 'HELD';
+      setSelectedBookingFallback(null);
+      refreshBookingsAndPayments(leavesFilteredPage);
+      await refreshNotificationsAndBadge();
       window.dispatchEvent(new CustomEvent('arenapulse:tickets-updated'));
     } catch (err) {
       setBookingActionNotice(err instanceof Error ? err.message : t('account.bookings.cancelError'));
@@ -400,11 +480,10 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold ${
-                    verifiedEmailIsCurrent
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                      : 'border-amber-200 bg-amber-50 text-amber-800'
-                  }`}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold ${verifiedEmailIsCurrent
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                    : 'border-amber-200 bg-amber-50 text-amber-800'
+                    }`}
                 >
                   {verifiedEmailIsCurrent ? (
                     <ShieldCheck className="h-3.5 w-3.5" />
@@ -414,11 +493,10 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
                   {verifiedEmailIsCurrent ? t('account.emailVerified') : t('account.emailUnverified')}
                 </span>
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold ${
-                    verifiedPhoneIsCurrent
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                      : 'border-amber-200 bg-amber-50 text-amber-800'
-                  }`}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold ${verifiedPhoneIsCurrent
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                    : 'border-amber-200 bg-amber-50 text-amber-800'
+                    }`}
                 >
                   {verifiedPhoneIsCurrent ? (
                     <ShieldCheck className="h-3.5 w-3.5" />
@@ -459,19 +537,17 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
                 type="button"
                 onClick={() => changeTab(id)}
                 aria-pressed={active}
-                className={`inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl sm:rounded-2xl px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold transition cursor-pointer ${
-                  active
-                    ? 'bg-[#16422C] text-white shadow-sm'
-                    : 'bg-[#F8FAFC] text-neutral-700 border border-neutral-200/80 hover:border-[#16422C]/40'
-                }`}
+                className={`inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl sm:rounded-2xl px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold transition cursor-pointer ${active
+                  ? 'bg-[#16422C] text-white shadow-sm'
+                  : 'bg-[#F8FAFC] text-neutral-700 border border-neutral-200/80 hover:border-[#16422C]/40'
+                  }`}
               >
                 <Icon className="h-4 w-4" />
                 <span>{t(`account.tabs.${id}`)}</span>
                 {id === 'NOTIFICATIONS' && unreadCount > 0 && (
                   <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                      active ? 'bg-[#E7F7D4] text-[#16422C]' : 'bg-rose-500 text-white'
-                    }`}
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${active ? 'bg-[#E7F7D4] text-[#16422C]' : 'bg-rose-500 text-white'
+                      }`}
                   >
                     {unreadCount}
                   </span>
@@ -489,24 +565,32 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
               <h2 className="text-lg font-bold text-[#0F172A]">{t('account.payments.title')}</h2>
               <p className="text-xs text-neutral-500 mt-0.5">{t('account.payments.subtitle')}</p>
             </div>
-            <div className="flex flex-wrap gap-1.5 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <input
+                type="search"
+                value={paymentSearchInput}
+                onChange={(e) => setPaymentSearchInput(e.target.value)}
+                aria-label={dateLocale === 'en-US' ? 'Search payment history' : 'Tìm lịch sử thanh toán'}
+                placeholder={dateLocale === 'en-US' ? 'Search venue, court, reference…' : 'Tìm sân, cụm sân, mã GD…'}
+                className="min-h-11 w-full sm:w-56 rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3 py-1.5 text-xs text-[#0F172A] focus:border-[#16422C] focus:bg-white focus:outline-none"
+              />
               {(
                 [
                   ['ALL', t('account.payments.filterAll')],
                   ['CONFIRMED', t('account.payments.filterConfirmed')],
                   ['HELD', t('account.payments.filterHeld')],
                   ['CANCELLED', t('account.payments.filterCancelled')],
+                  ['EXPIRED', t('account.statuses.EXPIRED', { defaultValue: dateLocale === 'en-US' ? 'Expired' : 'Hết hạn' })],
                 ] as const
               ).map(([code, label]) => (
                 <button
                   key={code}
                   type="button"
                   onClick={() => setPaymentFilter(code)}
-                  className={`min-h-11 rounded-xl px-3 py-1.5 font-semibold cursor-pointer transition ${
-                    paymentFilter === code
-                      ? 'bg-[#0F172A] text-white'
-                      : 'bg-[#F8FAFC] text-neutral-600 border border-neutral-200 hover:border-neutral-300'
-                  }`}
+                  className={`min-h-11 rounded-xl px-3 py-1.5 font-semibold cursor-pointer transition ${paymentFilter === code
+                    ? 'bg-[#0F172A] text-white'
+                    : 'bg-[#F8FAFC] text-neutral-600 border border-neutral-200 hover:border-neutral-300'
+                    }`}
                 >
                   {label}
                 </button>
@@ -514,15 +598,22 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
             </div>
           </div>
 
-          {paymentsLoading ? (
+          {paymentsQuery.loading ? (
             <p className="text-sm text-neutral-500">{t('account.payments.loading')}</p>
-          ) : filteredPayments.length === 0 ? (
+          ) : paymentsQuery.errorMessage && payments.length === 0 ? (
+            <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800 flex flex-wrap items-center justify-between gap-3">
+              <span>{paymentsQuery.errorMessage}</span>
+              <ActionButton variant="outline" size="sm" onClick={paymentsQuery.refresh}>
+                {dateLocale === 'en-US' ? 'Retry' : 'Thử lại'}
+              </ActionButton>
+            </div>
+          ) : payments.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-neutral-200 bg-[#F8FAFC] p-8 text-center text-sm text-neutral-500">
               {t('account.payments.empty')}
             </div>
           ) : (
             <div className="space-y-3">
-              {filteredPayments.map((tx) => {
+              {payments.map((tx) => {
                 const badgeClass =
                   STATUS_BADGE_CLASS[tx.status] ?? 'bg-neutral-100 text-neutral-700 border-neutral-200';
                 const statusLabel = t(`account.statuses.${tx.status}`, { defaultValue: tx.status });
@@ -576,6 +667,7 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
                           type="button"
                           onClick={() => {
                             setSelectedBookingId(tx.reservationId);
+                            setSelectedBookingFallback(tx);
                             changeTab('BOOKINGS');
                           }}
                           className="text-xs font-semibold text-[#16422C] underline cursor-pointer"
@@ -590,74 +682,81 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
             </div>
           )}
 
-          {(paymentsPage > 0 || payments.length === 25) && (
-            <div className="flex items-center justify-between text-xs pt-2">
-              <ActionButton
-                variant="outline"
-                size="sm"
-                disabled={paymentsPage === 0}
-                onClick={() => setPaymentsPage((p) => Math.max(0, p - 1))}
-              >
-                {t('account.payments.prevPage')}
-              </ActionButton>
-              <span className="font-semibold text-neutral-600">
-                {t('account.payments.pageNum', { page: paymentsPage + 1 })}
-              </span>
-              <ActionButton
-                variant="outline"
-                size="sm"
-                disabled={payments.length < 25}
-                onClick={() => setPaymentsPage((p) => p + 1)}
-              >
-                {t('account.payments.nextPage')}
-              </ActionButton>
-            </div>
-          )}
+          <PaginationBar
+            page={paymentsQuery.page}
+            size={paymentsQuery.size}
+            totalElements={paymentsQuery.totalElements}
+            totalPages={paymentsQuery.totalPages}
+            itemCount={payments.length}
+            hasNext={paymentsQuery.hasNext}
+            hasPrevious={paymentsQuery.hasPrevious}
+            loading={paymentsLoading}
+            error={paymentsQuery.errorMessage}
+            onRetry={paymentsQuery.refresh}
+            onPageChange={paymentsQuery.setPage}
+            onSizeChange={paymentsQuery.setSize}
+            itemLabel={dateLocale === 'en-US' ? 'transactions' : 'giao dịch'}
+            emptyLabel={t('account.payments.empty')}
+          />
         </div>
       )}
 
       {activeTab === 'BOOKINGS' && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <div className="min-w-0 lg:col-span-7 rounded-[28px] border border-neutral-200/90 bg-white p-4 sm:p-6 shadow-xs space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <h2 className="text-lg font-bold text-[#0F172A]">
-                {t('account.bookings.listTitle', { count: filteredBookings.length })}
+                {t('account.bookings.listTitle', { count: bookingsQuery.totalElements })}
               </h2>
-              <div className="flex flex-wrap gap-1.5 text-xs">
-                {(
-                  [
-                    ['ALL', t('account.bookings.filterAll')],
-                    ['CONFIRMED', t('account.bookings.filterConfirmed')],
-                    ['HELD', t('account.bookings.filterHeld')],
-                    ['COMPLETED', t('account.bookings.filterCompleted')],
-                    ['CANCELLED', t('account.bookings.filterCancelled')],
-                  ] as const
-                ).map(([code, label]) => (
-                  <button
-                    key={code}
-                    type="button"
-                    onClick={() => setBookingFilter(code)}
-                    className={`rounded-xl px-2.5 py-1.5 font-semibold cursor-pointer transition ${
-                      bookingFilter === code
-                        ? 'bg-[#16422C] text-white'
-                        : 'bg-[#F8FAFC] text-neutral-600 border border-neutral-200'
+              <input
+                type="search"
+                value={bookingSearchInput}
+                onChange={(e) => setBookingSearchInput(e.target.value)}
+                aria-label={dateLocale === 'en-US' ? 'Search bookings' : 'Tìm đơn đặt sân'}
+                placeholder={dateLocale === 'en-US' ? 'Search venue, court, unit…' : 'Tìm sân, cụm sân, ô sân…'}
+                className="min-h-10 w-full sm:w-56 rounded-xl border border-neutral-200 bg-[#F8FAFC] px-3 py-1.5 text-xs text-[#0F172A] focus:border-[#16422C] focus:bg-white focus:outline-none"
+              />
+            </div>
+            <div className="flex flex-wrap gap-1.5 text-xs">
+              {(
+                [
+                  ['ALL', t('account.bookings.filterAll')],
+                  ['CONFIRMED', t('account.bookings.filterConfirmed')],
+                  ['HELD', t('account.bookings.filterHeld')],
+                  ['COMPLETED', t('account.bookings.filterCompleted')],
+                  ['CANCELLED', t('account.bookings.filterCancelled')],
+                ] as const
+              ).map(([code, label]) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => setBookingFilter(code)}
+                  className={`rounded-xl px-2.5 py-1.5 font-semibold cursor-pointer transition ${bookingFilter === code
+                    ? 'bg-[#16422C] text-white'
+                    : 'bg-[#F8FAFC] text-neutral-600 border border-neutral-200'
                     }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+                >
+                  {label}
+                </button>
+              ))}
             </div>
 
-            {bookingsLoading ? (
+            {bookingsQuery.loading ? (
               <p className="text-sm text-neutral-500">{t('account.bookings.loading')}</p>
-            ) : filteredBookings.length === 0 ? (
+            ) : bookingsQuery.errorMessage && bookings.length === 0 ? (
+              <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800 flex flex-wrap items-center justify-between gap-3">
+                <span>{bookingsQuery.errorMessage}</span>
+                <ActionButton variant="outline" size="sm" onClick={bookingsQuery.refresh}>
+                  {dateLocale === 'en-US' ? 'Retry' : 'Thử lại'}
+                </ActionButton>
+              </div>
+            ) : bookings.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-neutral-200 bg-[#F8FAFC] p-8 text-center text-sm text-neutral-500">
                 {t('account.bookings.empty')}
               </div>
             ) : (
               <div className="space-y-2.5 max-h-[640px] overflow-y-auto pr-1">
-                {filteredBookings.map((item) => {
+                {bookings.map((item) => {
                   const active = selectedBooking?.reservationId === item.reservationId;
                   const badgeClass =
                     STATUS_BADGE_CLASS[item.status] ?? 'bg-neutral-100 text-neutral-700 border-neutral-200';
@@ -668,14 +767,14 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
                       type="button"
                       onClick={() => {
                         setSelectedBookingId(item.reservationId);
+                        setSelectedBookingFallback(item);
                         setBookingActionNotice(null);
                         setLastCancelReceipt(null);
                       }}
-                      className={`w-full rounded-2xl border p-4 text-left transition cursor-pointer ${
-                        active
-                          ? 'border-[#16422C] bg-[#F4F8F4] ring-1 ring-[#16422C]/20'
-                          : 'border-neutral-200/80 bg-[#F8FAFC] hover:border-neutral-300'
-                      }`}
+                      className={`w-full rounded-2xl border p-4 text-left transition cursor-pointer ${active
+                        ? 'border-[#16422C] bg-[#F4F8F4] ring-1 ring-[#16422C]/20'
+                        : 'border-neutral-200/80 bg-[#F8FAFC] hover:border-neutral-300'
+                        }`}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 space-y-1">
@@ -702,6 +801,24 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
                 })}
               </div>
             )}
+
+            <PaginationBar
+              compact
+              page={bookingsQuery.page}
+              size={bookingsQuery.size}
+              totalElements={bookingsQuery.totalElements}
+              totalPages={bookingsQuery.totalPages}
+              itemCount={bookings.length}
+              hasNext={bookingsQuery.hasNext}
+              hasPrevious={bookingsQuery.hasPrevious}
+              loading={bookingsLoading}
+              error={bookingsQuery.errorMessage}
+              onRetry={bookingsQuery.refresh}
+              onPageChange={bookingsQuery.setPage}
+              onSizeChange={bookingsQuery.setSize}
+              itemLabel={dateLocale === 'en-US' ? 'bookings' : 'đơn'}
+              emptyLabel={t('account.bookings.empty')}
+            />
           </div>
 
           <div className="min-w-0 lg:col-span-5 rounded-[28px] border border-neutral-200/90 bg-white p-4 sm:p-6 shadow-xs space-y-4">
@@ -733,7 +850,13 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
                     </div>
                     <div>
                       <span className="text-neutral-500 block">{t('account.bookings.checkinMode')}</span>
-                      <strong className="text-[#0F172A]">{selectedBooking.checkinMode}</strong>
+                      <strong className="text-[#0F172A]">
+                        {selectedBooking.checkinMode === 'QR_AND_PIN'
+                          ? t('courtDetail.checkinBoth')
+                          : selectedBooking.checkinMode === 'PIN_COUNTER' || selectedBooking.checkinMode === 'MANUAL'
+                            ? t('courtDetail.checkinPin')
+                            : t('courtDetail.checkinQr')}
+                      </strong>
                     </div>
                     <div>
                       <span className="text-neutral-500 block">{t('account.bookings.totalPrice')}</span>
@@ -762,45 +885,58 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
                   </div>
                 </div>
 
-                {(['COMPLETED', 'NO_SHOW', 'CANCELLED'].includes(selectedBooking.status) ||
-                  (selectedBooking.status === 'CONFIRMED' &&
-                    Date.parse(selectedBooking.slotEnd ?? '') < Date.now())) && (
-                  <button
-                    className="rounded-xl border px-4 py-2"
-                    onClick={async () => {
-                      const reason = window.prompt(t('account.bookings.disputePrompt'));
-                      if (!reason?.trim()) return;
-                      try {
-                        await marketplaceApi.openSettlementDispute(selectedBooking.reservationId, reason);
-                        setBookingActionNotice(t('account.bookings.disputeSuccess'));
-                      } catch (error) {
-                        setBookingActionNotice(
-                          error instanceof Error ? error.message : t('account.bookings.disputeError')
-                        );
-                      }
-                    }}
-                  >
-                    {t('account.bookings.disputeBtn')}
-                  </button>
+                {['COMPLETED', 'NO_SHOW', 'CANCELLED'].includes(selectedBooking.status) && (
+                  <CustomerComplaintPanel
+                    key={selectedBooking.reservationId}
+                    reservationId={selectedBooking.reservationId}
+                    paidAmount={selectedBooking.paidOnlineAmount}
+                  />
                 )}
 
-                {selectedBooking.status === 'CONFIRMED' &&
-                (selectedBooking.qrToken || selectedBooking.checkinPinCode) ? (
+                {selectedBooking.status === 'CONFIRMED' && (() => {
+                  const passDisplay = resolveTicketPassDisplay(
+                    selectedBooking.checkinMode,
+                    selectedBooking.qrToken,
+                    selectedBooking.checkinPinCode,
+                    selectedBooking.rentalMode
+                  );
+                  return passDisplay.showQr || passDisplay.showPin;
+                })() ? (() => {
+                  const passDisplay = resolveTicketPassDisplay(
+                    selectedBooking.checkinMode,
+                    selectedBooking.qrToken,
+                    selectedBooking.checkinPinCode,
+                    selectedBooking.rentalMode
+                  );
+                  return (
                   <div className="rounded-2xl border border-[#16422C]/25 bg-[#F4F8F4] p-4 flex flex-col sm:flex-row items-center gap-4">
-                    {selectedBooking.qrToken ? (
+                    {passDisplay.showQr && selectedBooking.qrToken ? (
                       <div className="rounded-2xl bg-white p-2.5 border border-neutral-200 shrink-0">
                         <QRCodeSVG value={selectedBooking.qrToken} size={132} marginSize={1} />
                       </div>
                     ) : (
                       <div className="flex h-24 w-24 items-center justify-center rounded-2xl bg-white border border-neutral-200 text-[#0E4F7E]">
-                        <QrCode className="h-10 w-10" />
+                        <KeyRound className="h-9 w-9" />
                       </div>
                     )}
                     <div className="space-y-1.5 min-w-0">
-                      <div className="text-sm font-bold text-[#16422C]">
-                        {t('account.bookings.validTicketTitle')}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="text-sm font-bold text-[#16422C]">
+                          {t('account.bookings.validTicketTitle')}
+                        </div>
+                        {passDisplay.isMeteredQr && (
+                          <span className="rounded-full border border-[#16422C]/25 bg-[#E7F7D4] px-2.5 py-0.5 text-[10px] font-bold text-[#16422C]">
+                            {t('courtDetail.meteredQrBadge')}
+                          </span>
+                        )}
                       </div>
-                      {selectedBooking.checkinPinCode && (
+                      {passDisplay.isMeteredQr && (
+                        <div className="space-y-0.5 text-[11.5px] text-neutral-700">
+                          <div className="font-semibold text-[#16422C]">1. {t('courtDetail.meteredQrStep1')}</div>
+                          <div className="font-semibold text-[#0E4F7E]">2. {t('courtDetail.meteredQrStep2')}</div>
+                        </div>
+                      )}
+                      {passDisplay.showPin && selectedBooking.checkinPinCode && (
                         <div className="font-mono text-sm font-bold text-[#0E4F7E]">
                           {t('account.bookings.pinCounter')} {selectedBooking.checkinPinCode}
                         </div>
@@ -816,7 +952,8 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
                       </div>
                     </div>
                   </div>
-                ) : (
+                  );
+                })() : (
                   <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-3.5 text-neutral-600">
                     {t('account.bookings.qrRequireConfirmed')}
                   </div>
@@ -888,18 +1025,16 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
               <button
                 type="button"
                 onClick={() => setUnreadOnly(false)}
-                className={`min-h-11 rounded-xl px-3 py-1.5 font-semibold cursor-pointer ${
-                  !unreadOnly ? 'bg-[#0F172A] text-white' : 'bg-[#F8FAFC] border border-neutral-200 text-neutral-600'
-                }`}
+                className={`min-h-11 rounded-xl px-3 py-1.5 font-semibold cursor-pointer ${!unreadOnly ? 'bg-[#0F172A] text-white' : 'bg-[#F8FAFC] border border-neutral-200 text-neutral-600'
+                  }`}
               >
                 {t('account.notifications.all')}
               </button>
               <button
                 type="button"
                 onClick={() => setUnreadOnly(true)}
-                className={`min-h-11 rounded-xl px-3 py-1.5 font-semibold cursor-pointer ${
-                  unreadOnly ? 'bg-[#0F172A] text-white' : 'bg-[#F8FAFC] border border-neutral-200 text-neutral-600'
-                }`}
+                className={`min-h-11 rounded-xl px-3 py-1.5 font-semibold cursor-pointer ${unreadOnly ? 'bg-[#0F172A] text-white' : 'bg-[#F8FAFC] border border-neutral-200 text-neutral-600'
+                  }`}
               >
                 {t('account.notifications.unread', { count: unreadCount })}
               </button>
@@ -909,7 +1044,12 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
                   size="sm"
                   onClick={async () => {
                     await marketplaceApi.markAllAccountNotificationsRead();
-                    await loadNotifications();
+                    if (unreadOnly) {
+                      notificationsQuery.handleRowsRemoved(Math.max(1, notifications.length));
+                    } else {
+                      notificationsQuery.refresh();
+                    }
+                    await loadUnreadCount();
                   }}
                 >
                   <CheckCheck className="h-3.5 w-3.5" />
@@ -921,6 +1061,13 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
 
           {notifLoading ? (
             <p className="text-sm text-neutral-500">{t('account.notifications.loading')}</p>
+          ) : notificationsQuery.errorMessage && notifications.length === 0 ? (
+            <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800 flex flex-wrap items-center justify-between gap-3">
+              <span>{notificationsQuery.errorMessage}</span>
+              <ActionButton variant="outline" size="sm" onClick={notificationsQuery.refresh}>
+                {dateLocale === 'en-US' ? 'Retry' : 'Thử lại'}
+              </ActionButton>
+            </div>
           ) : notifications.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-neutral-200 bg-[#F8FAFC] p-8 text-center text-sm text-neutral-500">
               {unreadOnly ? t('account.notifications.emptyUnread') : t('account.notifications.emptyAll')}
@@ -930,9 +1077,8 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
               {notifications.map((n) => (
                 <div
                   key={n.id}
-                  className={`flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border p-4 transition ${
-                    n.read ? 'border-neutral-200/70 bg-[#F8FAFC]' : 'border-[#16422C]/30 bg-[#F4F8F4]'
-                  }`}
+                  className={`flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border p-4 transition ${n.read ? 'border-neutral-200/70 bg-[#F8FAFC]' : 'border-[#16422C]/30 bg-[#F4F8F4]'
+                    }`}
                 >
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -954,7 +1100,12 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
                         type="button"
                         onClick={async () => {
                           await marketplaceApi.markAccountNotificationRead(n.id);
-                          await loadNotifications();
+                          if (unreadOnly) {
+                            notificationsQuery.handleRowsRemoved(1);
+                          } else {
+                            notificationsQuery.refresh();
+                          }
+                          await loadUnreadCount();
                         }}
                         className="rounded-xl border border-neutral-200 bg-white px-3 py-1.5 font-semibold text-neutral-700 hover:border-[#16422C] cursor-pointer"
                       >
@@ -967,7 +1118,12 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
                         onClick={async () => {
                           if (!n.read) {
                             await marketplaceApi.markAccountNotificationRead(n.id);
-                            void loadNotifications();
+                            if (unreadOnly) {
+                              notificationsQuery.handleRowsRemoved(1);
+                            } else {
+                              notificationsQuery.refresh();
+                            }
+                            void loadUnreadCount();
                           }
                           if (n.reservationId) setSelectedBookingId(n.reservationId);
                           changeTab(n.targetTab!);
@@ -982,6 +1138,22 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
               ))}
             </div>
           )}
+
+          <PaginationBar
+            page={notificationsQuery.page}
+            size={notificationsQuery.size}
+            totalElements={notificationsQuery.totalElements}
+            totalPages={notificationsQuery.totalPages}
+            itemCount={notifications.length}
+            hasNext={notificationsQuery.hasNext}
+            hasPrevious={notificationsQuery.hasPrevious}
+            loading={notificationsQuery.isFetching}
+            error={notificationsQuery.errorMessage}
+            onRetry={notificationsQuery.refresh}
+            onPageChange={notificationsQuery.setPage}
+            onSizeChange={notificationsQuery.setSize}
+            itemLabel={dateLocale === 'en-US' ? 'notifications' : 'thông báo'}
+          />
         </div>
       )}
 
@@ -1077,9 +1249,30 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
                     {t('account.profile.usernameLabel')}{' '}
                     <strong className="text-[#0F172A]">@{profile?.username}</strong>
                   </div>
+                  {profile?.createdAt && (
+                    <div>
+                      {t('account.profile.joinedAtLabel')}{' '}
+                      <strong className="tabular-nums">{formatDateTime(profile.createdAt, dateLocale)}</strong>
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span>{t('account.profile.profileUpdatedAtLabel')}</span>
+                    <strong className="tabular-nums text-[#0F172A]">
+                      {profile?.profileUpdatedAt
+                        ? formatDateTime(profile.profileUpdatedAt, dateLocale)
+                        : t('account.profile.notUpdatedYet')}
+                    </strong>
+                    {profile?.profileUpdatedAt && profile.updatedByScope && (
+                      <span className="rounded-full bg-[#E6F1F8] px-2 py-0.5 text-[10.5px] font-semibold text-[#0E4F7E]">
+                        {profile.updatedByScope === 'ADMIN'
+                          ? t('account.profile.updatedByAdminBadge')
+                          : t('account.profile.updatedBySelfBadge')}
+                      </span>
+                    )}
+                  </div>
                   <div>
                     {t('account.profile.lastLoginLabel')}{' '}
-                    <strong>{formatDateTime(profile?.lastLoginAt, dateLocale)}</strong>
+                    <strong className="tabular-nums">{formatDateTime(profile?.lastLoginAt, dateLocale)}</strong>
                   </div>
                   <div>
                     {t('account.profile.rolesLabel')}{' '}
@@ -1110,7 +1303,7 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
             onPhoneBusyChange={setPhoneBusy}
             onVerified={(updated) => {
               hydrateProfileFields(updated);
-              void loadNotifications();
+              void refreshNotificationsAndBadge();
             }}
           />
 
@@ -1256,9 +1449,8 @@ export const AccountCenterPage: React.FC<AccountCenterPageProps> = ({
             {passwordFeedback && (
               <p
                 role={passwordFeedback.type === 'err' ? 'alert' : 'status'}
-                className={`text-xs font-semibold ${
-                  passwordFeedback.type === 'err' ? 'text-rose-700' : 'text-emerald-700'
-                }`}
+                className={`text-xs font-semibold ${passwordFeedback.type === 'err' ? 'text-rose-700' : 'text-emerald-700'
+                  }`}
               >
                 {passwordFeedback.text}
               </p>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ImageBackground, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ImageBackground, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
@@ -7,10 +7,13 @@ import type { PublishedListing } from '@/types/domain';
 import { resolveMediaUrl } from '@/services/apiClient';
 import { PulseDot, SpringPressable, triggerHaptic } from '@/components/common/MotionPrimitives';
 import { COLORS, RADII, SHADOWS, SPACING, TYPOGRAPHY } from '@/theme';
-import { formatVnd } from '@/utils/formatters';
+import { formatRating, formatVnd } from '@/utils/formatters';
+import { sportCapacitySummary, sportFormatBriefLabel } from '@/data/courtFormats';
+import { formatNearbyDistance, mapsDirectionsUrl } from '@/services/nearbyCourtsApi';
 
 interface CourtCardProps {
   listing: PublishedListing;
+  nearbyMeta?: { distanceMeters: number; latitude: number; longitude: number } | null;
   onPressCourt: (listing: PublishedListing, preferredSlotStart?: string) => void;
   onPressLessor?: (providerId: string) => void;
   onPressAskChat?: (listing: PublishedListing) => void;
@@ -25,18 +28,21 @@ function formatHourMinute(iso: string): string {
 
 export const CourtCard: React.FC<CourtCardProps> = ({
   listing,
+  nearbyMeta,
   onPressCourt,
   onPressLessor,
   onPressAskChat,
   compact = false,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.resolvedLanguage || i18n.language || 'vi';
+  const isEn = lang.toLowerCase().startsWith('en');
+  const declaredFormats = listing.playProfile?.configured ? listing.playProfile.formats : [];
+  const sportStdSummary = sportCapacitySummary(listing.sportCode, lang);
 
   const openSlots = listing.upcomingSlots.filter((s) => s.availableCourts > 0);
   const maxAvailable = Math.max(0, ...listing.upcomingSlots.map((s) => s.availableCourts));
   const coverUri = resolveMediaUrl(listing.imageUrl, listing.sportCode);
-  const ratingValue =
-    typeof listing.rating === 'number' && listing.rating > 0 ? listing.rating : 4.9;
   const locationLabel =
     [listing.district, listing.city].filter(Boolean).join(', ') || listing.venueAddress;
   const policyText =
@@ -102,14 +108,14 @@ export const CourtCard: React.FC<CourtCardProps> = ({
                 hitSlop={6}
                 style={styles.venueOverlayRow}
               >
-                <Ionicons name="checkmark-circle" size={13} color={COLORS.mint} />
+                <Ionicons name={listing.provider.verified ? "checkmark-circle" : "business-outline"} size={13} color={COLORS.mint} />
                 <Text style={styles.venueOverlayText} numberOfLines={1}>
                   {listing.provider.providerName}
                 </Text>
               </Pressable>
             ) : (
               <View style={styles.venueOverlayRow}>
-                <Ionicons name="checkmark-circle" size={13} color={COLORS.mint} />
+                <Ionicons name={listing.provider.verified ? "checkmark-circle" : "business-outline"} size={13} color={COLORS.mint} />
                 <Text style={styles.venueOverlayText} numberOfLines={1}>
                   {listing.provider.providerName}
                 </Text>
@@ -118,7 +124,7 @@ export const CourtCard: React.FC<CourtCardProps> = ({
 
             <View style={styles.ratingBadge}>
               <Ionicons name="star" size={11} color="#F59E0B" />
-              <Text style={styles.ratingBadgeText}>{ratingValue.toFixed(1)}</Text>
+              <Text style={styles.ratingBadgeText}>{formatRating(listing.rating)}</Text>
             </View>
           </View>
         </LinearGradient>
@@ -136,6 +142,49 @@ export const CourtCard: React.FC<CourtCardProps> = ({
             {locationLabel} · {listing.slotMinutes}
             {t('courtCard.minuteShort')} · {policyText}
           </Text>
+        </View>
+
+        {nearbyMeta ? (
+          <View style={styles.nearbyRow}>
+            <View style={styles.nearbyBadge}>
+              <Ionicons name="navigate-outline" size={12} color={COLORS.forest} />
+              <Text style={styles.nearbyBadgeText}>
+                {isEn ? 'Approx. ' : 'Cách khoảng '}
+                {formatNearbyDistance(nearbyMeta.distanceMeters, isEn)}
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => {
+                triggerHaptic('selection');
+                void Linking.openURL(mapsDirectionsUrl(nearbyMeta.latitude, nearbyMeta.longitude));
+              }}
+              style={styles.directionsLink}
+            >
+              <Text style={styles.directionsLinkText}>
+                {isEn ? 'Directions ↗' : 'Chỉ đường ↗'}
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        <View style={styles.capacityRow}>
+          {declaredFormats.length > 0 ? (
+            declaredFormats.slice(0, 2).map((f) => (
+              <View key={f.code} style={styles.capacityPillDeclared}>
+                <Ionicons name="people-outline" size={12} color={COLORS.forest} />
+                <Text style={styles.capacityPillDeclaredText}>
+                  {sportFormatBriefLabel(f, lang)}
+                </Text>
+              </View>
+            ))
+          ) : sportStdSummary ? (
+            <View style={styles.capacityPillStd}>
+              <Ionicons name="people-outline" size={12} color={COLORS.muted} />
+              <Text style={styles.capacityPillStdText} numberOfLines={1}>
+                {t('courts.standardBySport', { sport: listing.sportName, summary: sportStdSummary })}
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         {/* Equal-width 3-column Quick Slot Pills */}
@@ -316,6 +365,43 @@ const styles = StyleSheet.create({
     color: COLORS.muted,
     flex: 1,
   },
+  capacityRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  capacityPillDeclared: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: RADII.pill,
+    borderWidth: 1,
+    borderColor: '#CBE3D3',
+    backgroundColor: COLORS.forestSoft,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  capacityPillDeclaredText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.forest,
+  },
+  capacityPillStd: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: RADII.pill,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surfaceSoft,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  capacityPillStdText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.muted,
+  },
   quickSlotsRow: {
     flexDirection: 'row',
     gap: 7,
@@ -405,5 +491,35 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
     color: COLORS.mint,
+  },
+  nearbyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 6,
+  },
+  nearbyBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: RADII.pill,
+    backgroundColor: '#E7F7D4',
+  },
+  nearbyBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.forest,
+  },
+  directionsLink: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  directionsLinkText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: COLORS.sky,
   },
 });

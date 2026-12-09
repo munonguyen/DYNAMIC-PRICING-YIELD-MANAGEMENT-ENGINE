@@ -139,8 +139,16 @@ public class PayOsPaymentRepository {
     }
 
     public boolean closeReview(UUID id, UUID actor, String note) {
-        return jdbc.update("UPDATE payos_webhook_events SET resolved_at=now(),resolved_by=?,resolution_note=? WHERE id=? AND outcome='REVIEW_REQUIRED' AND resolved_at IS NULL",
-                actor, note, id)==1;
+        boolean pending = Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM payos_webhook_events
+                    WHERE id=? AND outcome='REVIEW_REQUIRED' AND resolved_at IS NULL)
+                """, Boolean.class, id));
+        if (pending) {
+            // No allocation/refund evidence contract exists for this endpoint yet.
+            throw new com.yieldengine.exception.BusinessConflictException(
+                    "Khoản tiền chưa có chứng từ xử lý tài chính; ghi chú không đủ để đóng đối soát.");
+        }
+        return false;
     }
 
     public record Link(long orderCode, UUID paymentId, UUID reservationId, String reference, String channel,

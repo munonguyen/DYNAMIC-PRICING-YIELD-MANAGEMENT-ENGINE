@@ -1,5 +1,8 @@
 package com.yieldengine.service.payos;
 
+import com.yieldengine.id.UuidV7;
+
+import com.yieldengine.exception.ErrorCode;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.yieldengine.config.PayOsProperties;
 import com.yieldengine.entity.Payment;
@@ -42,10 +45,13 @@ public class PayOsPaymentTransactions {
     private final DbClockRepositoryCustom clock;
     private final PartnerSettlementRepository settlements;
     private final FinanceLedgerService ledger;
+    private final com.yieldengine.service.saga.PaymentSagaSettings sagaSettings;
+    private final com.yieldengine.repository.saga.PaymentSagaRepository sagas;
 
     @Transactional
     public Link prepare(CreateQrPaymentRequest request, UUID owner) {
         Reservation reservation = owned(request.reservationId(), owner);
+        if(sagas.blocksNewAttempt(request.reservationId(),false)) throw conflict("The prior collection must be resolved before another attempt.");
         var pending = links.pending(request.reservationId(), false);
         if (pending.isPresent()) {
             Link link = pending.get();
@@ -68,6 +74,7 @@ public class PayOsPaymentTransactions {
     @Transactional
     public Link prepareBalance(UUID reservationId, UUID owner) {
         Reservation reservation = owned(reservationId, owner);
+        if(sagas.blocksNewAttempt(reservationId,true)) throw conflict("The prior collection must be resolved before another attempt.");
         // Local expiry cannot prove that an ambiguous remote link collected nothing.
         var prior = links.pending(reservationId, true);
         if (prior.isPresent() && !prior.get().expiresAt().isAfter(clock.now())) {
@@ -99,6 +106,15 @@ public class PayOsPaymentTransactions {
         JsonNode data = remote.data();
         if (!("EXPIRED".equals(data.path("status").asText()) || "CANCELLED".equals(data.path("status").asText()))
                 || PayOsSignature.integer(data, "amountPaid") != 0) throw PayOsGatewayClient.uncertain();
+        if (sagas.owns(order)) {
+            boolean received=Boolean.TRUE.equals(sagas.jdbc().queryForObject("""
+                    SELECT EXISTS(SELECT 1 FROM payment_collection_receipts WHERE order_code=?)
+                      OR EXISTS(SELECT 1 FROM payos_webhook_events WHERE order_code=? AND verified_payload IS NOT NULL AND outcome='RECEIVED')
+                    """,Boolean.class,order,order));
+            if (received) throw PayOsGatewayClient.uncertain();
+            links.retireUnpaid(order);
+            sagas.state(order,"EXPIRED_UNPAID",null);
+        }
         if (link.debtTenantId()!=null) { links.retireUnpaid(order); return; }
         Payment payment = payments.findById(link.paymentId()).orElseThrow();
         if ("PENDING".equals(payment.getStatus())) {
@@ -113,9 +129,11 @@ public class PayOsPaymentTransactions {
         // Mark the authenticated collection transport explicitly.
         payment.setRawPayload(new LinkedHashMap<>(Map.of("gateway", "PAYOS", "mode", "PAYOS")));
         payments.flush();
-        return links.insert(order, payment.getId(), reservation.getReservationId(), properties.channelFingerprint(), payment.getAmount(),
+        Link created=links.insert(order, payment.getId(), reservation.getReservationId(), properties.channelFingerprint(), payment.getAmount(),
                 "AP" + String.format(java.util.Locale.ROOT, "%07d", order % 10_000_000),
                 properties.getReturnUrl(), properties.getCancelUrl(), expiry);
+        if(sagaSettings.enabled()) sagas.enroll(order);
+        return created;
     }
 
     @Transactional
@@ -161,6 +179,15 @@ public class PayOsPaymentTransactions {
 
     @Transactional
     public String receive(JsonNode event, String digest, Instant bankTime) {
+        return applyIncoming(event,digest,bankTime,null);
+    }
+
+    @Transactional
+    public String applySagaEvent(JsonNode event,String digest,Instant bankTime,UUID inbox) {
+        return applyIncoming(event,digest,bankTime,inbox);
+    }
+
+    private String applyIncoming(JsonNode event,String digest,Instant bankTime,UUID inbox) {
         long order = PayOsSignature.integer(event, "orderCode"), amount = PayOsSignature.integer(event, "amount");
         String reference = PayOsSignature.text(event, "reference"), channel = properties.channelFingerprint();
         Link link = links.find(order).orElse(null);
@@ -172,8 +199,8 @@ public class PayOsPaymentTransactions {
             requireChannel(link);
             if (link.linkId() == null || link.account() == null) throw PayOsGatewayClient.uncertain();
         }
-        UUID eventId = UUID.randomUUID();
-        if (!links.insertEvent(eventId, channel, reference, order, reservation == null ? null : reservation.getReservationId(), amount, digest)) {
+        UUID eventId = inbox==null?UuidV7.next():inbox;
+        if (inbox==null && !links.insertEvent(eventId, channel, reference, order, reservation == null ? null : reservation.getReservationId(), amount, digest)) {
             var prior = links.findEvent(channel, reference);
             if (!prior.digest().equals(digest)) throw conflict("A payOS reference was replayed with different data.");
             return prior.outcome();
@@ -191,7 +218,7 @@ public class PayOsPaymentTransactions {
             if (settlements.balance(link.debtTenantId()).debt()<amount) return review(eventId,"DEBT_AMOUNT_CHANGED");
             ledger.postBalancedJournal("COMMISSION_DEBT:"+link.reference(),link.debtTenantId(),null,null,"MANUAL_ADJUSTMENT",
                     "payOS confirmed commission repayment "+link.reference(),java.util.List.of(
-                            new JournalLeg("GATEWAY_CLEARING","ADJUSTMENT","DEBIT",amount),
+                            new JournalLeg(inbox!=null?"CUSTOMER_UNALLOCATED_FUNDS":"GATEWAY_CLEARING","ADJUSTMENT","DEBIT",amount),
                             new JournalLeg("VENUE_PAYABLE","ADJUSTMENT","CREDIT",amount)));
             links.applied(order,reference); links.outcome(eventId,"APPLIED",null); return "APPLIED";
         }
@@ -240,9 +267,11 @@ public class PayOsPaymentTransactions {
             return link;
         }
         long order=links.nextOrderCode();
-        return links.insertDebt(order,tenant,properties.channelFingerprint(),amount,
+        Link created=links.insertDebt(order,tenant,properties.channelFingerprint(),amount,
                 "AP"+String.format(java.util.Locale.ROOT,"%07d",order%10_000_000),properties.getReturnUrl(),properties.getCancelUrl(),
                 clock.now().plusSeconds(600).truncatedTo(ChronoUnit.SECONDS));
+        if(sagaSettings.enabled()) sagas.enroll(order);
+        return created;
     }
 
     @Transactional(readOnly = true)
@@ -265,6 +294,6 @@ public class PayOsPaymentTransactions {
     }
 
     private static BusinessConflictException conflict(String message) {
-        return new BusinessConflictException("PAYOS_PAYMENT_CONFLICT", message);
+        return new BusinessConflictException(ErrorCode.PAYOS_PAYMENT_CONFLICT, message);
     }
 }

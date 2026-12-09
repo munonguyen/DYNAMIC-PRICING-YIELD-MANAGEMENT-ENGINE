@@ -1,5 +1,6 @@
 package com.yieldengine.service;
 
+import com.yieldengine.exception.ErrorCode;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yieldengine.exception.BusinessConflictException;
@@ -58,13 +59,37 @@ public class CourtDiscoveryService {
         var codes=formats.keySet().stream().filter(chosen::contains).toList();
         String encoded;try{encoded=json.writeValueAsString(codes);}catch(java.io.IOException e){throw new IllegalStateException(e);}
         if(repository.save(id,actor.userId(),encoded,request.expectedVersion())!=1)
-            throw new BusinessConflictException("COURT_PROFILE_VERSION_CONFLICT","Court details changed. Reload them before saving.");
+            throw new BusinessConflictException(ErrorCode.COURT_PROFILE_VERSION_CONFLICT);
         return profile(repository.ownedGroup(id,false));
     }
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public CourtDiscoverySearchResponse search(String query,String sport,UUID tenant,String formatCode,Integer players,
             String rentalMode,int limit,int offset) {
-        long start=System.nanoTime();String q=query==null?"":query.strip();
+        long start=System.nanoTime();
+        var f=filters(query,sport,formatCode,players,rentalMode,limit,offset);
+        var result=repository.search(f.q(),f.sport(),tenant,f.mode(),f.matching(),f.requireFormats(),f.queryFormats(),limit,offset);
+        return new CourtDiscoverySearchResponse("POSTGRESQL_DB",elapsed(start),result.total(),
+                result.rows().stream().map(this::hit).toList());
+    }
+    @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
+    public NearbyCourtSearchResponse searchNearby(NearbyCourtSearchRequest request) {
+        var area=request.area();
+        int limit=request.limit()==null?100:request.limit(),offset=request.offset()==null?0:request.offset();
+        long start=System.nanoTime();
+        var f=filters(request.q(),request.sport(),request.formatCode(),request.players(),request.rentalMode(),limit,offset);
+        var result=repository.searchNearby(f.q(),f.sport(),request.tenantId(),f.mode(),f.matching(),
+                f.requireFormats(),f.queryFormats(),area,limit,offset);
+        return new NearbyCourtSearchResponse("POSTGRESQL_DB",elapsed(start),result.total(),result.missingCoordinates(),limit,offset,
+                result.rows().stream().map(r->new NearbyCourtSearchResponse.Hit(hit(r.court()),r.latitude(),r.longitude(),r.distanceMeters())).toList());
+    }
+    private CourtDiscoverySearchResponse.Hit hit(CourtDiscoveryRepository.Row r) {
+        return new CourtDiscoverySearchResponse.Hit(r.groupId(),r.groupCode(),r.groupName(),r.tenantId(),r.venueName(),
+                r.venueAddress(),r.sportCode(),r.sportName(),r.basePrice(),r.minPrice(),r.maxPrice(),r.depositPercent(),
+                r.slotMinutes(),1.0,r.rentalMode(),profile(r));
+    }
+    private record Filters(String q,String sport,String mode,List<String> matching,boolean requireFormats,List<String> queryFormats) {}
+    private Filters filters(String query,String sport,String formatCode,Integer players,String rentalMode,int limit,int offset) {
+        String q=query==null?"":query.strip();
         if(q.length()>200||limit<1||limit>100||offset<0||offset>100000)throw new IllegalArgumentException("Invalid search bounds.");
         String cleanSport=clean(sport),mode=clean(rentalMode),code=clean(formatCode);
         if(cleanSport!=null&&!cleanSport.matches("[A-Z0-9_]{1,40}"))throw new IllegalArgumentException("Invalid sport code.");
@@ -80,12 +105,9 @@ public class CourtDiscoveryService {
         var queryFormats=q.isBlank()?List.<String>of():formats.values().stream().filter(f->
                 fold(f.labelVi()).contains(normalized)||fold(f.labelEn()).contains(normalized)
                 ||f.aliases().stream().anyMatch(a->fold(a).contains(normalized))).map(CourtFormatOption::code).toList();
-        var result=repository.search(q,cleanSport,tenant,mode,matching,code!=null||players!=null,queryFormats,limit,offset);
-        var hits=result.rows().stream().map(r->new CourtDiscoverySearchResponse.Hit(r.groupId(),r.groupCode(),r.groupName(),
-                r.tenantId(),r.venueName(),r.venueAddress(),r.sportCode(),r.sportName(),r.basePrice(),r.minPrice(),r.maxPrice(),
-                r.depositPercent(),r.slotMinutes(),1.0,r.rentalMode(),profile(r))).toList();
-        return new CourtDiscoverySearchResponse("POSTGRESQL_DB",Math.max(1,(System.nanoTime()-start)/1_000_000),result.total(),hits);
+        return new Filters(q,cleanSport,mode,matching,code!=null||players!=null,queryFormats);
     }
+    private static long elapsed(long start){return Math.max(1,(System.nanoTime()-start)/1_000_000);}
     private CourtPlayProfileResponse profile(CourtDiscoveryRepository.Row row) {
         List<String> declared;
         try{declared=json.readValue(row.formatCodes(),new TypeReference<List<String>>(){});}

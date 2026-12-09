@@ -127,6 +127,9 @@ class PaymentWorkflowValidationTest {
                 ))
                 .build();
 
+        heldReservation.setUnit(Unit.builder().id(UUID.randomUUID()).build());
+        lenient().when(unitTimeLockRepository.confirmCompleteHold(any(),any(),any(),any(),any())).thenReturn(1);
+        lenient().when(slotInventoryRepository.confirmHold(any(),any())).thenReturn(1);
         lenient().when(paymentRepository.findByProviderAndProviderRef(anyString(), anyString())).thenReturn(Optional.empty());
         lenient().when(reservationRepository.lockByReservationId(reservationId)).thenReturn(Optional.of(heldReservation));
         lenient().when(resourceGroupRepository.findById(groupId)).thenReturn(Optional.of(group));

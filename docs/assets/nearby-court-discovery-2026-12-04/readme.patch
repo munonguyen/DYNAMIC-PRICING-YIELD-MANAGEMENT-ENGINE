@@ -1,0 +1,28 @@
+--- before/README.md
++++ after/README.md
+@@ -17,6 +17,7 @@
+ ## Tính năng chính
+ 
+ - Tìm kiếm sân, bộ môn và listing đang hoạt động.
++- **Source local 04/12/2026:** “Gần tôi” trong danh sách cho thuê, lọc bán kính, khoảng cách ước tính và chỉ đường; [nghiệp vụ, giới hạn và kiểm chứng](docs/nearby-court-discovery-2026-12-04.md).
+ - Báo giá động theo thời gian, occupancy và lead time; price quote được khóa bằng token ký số.
+ - Giữ chỗ ACID, khóa sân vật lý, chống đặt trùng và chống request replay.
+ - Checkout payOS với webhook xác thực chữ ký và trạng thái thanh toán do backend quyết định.
+@@ -39,7 +40,7 @@
+ 
+ ## Thiết kế AWS vNext và Nearby Court Discovery
+ 
+-**Trạng thái: thiết kế kiến trúc để review. Chưa tạo AWS account/resource và chưa triển khai mã nguồn.** Bản vNext hướng đến chức năng tìm các sân được đăng cho thuê gần vị trí user, trong developer/test environment tách khỏi production.
++**AWS Organization: bản thiết kế để review, chưa tạo account/resource.** Chức năng “Gần tôi” đã được phát triển và kiểm thử ở source local ngày **04/12/2026**; **chưa phát hành production**, chưa tạo môi trường developer/test AWS theo thiết kế này. [Đọc luồng nghiệp vụ, lỗi đã xử lý và giới hạn dữ liệu](docs/nearby-court-discovery-2026-12-04.md).
+ 
+ ### AWS Organization
+ 
+@@ -52,6 +53,8 @@
+ <p align="center">
+   <img src="docs/assets/architecture-vnext-2026-12-03/nearby-discovery-overview.svg" alt="Luồng Nearby Court Discovery dùng PostgreSQL và Redis hiện có" width="100%" />
+ </p>
++
++Bản local hiển thị kết quả trực tiếp trên danh sách cho thuê, xếp gần nhất trước, chọn bán kính 1–50 km và mở Google Maps bằng nút **Chỉ đường**. Không nhúng map trả phí hoặc lưu GPS người dùng. [Xem giao diện mobile](docs/assets/nearby-court-discovery-2026-12-04/browser/nearby-vi-390.png) · [desktop](docs/assets/nearby-court-discovery-2026-12-04/browser/nearby-en-1440.png) (ảnh kiểm thử bằng dữ liệu giả lập).
+ 
+ Mở sơ đồ đầy đủ bằng **Draw.io Integration** trong VS Code:
+ 

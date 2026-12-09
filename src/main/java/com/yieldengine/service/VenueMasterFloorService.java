@@ -1,5 +1,6 @@
 package com.yieldengine.service;
 
+import com.yieldengine.exception.ErrorCode;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.yieldengine.i18n.Messages;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -67,8 +68,7 @@ public class VenueMasterFloorService {
         Stored current = loadStored(tenantId);
         int version = current == null ? 0 : current.version();
         if (request.version() != version) {
-            throw new BusinessConflictException("VENUE_FLOOR_VERSION_CONFLICT",
-                    Messages.get("masterfloor.version_conflict"));
+            throw new BusinessConflictException(ErrorCode.VENUE_FLOOR_VERSION_CONFLICT);
         }
 
         var units = loadUnits(tenantId);

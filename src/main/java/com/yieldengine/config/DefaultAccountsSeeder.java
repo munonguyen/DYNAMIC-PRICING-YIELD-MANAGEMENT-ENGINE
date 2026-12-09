@@ -130,6 +130,7 @@ public class DefaultAccountsSeeder implements ApplicationRunner {
                     .phone(spec.phone())
                     .status("ACTIVE")
                     .failedLoginAttempts((short) 0)
+                    .createdSource("SYSTEM_SEED")
                     .build();
             user = userRepository.save(user);
 

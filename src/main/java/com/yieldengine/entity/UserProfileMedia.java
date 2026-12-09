@@ -1,4 +1,6 @@
 package com.yieldengine.entity;
+
+import com.yieldengine.id.UuidV7Generated;
 import jakarta.persistence.*;
 import lombok.*;
 import java.time.Instant;
@@ -6,7 +8,7 @@ import java.util.UUID;
 @Entity @Table(name="user_profile_media")
 @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
 public class UserProfileMedia {
-    @Id @GeneratedValue(strategy=GenerationType.UUID) private UUID id;
+    @Id @UuidV7Generated private UUID id;
     @Column(name="user_id",nullable=false) private UUID userId;
     @Column(nullable=false,length=10) private String kind;
     @Column(nullable=false) private UUID revision;

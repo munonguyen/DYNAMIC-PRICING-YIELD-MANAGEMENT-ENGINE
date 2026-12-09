@@ -1,0 +1,188 @@
+--- before/frontend/src/web/roles/user/components/MarketplaceExplorerSection.tsx
++++ after/frontend/src/web/roles/user/components/MarketplaceExplorerSection.tsx
+@@ -1,3 +1,6 @@
++import { useNearbyCourts } from './nearby/useNearbyCourts';
++import { NearbyControls, nearbyText } from './nearby/NearbyControls';
++import { mapsDirectionsUrl } from '@shared/api/nearbyCourtsApi';
+ import { COURT_FORMATS } from '@shared/data/courtFormats';
+ import { courtFormatLabel, matchesCourtDiscovery, matchesDeclaredFormatQuery } from '@shared/utils/courtDiscovery';
+ import { CourtPlayBadges } from '@shared/components/court-discovery/CourtPlayBadges';
+@@ -5,7 +8,7 @@
+ import '@shared/i18n/courtDiscovery';
+ import React, { useEffect, useLayoutEffect, useState } from 'react';
+ import { useTranslation } from 'react-i18next';
+-import { motion } from 'framer-motion';
++import { motion, useReducedMotion } from 'framer-motion';
+ import type {
+   CourtSearchResponseData,
+   PriceQuote,
+@@ -96,6 +99,7 @@
+   onDeleteCourtPhoto,
+ }) => {
+   const { t, i18n } = useTranslation();
++  const reducedMotion = useReducedMotion();
+   const { t: dc } = useTranslation('courtDiscovery');
+   const [formatFilter, setFormatFilter] = useState('ALL');
+   const [playersFilter, setPlayersFilter] = useState('ALL');
+@@ -119,10 +123,22 @@
+   const [detailListingId, setDetailListingId] = useState<string | null>(null);
+   const [esSearchInfo, setEsSearchInfo] = useState<CourtSearchResponseData | null>(null);
+ 
++  const selectedLocationObj = locations.find((loc) => loc.locationId === selectedLocationId) ?? null;
++  // locationId is a UI identifier, not necessarily a tenant UUID; never send it as tenantId.
++  const nearby = useNearbyCourts({ q: searchQuery.trim(), sport: selectedSport, ...discoveryFilters });
++  const english = currentLang.toLowerCase().startsWith('en');
++  const nt = nearbyText(english);
++  const nearbyById = new Map((nearby.data?.hits ?? []).map(hit => [hit.court.groupId, hit]));
++  const catalogueIds = new Set(listings.map(listing => listing.groupId));
++  const unmatchedNearbyCount = nearby.data?.hits.filter(hit => !catalogueIds.has(hit.court.groupId)).length ?? 0;
++  const nearbyLocalFilters = selectedLocationId !== 'ALL' || availabilityFilter !== 'ALL' || timePeriodFilter !== 'ALL'
++    || durationFilter !== 'ALL' || checkinFilter !== 'ALL' || sortBy !== 'RECOMMENDED';
++
+   const CATALOG_PAGE_SIZE = 12;
+ 
+   useEffect(() => {
+     const q = searchQuery.trim();
++    if (nearby.enabled) { setEsSearchInfo(null); return; }
+     if (!q && selectedSport === 'ALL' && formatFilter === 'ALL' && playersFilter === 'ALL' && rentalFilter === 'ALL') {
+       setEsSearchInfo(null);
+       return;
+@@ -140,10 +156,7 @@
+       controller.abort();
+       window.clearTimeout(timer);
+     };
+-  }, [searchQuery, selectedSport, currentLang, formatFilter, playersFilter, rentalFilter]);
+-
+-  const selectedLocationObj =
+-    locations.find((loc) => loc.locationId === selectedLocationId) ?? null;
++  }, [searchQuery, selectedSport, currentLang, formatFilter, playersFilter, rentalFilter, nearby.enabled]);
+ 
+   const contextualNotice =
+     announcements.find((a) =>
+@@ -173,11 +186,12 @@
+   };
+ 
+   const discoveryListings = listings.map(item => {
+-    const hit = esSearchInfo?.hits.find(result => result.groupId === item.groupId);
++    const hit = nearby.enabled ? nearbyById.get(item.groupId)?.court : esSearchInfo?.hits.find(result => result.groupId === item.groupId);
+     return hit?.playProfile ? { ...item, playProfile: hit.playProfile } : item;
+   });
+   const filteredListings = discoveryListings
+     .filter((item) => {
++      if (nearby.enabled && !nearbyById.has(item.groupId)) return false;
+       const matchSport = selectedSport === 'ALL' || item.sportCode === selectedSport;
+       const isPinMode = item.checkinMode === 'PIN_COUNTER' || item.checkinMode === 'MANUAL';
+       const matchCheckin =
+@@ -193,7 +207,7 @@
+       const metadataListing = authoritativeHit?.playProfile ? { ...item, playProfile: authoritativeHit.playProfile } : item;
+       const matchDiscovery = matchesCourtDiscovery(metadataListing, discoveryFilters);
+       const matchQuery =
+-        !q ||
++        nearby.enabled || !q ||
+         matchesDeclaredFormatQuery(metadataListing, q) ||
+         item.groupName.toLowerCase().includes(q) ||
+         item.venueName.toLowerCase().includes(q) ||
+@@ -209,6 +223,7 @@
+         const capB = b.slotSummary?.maxAvailableCourts ?? Math.max(0, ...b.upcomingSlots.map((s) => s.availableCourts));
+         return capB - capA;
+       }
++      if (nearby.enabled) return (nearbyById.get(a.groupId)?.distanceMeters ?? Infinity) - (nearbyById.get(b.groupId)?.distanceMeters ?? Infinity) || a.groupId.localeCompare(b.groupId);
+       return 0;
+     });
+ 
+@@ -229,10 +244,10 @@
+ 
+   useEffect(() => {
+     setCatalogPage(1);
+-  }, [searchQuery, selectedSport, selectedLocationId, availabilityFilter, timePeriodFilter, durationFilter, checkinFilter, sortBy, formatFilter, playersFilter, rentalFilter]);
++  }, [searchQuery, selectedSport, selectedLocationId, availabilityFilter, timePeriodFilter, durationFilter, checkinFilter, sortBy, formatFilter, playersFilter, rentalFilter, nearby.data, nearby.enabled]);
+ 
+   const hasActiveFilters =
+-    searchQuery.trim() !== '' ||
++    nearby.enabled || searchQuery.trim() !== '' ||
+     selectedLocationId !== 'ALL' ||
+     selectedSport !== 'ALL' ||
+     availabilityFilter !== 'ALL' ||
+@@ -241,6 +256,7 @@
+     checkinFilter !== 'ALL' || formatFilter !== 'ALL' || playersFilter !== 'ALL' || rentalFilter !== 'ALL';
+ 
+   const resetAllFilters = () => {
++    nearby.clear();
+     setSearchQuery('');
+     setFormatFilter('ALL'); setPlayersFilter('ALL'); setRentalFilter('ALL');
+     onSelectLocationId('ALL');
+@@ -389,6 +405,8 @@
+               delay={0.04}
+               className="mt-3 min-w-0 space-y-2.5 rounded-[22px] sm:space-y-4 border border-neutral-200/90 bg-[#F7F8F7] p-2.5 sm:mt-7 sm:rounded-[28px] sm:p-6"
+             >
++              <NearbyControls nearby={{ ...nearby, scan: () => { setSortBy('RECOMMENDED'); nearby.scan(); } }} english={english} visibleCount={filteredListings.length}
++                unmatchedCount={unmatchedNearbyCount} localFilters={nearbyLocalFilters} />
+               <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-center">
+                 <div className="relative min-w-0 lg:col-span-5">
+                   <svg
+@@ -469,11 +487,11 @@
+                       aria-pressed={active}
+                       className={`relative min-h-9 shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-0 sm:px-3.5 ${
+                         active
+-                          ? 'text-white font-semibold'
++                              ? 'bg-[#0F172A] text-white font-semibold'
+                           : 'border border-neutral-200 bg-white text-neutral-700 hover:border-[#16422C]'
+                       }`}
+                     >
+-                      {active && (
++                      {active && !reducedMotion && (
+                         <motion.span
+                           layoutId="daylight-sport-pill"
+                           transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+@@ -587,7 +605,7 @@
+                     value={sortBy}
+                     onChange={(val) => setSortBy(val as typeof sortBy)}
+                     options={[
+-                      { value: 'RECOMMENDED', label: t('marketplace.sortRecommended') },
++                      { value: 'RECOMMENDED', label: nearby.enabled ? (english ? 'Nearest first' : 'Gần nhất trước') : t('marketplace.sortRecommended') },
+                       { value: 'PRICE_ASC', label: t('marketplace.sortPriceAsc') },
+                       { value: 'CAPACITY_DESC', label: t('marketplace.sortCapacityDesc') },
+                     ]}
+@@ -617,15 +635,22 @@
+               </div>
+             </ScrollReveal>
+ 
+-            <HourlyRentalSample />
++            {!nearby.enabled && <HourlyRentalSample />}
++            {nearby.enabled && nearby.data && nearby.hasMore && (
++              <div className="mt-5 flex flex-col items-center gap-2">
++                <button type="button" data-testid="nearby-load-more" onClick={() => void nearby.loadMore()} disabled={nearby.loadingMore}
++                  className="min-h-11 rounded-xl border border-[#16422C]/30 bg-white px-5 text-sm font-semibold text-[#16422C] disabled:opacity-60">{nearby.loadingMore ? nt.loadingMore : nt.more}</button>
++                {nearby.moreError && <p role="alert" className="text-xs text-amber-800">{english ? 'Could not load the next page. The current results remain available; try again.' : 'Chưa tải được trang tiếp theo. Kết quả hiện tại vẫn được giữ; hãy thử lại.'}</p>}
++              </div>
++            )}
+             {rentalFilter === 'METERED' && filteredListings.length === 0 && <p className="mt-4 text-xs text-neutral-600" role="status">{dc('noMetered')}</p>}
+ 
+             {filteredListings.length === 0 ? (
+               <div className="mt-6 rounded-[24px] border border-neutral-200 bg-[#F8F9FA] px-5 py-8 text-center sm:mt-8 sm:rounded-[28px] sm:p-12">
+                 <div className="text-base font-semibold text-[#0F172A]">
+-                  {t('marketplace.emptyTitle')}
+-                </div>
+-                <p className="mt-1.5 text-xs text-neutral-500">{t('marketplace.emptySub')}</p>
++                  {nearby.enabled ? (nearby.phase === 'loading' || nearby.phase === 'locating' ? nt.loading : nearby.error ? (english ? 'Nearby results could not be confirmed' : 'Chưa xác nhận được sân gần bạn') : (english ? 'No matching nearby court in the loaded results' : 'Chưa có sân phù hợp trong kết quả gần bạn đã tải')) : t('marketplace.emptyTitle')}
++                </div>
++                <p className="mt-1.5 text-xs text-neutral-500">{nearby.enabled ? (english ? 'Review the search status above, change the radius or load more results.' : 'Xem trạng thái tìm kiếm phía trên, đổi bán kính hoặc tải thêm kết quả.') : t('marketplace.emptySub')}</p>
+                 <ActionButton variant="ink" size="md" onClick={resetAllFilters} className="mt-5">
+                   {t('marketplace.emptyCta')}
+                 </ActionButton>
+@@ -753,6 +778,15 @@
+                               • {listing.venueAddress}
+                             </p>
+ 
++                            {nearby.enabled && nearbyById.has(listing.groupId) && (() => {
++                              const hit = nearbyById.get(listing.groupId)!;
++                              const distance = hit.distanceMeters < 10 ? '< 10 m' : hit.distanceMeters < 1000 ? `${Math.round(hit.distanceMeters / 10) * 10} m` : `${(hit.distanceMeters / 1000).toLocaleString(english ? 'en' : 'vi', { maximumFractionDigits: 1 })} km`;
++                              return <div data-testid="nearby-court-distance" className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
++                                <span className="rounded-full bg-[#E7F7D4] px-2.5 py-1 font-semibold text-[#16422C]">{nt.distance} {distance}</span>
++                                <a data-testid="nearby-directions" href={mapsDirectionsUrl(hit.latitude, hit.longitude)} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
++                                  aria-label={`${nt.directions}: ${listing.venueName}`} className="inline-flex min-h-11 items-center gap-1 font-semibold text-[#0E4F7E] hover:underline">{nt.directions} <span aria-hidden="true">↗</span></a>
++                              </div>;
++                            })()}
+                             <CourtPlayBadges listing={listing} />
+ 
+                             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-xs border border-neutral-200/70">

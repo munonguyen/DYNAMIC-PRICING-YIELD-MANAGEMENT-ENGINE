@@ -124,15 +124,6 @@ public class ModerationRepositoryCustomImpl implements ModerationRepositoryCusto
     }
 
     @Override
-    public Optional<UUID> findPostAuthorId(UUID postId) {
-        return jdbcTemplate.query(
-                "SELECT author_id FROM community_posts WHERE id = ?",
-                (rs, i) -> rs.getObject("author_id", UUID.class),
-                postId
-        ).stream().findFirst();
-    }
-
-    @Override
     public void approvePost(UUID postId, UUID moderatorId, String note) {
         jdbcTemplate.update("""
                 UPDATE community_posts
@@ -144,14 +135,22 @@ public class ModerationRepositoryCustomImpl implements ModerationRepositoryCusto
     }
 
     @Override
-    public void incrementApprovedPostCount(UUID authorId) {
+    public Optional<PostState> lockPostState(UUID postId) {
+        return jdbcTemplate.query("SELECT author_id, status FROM community_posts WHERE id=? FOR UPDATE",
+                (rs, row) -> new PostState(rs.getObject("author_id", UUID.class), rs.getString("status")),
+                postId).stream().findFirst();
+    }
+
+    @Override
+    public void refreshApprovedPostCount(UUID authorId) {
+        // Serialize decisions on different posts of one author before reading the count.
+        jdbcTemplate.update("INSERT INTO user_community_profiles(user_id) VALUES(?) ON CONFLICT DO NOTHING", authorId);
+        jdbcTemplate.queryForObject("SELECT user_id FROM user_community_profiles WHERE user_id=? FOR UPDATE", UUID.class, authorId);
         jdbcTemplate.update("""
-                INSERT INTO user_community_profiles (user_id, approved_post_count)
-                VALUES (?, 1)
-                ON CONFLICT (user_id) DO UPDATE SET
-                    approved_post_count = user_community_profiles.approved_post_count + 1,
-                    updated_at = now()
-                """, authorId);
+                UPDATE user_community_profiles SET approved_post_count=(
+                    SELECT count(*) FROM community_posts WHERE author_id=? AND status='APPROVED'
+                ), updated_at=now() WHERE user_id=?
+                """, authorId, authorId);
     }
 
     @Override

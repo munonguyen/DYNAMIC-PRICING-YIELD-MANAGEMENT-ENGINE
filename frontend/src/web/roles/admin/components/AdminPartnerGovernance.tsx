@@ -19,14 +19,16 @@ import {
 import type {
   AdminTenantOverview,
   PublishedListing,
-  VenueProviderInfo,
 } from '@shared/types/marketplace';
 import { marketplaceApi } from '@shared/api/marketplaceApi';
+import { fetchAdminTenantsPage } from '@shared/api/paginationApi';
+import { usePaginatedQuery } from '@shared/hooks/usePaginatedQuery';
+import { PaginationBar } from '@shared/components/ui/PaginationBar';
 import { EXPO_EASE } from '@shared/components/ui/motionPrimitives';
 
 interface AdminPartnerGovernanceProps {
   listings: PublishedListing[];
-  onToggleListingPublished?: (groupId: string) => void;
+  onToggleListingPublished?: (groupId: string) => Promise<void> | void;
   onOpenPublicShop?: (providerId: string) => void;
   onOpenChatDrawer: () => void;
   onJumpToKyc: () => void;
@@ -68,33 +70,72 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
   managerAccountsCount,
   onFlashToast,
 }) => {
-  const { t } = useTranslation();
-  const [dbTenants, setDbTenants] = useState<AdminTenantOverview[] | null>(null);
-  const [liveFromDb, setLiveFromDb] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const { t, i18n } = useTranslation();
+  const isVi = i18n.language.startsWith('vi');
+  const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'SUSPEND'>('ALL');
+  const [summaryRevision, setSummaryRevision] = useState(0);
+  const [globalCounts, setGlobalCounts] = useState<{
+    total: number;
+    active: number;
+    suspended: number;
+  } | null>(null);
   const [expandedPartnerKey, setExpandedPartnerKey] = useState<string | null>(null);
   const [togglingKey, setTogglingKey] = useState<string | null>(null);
-
-  const loadTenants = useCallback(async () => {
-    setLoading(true);
-    try {
-      const list = await marketplaceApi.fetchAdminTenantsStrict();
-      setDbTenants(list);
-      setLiveFromDb(true);
-    } catch {
-      setLiveFromDb(false);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [togglingGroupId, setTogglingGroupId] = useState<string | null>(null);
 
   useEffect(() => {
-    void loadTenants();
-  }, [loadTenants]);
+    const timer = window.setTimeout(() => setSearchQuery(searchInput.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
 
-  const partnerRows = useMemo<MergedPartnerRow[]>(() => (dbTenants ?? []).map((tenant) => ({
+  const tenantsQuery = usePaginatedQuery<AdminTenantOverview, { q: string; status: string }>({
+    filters: { q: searchQuery, status: statusFilter },
+    initialSize: 20,
+    fetcher: ({ page, size, filters, signal }) =>
+      fetchAdminTenantsPage({
+        page,
+        size,
+        q: filters.q || undefined,
+        status: filters.status === 'ALL' ? undefined : filters.status,
+        signal,
+      }),
+  });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.all([
+      fetchAdminTenantsPage({ page: 0, size: 1, signal: controller.signal }),
+      fetchAdminTenantsPage({ page: 0, size: 1, status: 'ACTIVE', signal: controller.signal }),
+      fetchAdminTenantsPage({ page: 0, size: 1, status: 'SUSPEND', signal: controller.signal }),
+    ])
+      .then(([allPage, activePage, suspendedPage]) => {
+        if (!controller.signal.aborted) {
+          setGlobalCounts({
+            total: allPage.totalElements,
+            active: activePage.totalElements,
+            suspended: suspendedPage.totalElements,
+          });
+        }
+      })
+      .catch(() => {
+        // Keep previous global counts on transient summary failure; main table shows explicit error.
+      });
+    return () => controller.abort();
+  }, [summaryRevision]);
+
+  const dbTenants = tenantsQuery.items;
+  const loading = tenantsQuery.isFetching;
+  const loadError = tenantsQuery.errorMessage;
+  const liveFromDb = tenantsQuery.data !== null && tenantsQuery.error === null;
+
+  const loadTenants = useCallback(() => {
+    tenantsQuery.refresh();
+    setSummaryRevision((v) => v + 1);
+  }, [tenantsQuery]);
+
+  const partnerRows = useMemo<MergedPartnerRow[]>(() => dbTenants.map((tenant) => ({
     key: tenant.id,
     dbTenantId: tenant.id,
     providerId: tenant.id,
@@ -113,38 +154,33 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
     physicalCourts: tenant.unitCount,
   })), [dbTenants, listings, t]);
 
-  const filteredPartners = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return partnerRows.filter((row) => {
-      if (statusFilter !== 'ALL' && row.status !== statusFilter) return false;
-      if (!q) return true;
-      return (
-        row.name.toLowerCase().includes(q) ||
-        row.location.toLowerCase().includes(q) ||
-        row.providerId.toLowerCase().includes(q)
-      );
-    });
-  }, [partnerRows, searchQuery, statusFilter]);
-
   const stats = useMemo(() => {
-    const total = partnerRows.length;
-    const active = partnerRows.filter((r) => r.status === 'ACTIVE').length;
-    const suspended = total - active;
+    const pageTotal = partnerRows.length;
     const avgCommission =
-      total > 0
+      pageTotal > 0
         ? (
-            partnerRows.reduce((sum, r) => sum + r.commissionRatePct, 0) / total
+            partnerRows.reduce((sum, r) => sum + r.commissionRatePct, 0) / pageTotal
           ).toFixed(1)
         : '—';
-    return { total, active, suspended, avgCommission };
-  }, [partnerRows]);
+    return {
+      total: globalCounts ? globalCounts.total : tenantsQuery.totalElements,
+      active: globalCounts ? globalCounts.active : partnerRows.filter((r) => r.status === 'ACTIVE').length,
+      suspended: globalCounts ? globalCounts.suspended : partnerRows.filter((r) => r.status !== 'ACTIVE').length,
+      avgCommission,
+    };
+  }, [partnerRows, globalCounts, tenantsQuery.totalElements]);
 
   const handleToggleTenantStatus = async (row: MergedPartnerRow) => {
     const nextStatus: 'ACTIVE' | 'SUSPEND' = row.status === 'ACTIVE' ? 'SUSPEND' : 'ACTIVE';
     setTogglingKey(row.key);
     try {
-      const updated = await marketplaceApi.updateAdminTenantStatusStrict(row.providerId, nextStatus);
-      setDbTenants((prev) => (prev ?? []).map((tenant) => tenant.id === updated.id ? updated : tenant));
+      await marketplaceApi.updateAdminTenantStatusStrict(row.providerId, nextStatus);
+      if (statusFilter !== 'ALL' && nextStatus !== statusFilter) {
+        tenantsQuery.handleRowsRemoved(1);
+      } else {
+        tenantsQuery.refresh();
+      }
+      setSummaryRevision((v) => v + 1);
       onFlashToast(nextStatus === 'ACTIVE' ? t('opsExtra.admin.partnerGov.toastActivated') : t('opsExtra.admin.partnerGov.toastSuspended'));
     } catch (error) {
       onFlashToast(error instanceof Error ? error.message : t('opsExtra.admin.partnerGov.toastStatusError'));
@@ -198,10 +234,29 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
             onClick={onJumpToAccounts}
             className="rounded-xl bg-[#0E4F7E] px-3.5 py-2 font-semibold text-white hover:bg-[#0A192F] transition cursor-pointer"
           >
-            {t('opsExtra.admin.partnerGov.ownerAccountsBtn', { count: managerAccountsCount })}
+            {isVi
+              ? `Tài khoản hệ thống (${managerAccountsCount})`
+              : `Platform accounts (${managerAccountsCount})`}
           </button>
         </div>
       </motion.div>
+
+      {loadError && (
+        <div
+          role="alert"
+          className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[22px] border border-rose-200 bg-rose-50 px-5 py-3.5 text-xs text-rose-900"
+        >
+          <span>{loadError}</span>
+          <button
+            type="button"
+            onClick={() => void loadTenants()}
+            disabled={loading}
+            className="min-h-9 shrink-0 rounded-full border border-rose-300 bg-white px-3.5 py-1.5 font-bold text-rose-900 hover:bg-rose-100 disabled:opacity-50 cursor-pointer"
+          >
+            {isVi ? 'Thử tải lại' : 'Retry'}
+          </button>
+        </div>
+      )}
 
       {/* =================================================================== */}
       {/* PARTNER GOVERNANCE KPI ROW                                          */}
@@ -210,17 +265,25 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
         <div className="rounded-[22px] border border-neutral-200/90 bg-white p-4 shadow-xs">
           <div className="text-[11px] font-semibold text-neutral-500">{t('opsExtra.admin.partnerGov.kpiTotalKyc')}</div>
           <div className="mt-1 text-2xl font-bold text-[#0F172A] tabular-nums">
-            {t('opsExtra.admin.partnerGov.unitsCount', { count: stats.total })}
+            {loadError ? '—' : t('opsExtra.admin.partnerGov.unitsCount', { count: stats.total })}
           </div>
-          <div className="mt-1 text-[11px] text-[#0F766E] font-medium">
-            {liveFromDb ? t('opsExtra.admin.partnerGov.syncedPostgres') : t('opsExtra.admin.partnerGov.syncedSession')}
+          <div className={`mt-1 text-[11px] font-medium ${liveFromDb ? 'text-[#0F766E]' : 'text-amber-700'}`}>
+            {liveFromDb
+              ? t('opsExtra.admin.partnerGov.syncedPostgres')
+              : loadError
+                ? isVi
+                  ? 'Lỗi đồng bộ máy chủ'
+                  : 'Server sync failed'
+                : isVi
+                  ? 'Đang đồng bộ…'
+                  : 'Syncing…'}
           </div>
         </div>
 
         <div className="rounded-[22px] border border-neutral-200/90 bg-white p-4 shadow-xs">
           <div className="text-[11px] font-semibold text-neutral-500">{t('opsExtra.admin.partnerGov.kpiActive')}</div>
           <div className="mt-1 text-2xl font-bold text-[#0E4F7E] tabular-nums">
-            {stats.active} Tenant
+            {loadError ? '—' : `${stats.active} Tenant`}
           </div>
           <div className="mt-1 text-[11px] text-neutral-500">{t('opsExtra.admin.partnerGov.kpiActiveNote')}</div>
         </div>
@@ -228,7 +291,7 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
         <div className="rounded-[22px] border border-neutral-200/90 bg-white p-4 shadow-xs">
           <div className="text-[11px] font-semibold text-neutral-500">{t('opsExtra.admin.partnerGov.kpiSuspended')}</div>
           <div className="mt-1 text-2xl font-bold text-rose-600 tabular-nums">
-            {stats.suspended} Tenant
+            {loadError ? '—' : `${stats.suspended} Tenant`}
           </div>
           <div className="mt-1 text-[11px] text-neutral-500">{t('opsExtra.admin.partnerGov.kpiSuspendedNote')}</div>
         </div>
@@ -236,9 +299,11 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
         <div className="rounded-[22px] border border-neutral-200/90 bg-white p-4 shadow-xs">
           <div className="text-[11px] font-semibold text-neutral-500">{t('opsExtra.admin.partnerGov.kpiAvgCommission')}</div>
           <div className="mt-1 text-2xl font-bold text-[#0F766E] tabular-nums">
-            {stats.avgCommission}%
+            {loadError || stats.avgCommission === '—' ? '—' : `${stats.avgCommission}%`}
           </div>
-          <div className="mt-1 text-[11px] text-neutral-500">{t('opsExtra.admin.partnerGov.kpiAvgCommissionNote')}</div>
+          <div className="mt-1 text-[11px] text-neutral-500">
+            {isVi ? 'Trung bình trên trang hiện tại' : 'Average on current page'}
+          </div>
         </div>
       </div>
 
@@ -250,8 +315,8 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
           <input
             type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
             placeholder={t('opsExtra.admin.partnerGov.searchPlaceholder')}
             className="w-full rounded-xl border border-neutral-200 bg-[#F8FAFC] py-2 pl-10 pr-4 text-xs text-[#0F172A] focus:border-[#0E4F7E] focus:outline-none"
           />
@@ -293,12 +358,16 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
       {/* PARTNER COMPLIANCE DIRECTORY & MODERATION CARDS                     */}
       {/* =================================================================== */}
       <div className="space-y-3.5">
-        {filteredPartners.length === 0 ? (
+        {tenantsQuery.loading ? (
+          <div className="rounded-[24px] border border-neutral-200 bg-white p-8 text-center text-xs text-neutral-500">
+            {isVi ? 'Đang tải danh sách đối tác…' : 'Loading partners…'}
+          </div>
+        ) : partnerRows.length === 0 ? (
           <div className="rounded-[24px] border border-dashed border-neutral-200 bg-white p-8 text-center text-xs text-neutral-500">
             {t('opsExtra.admin.partnerGov.emptyFiltered')}
           </div>
         ) : (
-          filteredPartners.map((row, idx) => {
+          partnerRows.map((row, idx) => {
             const isExpanded = expandedPartnerKey === row.key;
             const isActive = row.status === 'ACTIVE';
             return (
@@ -355,19 +424,19 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
                       <span>{row.location}</span>
                       <span className="opacity-35">•</span>
                       <span>
-                        {t('opsExtra.admin.partnerGov.listedPrefix')}:{' '}
-                        <strong className="text-[#0F172A]">
+                        {t('opsExtra.admin.partnerGov.listedPrefix').replace(/:+\s*$/, '')}:{' '}
+                        <strong className="text-[#0F172A] tabular-nums">
                           {row.publishedCount}/{t('opsExtra.admin.partnerGov.groupsCount', { count: row.groups.length })}
                         </strong>{' '}
                         ({t('opsExtra.admin.partnerGov.physicalCourtsCount', { count: row.physicalCourts })})
                       </span>
                       <span className="opacity-35">•</span>
                       <span>
-                        {t('opsExtra.admin.partnerGov.contractCommissionPrefix')}:{' '}
-                        <strong className="text-[#0F766E]">{row.commissionRatePct}% / {t('opsExtra.admin.partnerGov.perOrderUnit')}</strong>
+                        {t('opsExtra.admin.partnerGov.contractCommissionPrefix').replace(/:+\s*$/, '')}:{' '}
+                        <strong className="text-[#0F766E] tabular-nums">
+                          {row.commissionRatePct}% {isVi ? '/ đơn' : '/ order'}
+                        </strong>
                       </span>
-                      <span className="opacity-35">•</span>
-                      <span>{t('opsExtra.admin.partnerGov.responseRatePrefix')}: {row.responseRatePct}%</span>
                     </div>
                   </div>
 
@@ -447,18 +516,24 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
                       <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
                         {row.groups.map((grp) => {
                           const published = grp.published !== false;
-                          const courtsCount = grp.upcomingSlots[0]?.totalCapacity ?? 4;
+                          const courtsCount = grp.upcomingSlots[0]?.totalCapacity;
                           return (
                             <div
                               key={grp.groupId}
-                              className="flex items-center justify-between gap-3 rounded-2xl border border-neutral-200/80 bg-white p-3.5 text-xs"
+                              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-neutral-200/80 bg-white p-3.5 text-xs"
                             >
                               <div className="min-w-0">
                                 <div className="font-bold text-[#0F172A] truncate">
                                   {grp.groupName}
                                 </div>
                                 <div className="mt-0.5 text-[11px] text-neutral-500">
-                                  {grp.sportName} • {t('opsExtra.admin.partnerGov.physicalCourtsCount', { count: courtsCount })} •{' '}
+                                  {grp.sportName} •{' '}
+                                  {typeof courtsCount === 'number'
+                                    ? t('opsExtra.admin.partnerGov.physicalCourtsCount', { count: courtsCount })
+                                    : isVi
+                                      ? 'Chưa rõ số sân'
+                                      : 'Courts N/A'}{' '}
+                                  •{' '}
                                   {published ? (
                                     <span className="font-semibold text-[#0F766E]">
                                       {t('opsExtra.admin.partnerGov.listingPublished')}
@@ -474,15 +549,29 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
                               {onToggleListingPublished && (
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    onToggleListingPublished(grp.groupId);
-                                    onFlashToast(
-                                      published
-                                        ? t('opsExtra.admin.partnerGov.toastGroupHidden', { name: grp.groupName })
-                                        : t('opsExtra.admin.partnerGov.toastGroupShown', { name: grp.groupName })
-                                    );
+                                  disabled={togglingGroupId === grp.groupId}
+                                  onClick={async () => {
+                                    setTogglingGroupId(grp.groupId);
+                                    try {
+                                      await Promise.resolve(onToggleListingPublished(grp.groupId));
+                                      onFlashToast(
+                                        published
+                                          ? t('opsExtra.admin.partnerGov.toastGroupHidden', { name: grp.groupName })
+                                          : t('opsExtra.admin.partnerGov.toastGroupShown', { name: grp.groupName })
+                                      );
+                                    } catch (err) {
+                                      onFlashToast(
+                                        err instanceof Error && err.message
+                                          ? err.message
+                                          : isVi
+                                            ? 'Không thể cập nhật trạng thái hiển thị cụm sân.'
+                                            : 'Unable to update listing visibility.'
+                                      );
+                                    } finally {
+                                      setTogglingGroupId(null);
+                                    }
                                   }}
-                                  className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold transition cursor-pointer shrink-0 ${
+                                  className={`inline-flex min-h-9 items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold transition cursor-pointer shrink-0 disabled:opacity-50 ${
                                     published
                                       ? 'border border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100'
                                       : 'bg-[#0E4F7E] text-white hover:bg-[#0A192F]'
@@ -513,6 +602,22 @@ export const AdminPartnerGovernance: React.FC<AdminPartnerGovernanceProps> = ({
           })
         )}
       </div>
+
+      <PaginationBar
+        page={tenantsQuery.page}
+        size={tenantsQuery.size}
+        totalElements={tenantsQuery.totalElements}
+        totalPages={tenantsQuery.totalPages}
+        itemCount={partnerRows.length}
+        hasNext={tenantsQuery.hasNext}
+        hasPrevious={tenantsQuery.hasPrevious}
+        loading={loading}
+        error={loadError}
+        onRetry={loadTenants}
+        onPageChange={tenantsQuery.setPage}
+        onSizeChange={tenantsQuery.setSize}
+        itemLabel={isVi ? 'đối tác' : 'partners'}
+      />
     </div>
   );
 };

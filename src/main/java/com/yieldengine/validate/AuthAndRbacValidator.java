@@ -1,5 +1,6 @@
 package com.yieldengine.validate;
 
+import com.yieldengine.exception.ErrorCode;
 import com.yieldengine.constant.SystemConstant;
 import com.yieldengine.entity.Role;
 import com.yieldengine.entity.User;
@@ -34,23 +35,20 @@ public class AuthAndRbacValidator {
 
     public void validateUniqueRegistrationCredentials(String username, String email) {
         if (userRepository.existsByUsername(username.trim())) {
-            throw new BusinessConflictException("AUTH_USERNAME_TAKEN", Messages.get("auth.username_taken", username.trim()));
+            throw new BusinessConflictException(ErrorCode.AUTH_USERNAME_TAKEN, Messages.get("auth.username_taken", username.trim()));
         }
         if (userRepository.existsByEmail(email.trim())) {
-            throw new BusinessConflictException("AUTH_EMAIL_TAKEN", Messages.get("auth.email_taken", email.trim()));
+            throw new BusinessConflictException(ErrorCode.AUTH_EMAIL_TAKEN, Messages.get("auth.email_taken", email.trim()));
         }
     }
 
     public void validateUserEligibleForLogin(User user, Instant now) {
         if (!user.isActive()) {
-            throw new UnauthorizedException("AUTH_ACCOUNT_INACTIVE", Messages.get("auth.account_inactive"));
+            throw new UnauthorizedException(ErrorCode.AUTH_ACCOUNT_INACTIVE);
         }
         if (user.isTemporarilyLocked(now)) {
             long remainMins = Math.max(1, Duration.between(now, user.getLockedUntil()).toMinutes() + 1);
-            throw new UnauthorizedException(
-                    "AUTH_ACCOUNT_LOCKED",
-                    Messages.get("auth.account_temporarily_locked", remainMins)
-            );
+            throw new UnauthorizedException(ErrorCode.AUTH_ACCOUNT_LOCKED, Messages.get("auth.account_temporarily_locked", remainMins));
         }
     }
 
@@ -58,7 +56,7 @@ public class AuthAndRbacValidator {
         if (!"PENDING_VERIFICATION".equals(user.getStatus())) {
             validateUserEligibleForLogin(user, now);
         } else if (user.isTemporarilyLocked(now)) {
-            throw new UnauthorizedException("AUTH_ACCOUNT_LOCKED", Messages.get("auth.account_locked_now", 15));
+            throw new UnauthorizedException(ErrorCode.AUTH_ACCOUNT_LOCKED, Messages.get("auth.account_locked_now", 15));
         }
     }
 
@@ -68,7 +66,7 @@ public class AuthAndRbacValidator {
         }
         if ("INACTIVE".equals(newStatus) && isTargetAdmin && target.isActive()) {
             if (userRoleRepository.countActiveAdmins() <= 1) {
-                throw new BusinessConflictException("AUTH_LAST_ADMIN", Messages.get("auth.last_admin_lock"));
+                throw new BusinessConflictException(ErrorCode.AUTH_LAST_ADMIN);
             }
         }
     }
@@ -81,16 +79,16 @@ public class AuthAndRbacValidator {
             throw new IllegalArgumentException(Messages.get("auth.role_platform_no_tenant", role.getCode()));
         }
         if (tenantId != null && !tenantRepository.existsById(tenantId)) {
-            throw new ResourceNotFoundException("AUTH_VENUE_NOT_FOUND", Messages.get("auth.venue_not_found", tenantId));
+            throw new ResourceNotFoundException(ErrorCode.AUTH_VENUE_NOT_FOUND, Messages.get("auth.venue_not_found", tenantId));
         }
         if (userRoleRepository.findActiveAssignment(targetUserId, role.getCode(), tenantId).isPresent()) {
-            throw new BusinessConflictException("AUTH_ROLE_ASSIGNED", Messages.get("auth.role_already_assigned", role.getCode()));
+            throw new BusinessConflictException(ErrorCode.AUTH_ROLE_ASSIGNED, Messages.get("auth.role_already_assigned", role.getCode()));
         }
     }
 
     public void validateVenueExists(UUID tenantId) {
         if (!tenantRepository.existsById(tenantId)) {
-            throw new ResourceNotFoundException("AUTH_VENUE_NOT_FOUND", Messages.get("auth.venue_not_found", tenantId));
+            throw new ResourceNotFoundException(ErrorCode.AUTH_VENUE_NOT_FOUND, Messages.get("auth.venue_not_found", tenantId));
         }
     }
 }

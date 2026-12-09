@@ -1,0 +1,18 @@
+{
+  "baseline_source_files": 684,
+  "changed_existing_files": [
+    "src/main/java/com/yieldengine/service/AccountCenterService.java",
+    "src/main/java/com/yieldengine/service/UserSocialProfileService.java",
+    "src/main/java/com/yieldengine/builder/TicketAndCheckInBuilder.java",
+    "src/main/java/com/yieldengine/builder/CommunityAndReviewBuilder.java",
+    "src/main/java/com/yieldengine/builder/AccountAndNotificationBuilder.java",
+    "src/main/java/com/yieldengine/builder/AdminAndAnalyticsBuilder.java",
+    "src/main/java/com/yieldengine/builder/MarketplaceAndInventoryBuilder.java",
+    "src/main/java/com/yieldengine/record/profile/PersonalUserProfile.java",
+    "src/main/java/com/yieldengine/record/profile/PublicUserProfile.java",
+    "src/main/java/com/yieldengine/record/analytics/CourtSearchResultDto.java"
+  ],
+  "deleted_existing_files": [],
+  "unchanged_source_files": 674,
+  "unexpected_changes": []
+}

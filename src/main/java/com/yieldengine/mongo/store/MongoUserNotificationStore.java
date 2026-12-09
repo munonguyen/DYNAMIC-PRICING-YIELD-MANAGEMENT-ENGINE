@@ -1,5 +1,7 @@
 package com.yieldengine.mongo.store;
 
+import com.yieldengine.id.UuidV7;
+
 import com.yieldengine.entity.UserNotification;
 import com.yieldengine.exception.ResourceNotFoundException;
 import com.yieldengine.i18n.Messages;
@@ -41,7 +43,7 @@ public class MongoUserNotificationStore {
         String dedupeKey = CommonTextAndPageUtils.resolveFirstNonBlank(cmd.dedupeKey(), null);
 
         UserNotificationDocument doc = UserNotificationDocument.builder()
-                .id(UUID.randomUUID().toString())
+                .id(UuidV7.next().toString())
                 .userId(cmd.userId().toString())
                 .roleScope(roleScope)
                 .category(cmd.category())
@@ -81,6 +83,33 @@ public class MongoUserNotificationStore {
                     : repo.findByUserIdOrderByCreatedAtDesc(uid, pageReq);
         }
         return docs.stream().map(this::toEntity).toList();
+    }
+
+    public com.yieldengine.record.pagination.PageResponse<UserNotification> pageForUser(
+            UUID userId,
+            String roleScope,
+            boolean unreadOnly,
+            com.yieldengine.record.pagination.PageWindow window) {
+        var criteria =
+                org.springframework.data.mongodb.core.query.Criteria.where("userId")
+                        .is(userId.toString());
+        String scope = normalizeScope(roleScope);
+        if (scope != null) criteria.and("roleScope").is(scope);
+        if (unreadOnly) criteria.and("read").is(false);
+        var query = org.springframework.data.mongodb.core.query.Query.query(criteria);
+        long total = mongoTemplate.count(query, UserNotificationDocument.class);
+        query.with(
+                        org.springframework.data.domain.Sort.by(
+                                org.springframework.data.domain.Sort.Direction.DESC,
+                                "createdAt",
+                                "id"))
+                .skip(window.offset())
+                .limit(window.size());
+        var rows =
+                mongoTemplate.find(query, UserNotificationDocument.class).stream()
+                        .map(this::toEntity)
+                        .toList();
+        return com.yieldengine.record.pagination.PageResponse.of(rows, window, total);
     }
 
     public long countUnread(UUID userId, String roleScope) {

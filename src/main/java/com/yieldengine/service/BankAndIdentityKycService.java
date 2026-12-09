@@ -1,5 +1,8 @@
 package com.yieldengine.service;
 
+import com.yieldengine.id.UuidV7;
+
+import com.yieldengine.exception.ErrorCode;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yieldengine.entity.Tenant;
@@ -55,10 +58,7 @@ public class BankAndIdentityKycService {
                 .orElseThrow(() -> new ResourceNotFoundException(Messages.get("auth.venue_not_found", tenantId)));
 
         if (kycRepository.countPendingBankKycForTenant(tenantId) > 0) {
-            throw new BusinessConflictException(
-                    "BANK_KYC_ALREADY_PENDING",
-                    Messages.get("kyc.bank_already_pending")
-            );
+            throw new BusinessConflictException(ErrorCode.BANK_KYC_ALREADY_PENDING);
         }
 
         BankKycValidator.BankCheckAssessment assessment = validator.validateAndAssessBankRequest(
@@ -67,9 +67,9 @@ public class BankAndIdentityKycService {
                 tenant.getTaxCode()
         );
 
-        UUID reqId = UUID.randomUUID();
+        UUID reqId = UuidV7.next();
         String code = "BANK-" + LocalDate.now(VN_ZONE).format(DateTimeFormatter.ofPattern("yyyyMMdd"))
-                + "-" + reqId.toString().substring(0, 6).toUpperCase(Locale.ROOT);
+                + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT);
         String cleanAccount = req.bankAccountNumber().replaceAll("\\s+", "");
 
         kycRepository.insertBankKycRequest(
@@ -108,10 +108,7 @@ public class BankAndIdentityKycService {
                 .orElseThrow(() -> new ResourceNotFoundException(Messages.get("auth.venue_not_found", tenantId)));
 
         if (enabled) {
-            throw new BusinessConflictException(
-                    "DIRECT_TRANSFER_DISABLED_ESCROW_ONLY",
-                    Messages.get("kyc.direct_transfer_disabled")
-            );
+            throw new BusinessConflictException(ErrorCode.DIRECT_TRANSFER_DISABLED_ESCROW_ONLY);
         }
         tenant.setDirectTransferEnabled(false);
         tenantRepository.save(tenant);
@@ -131,9 +128,9 @@ public class BankAndIdentityKycService {
         }
 
         List<String> flags = validator.validateAndAssessPersonalIdentity(req);
-        UUID subId = UUID.randomUUID();
+        UUID subId = UuidV7.next();
         String code = "KYC-USER-" + LocalDate.now(VN_ZONE).format(DateTimeFormatter.ofPattern("yyyyMMdd"))
-                + "-" + subId.toString().substring(0, 6).toUpperCase(Locale.ROOT);
+                + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT);
 
         kycRepository.insertPersonalIdentityKyc(
                 subId, code, actor.userId(), req.fullName().trim(), req.cccdNumber().trim(),

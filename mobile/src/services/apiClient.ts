@@ -33,6 +33,7 @@ import type {
   CommunityReactionResult,
   CourtFloorDraft,
   CourtFloorLayout,
+  CourtPlayProfile,
   CourtReviewItem,
   CustomerSchedule,
   EditorialArticle,
@@ -134,13 +135,8 @@ function enrichSlotQuoteItem(slot: SlotListingQuote): SlotListingQuote {
 }
 
 function normalizeReviewItem(raw: Partial<CourtReviewItem> & { id: string; createdAt: string }): CourtReviewItem {
-  const author = raw.authorDisplayName || raw.authorName || i18n.t('common.verifiedPlayer');
-  const score =
-    typeof raw.overallRating === 'number' && raw.overallRating > 0
-      ? raw.overallRating
-      : typeof raw.rating === 'number' && raw.rating > 0
-        ? raw.rating
-        : 5;
+  const author = raw.authorDisplayName || raw.authorName || '';
+  const score = raw.overallRating ?? raw.rating ?? 0;
   const body = raw.commentText ?? raw.comment ?? '';
   return {
     ...raw,
@@ -157,26 +153,21 @@ function enrichListing(raw: PublishedListing): PublishedListing {
   const slots: SlotListingQuote[] = (raw.upcomingSlots || []).map(enrichSlotQuoteItem);
 
   const { city, district } = inferAddressLocation(raw);
-  const resolvedRating =
-    typeof raw.avgRating === 'number' && raw.avgRating > 0
-      ? raw.avgRating
-      : typeof raw.rating === 'number' && raw.rating > 0
-        ? raw.rating
-        : 4.9;
+  const resolvedRating = raw.avgRating ?? raw.rating ?? 0;
 
   const provider = raw.provider ?? {
     providerId: raw.tenantId,
     providerName: raw.venueName,
-    badge: i18n.t('common.kycPartner'),
+    badge: '',
     city,
     district,
-    verified: true,
-    yearsPartner: 2,
-    responseRatePct: 98,
-    responseTimeLabel: i18n.t('common.replyWithinMinutes'),
-    totalManagedCourts: raw.totalUnits ?? 6,
-    commissionRatePct: 10,
-    platformGuarantee: i18n.t('common.escrowTransparency'),
+    verified: false,
+    yearsPartner: 0,
+    responseRatePct: null,
+    responseTimeLabel: '',
+    totalManagedCourts: raw.totalUnits ?? 0,
+    commissionRatePct: 0,
+    platformGuarantee: '',
   };
 
   const galleryMedia = (raw.galleryMedia || []).map((m) => ({
@@ -408,7 +399,39 @@ class MobileApiClient {
 
   async listPublishedListings(): Promise<PublishedListing[]> {
     const rows = await this.request<PublishedListing[]>('/listings');
-    return rows.map(enrichListing);
+    const enriched = rows.map(enrichListing);
+    const profiles = await this.getCourtPlayProfiles(enriched.map((l) => l.groupId)).catch(() => []);
+    const byGroup = new Map(profiles.map((profile) => [profile.groupId, profile]));
+    return enriched.map((listing) => ({
+      ...listing,
+      playProfile: byGroup.get(listing.groupId) ?? listing.playProfile ?? null,
+    }));
+  }
+
+  async getCourtPlayProfiles(groupIds: string[]): Promise<CourtPlayProfile[]> {
+    const ids = Array.from(new Set(groupIds)).filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+    if (!ids.length) return [];
+    const batches: string[][] = [];
+    for (let i = 0; i < ids.length; i += 100) batches.push(ids.slice(i, i + 100));
+    const lists = await Promise.all(
+      batches.map((batch) =>
+        this.request<CourtPlayProfile[]>(
+          `/catalogue/court-play-profiles?groupIds=${batch.map(encodeURIComponent).join(',')}`
+        )
+      )
+    );
+    return lists.flat();
+  }
+
+  saveCourtPlayProfile(
+    groupId: string,
+    formatCodes: string[],
+    expectedVersion: number
+  ): Promise<CourtPlayProfile> {
+    return this.request(`/inventory/groups/${encodeURIComponent(groupId)}/play-profile`, {
+      method: 'PUT',
+      body: { formatCodes, expectedVersion },
+    });
   }
 
   async getGroupSlotsForDate(
@@ -670,11 +693,12 @@ class MobileApiClient {
     reservationId: string,
     channel: 'EMAIL' | 'PHONE',
     targetValue: string,
-    phoneCountry = 'VN'
+    phoneCountry = 'VN',
+    deliveryChannel: 'sms' | 'zalo' = 'sms'
   ): Promise<AccountVerificationChallenge> {
     return this.request(
       `/bookings/${encodeURIComponent(reservationId)}/contact-verification/request`,
-      { body: { channel, targetValue: targetValue.trim(), phoneCountry } }
+      { body: { channel, targetValue: targetValue.trim(), phoneCountry, deliveryChannel }, timeoutMs: 50_000 }
     );
   }
 
@@ -810,12 +834,18 @@ class MobileApiClient {
     return this.request('/account/profile', { method: 'PATCH', body: payload });
   }
 
+  getPhoneChannels(): Promise<{ enabled: boolean; channels: string[] }> {
+    return this.request('/account/verification/phone-channels');
+  }
+
   requestAccountVerification(
     channel: 'EMAIL' | 'PHONE',
-    targetValue?: string
+    targetValue?: string,
+    deliveryChannel?: 'sms' | 'zalo'
   ): Promise<AccountVerificationChallenge> {
     return this.request('/account/verification/request', {
-      body: { channel, targetValue: targetValue?.trim() || undefined },
+      body: { channel, targetValue: targetValue?.trim() || undefined, ...(channel === 'PHONE' ? { deliveryChannel: deliveryChannel ?? 'sms' } : {}) },
+      timeoutMs: channel === 'PHONE' ? 50_000 : 12_000,
     });
   }
 
@@ -932,7 +962,7 @@ class MobileApiClient {
     maxPrice: number;
     depositPercent: number;
     slotMinutes: number;
-    checkinMode: 'QR_STAFF' | 'PIN_COUNTER' | 'MANUAL';
+    checkinMode: 'QR_STAFF' | 'PIN_COUNTER' | 'QR_AND_PIN' | 'MANUAL';
     balancePaymentMode?: BalancePaymentMode;
   }): Promise<{ id: string }> {
     let cancellationPolicyId: string | undefined;
@@ -1288,12 +1318,21 @@ class MobileApiClient {
     });
   }
 
-  fetchAdminUsers(q?: string, status?: string): Promise<AdminUserAccount[]> {
+  async fetchAdminUsers(q?: string, status?: string): Promise<AdminUserAccount[]> {
     const params = new URLSearchParams();
     if (q?.trim()) params.set('q', q.trim());
     if (status && status !== 'ALL') params.set('status', status);
-    const qs = params.toString() ? `?${params.toString()}` : '';
-    return this.request(`/admin/users${qs}`);
+    const pageSize = 100;
+    params.set('size', String(pageSize));
+    const accounts = new Map<string, AdminUserAccount>();
+    for (let page = 0; ; page += 1) {
+      params.set('page', String(page));
+      const rows = await this.request<AdminUserAccount[]>(`/admin/users?${params}`);
+      const before = accounts.size;
+      for (const account of rows) accounts.set(account.id, account);
+      if (rows.length < pageSize) return [...accounts.values()];
+      if (accounts.size === before) throw new Error('Unable to load the complete account directory. Please reload.');
+    }
   }
 
   createAdminUser(payload: {

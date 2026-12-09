@@ -1,5 +1,6 @@
 package com.yieldengine.service;
 
+import com.yieldengine.exception.ErrorCode;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.yieldengine.i18n.Messages;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -68,7 +69,7 @@ public class PricingEngineService {
     private PriceQuoteResponse computeMeteredCapQuote(ResourceGroup group, Instant slotStart, String userId, Instant now) {
         if (group.getSlotMinutes() == null || group.getSlotMinutes() != 60
                 || group.getMeteredHourlyRateVnd() == null || group.getMeteredHourlyRateVnd() <= 0) {
-            throw new BusinessConflictException("METERED_POLICY_INVALID", Messages.get("inventory.metered_config_invalid"));
+            throw new BusinessConflictException(ErrorCode.METERED_POLICY_INVALID);
         }
         int capSlots = group.resolvedMaxDurationHours();
         List<TimeSlot> slots = TimeSlotSequenceHelper.resolveConsecutiveSlots(
@@ -80,7 +81,7 @@ public class PricingEngineService {
         if (!com.yieldengine.record.marketplace.OperatingHoursWindow.scheduleCovers(
                 group.getOperatingHours(), slotStart, last.getSlotEnd(),
                 TimeAndRangeUtils.resolveZoneId(group.getTimezone()))) {
-            throw new BusinessConflictException("VENUE_CLOSED", Messages.get("booking.venue_closed_in_window"));
+            throw new BusinessConflictException(ErrorCode.VENUE_CLOSED);
         }
 
         long capPrice = BigDecimal.valueOf(group.getMeteredHourlyRateVnd())

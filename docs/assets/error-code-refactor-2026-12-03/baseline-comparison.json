@@ -1,0 +1,8 @@
+{
+  "workspace": "/var/folders/l6/2k48kj0x05lb8v9w0ds80z0c0000gn/T/arena-errorcode-before-6vwx0n4f",
+  "source": "frozen final snapshot with every touched preexisting Java file restored from exact pre-edit bytes; new ErrorCode and refactor-only tests removed",
+  "test": "MeteredRentalPostgresIntegrationTest",
+  "reason": "diagnose confirmedCounts fixture failures in combined integration run",
+  "currentFixtureSha256": "bfa458226e0e08b224c42cd0705dcdc7acce781b9fe76e96a589f4e2368d22d7",
+  "baselineFixtureSha256": "bfa458226e0e08b224c42cd0705dcdc7acce781b9fe76e96a589f4e2368d22d7"
+}

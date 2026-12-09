@@ -1,5 +1,7 @@
 package com.yieldengine.service;
 
+import com.yieldengine.id.UuidV7;
+
 import com.yieldengine.record.finance.CreateCommissionRuleRequest;
 import com.yieldengine.record.finance.ReconciliationReportResponse;
 import com.yieldengine.record.finance.JournalLeg;
@@ -134,7 +136,7 @@ public class FinanceLedgerService {
                 "DEPOSIT_COLLECTED",
                 desc,
                 List.of(
-                        new JournalLeg("GATEWAY_CLEARING", "REVENUE", "DEBIT", collected),
+                        new JournalLeg(collectionDebitAccount(payment), "REVENUE", "DEBIT", collected),
                         new JournalLeg("PLATFORM_ESCROW_LIABILITY", "REVENUE", "CREDIT", collected)
                 )
         );
@@ -146,7 +148,7 @@ public class FinanceLedgerService {
                 "BALANCE_COLLECTED:" + payment.getId(), reservation.getTenantId(), reservation.getReservationId(),
                 payment.getId(), "BALANCE_COLLECTED", "Customer balance collected into platform escrow",
                 List.of(
-                        new JournalLeg("GATEWAY_CLEARING", "REVENUE", "DEBIT", payment.getAmount()),
+                        new JournalLeg(collectionDebitAccount(payment), "REVENUE", "DEBIT", payment.getAmount()),
                         new JournalLeg("PLATFORM_ESCROW_LIABILITY", "REVENUE", "CREDIT", payment.getAmount())
                 )
         );
@@ -155,6 +157,11 @@ public class FinanceLedgerService {
     @Transactional
     public void recordRentalCompleted(Reservation reservation, Short sportTypeId) {
         recordRentalCompleted(reservation, sportTypeId, reservation.getDepositAmount());
+    }
+
+    private String collectionDebitAccount(Payment payment) {
+        return payment!=null && payment.getRawPayload()!=null && payment.getRawPayload().containsKey("sagaReceiptId")
+                ? "CUSTOMER_UNALLOCATED_FUNDS" : "GATEWAY_CLEARING";
     }
 
     @Transactional
@@ -240,7 +247,7 @@ public class FinanceLedgerService {
                 reservation.getReservationId(),
                 refund.getId(),
                 "CANCELLATION_REFUND",
-                "Gateway confirmed refund",
+                "Confirmed customer refund; see payment confirmation evidence",
                 List.of(
                         new JournalLeg("CUSTOMER_REFUND_PAYABLE", "REFUND", "DEBIT", refund.getAmount()),
                         new JournalLeg("GATEWAY_CLEARING", "REFUND", "CREDIT", refund.getAmount())
@@ -312,7 +319,7 @@ public class FinanceLedgerService {
         UUID journalId = journal.getId();
         List<LedgerEntry> entries = legs.stream()
                 .map(leg -> LedgerEntry.builder()
-                        .id(new LedgerEntryId(UUID.randomUUID(), now))
+                        .id(new LedgerEntryId(UuidV7.next(), now))
                         .journalId(journalId)
                         .tenantId(tenantId)
                         .reservationId(reservationId)
@@ -364,9 +371,11 @@ public class FinanceLedgerService {
         long refundPayableDebits = totals.getOrDefault("CUSTOMER_REFUND_PAYABLE:DEBIT", 0L);
         long refundPayableCredits = totals.getOrDefault("CUSTOMER_REFUND_PAYABLE:CREDIT", 0L);
 
-        long totalAllDebits = gatewayDebits + escrowDebits + refundPayableDebits
+        long unallocatedDebits=totals.getOrDefault("CUSTOMER_UNALLOCATED_FUNDS:DEBIT",0L);
+        long unallocatedCredits=totals.getOrDefault("CUSTOMER_UNALLOCATED_FUNDS:CREDIT",0L);
+        long totalAllDebits = unallocatedDebits + gatewayDebits + escrowDebits + refundPayableDebits
                 + venuePayableDebits + commissionDebits + forfeitedRevenueDebits;
-        long totalAllCredits = gatewayRefundCredits + escrowCredits + commissionCredits
+        long totalAllCredits = unallocatedCredits + gatewayRefundCredits + escrowCredits + commissionCredits
                 + venuePayableCredits + refundPayableCredits + forfeitedRevenueCredits;
 
         long pendingRefunds = ledgerEntryRepository.sumAmountByAccountAndDirection(tenantId, "CUSTOMER_REFUND_PAYABLE", "CREDIT", Instant.EPOCH, t)
@@ -380,7 +389,7 @@ public class FinanceLedgerService {
                 t,
                 gatewayDebits,
                 escrowCredits,
-                commissionCredits,
+                commissionCredits - commissionDebits,
                 venuePayableCredits,
                 ledgerEntryRepository.sumVerifiedRefunds(tenantId, f, t),
                 pendingRefunds,

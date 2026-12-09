@@ -1,12 +1,12 @@
 package com.yieldengine.service.payos;
 
+import com.yieldengine.exception.ErrorCode;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yieldengine.config.PayOsProperties;
 import com.yieldengine.exception.AppException;
 import com.yieldengine.repository.PayOsPaymentRepository.Link;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
@@ -50,8 +50,13 @@ public class PayOsGatewayClient {
         if (PayOsSignature.integer(data, "orderCode") != link.orderCode()
                 || PayOsSignature.integer(data, "amount") != link.amount()) throw uncertain();
         String id = validId(PayOsSignature.text(data, "id"));
+        if (link.linkId() != null && !link.linkId().equals(id)) throw uncertain();
         String checkout = "https://pay.payos.vn/web/" + id;
         return new GatewayLink(id, checkout, checkout, null, null, null, link.description(), data);
+    }
+
+    public void cancel(Link link) {
+        call("POST","/v2/payment-requests/"+link.orderCode()+"/cancel","{\"cancellationReason\":\"Customer requested cancellation\"}");
     }
 
     public String recoveredAccount(GatewayLink lookup, JsonNode event) {
@@ -105,17 +110,17 @@ public class PayOsGatewayClient {
     }
 
     public static AppException unavailable() {
-        return new AppException("PAYOS_NOT_CONFIGURED", "payOS collection is not configured or enabled.", HttpStatus.SERVICE_UNAVAILABLE);
+        return new AppException(ErrorCode.PAYOS_NOT_CONFIGURED);
     }
 
     public static AppException uncertain() {
-        return new AppException("PAYOS_RESULT_PENDING", "payOS response is not yet verified. Retry this payment attempt; do not create another order.", HttpStatus.SERVICE_UNAVAILABLE);
+        return new AppException(ErrorCode.PAYOS_RESULT_PENDING);
     }
 
     public static class Rejected extends AppException {
         private final boolean notFound;
         public Rejected(boolean notFound) {
-            super("PAYOS_REQUEST_REJECTED", "payOS did not accept the payment request.", HttpStatus.BAD_GATEWAY);
+            super(ErrorCode.PAYOS_REQUEST_REJECTED);
             this.notFound = notFound;
         }
         public boolean isNotFound() { return notFound; }

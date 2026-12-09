@@ -3,8 +3,8 @@ package com.yieldengine.service;
 import com.yieldengine.exception.OtpDeliveryException;
 import com.yieldengine.i18n.Messages;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 
 /** Coordinates channel delivery without owning SMTP or SMS HTTP transport details. */
@@ -14,9 +14,9 @@ public class ContactOtpDeliveryService {
     private final OtpSmsSender sms;
 
     @Autowired
-    public ContactOtpDeliveryService(OtpEmailSender email, ObjectProvider<OtpSmsSender> sms) {
+    public ContactOtpDeliveryService(OtpEmailSender email, @Nullable OtpSmsSender sms) {
         this.email = email;
-        this.sms = sms.getIfAvailable();
+        this.sms = sms;
     }
 
     /** Compatibility for existing standalone SMTP tests; removed Twilio arguments are ignored. */
@@ -24,7 +24,7 @@ public class ContactOtpDeliveryService {
     public ContactOtpDeliveryService(JavaMailSender mail, String sender, String password, boolean anonymous,
                                      String unusedAccountSid, String unusedAuthToken,
                                      String unusedFrom, String unusedMessagingServiceSid) {
-        this(new SmtpOtpEmailSender(mail, sender, password, anonymous, new OtpEmailTemplateRenderer()), null);
+        this(new SmtpOtpEmailSender(mail, sender, password, anonymous, new OtpEmailTemplateRenderer()), (OtpSmsSender) null);
     }
 
     public boolean available(String channel) {

@@ -1,0 +1,12 @@
+{
+  "phase": "verified",
+  "maskedTarget": "+84***169",
+  "manualProviderTest": true,
+  "arenaPulseProfileChanged": false,
+  "observedAt": "2026-12-04T05:45:34.937293+00:00",
+  "requestedChannel": "zalo",
+  "delivery": "sent",
+  "expiresIn": 300,
+  "channel": "zalo",
+  "testMode": false
+}

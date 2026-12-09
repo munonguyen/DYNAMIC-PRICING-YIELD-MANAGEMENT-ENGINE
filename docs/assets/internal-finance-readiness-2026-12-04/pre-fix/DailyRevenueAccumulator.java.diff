@@ -1,0 +1,21 @@
+diff --git a/src/main/java/com/yieldengine/builder/DailyRevenueAccumulator.java b/src/main/java/com/yieldengine/builder/DailyRevenueAccumulator.java
+index 79cdd1b..4be2a59 100644
+--- a/src/main/java/com/yieldengine/builder/DailyRevenueAccumulator.java
++++ b/src/main/java/com/yieldengine/builder/DailyRevenueAccumulator.java
+@@ -24,7 +24,6 @@ public final class DailyRevenueAccumulator {
+             String status,
+             long grossOrderAmount,
+             long forfeitedAmount,
+-            long depositAmount,
+             long onlinePaid,
+             long platformCommission,
+             long orderPartnerNet,
+@@ -32,7 +31,7 @@ public final class DailyRevenueAccumulator {
+     ) {
+         ordersCount++;
+         if (!"CANCELLED".equals(status)) {
+-            gmv += ("NO_SHOW".equals(status) ? Math.max(forfeitedAmount, depositAmount) : grossOrderAmount);
++            gmv += ("NO_SHOW".equals(status) ? forfeitedAmount : grossOrderAmount);
+         }
+         onlineCollected += onlinePaid;
+         if ("CONFIRMED".equals(status)) {

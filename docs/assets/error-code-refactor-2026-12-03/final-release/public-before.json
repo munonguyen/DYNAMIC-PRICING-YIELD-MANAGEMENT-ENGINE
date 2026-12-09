@@ -1,0 +1,24 @@
+{
+  "indices": {
+    "arenapulse.online": "5bd005250d12b5c51538545557c95cd81496ac5f84a2d7680a2e803af004f5d6",
+    "www.arenapulse.online": "5bd005250d12b5c51538545557c95cd81496ac5f84a2d7680a2e803af004f5d6"
+  },
+  "policy": {
+    "arenapulse.online": {
+      "enabled": true,
+      "action": "login",
+      "registrationEnabled": true
+    },
+    "www.arenapulse.online": {
+      "enabled": true,
+      "action": "login",
+      "registrationEnabled": true
+    }
+  },
+  "providers": [
+    "PAYOS"
+  ],
+  "google": {
+    "enabled": true
+  }
+}

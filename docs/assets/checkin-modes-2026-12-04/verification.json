@@ -1,0 +1,7 @@
+{
+  "accepted": "accepted/summary.json",
+  "migration": "migration/summary.json",
+  "checkedFiles": 707,
+  "changedSinceAccepted": [],
+  "productionWrites": false
+}

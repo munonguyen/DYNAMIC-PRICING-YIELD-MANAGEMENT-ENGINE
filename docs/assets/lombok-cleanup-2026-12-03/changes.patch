@@ -1,0 +1,454 @@
+--- a/src/main/java/com/yieldengine/builder/AccountAndNotificationBuilder.java
++++ b/src/main/java/com/yieldengine/builder/AccountAndNotificationBuilder.java
+@@ -10,15 +10,16 @@
+ import com.yieldengine.record.auth.RoleAssignmentDto;
+ import com.yieldengine.utils.CommonTextAndPageUtils;
+ 
++import lombok.AccessLevel;
++import lombok.NoArgsConstructor;
++
+ import java.util.List;
+ 
+ /**
+  * Centralized builders for Account Profile, Announcement, and Notification DTOs.
+  */
++@NoArgsConstructor(access = AccessLevel.PRIVATE)
+ public final class AccountAndNotificationBuilder {
+-
+-    private AccountAndNotificationBuilder() {
+-    }
+ 
+     public static AccountProfileResponse accountProfile(User user, List<RoleAssignmentDto> roles,
+                                                        boolean emailVerified, boolean phoneVerified) {
+--- a/src/main/java/com/yieldengine/builder/AdminAndAnalyticsBuilder.java
++++ b/src/main/java/com/yieldengine/builder/AdminAndAnalyticsBuilder.java
+@@ -7,6 +7,9 @@
+ import com.yieldengine.record.analytics.CourtSearchResultDto;
+ import com.yieldengine.record.analytics.LessorOrderSummaryDto;
+ import com.yieldengine.repository.custom.SearchAndAnalyticsRepositoryCustom.VenueOrderRow;
++
++import lombok.AccessLevel;
++import lombok.NoArgsConstructor;
+ 
+ import java.sql.ResultSet;
+ import java.sql.SQLException;
+@@ -22,10 +25,8 @@
+ /**
+  * Centralized builders for Admin Governance and Search/Analytics DTOs.
+  */
++@NoArgsConstructor(access = AccessLevel.PRIVATE)
+ public final class AdminAndAnalyticsBuilder {
+-
+-    private AdminAndAnalyticsBuilder() {
+-    }
+ 
+     public static AdminTenantOverviewDto tenantOverviewFromResultSet(ResultSet rs) throws SQLException {
+         Timestamp createdTs = rs.getTimestamp("created_at");
+@@ -102,22 +103,22 @@
+         List<CourtSearchResultDto> results = new ArrayList<>();
+         for (JsonNode hit : root.path("hits").path("hits")) {
+             JsonNode src = hit.path("_source");
+-            results.add(new CourtSearchResultDto(
+-                    UUID.fromString(src.path("groupId").asText()),
+-                    src.path("groupCode").asText(),
+-                    src.path("groupName").asText(),
+-                    UUID.fromString(src.path("tenantId").asText()),
+-                    src.path("venueName").asText(),
+-                    src.path("venueAddress").asText(),
+-                    src.path("sportCode").asText(),
+-                    src.path("sportName").asText(),
+-                    src.path("basePrice").asLong(),
+-                    src.path("minPrice").asLong(),
+-                    src.path("maxPrice").asLong(),
+-                    (short) src.path("depositPercent").asInt(35),
+-                    src.path("slotMinutes").asInt(60),
+-                    hit.path("_score").isNull() ? 1.0 : hit.path("_score").asDouble(1.0)
+-            ));
++            results.add(CourtSearchResultDto.builder()
++                    .groupId(UUID.fromString(src.path("groupId").asText()))
++                    .groupCode(src.path("groupCode").asText())
++                    .groupName(src.path("groupName").asText())
++                    .tenantId(UUID.fromString(src.path("tenantId").asText()))
++                    .venueName(src.path("venueName").asText())
++                    .venueAddress(src.path("venueAddress").asText())
++                    .sportCode(src.path("sportCode").asText())
++                    .sportName(src.path("sportName").asText())
++                    .basePrice(src.path("basePrice").asLong())
++                    .minPrice(src.path("minPrice").asLong())
++                    .maxPrice(src.path("maxPrice").asLong())
++                    .depositPercent((short) src.path("depositPercent").asInt(35))
++                    .slotMinutes(src.path("slotMinutes").asInt(60))
++                    .score(hit.path("_score").isNull() ? 1.0 : hit.path("_score").asDouble(1.0))
++                    .build());
+         }
+ 
+         return new CourtSearchResponse(
+--- a/src/main/java/com/yieldengine/builder/CommunityAndReviewBuilder.java
++++ b/src/main/java/com/yieldengine/builder/CommunityAndReviewBuilder.java
+@@ -6,6 +6,9 @@
+ import com.yieldengine.record.community.CommunityPostDto;
+ import com.yieldengine.record.review.CourtRatingSummaryDto;
+ import com.yieldengine.record.review.CourtReviewItemDto;
++
++import lombok.AccessLevel;
++import lombok.NoArgsConstructor;
+ 
+ import java.sql.ResultSet;
+ import java.sql.SQLException;
+@@ -17,12 +20,10 @@
+ /**
+  * Centralized builders for Community Hub & Court Review DTOs.
+  */
++@NoArgsConstructor(access = AccessLevel.PRIVATE)
+ public final class CommunityAndReviewBuilder {
+ 
+     private static final TypeReference<List<String>> LIST_STRING_TYPE = new TypeReference<>() {};
+-
+-    private CommunityAndReviewBuilder() {
+-    }
+ 
+     public static CommunityPostDto fromPostResultSet(ResultSet rs, ObjectMapper objectMapper, String viewerReaction)
+             throws SQLException {
+--- a/src/main/java/com/yieldengine/builder/MarketplaceAndInventoryBuilder.java
++++ b/src/main/java/com/yieldengine/builder/MarketplaceAndInventoryBuilder.java
+@@ -11,15 +11,16 @@
+ import com.yieldengine.record.marketplace.PublishedListingResponse;
+ import com.yieldengine.record.marketplace.SlotListingQuoteDto;
+ 
++import lombok.AccessLevel;
++import lombok.NoArgsConstructor;
++
+ import java.util.List;
+ 
+ /**
+  * Centralized builders for Lessor Onboarding and Marketplace Court Listing DTOs.
+  */
++@NoArgsConstructor(access = AccessLevel.PRIVATE)
+ public final class MarketplaceAndInventoryBuilder {
+-
+-    private MarketplaceAndInventoryBuilder() {
+-    }
+ 
+     public static LessorApplicationResponse lessorApplication(
+             LessorApplication app,
+--- a/src/main/java/com/yieldengine/builder/TicketAndCheckInBuilder.java
++++ b/src/main/java/com/yieldengine/builder/TicketAndCheckInBuilder.java
+@@ -9,6 +9,9 @@
+ import com.yieldengine.repository.custom.ReservationRepositoryCustom.CustomerTicketRow;
+ import com.yieldengine.utils.CommonTextAndPageUtils;
+ 
++import lombok.AccessLevel;
++import lombok.NoArgsConstructor;
++
+ import java.sql.ResultSet;
+ import java.sql.SQLException;
+ import java.sql.Timestamp;
+@@ -19,10 +22,8 @@
+ /**
+  * Centralized builders for Ticketing, Pass Snapshot, and Check-in DTOs.
+  */
++@NoArgsConstructor(access = AccessLevel.PRIVATE)
+ public final class TicketAndCheckInBuilder {
+-
+-    private TicketAndCheckInBuilder() {
+-    }
+ 
+     public static QrInspectResponse acceptedInspect(
+             boolean valid,
+--- a/src/main/java/com/yieldengine/record/analytics/CourtSearchResultDto.java
++++ b/src/main/java/com/yieldengine/record/analytics/CourtSearchResultDto.java
+@@ -1,6 +1,10 @@
+ package com.yieldengine.record.analytics;
+ 
++import lombok.Builder;
++
+ import java.util.UUID;
++
++@Builder
+ public record CourtSearchResultDto(
+         UUID groupId,
+         String groupCode,
+--- a/src/main/java/com/yieldengine/record/profile/PersonalUserProfile.java
++++ b/src/main/java/com/yieldengine/record/profile/PersonalUserProfile.java
+@@ -1,10 +1,29 @@
+ package com.yieldengine.record.profile;
++
++import lombok.Builder;
++
+ import java.time.Instant;
+ import java.time.LocalDate;
+ import java.util.List;
+ import java.util.UUID;
++
+ /** Only returned to the authenticated account owner. */
+-public record PersonalUserProfile(UUID id, String username, String fullName, String avatarUrl, String coverUrl,
+-        String bio, String city, String hometown, String website, List<String> favoriteSports,
+-        Instant joinedAt, long publishedPostCount,
+-        String firstName, String lastName, LocalDate dateOfBirth, String gender) { }
++@Builder
++public record PersonalUserProfile(
++        UUID id,
++        String username,
++        String fullName,
++        String avatarUrl,
++        String coverUrl,
++        String bio,
++        String city,
++        String hometown,
++        String website,
++        List<String> favoriteSports,
++        Instant joinedAt,
++        long publishedPostCount,
++        String firstName,
++        String lastName,
++        LocalDate dateOfBirth,
++        String gender
++) { }
+--- a/src/main/java/com/yieldengine/record/profile/PublicUserProfile.java
++++ b/src/main/java/com/yieldengine/record/profile/PublicUserProfile.java
+@@ -1,8 +1,24 @@
+ package com.yieldengine.record.profile;
++
++import lombok.Builder;
++
+ import java.time.Instant;
+ import java.util.List;
+ import java.util.UUID;
++
+ /** Public allowlist: never expose email, phone, birthday, gender or authentication metadata. */
+-public record PublicUserProfile(UUID id, String username, String fullName, String avatarUrl, String coverUrl,
+-        String bio, String city, String hometown, String website, List<String> favoriteSports,
+-        Instant joinedAt, long publishedPostCount) { }
++@Builder
++public record PublicUserProfile(
++        UUID id,
++        String username,
++        String fullName,
++        String avatarUrl,
++        String coverUrl,
++        String bio,
++        String city,
++        String hometown,
++        String website,
++        List<String> favoriteSports,
++        Instant joinedAt,
++        long publishedPostCount
++) { }
+--- a/src/main/java/com/yieldengine/service/AccountCenterService.java
++++ b/src/main/java/com/yieldengine/service/AccountCenterService.java
+@@ -16,6 +16,7 @@
+ import com.yieldengine.repository.UserRepository;
+ import com.yieldengine.repository.UserRoleRepository;
+ import com.yieldengine.security.SessionStorePort;
++import lombok.AllArgsConstructor;
+ import lombok.extern.slf4j.Slf4j;
+ import org.springframework.security.crypto.password.PasswordEncoder;
+ import org.springframework.stereotype.Service;
+@@ -33,6 +34,7 @@
+  */
+ @Slf4j
+ @Service
++@AllArgsConstructor
+ public class AccountCenterService {
+ 
+     private static final Duration SESSION_TTL = Duration.ofHours(12);
+@@ -43,19 +45,6 @@
+     private final PasswordEncoder passwordEncoder;
+     private final SessionStorePort sessionStore;
+     private final ContactVerificationService contactVerification;
+-
+-    public AccountCenterService(UserRepository userRepository, UserRoleRepository userRoleRepository,
+-            UserNotificationService notificationService, AuditLogService auditLogService,
+-            PasswordEncoder passwordEncoder, SessionStorePort sessionStore,
+-            ContactVerificationService contactVerification) {
+-        this.userRepository = userRepository;
+-        this.userRoleRepository = userRoleRepository;
+-        this.notificationService = notificationService;
+-        this.auditLogService = auditLogService;
+-        this.passwordEncoder = passwordEncoder;
+-        this.sessionStore = sessionStore;
+-        this.contactVerification = contactVerification;
+-    }
+ 
+     @Transactional(readOnly = true)
+     public AccountProfileResponse getProfile(UUID userId) {
+--- a/src/main/java/com/yieldengine/service/UserSocialProfileService.java
++++ b/src/main/java/com/yieldengine/service/UserSocialProfileService.java
+@@ -76,16 +76,43 @@
+         var found=lock?users.lockForContactVerification(id):users.findById(id);
+         return found.filter(User::isActive).orElseThrow(()->new ResourceNotFoundException(Messages.get("social_profile.user_not_found")));
+     }
+-    private PublicUserProfile publicView(User user){
+-        Map<String,String> images=media.urls(user.getId());
+-        return new PublicUserProfile(user.getId(),publicHandle(user),name(user),images.get("AVATAR"),images.get("COVER"),
+-                user.getBio(),user.getCity(),user.getHometown(),user.getWebsite(),user.getFavoriteSports()==null?List.of():List.copyOf(user.getFavoriteSports()),
+-                user.getCreatedAt(),posts.countProfilePosts(user.getId(),false));
++    private PublicUserProfile publicView(User user) {
++        Map<String, String> images = media.urls(user.getId());
++        return PublicUserProfile.builder()
++                .id(user.getId())
++                .username(publicHandle(user))
++                .fullName(name(user))
++                .avatarUrl(images.get("AVATAR"))
++                .coverUrl(images.get("COVER"))
++                .bio(user.getBio())
++                .city(user.getCity())
++                .hometown(user.getHometown())
++                .website(user.getWebsite())
++                .favoriteSports(user.getFavoriteSports() == null ? List.of() : List.copyOf(user.getFavoriteSports()))
++                .joinedAt(user.getCreatedAt())
++                .publishedPostCount(posts.countProfilePosts(user.getId(), false))
++                .build();
+     }
+-    private PersonalUserProfile personalView(User user){
+-        var value=publicView(user);
+-        return new PersonalUserProfile(value.id(),value.username(),value.fullName(),value.avatarUrl(),value.coverUrl(),value.bio(),value.city(),value.hometown(),
+-                value.website(),value.favoriteSports(),value.joinedAt(),value.publishedPostCount(),user.getFirstName(),user.getLastName(),user.getDateOfBirth(),user.getGender());
++    private PersonalUserProfile personalView(User user) {
++        var value = publicView(user);
++        return PersonalUserProfile.builder()
++                .id(value.id())
++                .username(value.username())
++                .fullName(value.fullName())
++                .avatarUrl(value.avatarUrl())
++                .coverUrl(value.coverUrl())
++                .bio(value.bio())
++                .city(value.city())
++                .hometown(value.hometown())
++                .website(value.website())
++                .favoriteSports(value.favoriteSports())
++                .joinedAt(value.joinedAt())
++                .publishedPostCount(value.publishedPostCount())
++                .firstName(user.getFirstName())
++                .lastName(user.getLastName())
++                .dateOfBirth(user.getDateOfBirth())
++                .gender(user.getGender())
++                .build();
+     }
+     // Legacy login identifiers can be emails or phone numbers. Never publish those as handles.
+     private String publicHandle(User user){
+--- /dev/null
++++ b/src/test/java/com/yieldengine/builder/LombokMappingCompatibilityTest.java
+@@ -0,0 +1,122 @@
++package com.yieldengine.builder;
++
++import com.fasterxml.jackson.databind.ObjectMapper;
++import com.fasterxml.jackson.databind.SerializationFeature;
++import com.yieldengine.entity.User;
++import com.yieldengine.repository.UserRepository;
++import com.yieldengine.repository.UserRoleRepository;
++import com.yieldengine.repository.custom.CommunityHubRepositoryCustom;
++import com.yieldengine.security.SessionStorePort;
++import com.yieldengine.service.AccountCenterService;
++import com.yieldengine.service.AuditLogService;
++import com.yieldengine.service.ContactVerificationService;
++import com.yieldengine.service.UserNotificationService;
++import com.yieldengine.service.UserProfileMediaService;
++import com.yieldengine.service.UserSocialProfileService;
++import org.junit.jupiter.api.Test;
++import org.springframework.boot.test.context.runner.ApplicationContextRunner;
++import org.springframework.security.crypto.password.PasswordEncoder;
++
++import java.time.Instant;
++import java.time.LocalDate;
++import java.util.ArrayList;
++import java.util.List;
++import java.util.Map;
++import java.util.Optional;
++import java.util.UUID;
++
++import static org.junit.jupiter.api.Assertions.*;
++import static org.mockito.Mockito.*;
++
++class LombokMappingCompatibilityTest {
++    private static final UUID USER_ID = UUID.fromString("20000000-0000-0000-0000-000000000001");
++    private final ObjectMapper json = new ObjectMapper().findAndRegisterModules()
++            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
++
++    @Test
++    void publicAndPersonalProfilesKeepFieldMappingAndPrivacy() throws Exception {
++        var users = mock(UserRepository.class);
++        var media = mock(UserProfileMediaService.class);
++        var posts = mock(CommunityHubRepositoryCustom.class);
++        var sports = new ArrayList<>(List.of("TENNIS", "BADMINTON"));
++        var user = User.builder().username("private@example.test").email("private@example.test")
++                .phone("+84912345678").firstName("First").lastName("Last").status("ACTIVE")
++                .bio("Biography").city("City").hometown("Hometown").website("https://example.test")
++                .favoriteSports(sports).dateOfBirth(LocalDate.of(1990, 2, 3)).gender("OTHER").build();
++        user.setId(USER_ID);
++        user.setCreatedAt(Instant.parse("2026-01-02T03:04:05Z"));
++        when(users.findById(USER_ID)).thenReturn(Optional.of(user));
++        when(media.urls(USER_ID)).thenReturn(Map.of("AVATAR", "/avatar.jpg", "COVER", "/cover.jpg"));
++        when(posts.countProfilePosts(USER_ID, false)).thenReturn(43L);
++        var service = new UserSocialProfileService(users, media, posts);
++
++        var expectedPublic = json.readTree("""
++                {"id":"20000000-0000-0000-0000-000000000001","username":"player-20000000",
++                 "fullName":"First Last","avatarUrl":"/avatar.jpg","coverUrl":"/cover.jpg",
++                 "bio":"Biography","city":"City","hometown":"Hometown","website":"https://example.test",
++                 "favoriteSports":["TENNIS","BADMINTON"],"joinedAt":"2026-01-02T03:04:05Z","publishedPostCount":43}
++                """);
++        var publicProfile = service.getPublic(USER_ID);
++        assertEquals(expectedPublic, json.readTree(json.writeValueAsBytes(publicProfile)));
++        assertThrows(UnsupportedOperationException.class, () -> publicProfile.favoriteSports().add("FOOTBALL"));
++        sports.add("FOOTBALL");
++        assertEquals(2, publicProfile.favoriteSports().size());
++
++        var expectedPersonal = (com.fasterxml.jackson.databind.node.ObjectNode) expectedPublic.deepCopy();
++        expectedPersonal.withArray("favoriteSports").add("FOOTBALL");
++        expectedPersonal.put("firstName", "First");
++        expectedPersonal.put("lastName", "Last");
++        expectedPersonal.put("dateOfBirth", "1990-02-03");
++        expectedPersonal.put("gender", "OTHER");
++        assertEquals(expectedPersonal, json.readTree(json.writeValueAsBytes(service.getPersonal(USER_ID))));
++
++        user.setFavoriteSports(null);
++        assertEquals(List.of(), service.getPublic(USER_ID).favoriteSports());
++    }
++
++    @Test
++    void searchMappingKeepsEveryFieldAndExistingMissingFieldDefaults() throws Exception {
++        var input = json.readTree("""
++                {"hits":{"hits":[{"_score":4.25,"_source":{
++                  "groupId":"20000000-0000-0000-0000-000000000001","groupCode":"GROUP_CODE","groupName":"Group Name",
++                  "tenantId":"30000000-0000-0000-0000-000000000002","venueName":"Venue Name","venueAddress":"Venue Address",
++                  "sportCode":"TENNIS","sportName":"Tennis","basePrice":240000,"minPrice":110000,"maxPrice":390000,
++                  "depositPercent":23,"slotMinutes":90}}]}}
++                """);
++        var expected = json.readTree("""
++                {"groupId":"20000000-0000-0000-0000-000000000001","groupCode":"GROUP_CODE","groupName":"Group Name",
++                 "tenantId":"30000000-0000-0000-0000-000000000002","venueName":"Venue Name","venueAddress":"Venue Address",
++                 "sportCode":"TENNIS","sportName":"Tennis","basePrice":240000,"minPrice":110000,"maxPrice":390000,
++                 "depositPercent":23,"slotMinutes":90,"score":4.25}
++                """);
++        var response = AdminAndAnalyticsBuilder.courtSearchFromElasticsearch(input, System.currentTimeMillis());
++        assertEquals(expected, json.readTree(json.writeValueAsBytes(response.hits().get(0))));
++        var source = (com.fasterxml.jackson.databind.node.ObjectNode) input.at("/hits/hits/0/_source");
++        source.remove(List.of("depositPercent", "slotMinutes"));
++        ((com.fasterxml.jackson.databind.node.ObjectNode) input.at("/hits/hits/0")).putNull("_score");
++        var defaults = AdminAndAnalyticsBuilder.courtSearchFromElasticsearch(input, System.currentTimeMillis()).hits().get(0);
++        assertEquals(35, defaults.depositPercent());
++        assertEquals(60, defaults.slotMinutes());
++        assertEquals(1.0, defaults.score());
++    }
++
++    @Test
++    void springStillInjectsTheSingleAccountServiceConstructor() {
++        new ApplicationContextRunner().withUserConfiguration(AccountCenterService.class)
++                .withBean(UserRepository.class, () -> mock(UserRepository.class))
++                .withBean(UserRoleRepository.class, () -> mock(UserRoleRepository.class))
++                .withBean(UserNotificationService.class, () -> mock(UserNotificationService.class))
++                .withBean(AuditLogService.class, () -> mock(AuditLogService.class))
++                .withBean(PasswordEncoder.class, () -> mock(PasswordEncoder.class))
++                .withBean(SessionStorePort.class, () -> mock(SessionStorePort.class))
++                .withBean(ContactVerificationService.class, () -> mock(ContactVerificationService.class))
++                .run(context -> {
++                    assertNull(context.getStartupFailure());
++                    var user = User.builder().username("player").status("ACTIVE").build();
++                    user.setId(USER_ID);
++                    when(context.getBean(UserRepository.class).findById(USER_ID)).thenReturn(Optional.of(user));
++                    when(context.getBean(UserRoleRepository.class).findActiveByUserId(USER_ID)).thenReturn(List.of());
++                    assertEquals(USER_ID, context.getBean(AccountCenterService.class).getProfile(USER_ID).id());
++                });
++    }
++}

@@ -1,0 +1,15 @@
+{
+  "reason": "Current user explicitly requests resolving all reported issues including OTP source/test blockers; bounded takeover after queued coordination notice 01a23ae3-c690-7822-9ae5-504e2ffa5033 could not wake the previous thread. These four files are unchanged from committed baseline; remaining OTP scopes retained.",
+  "scopes": [
+    "src/main/java/com/yieldengine/service/ContactOtpDeliveryService.java",
+    "src/test/java/com/yieldengine/service/ContactOtpDeliveryServiceTest.java",
+    "src/test/java/com/yieldengine/service/SmtpOtpEmailSenderTest.java",
+    "src/test/java/com/yieldengine/service/SpeedSmsOtpSenderTest.java"
+  ],
+  "beforeHashes": {
+    "src/main/java/com/yieldengine/service/ContactOtpDeliveryService.java": "d12299f5017bcc022c403cd5734a007d5a2a1ac060d91c32c79b4026708ade41",
+    "src/test/java/com/yieldengine/service/ContactOtpDeliveryServiceTest.java": "5e44b7ae4f459e3b1a14e5ef5006712dd4247f3af16af0134a4b384aa33f297e",
+    "src/test/java/com/yieldengine/service/SmtpOtpEmailSenderTest.java": "ef6d1766679464e3fbb3c56b7aa85d924f057915cc6168826114846e18ce2c8e",
+    "src/test/java/com/yieldengine/service/SpeedSmsOtpSenderTest.java": "28c2ddc0249b143dd702e788e118b7554c1a055c3bbac1eb0edbfd028c21f7bb"
+  }
+}

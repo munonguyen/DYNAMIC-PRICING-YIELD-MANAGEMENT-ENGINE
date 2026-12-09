@@ -1,0 +1,44 @@
+{
+  "com.yieldengine.service.AccountCenterService": {
+    "removed_contract_signatures": [],
+    "added_contract_signatures": []
+  },
+  "com.yieldengine.builder.AccountAndNotificationBuilder": {
+    "removed_contract_signatures": [],
+    "added_contract_signatures": []
+  },
+  "com.yieldengine.builder.AdminAndAnalyticsBuilder": {
+    "removed_contract_signatures": [],
+    "added_contract_signatures": []
+  },
+  "com.yieldengine.builder.CommunityAndReviewBuilder": {
+    "removed_contract_signatures": [],
+    "added_contract_signatures": []
+  },
+  "com.yieldengine.builder.MarketplaceAndInventoryBuilder": {
+    "removed_contract_signatures": [],
+    "added_contract_signatures": []
+  },
+  "com.yieldengine.builder.TicketAndCheckInBuilder": {
+    "removed_contract_signatures": [],
+    "added_contract_signatures": []
+  },
+  "com.yieldengine.record.analytics.CourtSearchResultDto": {
+    "removed_contract_signatures": [],
+    "added_contract_signatures": [
+      "public static com.yieldengine.record.analytics.CourtSearchResultDto$CourtSearchResultDtoBuilder builder();"
+    ]
+  },
+  "com.yieldengine.record.profile.PublicUserProfile": {
+    "removed_contract_signatures": [],
+    "added_contract_signatures": [
+      "public static com.yieldengine.record.profile.PublicUserProfile$PublicUserProfileBuilder builder();"
+    ]
+  },
+  "com.yieldengine.record.profile.PersonalUserProfile": {
+    "removed_contract_signatures": [],
+    "added_contract_signatures": [
+      "public static com.yieldengine.record.profile.PersonalUserProfile$PersonalUserProfileBuilder builder();"
+    ]
+  }
+}

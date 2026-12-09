@@ -33,10 +33,10 @@ public class RealtimeEventBridge {
             .connectTimeout(Duration.ofMillis(800))
             .build();
 
-    @Value("${arenapulse.chat-socket.url:http://127.0.0.1:18125}")
+    @Value("${arenapulse.chat-socket.url:${ARENAPULSE_CHAT_SOCKET_URL:http://127.0.0.1:18125}}")
     private String socketBaseUrl;
 
-    @Value("${arenapulse.chat-socket.secret:arenapulse-local-socket-bridge}")
+    @Value("${arenapulse.chat-socket.secret:${ARENAPULSE_CHAT_SOCKET_SECRET:arenapulse-local-socket-bridge}}")
     private String socketBridgeSecret;
 
     public void emitAfterCommit(String eventName, List<String> rooms, Object data) {

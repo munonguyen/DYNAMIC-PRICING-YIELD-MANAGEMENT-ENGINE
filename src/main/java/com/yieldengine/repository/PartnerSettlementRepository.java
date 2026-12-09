@@ -2,6 +2,7 @@ package com.yieldengine.repository;
 
 import com.yieldengine.exception.BusinessConflictException;
 import com.yieldengine.i18n.Messages;
+import com.yieldengine.record.finance.PartnerPayoutReceiptResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -20,20 +21,46 @@ public class PartnerSettlementRepository {
     public record Balance(long held, long reserved, long available, long debt, long net) {}
     public record SettlementDisputeRow(UUID reservationId, UUID tenantId, String reason, Instant openedAt) {}
     public record MissingReceiptRow(UUID reservationId, UUID userId, UUID tenantId) {}
+    public record RecordedPayout(PartnerPayoutReceiptResponse receipt, UUID requestId, String note) {}
+
+    public Optional<RecordedPayout> findRecordedPayout(UUID tenant, String idempotencyKey) {
+        return jdbc.query("""
+                SELECT s.journal_id,s.tenant_id,t.name,s.disbursed_amount,s.bank_transfer_ref,
+                       s.period_label,s.disbursed_at,s.remaining_after_snapshot,s.note,
+                       (SELECT p.id FROM partner_payout_requests p
+                        WHERE p.settlement_id=s.id AND p.tenant_id=s.tenant_id LIMIT 1) AS request_id
+                FROM partner_settlements s JOIN ledger_journals j ON j.id=s.journal_id
+                JOIN tenants t ON t.id=s.tenant_id
+                WHERE s.tenant_id=? AND j.idempotency_key=?
+                """, (r, i) -> new RecordedPayout(new PartnerPayoutReceiptResponse(
+                        r.getObject("journal_id", UUID.class), r.getObject("tenant_id", UUID.class),
+                        r.getString("name"), r.getLong("disbursed_amount"), r.getString("bank_transfer_ref"),
+                        r.getString("period_label"), r.getTimestamp("disbursed_at").toInstant(),
+                        r.getLong("remaining_after_snapshot")), r.getObject("request_id", UUID.class),
+                        r.getString("note")), tenant, idempotencyKey).stream().findFirst();
+    }
+
+    public boolean hasPayoutJournal(UUID tenant, String idempotencyKey) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM ledger_journals WHERE tenant_id=? AND idempotency_key=?)",
+                Boolean.class, tenant, idempotencyKey));
+    }
 
     /** Single-tenant settlement snapshot with tenant_id pushed directly into ledger & payout scans. */
     public Balance balance(UUID tenant) {
         return jdbc.queryForObject("""
                 WITH ledger_totals AS (
-                    SELECT COALESCE(SUM(CASE WHEN direction='DEBIT' THEN -amount WHEN held THEN 0 ELSE amount END), 0)::bigint AS net,
-                           COALESCE(SUM(CASE WHEN held THEN amount ELSE 0 END), 0)::bigint AS held
+                    SELECT COALESCE(SUM(CASE WHEN held THEN 0 WHEN direction='DEBIT' THEN -amount ELSE amount END), 0)::bigint AS net,
+                           COALESCE(SUM(CASE WHEN held THEN CASE WHEN direction='DEBIT' THEN -amount ELSE amount END ELSE 0 END), 0)::bigint AS held
                     FROM (
                         SELECT e.amount, e.direction,
-                               (e.direction='CREDIT' AND jsonb_exists(r.policy_snapshot, 'rentalCommissionPct') AND
+                               ((e.direction='CREDIT' OR j.idempotency_key LIKE 'COMPLAINT_APPROVAL:%') AND
                                 (d.reservation_id IS NOT NULL OR
-                                 COALESCE(r.no_show_marked_at, r.cancelled_at, GREATEST(r.checked_in_at, r.slot_end), r.slot_start)
-                                     + INTERVAL '24 hours' > now())) AS held
+                                 (jsonb_exists(r.policy_snapshot, 'rentalCommissionPct') AND
+                                  COALESCE(r.no_show_marked_at, r.cancelled_at, GREATEST(r.checked_in_at, r.slot_end), r.slot_start)
+                                     + INTERVAL '24 hours' > now()))) AS held
                         FROM ledger_entries e
+                        JOIN ledger_journals j ON j.id=e.journal_id
                         LEFT JOIN reservations r ON r.id=e.reservation_id AND r.tenant_id=e.tenant_id
                         LEFT JOIN rental_settlement_disputes d ON d.reservation_id=r.id AND d.resolved_at IS NULL
                         WHERE e.account_code='VENUE_PAYABLE' AND e.tenant_id=?
@@ -58,15 +85,18 @@ public class PartnerSettlementRepository {
     }
 
     public void lockTenant(UUID tenant) {
-        jdbc.queryForObject("SELECT id FROM tenants WHERE id=? FOR UPDATE", UUID.class, tenant);
+        jdbc.query("SELECT id FROM tenants WHERE id=? FOR UPDATE", (r, i) -> r.getObject(1, UUID.class), tenant)
+                .stream().findFirst().orElseThrow(() ->
+                        new com.yieldengine.exception.ResourceNotFoundException("Partner tenant not found."));
     }
 
     public void requireVerifiedBankAndLock(UUID tenant) {
-        boolean verified = Boolean.TRUE.equals(jdbc.queryForObject("""
+        boolean verified = jdbc.query("""
                 SELECT bank_verified AND NULLIF(trim(bank_account_number),'') IS NOT NULL
                        AND NULLIF(trim(bank_code),'') IS NOT NULL AND NULLIF(trim(bank_account_holder),'') IS NOT NULL
                 FROM tenants WHERE id=? FOR UPDATE
-                """, Boolean.class, tenant));
+                """, (rs, row) -> rs.getBoolean(1), tenant).stream().findFirst()
+                .orElseThrow(() -> new com.yieldengine.exception.ResourceNotFoundException("Partner tenant not found."));
         if (!verified) throw new BusinessConflictException(Messages.get("settlement.bank_verification_required"));
     }
 
@@ -116,7 +146,9 @@ public class PartnerSettlementRepository {
     public List<SettlementDisputeRow> findPendingDisputes() {
         return jdbc.query("""
                 SELECT reservation_id,tenant_id,reason,opened_at FROM rental_settlement_disputes
-                WHERE resolved_at IS NULL ORDER BY opened_at LIMIT 100
+                WHERE resolved_at IS NULL
+                  AND NOT EXISTS(SELECT 1 FROM customer_complaints c WHERE c.reservation_id=rental_settlement_disputes.reservation_id)
+                ORDER BY opened_at LIMIT 100
                 """, (r, i) -> new SettlementDisputeRow(
                 r.getObject(1, UUID.class),
                 r.getObject(2, UUID.class),
@@ -167,7 +199,7 @@ public class PartnerSettlementRepository {
         lockTenant(tenantId);
         jdbc.update("""
                 INSERT INTO partner_payout_requests(id,request_code,tenant_id,requested_by,requested_amount,note,status,payout_week)
-                SELECT gen_random_uuid(), 'WK-' || substr(gen_random_uuid()::text,1,32),t.id,m.user_id,
+                SELECT arenapulse_uuid_v7(), 'WK-' || substr(gen_random_uuid()::text,1,32),t.id,m.user_id,
                        b.available,?,'PENDING',date_trunc('week',now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
                 FROM tenants t JOIN partner_settlement_balances b ON b.tenant_id=t.id
                 JOIN LATERAL (SELECT ur.user_id FROM user_roles ur JOIN roles r ON r.id=ur.role_id

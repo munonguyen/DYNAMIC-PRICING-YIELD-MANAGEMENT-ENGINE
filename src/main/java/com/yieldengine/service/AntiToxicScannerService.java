@@ -1,5 +1,7 @@
 package com.yieldengine.service;
 
+import com.yieldengine.id.UuidV7;
+
 import com.yieldengine.repository.custom.AntiToxicRuleRepositoryCustom;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -163,10 +165,10 @@ public class AntiToxicScannerService {
 
     private static List<KeywordRule> defaultFallbackRules() {
         return List.of(
-                new KeywordRule(UUID.randomUUID(), "ca do bong da", "ca do bong da", "GAMBLING_SCAM", "BLOCK_IMMEDIATE", true),
-                new KeywordRule(UUID.randomUUID(), "nha cai uy tin", "nha cai uy tin", "GAMBLING_SCAM", "BLOCK_IMMEDIATE", true),
-                new KeywordRule(UUID.randomUUID(), "dit me", "dit me", "PROFANITY", "BLOCK_IMMEDIATE", true),
-                new KeywordRule(UUID.randomUUID(), "ngu nhu bo", "ngu nhu bo", "HARASSMENT", "BLOCK_IMMEDIATE", true)
+                new KeywordRule(UuidV7.next(), "ca do bong da", "ca do bong da", "GAMBLING_SCAM", "BLOCK_IMMEDIATE", true),
+                new KeywordRule(UuidV7.next(), "nha cai uy tin", "nha cai uy tin", "GAMBLING_SCAM", "BLOCK_IMMEDIATE", true),
+                new KeywordRule(UuidV7.next(), "dit me", "dit me", "PROFANITY", "BLOCK_IMMEDIATE", true),
+                new KeywordRule(UuidV7.next(), "ngu nhu bo", "ngu nhu bo", "HARASSMENT", "BLOCK_IMMEDIATE", true)
         );
     }
 }

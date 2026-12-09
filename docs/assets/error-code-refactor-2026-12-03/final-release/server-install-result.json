@@ -1,0 +1,37 @@
+{
+  "release": "arena-errorcode-20261203-213532",
+  "phase": "installed",
+  "baselineSha256": "0ec0fe5150a73de310256033fdd3b880df23b89825737801fb3b0615770a1990",
+  "artifactSha256": "28751ac0538bfc03730943edf8014a7707e230b932222adca957d2d43d45d183",
+  "schemaBefore": {
+    "version": 55,
+    "failed": 0,
+    "rows": 53,
+    "checksum": "d2dea538492a3e7c46cd710b221e194c"
+  },
+  "policyBefore": {
+    "enabled": true,
+    "action": "login",
+    "registrationEnabled": true
+  },
+  "backupDatabaseValidated": true,
+  "backupDirectory": "/opt/arenapulse/releases/arena-errorcode-20261203-213532/backup",
+  "backupDatabaseSha256": "fa174f35750066c4b88015a690e0e656541a9c1374b27378afed96b52a77270a",
+  "resumedAtBackupValidation": true,
+  "startedAt": "2026-12-03T14:43:11.555214+00:00",
+  "policyAfter": {
+    "enabled": true,
+    "action": "login",
+    "registrationEnabled": true
+  },
+  "schemaAfter": {
+    "version": 55,
+    "failed": 0,
+    "rows": 53,
+    "checksum": "d2dea538492a3e7c46cd710b221e194c"
+  },
+  "backendSha256": "28751ac0538bfc03730943edf8014a7707e230b932222adca957d2d43d45d183",
+  "serviceActive": "active",
+  "finishedAt": "2026-12-03T14:43:42.392444+00:00",
+  "configurationHashesPreserved": true
+}

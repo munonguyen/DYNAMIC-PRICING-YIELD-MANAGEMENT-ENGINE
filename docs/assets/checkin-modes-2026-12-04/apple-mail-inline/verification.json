@@ -1,0 +1,8 @@
+{
+  "tests": "smtp/summary.json",
+  "testedSourceFiles": 707,
+  "changedSinceSnapshot": [],
+  "productionWrites": false,
+  "externalEmailDelivery": false,
+  "physicalAppleMailAcceptance": false
+}

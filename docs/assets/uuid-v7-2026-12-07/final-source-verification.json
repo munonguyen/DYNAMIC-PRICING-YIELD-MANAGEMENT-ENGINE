@@ -1,0 +1,20 @@
+{
+  "status": "PASS",
+  "sourceDrift": [],
+  "existingFilesChanged": 41,
+  "newFiles": [
+    "src/main/java/com/yieldengine/id/UuidV7.java",
+    "src/main/java/com/yieldengine/id/UuidV7Generated.java",
+    "src/main/java/com/yieldengine/id/UuidV7Generator.java",
+    "src/main/resources/db/migration/V64__uuid_v7_generation.sql",
+    "src/test/java/com/yieldengine/id/UuidV7Test.java",
+    "src/test/java/com/yieldengine/id/UuidV7PersistenceIntegrationTest.java",
+    "scripts/qa/uuid-v7/run.py",
+    "docs/uuid-v7-migration-2026-12-07.md",
+    "docs/payment-saga-plan-2026-12-07.md"
+  ],
+  "sourceScope": "Full main/test snapshot used by selected 115-test run; all prior dirty preimages retained",
+  "productionDeployment": false,
+  "sagaRuntimeImplemented": false,
+  "sagaDeliverable": "docs/payment-saga-plan-2026-12-07.md"
+}

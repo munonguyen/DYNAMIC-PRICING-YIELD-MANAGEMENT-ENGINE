@@ -10,18 +10,23 @@ import com.yieldengine.record.account.UserNotificationDto;
 import com.yieldengine.record.auth.RoleAssignmentDto;
 import com.yieldengine.utils.CommonTextAndPageUtils;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
 import java.util.List;
 
 /**
  * Centralized builders for Account Profile, Announcement, and Notification DTOs.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class AccountAndNotificationBuilder {
-
-    private AccountAndNotificationBuilder() {
-    }
 
     public static AccountProfileResponse accountProfile(User user, List<RoleAssignmentDto> roles,
                                                        boolean emailVerified, boolean phoneVerified) {
+        String updatedByScope = null;
+        if (user.getUpdatedBy() != null) {
+            updatedByScope = user.getUpdatedBy().equals(user.getId()) ? "SELF" : "ADMIN";
+        }
         return AccountProfileResponse.builder()
                 .id(user.getId())
                 .username(user.getUsername())
@@ -38,6 +43,9 @@ public final class AccountAndNotificationBuilder {
                 .emailReceiptEnabled(user.isEmailReceiptEnabled())
                 .inAppNotificationsEnabled(user.isInAppNotificationsEnabled())
                 .defaultCheckinNote(user.getDefaultCheckinNote())
+                .createdAt(user.getCreatedAt())
+                .profileUpdatedAt(user.getProfileUpdatedAt())
+                .updatedByScope(updatedByScope)
                 .lastLoginAt(user.getLastLoginAt())
                 .roles(roles)
                 .build();

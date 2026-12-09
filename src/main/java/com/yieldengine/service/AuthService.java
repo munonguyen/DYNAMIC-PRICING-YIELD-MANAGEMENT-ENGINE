@@ -1,5 +1,8 @@
 package com.yieldengine.service;
 
+import com.yieldengine.exception.ErrorCode;
+import com.yieldengine.exception.AppException;
+import com.yieldengine.exception.BusinessConflictException;
 import com.yieldengine.constant.SystemConstant;
 import com.yieldengine.record.auth.*;
 import com.yieldengine.entity.Role;
@@ -51,10 +54,12 @@ public class AuthService {
 
         User user = createActiveUserEntity(
                 request.username(), request.email(), request.password(),
-                request.firstName(), request.lastName(), request.phone()
+                request.firstName(), request.lastName(), request.phone(),
+                null, "SELF_REGISTER"
         );
 
         user.setStatus("PENDING_VERIFICATION");
+        user.setCreatedBy(user.getId());
         userRepository.save(user);
 
         Role userRoleEntity = roleRepository.findByCode(SystemConstant.ROLE_USER)
@@ -85,7 +90,7 @@ public class AuthService {
     public AuthResponse login(LoginRequest request) {
         Instant now = Instant.now();
         User user = userRepository.findByUsername(request.username().trim())
-                .orElseThrow(() -> new UnauthorizedException("AUTH_INVALID_CREDENTIALS", AuthAndRbacValidator.genericAuthError()));
+                .orElseThrow(() -> new UnauthorizedException(ErrorCode.AUTH_INVALID_CREDENTIALS, AuthAndRbacValidator.genericAuthError()));
 
         authValidator.validateUserEligibleForEmailVerification(user, now);
 
@@ -93,23 +98,16 @@ public class AuthService {
             int attemptsUsed = loginAttemptService.recordFailedAttempt(user.getId(), now);
             int remaining = LoginAttemptService.MAX_FAILED_ATTEMPTS - attemptsUsed;
             if (remaining <= 0) {
-                throw new UnauthorizedException(
-                        "AUTH_ACCOUNT_LOCKED",
-                        Messages.get("auth.account_locked_now", 15)
-                );
+                throw new UnauthorizedException(ErrorCode.AUTH_ACCOUNT_LOCKED, Messages.get("auth.account_locked_now", 15));
             }
             if (remaining <= 2) {
-                throw new UnauthorizedException(
-                        "AUTH_INVALID_CREDENTIALS_ATTEMPTS_LEFT",
-                        Messages.get("auth.invalid_credentials_attempts_left", remaining)
-                );
+                throw new UnauthorizedException(ErrorCode.AUTH_INVALID_CREDENTIALS_ATTEMPTS_LEFT, Messages.get("auth.invalid_credentials_attempts_left", remaining));
             }
-            throw new UnauthorizedException("AUTH_INVALID_CREDENTIALS", AuthAndRbacValidator.genericAuthError());
+            throw new UnauthorizedException(ErrorCode.AUTH_INVALID_CREDENTIALS, AuthAndRbacValidator.genericAuthError());
         }
 
         if ("PENDING_VERIFICATION".equals(user.getStatus())) {
-            throw new com.yieldengine.exception.AppException("AUTH_EMAIL_VERIFICATION_REQUIRED",
-                    Messages.get("auth.email_verification_required"), org.springframework.http.HttpStatus.FORBIDDEN);
+            throw new AppException(ErrorCode.AUTH_EMAIL_VERIFICATION_REQUIRED);
         }
 
         user.setFailedLoginAttempts((short) 0);
@@ -134,10 +132,7 @@ public class AuthService {
         if (user != null) {
             authValidator.validateUserEligibleForLogin(user, now);
             if (user.getEmailVerifiedAt() == null) {
-                throw new com.yieldengine.exception.BusinessConflictException(
-                        "AUTH_GOOGLE_UNVERIFIED_LOCAL_EMAIL",
-                        Messages.get("auth.google_unverified_local_email")
-                );
+                throw new BusinessConflictException(ErrorCode.AUTH_GOOGLE_UNVERIFIED_LOCAL_EMAIL);
             }
             user.setFailedLoginAttempts((short) 0);
             user.setLockedUntil(null);
@@ -174,8 +169,11 @@ public class AuthService {
                 .failedLoginAttempts((short) 0)
                 .emailVerifiedAt(now)
                 .emailVerificationSource("GOOGLE_OIDC")
+                .createdSource("GOOGLE_OAUTH")
                 .lastLoginAt(now)
                 .build();
+        created = userRepository.save(created);
+        created.setCreatedBy(created.getId());
         created = userRepository.save(created);
 
         Role userRoleEntity = roleRepository.findByCode(SystemConstant.ROLE_USER)
@@ -204,15 +202,15 @@ public class AuthService {
     @Transactional
     public UUID authenticateForEmailVerification(LoginRequest request) {
         User user = userRepository.findByUsername(request.username().trim())
-                .orElseThrow(() -> new UnauthorizedException("AUTH_INVALID_CREDENTIALS", AuthAndRbacValidator.genericAuthError()));
+                .orElseThrow(() -> new UnauthorizedException(ErrorCode.AUTH_INVALID_CREDENTIALS, AuthAndRbacValidator.genericAuthError()));
         Instant now = Instant.now();
         authValidator.validateUserEligibleForEmailVerification(user, now);
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             loginAttemptService.recordFailedAttempt(user.getId(), now);
-            throw new UnauthorizedException("AUTH_INVALID_CREDENTIALS", AuthAndRbacValidator.genericAuthError());
+            throw new UnauthorizedException(ErrorCode.AUTH_INVALID_CREDENTIALS, AuthAndRbacValidator.genericAuthError());
         }
         if (!"PENDING_VERIFICATION".equals(user.getStatus())) {
-            throw new com.yieldengine.exception.BusinessConflictException("AUTH_EMAIL_ALREADY_VERIFIED", Messages.get("auth.email_already_verified"));
+            throw new BusinessConflictException(ErrorCode.AUTH_EMAIL_ALREADY_VERIFIED);
         }
         return user.getId();
     }
@@ -221,7 +219,7 @@ public class AuthService {
     public AuthResponse completeVerifiedRegistration(User user) {
         authValidator.validateUserEligibleForLogin(user, Instant.now());
         if (user.getEmailVerifiedAt() == null || !"EMAIL_OTP".equals(user.getEmailVerificationSource())) {
-            throw new UnauthorizedException("AUTH_EMAIL_VERIFICATION_REQUIRED", Messages.get("auth.email_verification_required"));
+            throw new UnauthorizedException(ErrorCode.AUTH_EMAIL_VERIFICATION_REQUIRED_FOR_ACTIVATION);
         }
         Instant now = Instant.now();
         user.setFailedLoginAttempts((short) 0);
@@ -337,7 +335,8 @@ public class AuthService {
 
         User created = createActiveUserEntity(
                 request.username(), request.email(), request.password(),
-                request.firstName(), request.lastName(), request.phone()
+                request.firstName(), request.lastName(), request.phone(),
+                actor.userId(), "ADMIN_CREATED"
         );
 
         UserRole assignment = UserRole.builder()
@@ -373,10 +372,11 @@ public class AuthService {
 
         authValidator.validateAccountStatusTransition(target, newStatus, isTargetAdmin);
 
+        Instant changedAt = Instant.now();
         String oldStatus = target.getStatus();
         target.setStatus(newStatus);
         if ("INACTIVE".equals(newStatus)) {
-            target.setDeactivatedAt(Instant.now());
+            target.setDeactivatedAt(changedAt);
             target.setDeactivatedBy(actor.userId());
             sessionStore.revokeAllUserSessions(target.getId());
         } else {
@@ -385,6 +385,7 @@ public class AuthService {
             target.setFailedLoginAttempts((short) 0);
             target.setLockedUntil(null);
         }
+        target.markInfoUpdated(actor.userId(), changedAt);
         userRepository.save(target);
 
         auditLogService.record(
@@ -419,6 +420,9 @@ public class AuthService {
                 .build();
         userRoleRepository.save(assignment);
 
+        target.markInfoUpdated(actor.userId(), Instant.now());
+        userRepository.save(target);
+
         sessionStore.revokeAllUserSessions(targetUserId);
 
         auditLogService.record(
@@ -441,7 +445,8 @@ public class AuthService {
 
         User staffUser = createActiveUserEntity(
                 request.username(), request.email(), request.password(),
-                request.firstName(), request.lastName(), null
+                request.firstName(), request.lastName(), null,
+                managerActor.userId(), "MANAGER_CREATED"
         );
 
         Role staffRole = roleRepository.findByCode(SystemConstant.ROLE_STAFF)
@@ -486,7 +491,8 @@ public class AuthService {
 
     private User createActiveUserEntity(
             String username, String email, String rawPassword,
-            String firstName, String lastName, String phone
+            String firstName, String lastName, String phone,
+            UUID createdBy, String createdSource
     ) {
         User user = User.builder()
                 .username(username.trim())
@@ -497,6 +503,8 @@ public class AuthService {
                 .phone(phone)
                 .status("ACTIVE")
                 .failedLoginAttempts((short) 0)
+                .createdBy(createdBy)
+                .createdSource(createdSource)
                 .build();
         return userRepository.save(user);
     }

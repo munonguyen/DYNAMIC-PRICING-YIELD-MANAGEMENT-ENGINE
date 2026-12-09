@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { CountryCode } from 'libphonenumber-js/max';
 import { motion } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
-import { Lock, ShieldCheck } from 'lucide-react';
+import { Check, Lock, QrCode, ShieldCheck, Store } from 'lucide-react';
 import type {
   AuthSession,
   BookingPaymentStatus,
@@ -24,10 +24,12 @@ import { isValidVietnamTaxCode } from '@shared/utils/lessorLegalValidator';
 import { EXPO_EASE, ScrollReveal } from '@shared/components/ui/motionPrimitives';
 import { ActionButton } from '@shared/components/ui/FairwayControls';
 import { CheckoutPaymentQr } from './CheckoutPaymentQr';
+import { PaymentSagaNotice } from '@shared/components/ui/PaymentSagaNotice';
 import { CustomerBalancePayment } from './CustomerBalancePayment';
-import { PaymentMethodLogo } from '@shared/components/ui/PaymentMethodLogo';
 import { BookingCourtPicker, type BookingCourtPickerControls } from './BookingCourtPicker';
+import { CourtPlayBadges } from '@shared/components/court-discovery/CourtPlayBadges';
 import { CheckoutContactFields } from './CheckoutContactFields';
+import { resolveTicketPassDisplay } from '@shared/utils/checkinMode';
 import { contactNameError, contactPhoneCountry, normalizedContactEmail, normalizedContactPhone } from '@shared/utils/contactDetails';
 
 interface BookingPipelineAndQrSectionProps {
@@ -75,7 +77,7 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
   selectedServiceQuantities = {},
   onChangeServiceQuantity,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const qrProviders = QR_PROVIDER_CODES.map((code) => ({
     code,
     title: t(`userExtra.booking.providers.${code}.title`),
@@ -136,6 +138,7 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
   const trackedReservation = matchingHold?.reservationId ?? rememberedReservation;
   const currentPayment = paymentStatus?.reservationId === trackedReservation ? paymentStatus : null;
   const state = currentPayment?.paymentStatus;
+  const sagaBlocksNewCharge = Boolean(currentPayment?.saga && !['EXPIRED_UNPAID', 'CANCELLED_UNPAID'].includes(currentPayment.saga.state));
   const fullyPaid = currentPayment?.remainingAtVenue === 0 && (state === 'VERIFIED'
     || (state === 'NO_DEPOSIT' && currentPayment.reservationStatus === 'COMPLETED' && (currentPayment.paidAtVenue ?? 0) > 0));
   const issued = state === 'VERIFIED' || state === 'NO_DEPOSIT';
@@ -251,6 +254,7 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
         setStatusError(null);
         complete = ['VERIFIED', 'NO_DEPOSIT', 'REFUNDED'].includes(status.paymentStatus)
           || (status.paymentStatus === 'CANCELLED' && status.reservationStatus === 'CANCELLED');
+        if (status.saga && !['BOOKING_CONFIRMED', 'REFUNDED', 'EXPIRED_UNPAID', 'CANCELLED_UNPAID'].includes(status.saga.state)) complete = false;
         delay = ['REVIEW_REQUIRED', 'REFUND_PENDING', 'EXPIRED'].includes(status.paymentStatus) ? 15000 : 4000;
       } catch {
         if (!request.signal.aborted) setStatusError(t('userExtra.booking.statusCheckError'));
@@ -571,18 +575,18 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
               <div
                 key={step}
                 className={`rounded-2xl p-4 border transition-colors ${current
-                    ? 'bg-[#0F172A] text-white border-[#0F172A] shadow-md'
-                    : done
-                      ? 'bg-white text-[#0F172A] border-[#16422C]/35'
-                      : 'bg-white/60 text-neutral-400 border-neutral-200/80'
+                  ? 'bg-[#0F172A] text-white border-[#0F172A] shadow-md'
+                  : done
+                    ? 'bg-white text-[#0F172A] border-[#16422C]/35'
+                    : 'bg-white/60 text-neutral-400 border-neutral-200/80'
                   }`}
               >
                 <span
                   className={`inline-flex rounded-full px-2.5 py-0.5 tabular-nums text-[11px] font-semibold ${current
-                      ? 'bg-[#E7F7D4] text-[#204E18]'
-                      : done
-                        ? 'bg-[#16422C] text-white'
-                        : 'bg-neutral-100 text-neutral-400'
+                    ? 'bg-[#E7F7D4] text-[#204E18]'
+                    : done
+                      ? 'bg-[#16422C] text-white'
+                      : 'bg-neutral-100 text-neutral-400'
                     }`}
                 >
                   {t('userExtra.booking.stepBadge', { step })}
@@ -637,8 +641,8 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
                   onClick={() => choosePlan('DEPOSIT_ESCROW')}
                   aria-pressed={!isAtVenuePlan && !displaysFullPayment}
                   className={`rounded-2xl p-4 text-left border transition-colors ${!isAtVenuePlan && !displaysFullPayment
-                      ? 'border-[#16422C] bg-[#F4F8F4] ring-1 ring-[#16422C]'
-                      : 'border-neutral-200 bg-white hover:border-neutral-300'
+                    ? 'border-[#16422C] bg-[#F4F8F4] ring-1 ring-[#16422C]'
+                    : 'border-neutral-200 bg-white hover:border-neutral-300'
                     } disabled:opacity-60 disabled:cursor-not-allowed`}
                 >
                   <div className="flex items-center justify-between">
@@ -667,8 +671,8 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
                   onClick={() => choosePlan('FULL_ONLINE')}
                   aria-pressed={!isAtVenuePlan && displaysFullPayment}
                   className={`rounded-2xl p-4 text-left border transition-colors ${displaysFullPayment
-                      ? 'border-[#16422C] bg-[#F4F8F4] ring-1 ring-[#16422C]'
-                      : 'border-neutral-200 bg-white hover:border-neutral-300'
+                    ? 'border-[#16422C] bg-[#F4F8F4] ring-1 ring-[#16422C]'
+                    : 'border-neutral-200 bg-white hover:border-neutral-300'
                     } disabled:opacity-75 disabled:cursor-not-allowed`}
                 >
                   <div className="flex items-center justify-between">
@@ -722,34 +726,156 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
             </ScrollReveal>
 
             <ScrollReveal delay={0.05} className="rounded-[26px] border border-neutral-200/90 bg-white p-4 sm:p-7 shadow-xs">
-              <h3 className="text-base sm:text-lg font-semibold text-[#0F172A]">{t('userExtra.booking.block2Title')}</h3>
-              {isAtVenuePlan ? (
-                <div className="mt-4 rounded-2xl border border-[#16422C]/20 bg-[#F4F8F4] p-4 text-sm text-[#16422C]">
-                  <p className="font-semibold">{t('userExtra.booking.atVenueMethodTitle')}</p>
-                  <p className="mt-1 text-xs leading-relaxed">
-                    {t('userExtra.booking.atVenueMethodDesc', { amount: formatVnd(remainingAtVenue) })}
-                  </p>
-                </div>
-              ) : providersError ? (
-                <div className="mt-4 flex flex-wrap items-center gap-3">
-                  <p role="alert" className="text-sm text-rose-700">{t('userExtra.booking.providersLoadError')}</p>
-                  <ActionButton variant="outline" size="sm" onClick={() => setProviderRequest(value => value + 1)}>
-                    {t('userExtra.booking.reloadProvidersBtn')}
-                  </ActionButton>
-                </div>
-              ) : enabledQrProviders.length > 0 ? (
-                <div className="mt-4 flex items-start gap-3 rounded-2xl border border-[#16422C] bg-[#F4F8F4] p-4 text-[#16422C]">
-                  <PaymentMethodLogo code={selectedProvider.code} size={36} />
-                  <span>
-                    <span className="block text-sm font-semibold">{selectedProvider.title}</span>
-                    <span className="mt-1 block text-xs opacity-80">{selectedProvider.detail}</span>
-                  </span>
-                </div>
-              ) : (
-                <p className="mt-4 text-sm text-neutral-700">
-                  {providers === null ? t('userExtra.booking.checkingProviders') : t('userExtra.booking.noProvidersConfigured')}
-                </p>
-              )}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-base sm:text-lg font-semibold text-[#0F172A]">{t('userExtra.booking.block2Title')}</h3>
+                <span className="rounded-full bg-[#F4F8F4] border border-[#DCE7E0] px-2.5 py-0.5 text-[11px] font-semibold text-[#16422C]">
+                  {isAtVenuePlan ? t('userExtra.booking.methodDirectTitle') : t('userExtra.booking.methodTransferTitle')}
+                </span>
+              </div>
+
+              {(() => {
+                const transferActive = !isAtVenuePlan;
+                const directDisabled = paymentLocked || Boolean(directUnavailableReason);
+                const transferDisabled = paymentLocked || (isAtVenuePlan && state !== 'NOT_STARTED');
+                const onlinePreviewAmount =
+                  payableNow > 0
+                    ? payableNow
+                    : requiresFullPrepay || hasNoDeposit
+                      ? lockedPrice
+                      : depositAmount;
+                const selectTransferMethod = () => {
+                  if (transferDisabled) return;
+                  if (isAtVenuePlan) {
+                    choosePlan(requiresFullPrepay || hasNoDeposit ? 'FULL_ONLINE' : 'DEPOSIT_ESCROW');
+                  }
+                };
+                const selectDirectMethod = () => {
+                  if (directDisabled) return;
+                  choosePlan('AT_VENUE');
+                };
+
+                return (
+                  <div className="mt-4 space-y-3">
+                    <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2" role="radiogroup" aria-label={t('userExtra.booking.block2Title')}>
+                      {/* Method 1: Bank Transfer (QR) */}
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={transferActive}
+                        disabled={transferDisabled}
+                        onClick={selectTransferMethod}
+                        className={`group flex flex-col justify-between rounded-2xl border p-4 text-left transition-all ${transferActive
+                          ? 'border-[#16422C] bg-[#F4F8F4] ring-1 ring-[#16422C] shadow-xs'
+                          : 'border-neutral-200 bg-white hover:border-neutral-300'
+                          } disabled:cursor-not-allowed disabled:opacity-70`}
+                      >
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <span
+                              className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors ${transferActive
+                                ? 'bg-[#16422C] text-white'
+                                : 'bg-neutral-100 text-neutral-600 group-hover:bg-[#E7F7D4]/70 group-hover:text-[#16422C]'
+                                }`}
+                            >
+                              <QrCode className="h-5 w-5" />
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <span className="rounded-full bg-[#E7F7D4] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#16422C]">
+                                {t('userExtra.booking.methodTransferBadge')}
+                              </span>
+                              {transferActive && (
+                                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#16422C] text-white" aria-hidden="true">
+                                  <Check className="h-3 w-3" />
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="mt-3 text-sm font-bold text-[#0F172A]">
+                            {t('userExtra.booking.methodTransferTitle')}
+                          </div>
+                          <p className="mt-1 text-xs leading-relaxed text-neutral-600">
+                            {t('userExtra.booking.methodTransferDesc')}
+                          </p>
+                        </div>
+
+                        <div className="mt-3.5 border-t border-neutral-200/70 pt-2.5 text-[11px] font-semibold tabular-nums text-[#16422C]">
+                          {t('userExtra.booking.methodTransferFooter', { amount: formatVnd(onlinePreviewAmount) })}
+                        </div>
+                      </button>
+
+                      {/* Method 2: Direct at Venue */}
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={isAtVenuePlan}
+                        disabled={directDisabled}
+                        onClick={selectDirectMethod}
+                        className={`group flex flex-col justify-between rounded-2xl border p-4 text-left transition-all ${isAtVenuePlan
+                          ? 'border-[#16422C] bg-[#F4F8F4] ring-1 ring-[#16422C] shadow-xs'
+                          : 'border-neutral-200 bg-white hover:border-neutral-300'
+                          } disabled:cursor-not-allowed disabled:opacity-60`}
+                      >
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <span
+                              className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors ${isAtVenuePlan
+                                ? 'bg-[#16422C] text-white'
+                                : 'bg-neutral-100 text-neutral-600 group-hover:bg-[#E7F7D4]/70 group-hover:text-[#16422C]'
+                                }`}
+                            >
+                              <Store className="h-5 w-5" />
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold ${directUnavailableReason
+                                  ? 'bg-neutral-100 text-neutral-600'
+                                  : 'bg-[#E6F1F8] text-[#0E4F7E]'
+                                  }`}
+                              >
+                                {directUnavailableReason
+                                  ? t('userExtra.booking.methodDirectUnavailableBadge')
+                                  : t('userExtra.booking.methodDirectBadge')}
+                              </span>
+                              {isAtVenuePlan && (
+                                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#16422C] text-white" aria-hidden="true">
+                                  <Check className="h-3 w-3" />
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="mt-3 text-sm font-bold text-[#0F172A]">
+                            {t('userExtra.booking.methodDirectTitle')}
+                          </div>
+                          <p className="mt-1 text-xs leading-relaxed text-neutral-600">
+                            {t('userExtra.booking.methodDirectDesc', { amount: formatVnd(lockedPrice) })}
+                          </p>
+                        </div>
+
+                        <div className="mt-3.5 border-t border-neutral-200/70 pt-2.5 text-[11px] font-medium text-neutral-600">
+                          {directUnavailableReason ? directUnavailableReason : t('userExtra.booking.methodDirectFooter')}
+                        </div>
+                      </button>
+                    </div>
+
+                    {transferActive && providersError && (
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5">
+                        <p role="alert" className="text-xs font-medium text-rose-700">{t('userExtra.booking.providersLoadError')}</p>
+                        <ActionButton variant="outline" size="sm" onClick={() => setProviderRequest(value => value + 1)}>
+                          {t('userExtra.booking.reloadProvidersBtn')}
+                        </ActionButton>
+                      </div>
+                    )}
+
+                    {transferActive && !providersError && enabledQrProviders.length === 0 && (
+                      <p className="rounded-xl border border-neutral-200 bg-[#F8F9FA] px-3.5 py-2.5 text-xs text-neutral-600" role="status">
+                        {providers === null ? t('userExtra.booking.checkingProviders') : t('userExtra.booking.noProvidersConfigured')}
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
             </ScrollReveal>
 
             {/* BLOCK 3: Booker Contact & VAT Invoice */}
@@ -876,8 +1002,8 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
               <div
                 id="escrow-rules-confirm"
                 className={`mt-4 rounded-2xl border p-3.5 transition-colors ${escrowRulesAccepted || paymentLocked
-                    ? 'border-[#16422C]/35 bg-white'
-                    : 'border-amber-300 bg-amber-50/80'
+                  ? 'border-[#16422C]/35 bg-white'
+                  : 'border-amber-300 bg-amber-50/80'
                   }`}
               >
                 <label className="flex items-start gap-3 cursor-pointer text-xs text-[#0F172A]">
@@ -1062,12 +1188,13 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
                     <h3 className="mt-0.5 text-base font-semibold leading-snug text-[#0F172A]">
                       {activeListing?.groupName ?? t('userExtra.booking.fallbackGroupName')}
                     </h3>
+                    {activeListing && <CourtPlayBadges listing={activeListing} compact />}
                   </div>
                 </div>
                 <span
                   className={`shrink-0 rounded-full px-2.5 py-1 tabular-nums text-[11px] font-semibold ${isHoldExpired
-                      ? 'bg-rose-100 text-rose-700'
-                      : 'bg-[#E7F7D4] text-[#204E18]'
+                    ? 'bg-rose-100 text-rose-700'
+                    : 'bg-[#E7F7D4] text-[#204E18]'
                     }`}
                 >
                   {countdownLabel}
@@ -1267,12 +1394,12 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
                   </button>
                 )}
 
-                {canConfirmAtVenue && (
+                {canConfirmAtVenue && !sagaBlocksNewCharge && (
                   <ActionButton variant="forest" size="lg" fullWidth disabled={paymentBusy || !escrowRulesAccepted || !contactVerified} onClick={validateAndSubmitPayment}>
                     {paymentBusy ? t('userExtra.booking.confirmAtVenueBusy') : t('userExtra.booking.confirmAtVenueBtn', { amount: formatVnd(lockedPrice) })}
                   </ActionButton>
                 )}
-                {canStartPayment && (
+                {canStartPayment && !sagaBlocksNewCharge && (
                   <ActionButton variant="forest" size="lg" fullWidth disabled={paymentBusy || !escrowRulesAccepted || !contactVerified} onClick={validateAndSubmitPayment}>
                     {paymentBusy
                       ? t('userExtra.booking.startPayBusy')
@@ -1291,6 +1418,10 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
                   <CustomerBalancePayment key={trackedReservation} reservationId={trackedReservation} />
                 )}
 
+              {!cancelResult && currentPayment?.saga && (
+                <PaymentSagaNotice status={currentPayment.saga} lang={i18n.language.startsWith('en') ? 'en' : 'vi'}
+                  onRefresh={() => setStatusRequest(value => value + 1)} />
+              )}
               {activePaymentQr && currentPayment?.requestedAmount != null && currentPayment.providerReference && !cancelResult && (
                 <div className="space-y-2.5">
                   <CheckoutPaymentQr
@@ -1369,17 +1500,64 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
                     {t('userExtra.booking.reloadTicketBtn')}
                   </ActionButton>
                 </div>
-              ) : activeTicket && !cancelResult && (activeTicket.qrToken || activeTicket.checkinPinCode) ? (
+              ) : activeTicket && !cancelResult && (() => {
+                const passDisplay = resolveTicketPassDisplay(
+                  activeTicket.checkinMode ?? activeListing?.checkinMode,
+                  activeTicket.qrToken,
+                  activeTicket.checkinPinCode,
+                  activeTicket.rentalMode ?? activeListing?.rentalMode
+                );
+                return passDisplay.showQr || passDisplay.showPin;
+              })() ? (() => {
+                const passDisplay = resolveTicketPassDisplay(
+                  activeTicket.checkinMode ?? activeListing?.checkinMode,
+                  activeTicket.qrToken,
+                  activeTicket.checkinPinCode,
+                  activeTicket.rentalMode ?? activeListing?.rentalMode
+                );
+                return (
                 <article className="space-y-3 rounded-xl border border-[#16422C]/20 bg-[#F4F8F4] p-4 text-sm">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-semibold text-[#16422C]">{t('userExtra.booking.pickupTicketTitle', { unit: activeTicket.unitNumber })}</p>
-                    <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold text-[#16422C] border border-[#16422C]/20">
-                      {t('userExtra.booking.savedInHistoryBadge')}
+                    <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold border ${
+                      passDisplay.isMeteredQr
+                        ? 'bg-[#E7F7D4] text-[#16422C] border-[#16422C]/25'
+                        : 'bg-white text-[#16422C] border-[#16422C]/20'
+                    }`}>
+                      {passDisplay.isMeteredQr
+                        ? t('courtDetail.meteredQrBadge')
+                        : passDisplay.mode === 'QR_AND_PIN'
+                          ? t('courtDetail.checkinBoth')
+                          : passDisplay.mode === 'PIN_COUNTER'
+                            ? t('courtDetail.checkinPin')
+                            : t('courtDetail.checkinQr')}
                     </span>
                   </div>
-                  {activeTicket.qrToken && <QRCodeSVG value={activeTicket.qrToken} size={196} marginSize={2} title={t('userExtra.booking.qrTicketTitle')} />}
-                  {!activeTicket.qrToken && activeTicket.checkinPinCode && (
-                    <p>{t('userExtra.booking.checkinPinLabel')} <strong className="ml-1 font-mono text-lg tracking-widest">{activeTicket.checkinPinCode}</strong></p>
+                  {passDisplay.showQr && activeTicket.qrToken && (
+                    <div className="inline-block rounded-2xl border border-[#DCE7DE] bg-white p-3 shadow-2xs">
+                      <QRCodeSVG value={activeTicket.qrToken} size={196} marginSize={2} title={t('userExtra.booking.qrTicketTitle')} />
+                    </div>
+                  )}
+                  {passDisplay.isMeteredQr && (
+                    <div className="space-y-1.5 rounded-xl border border-[#CBE0D2] bg-white px-3.5 py-2.5 text-xs text-neutral-700">
+                      <p className="font-semibold text-[#16422C]">1. {t('courtDetail.meteredQrStep1')}</p>
+                      <p className="font-semibold text-[#0E4F7E]">2. {t('courtDetail.meteredQrStep2')}</p>
+                      {(activeTicket.meteredBillingIncrementMinutes ?? activeListing?.meteredBillingIncrementMinutes) &&
+                        (activeTicket.meteredMinimumBillableMinutes ?? activeListing?.meteredMinimumBillableMinutes) && (
+                          <p className="text-[11px] text-neutral-500">
+                            {t('courtDetail.meteredQrRule', {
+                              inc: activeTicket.meteredBillingIncrementMinutes ?? activeListing?.meteredBillingIncrementMinutes,
+                              min: activeTicket.meteredMinimumBillableMinutes ?? activeListing?.meteredMinimumBillableMinutes,
+                            })}
+                          </p>
+                        )}
+                    </div>
+                  )}
+                  {passDisplay.showPin && activeTicket.checkinPinCode && (
+                    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#DCE7DE] bg-white px-3.5 py-2.5">
+                      <span className="text-xs font-medium text-neutral-600">{t('userExtra.booking.checkinPinLabel')}</span>
+                      <strong className="select-all font-mono text-lg font-bold tracking-widest text-[#16422C]">{activeTicket.checkinPinCode}</strong>
+                    </div>
                   )}
                   {activeTicket.contactEmail && (
                     <ActionButton variant="outline" size="sm" disabled={sendingEmail}
@@ -1389,7 +1567,8 @@ export const BookingPipelineAndQrSection: React.FC<BookingPipelineAndQrSectionPr
                   )}
                   {resendEmailStatus && <p role="status" className="text-xs text-neutral-700">{resendEmailStatus}</p>}
                 </article>
-              ) : (
+                );
+              })() : (
                 <p className="text-xs leading-relaxed text-neutral-600">
                   {t('userExtra.booking.ticketPlaceholderBefore')} <strong>{t('userExtra.booking.ticketPlaceholderStrong')}</strong> {t('userExtra.booking.ticketPlaceholderAfter')}
                 </p>

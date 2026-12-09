@@ -8,6 +8,9 @@ import com.yieldengine.record.analytics.CourtSearchResultDto;
 import com.yieldengine.record.analytics.LessorOrderSummaryDto;
 import com.yieldengine.repository.custom.SearchAndAnalyticsRepositoryCustom.VenueOrderRow;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -22,10 +25,8 @@ import java.util.UUID;
 /**
  * Centralized builders for Admin Governance and Search/Analytics DTOs.
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class AdminAndAnalyticsBuilder {
-
-    private AdminAndAnalyticsBuilder() {
-    }
 
     public static AdminTenantOverviewDto tenantOverviewFromResultSet(ResultSet rs) throws SQLException {
         Timestamp createdTs = rs.getTimestamp("created_at");
@@ -102,22 +103,22 @@ public final class AdminAndAnalyticsBuilder {
         List<CourtSearchResultDto> results = new ArrayList<>();
         for (JsonNode hit : root.path("hits").path("hits")) {
             JsonNode src = hit.path("_source");
-            results.add(new CourtSearchResultDto(
-                    UUID.fromString(src.path("groupId").asText()),
-                    src.path("groupCode").asText(),
-                    src.path("groupName").asText(),
-                    UUID.fromString(src.path("tenantId").asText()),
-                    src.path("venueName").asText(),
-                    src.path("venueAddress").asText(),
-                    src.path("sportCode").asText(),
-                    src.path("sportName").asText(),
-                    src.path("basePrice").asLong(),
-                    src.path("minPrice").asLong(),
-                    src.path("maxPrice").asLong(),
-                    (short) src.path("depositPercent").asInt(35),
-                    src.path("slotMinutes").asInt(60),
-                    hit.path("_score").isNull() ? 1.0 : hit.path("_score").asDouble(1.0)
-            ));
+            results.add(CourtSearchResultDto.builder()
+                    .groupId(UUID.fromString(src.path("groupId").asText()))
+                    .groupCode(src.path("groupCode").asText())
+                    .groupName(src.path("groupName").asText())
+                    .tenantId(UUID.fromString(src.path("tenantId").asText()))
+                    .venueName(src.path("venueName").asText())
+                    .venueAddress(src.path("venueAddress").asText())
+                    .sportCode(src.path("sportCode").asText())
+                    .sportName(src.path("sportName").asText())
+                    .basePrice(src.path("basePrice").asLong())
+                    .minPrice(src.path("minPrice").asLong())
+                    .maxPrice(src.path("maxPrice").asLong())
+                    .depositPercent((short) src.path("depositPercent").asInt(35))
+                    .slotMinutes(src.path("slotMinutes").asInt(60))
+                    .score(hit.path("_score").isNull() ? 1.0 : hit.path("_score").asDouble(1.0))
+                    .build());
         }
 
         return new CourtSearchResponse(

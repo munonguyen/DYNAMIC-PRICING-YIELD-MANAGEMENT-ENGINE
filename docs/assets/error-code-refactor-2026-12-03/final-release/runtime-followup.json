@@ -1,0 +1,55 @@
+{
+  "status": "PASS",
+  "runtimeDirectory": "/tmp/arena-ts-runtime-1745y5ow",
+  "scope": "Exact scoped executable JAR; disposable PostgreSQL/Redis; synthetic users. No production application or real provider requests.",
+  "cases": [
+    {
+      "name": "database_rejection_behavior_matches_exact_production_baseline",
+      "status": "PASS",
+      "baseline": {
+        "databaseUsers": 0,
+        "continuationRetained": true,
+        "continuationTtlBounded": true,
+        "emailChallengeRejected": true,
+        "smtpMessages": 0,
+        "responseCode": "DB_UNAVAILABLE"
+      },
+      "candidate": {
+        "databaseUsers": 0,
+        "continuationRetained": true,
+        "continuationTtlBounded": true,
+        "emailChallengeRejected": true,
+        "smtpMessages": 0,
+        "responseCode": "DB_UNAVAILABLE"
+      }
+    },
+    {
+      "name": "failed_registration_continuation_cannot_issue_otp_or_create_session",
+      "status": "PASS"
+    },
+    {
+      "name": "duplicate_does_not_mint_permission_for_other_credentials_actual_namespace",
+      "status": "PASS"
+    },
+    {
+      "name": "continuation_store_failure_rolls_back_pending_account",
+      "status": "PASS"
+    },
+    {
+      "name": "candidate_schema_checksums_google_provider_and_reset_contracts_unchanged",
+      "status": "PASS",
+      "schema": "55"
+    },
+    {
+      "name": "dedicated_redis_failure_blocks_login_without_provider_request",
+      "status": "PASS"
+    }
+  ],
+  "knownBaselineLimitations": [
+    "A credential-bound email continuation can remain for up to300s after a failed database INSERT. Reproduced unchanged before/after; no account/session exists and email challenge still rejects credentials with401, sending no OTP. Separate cleanup follow-up; not introduced by ErrorCode."
+  ],
+  "passed": 6,
+  "baselineSchema": "55",
+  "baselineSha256": "0ec0fe5150a73de310256033fdd3b880df23b89825737801fb3b0615770a1990",
+  "candidateSha256": "28751ac0538bfc03730943edf8014a7707e230b932222adca957d2d43d45d183"
+}

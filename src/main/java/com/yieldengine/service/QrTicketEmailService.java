@@ -1,5 +1,6 @@
 package com.yieldengine.service;
 
+import com.yieldengine.exception.ErrorCode;
 import com.yieldengine.record.ops.EmailDispatchResult;
 import com.yieldengine.record.ops.TicketPassSnapshot;
 import com.yieldengine.entity.Reservation;
@@ -92,11 +93,11 @@ public class QrTicketEmailService {
 
         var owner = reservation.getUserId() == null ? null : users.findById(reservation.getUserId()).orElse(null);
         if (owner == null || !contactVerification.trustedProfile(owner, "EMAIL")) {
-            throw new BusinessConflictException("PROFILE_EMAIL_VERIFICATION_REQUIRED", Messages.get("email.ticket.verified_profile_required"));
+            throw new BusinessConflictException(ErrorCode.PROFILE_EMAIL_VERIFICATION_REQUIRED);
         }
         String recipientEmail = owner.getEmail().trim();
         if (StringUtils.hasText(explicitRecipientEmail) && !recipientEmail.equalsIgnoreCase(explicitRecipientEmail.trim())) {
-            throw new BusinessConflictException("PROFILE_EMAIL_VERIFICATION_REQUIRED", Messages.get("email.ticket.verified_profile_required"));
+            throw new BusinessConflictException(ErrorCode.PROFILE_EMAIL_VERIFICATION_REQUIRED);
         }
 
         ticketPassService.requirePaymentForPass(reservation);
@@ -134,7 +135,8 @@ public class QrTicketEmailService {
     ) {
         try {
             MimeMessage mimeMessage = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, StandardCharsets.UTF_8.name());
+            MimeMessageHelper helper = new MimeMessageHelper(mimeMessage,
+                    MimeMessageHelper.MULTIPART_MODE_RELATED, StandardCharsets.UTF_8.name());
             helper.setFrom(senderEmail);
             helper.setTo(recipientEmail);
             helper.setSubject(pinOnly
@@ -145,8 +147,6 @@ public class QrTicketEmailService {
 
             if (!pinOnly && qrPngBytes.length > 0) {
                 helper.addInline("arenapulseTicketQr", new ByteArrayResource(qrPngBytes), "image/png");
-                helper.addAttachment(Messages.getForLocale(locale, "email.ticket.attachment_name", unitNumber),
-                        new ByteArrayResource(qrPngBytes), "image/png");
             }
 
             mailSender.send(mimeMessage);

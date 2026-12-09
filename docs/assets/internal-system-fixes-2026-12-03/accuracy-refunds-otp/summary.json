@@ -1,0 +1,68 @@
+{
+  "phase": "accuracy-refunds-otp",
+  "exitCode": 1,
+  "classes": [
+    {
+      "name": "com.yieldengine.InternalAccuracyRegressionTest",
+      "tests": "10",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.SmtpOtpEmailSenderTest",
+      "tests": "9",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.SpeedSmsOtpSenderTest",
+      "tests": "19",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.ContactOtpDeliveryServiceTest",
+      "tests": "5",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.CustomerRefundIntegrationTest",
+      "tests": "5",
+      "failures": "3",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": [
+        {
+          "test": "fullRefundAndRetryProduceOneReceiptAndOneBalancedPayment",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "expected: <REFUNDED> but was: <PENDING>"
+        },
+        {
+          "test": "concurrentRetriesAndDistinctTransfersCannotDoubleRefund",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "expected: <60000> but was: <0>"
+        },
+        {
+          "test": "partialRefundsCannotOverpayAndCompleteOnlyTheRecordedAmount",
+          "type": "org.opentest4j.AssertionFailedError",
+          "message": "expected: <30000> but was: <0>"
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "tests": 48,
+    "failures": 3,
+    "errors": 0,
+    "skipped": 0
+  }
+}

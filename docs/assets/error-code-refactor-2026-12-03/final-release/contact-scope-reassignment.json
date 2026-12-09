@@ -1,0 +1,18 @@
+{
+  "id": "3d58806b-a8bb-4125-9b0f-66ce28aa211b",
+  "kind": "user-directed-single-file-reassignment",
+  "at": "2026-12-03T20:39:16.027320+07:00",
+  "fromReservation": "codex-payos-01a2351e",
+  "to": "codex",
+  "scopes": [
+    "src/main/java/com/yieldengine/service/ContactVerificationService.java"
+  ],
+  "authorization": "Current user quoted the remaining ContactVerificationService/no-deploy status and instructed: hãy thực hiện. Reassign only this file to finish the requested refactor; do not claim original owner acknowledgment.",
+  "sourceSha256": "4a1343623b733dc8ad4ad8d084c744d92b95a9db21b5ca27ca75302779457678",
+  "ownerAcknowledgmentReceived": false,
+  "ownerNotification": {
+    "queued": true,
+    "stdout": "Queued message 01a23c21-779c-7c23-bbf1-c30fee98f1c7 for thread 01a2351e-ddc7-7403-9d09-025ad1c12f62."
+  },
+  "otherScopesPreserved": true
+}

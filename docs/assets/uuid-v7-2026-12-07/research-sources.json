@@ -1,0 +1,62 @@
+[
+  {
+    "url": "https://www.rfc-editor.org/rfc/rfc9562.html",
+    "final_url": "https://www.rfc-editor.org/rfc/rfc9562.html",
+    "title": "RFC 9562: Universally Unique IDentifiers (UUIDs)",
+    "published_date": "2024-05"
+  },
+  {
+    "url": "https://github.com/f4b6a3/uuid-creator",
+    "final_url": "https://github.com/f4b6a3/uuid-creator",
+    "title": "GitHub - f4b6a3/uuid-creator: UUID Creator is a Java library for generating Universally Unique Identifiers. It generates all standard identifiers from UUIDv1 to UUIDv7. It also provides an alternative to the classic JDK's UUID (alt.GUID), many codecs (codec.*) and several utilities (util.*).",
+    "published_date": null
+  },
+  {
+    "url": "https://docs.jboss.org/hibernate/orm/6.5/javadocs/org/hibernate/annotations/IdGeneratorType.html",
+    "final_url": "https://docs.hibernate.org/orm/6.5/javadocs/org/hibernate/annotations/IdGeneratorType.html",
+    "title": "IdGeneratorType (Hibernate Javadocs)",
+    "published_date": null
+  },
+  {
+    "url": "https://github.com/f4b6a3/uuid-creator/blob/uuid-creator-6.1.1/src/main/java/com/github/f4b6a3/uuid/UuidCreator.java",
+    "final_url": "https://github.com/f4b6a3/uuid-creator/blob/uuid-creator-6.1.1/src/main/java/com/github/f4b6a3/uuid/UuidCreator.java",
+    "title": "uuid-creator/src/main/java/com/github/f4b6a3/uuid/UuidCreator.java at uuid-creator-6.1.1 · f4b6a3/uuid-creator",
+    "published_date": null
+  },
+  {
+    "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/saga-orchestration.html",
+    "final_url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/saga-orchestration.html",
+    "title": "Saga orchestration pattern - AWS Prescriptive Guidance",
+    "published_date": null
+  },
+  {
+    "url": "https://www.postgresql.org/docs/16/functions-uuid.html",
+    "final_url": "https://www.postgresql.org/docs/16/functions-uuid.html",
+    "title": "9.14. UUID Functions",
+    "published_date": "2026-08-13T12:52:44.176831"
+  },
+  {
+    "url": "https://payos.vn/docs/api",
+    "final_url": "https://payos.vn/docs/api/",
+    "title": "payOS API | payOS",
+    "published_date": null
+  },
+  {
+    "url": "https://payos.vn/docs/du-lieu-tra-ve/webhook",
+    "final_url": "https://payos.vn/docs/du-lieu-tra-ve/webhook/",
+    "title": "Webhook thông tin thanh toán | payOS",
+    "published_date": null
+  },
+  {
+    "url": "https://payos.vn/docs/du-lieu-tra-ve/return-url",
+    "final_url": "https://payos.vn/docs/du-lieu-tra-ve/return-url/",
+    "title": "Return URL | payOS",
+    "published_date": null
+  },
+  {
+    "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html",
+    "final_url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html",
+    "title": "Transactional outbox pattern - AWS Prescriptive Guidance",
+    "published_date": null
+  }
+]

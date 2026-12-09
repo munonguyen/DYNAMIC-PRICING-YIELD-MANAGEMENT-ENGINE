@@ -1,0 +1,86 @@
+[
+  {
+    "mode": "customer",
+    "lang": "vi",
+    "width": 390,
+    "checks": [
+      "Customer submits a reservation-bound refund complaint",
+      "Submitted case is visible to customer",
+      "Private evidence upload remains attached to the case",
+      "Layout fits viewport without horizontal overflow",
+      "No browser runtime errors"
+    ],
+    "errors": [],
+    "productionRequests": false
+  },
+  {
+    "mode": "customer",
+    "lang": "en",
+    "width": 1440,
+    "checks": [
+      "Customer submits a reservation-bound refund complaint",
+      "Submitted case is visible to customer",
+      "Private evidence upload remains attached to the case",
+      "Layout fits viewport without horizontal overflow",
+      "No browser runtime errors"
+    ],
+    "errors": [],
+    "productionRequests": false
+  },
+  {
+    "mode": "finance",
+    "lang": "vi",
+    "width": 390,
+    "checks": [
+      "Reviewer sees verified collection alongside requested refund",
+      "Rejected decision preserves input and leaves case unchanged",
+      "Finance decision submits version, reason and approved amount",
+      "Approval leads to reconciliation without claiming a completed bank refund",
+      "Layout fits viewport without horizontal overflow",
+      "No browser runtime errors"
+    ],
+    "errors": [],
+    "productionRequests": false
+  },
+  {
+    "mode": "finance",
+    "lang": "en",
+    "width": 1440,
+    "checks": [
+      "Reviewer sees verified collection alongside requested refund",
+      "Rejected decision preserves input and leaves case unchanged",
+      "Finance decision submits version, reason and approved amount",
+      "Approval leads to reconciliation without claiming a completed bank refund",
+      "Layout fits viewport without horizontal overflow",
+      "No browser runtime errors"
+    ],
+    "errors": [],
+    "productionRequests": false
+  },
+  {
+    "mode": "refund",
+    "lang": "vi",
+    "width": 390,
+    "checks": [
+      "Bank receipt retains selected evidence hash",
+      "Partial reconciliation refreshes the remaining obligation",
+      "Layout fits viewport without horizontal overflow",
+      "No browser runtime errors"
+    ],
+    "errors": [],
+    "productionRequests": false
+  },
+  {
+    "mode": "refund",
+    "lang": "en",
+    "width": 1440,
+    "checks": [
+      "Bank receipt retains selected evidence hash",
+      "Partial reconciliation refreshes the remaining obligation",
+      "Layout fits viewport without horizontal overflow",
+      "No browser runtime errors"
+    ],
+    "errors": [],
+    "productionRequests": false
+  }
+]

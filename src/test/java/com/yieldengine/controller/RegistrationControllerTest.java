@@ -52,11 +52,11 @@ class RegistrationControllerTest {
         verify(auth,never()).login(any());
     }
     @Test void invalidOrReplayedProofNeverCreatesAccount() throws Exception {
-        doThrow(new AppException("AUTH_TURNSTILE_INVALID","invalid",HttpStatus.FORBIDDEN)).when(verifier).verify(any(),eq("register"),isNull());
+        doThrow(new AppException(com.yieldengine.exception.ErrorCode.AUTH_TURNSTILE_INVALID, "invalid")).when(verifier).verify(any(),eq("register"),isNull());
         register(request).andExpect(status().isForbidden()); verifyNoInteractions(auth,state);
     }
     @Test void duplicateAccountNeverGrantsEmailPermission() throws Exception {
-        when(auth.register(any())).thenThrow(new AppException("AUTH_USERNAME_TAKEN","duplicate",HttpStatus.CONFLICT));
+        when(auth.register(any())).thenThrow(new AppException(com.yieldengine.exception.ErrorCode.AUTH_USERNAME_TAKEN, "duplicate"));
         register(request).andExpect(status().isConflict());
         verify(state,never()).authorizeRegistrationEmail(any(),any());
     }

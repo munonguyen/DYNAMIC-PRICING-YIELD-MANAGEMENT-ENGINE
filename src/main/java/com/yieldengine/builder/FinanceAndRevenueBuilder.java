@@ -200,7 +200,7 @@ public final class FinanceAndRevenueBuilder {
                 .transactionsCount(row.txCount())
                 .collectedVolume(row.collectedVol())
                 .refundedVolume(row.refundedVol())
-                .netClearedVolume(Math.max(0L, row.collectedVol() - row.refundedVol()))
+                .netClearedVolume(row.collectedVol() - row.refundedVol())
                 .sharePct(grandCollected > 0 ? Math.round(row.collectedVol() * 1000.0 / grandCollected) / 10.0 : 0.0)
                 .build();
     }

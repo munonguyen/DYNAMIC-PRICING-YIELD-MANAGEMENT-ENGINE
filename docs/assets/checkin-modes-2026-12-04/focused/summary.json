@@ -1,0 +1,58 @@
+{
+  "phase": "focused",
+  "exitCode": 1,
+  "classes": [
+    {
+      "name": "com.yieldengine.service.TicketModeContractTest",
+      "tests": "6",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.controller.CheckinModesIntegrationTest",
+      "tests": "10",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.service.CheckInPinSecurityTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    },
+    {
+      "name": "com.yieldengine.i18n.NotificationMessagesContractTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "1",
+      "skipped": "0",
+      "failedCases": [
+        {
+          "test": "everyNotificationLiteralResolvesInEachBundleWithMatchingArguments",
+          "type": "java.lang.IllegalArgumentException",
+          "message": "Cannot format given Object as a Number"
+        }
+      ]
+    },
+    {
+      "name": "com.yieldengine.service.QrTicketEmailTest",
+      "tests": "5",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "failedCases": []
+    }
+  ],
+  "totals": {
+    "tests": 24,
+    "failures": 0,
+    "errors": 1,
+    "skipped": 0
+  }
+}

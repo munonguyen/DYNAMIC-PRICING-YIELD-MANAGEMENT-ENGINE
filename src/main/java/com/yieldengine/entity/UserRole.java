@@ -1,5 +1,7 @@
 package com.yieldengine.entity;
 
+import com.yieldengine.id.UuidV7Generated;
+
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -17,7 +19,7 @@ import java.util.UUID;
 public class UserRole {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
+    @UuidV7Generated
     private UUID id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

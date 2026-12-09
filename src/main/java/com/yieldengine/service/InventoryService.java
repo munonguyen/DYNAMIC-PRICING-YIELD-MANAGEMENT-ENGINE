@@ -1,5 +1,6 @@
 package com.yieldengine.service;
 
+import com.yieldengine.exception.ErrorCode;
 import com.yieldengine.builder.MarketplaceAndInventoryBuilder;
 import com.yieldengine.record.marketplace.*;
 import com.yieldengine.dto.request.CreateTimeSlotRequest;
@@ -413,9 +414,7 @@ public class InventoryService {
         long daysAhead = ChronoUnit.DAYS.between(today, targetDate);
         int maxDays = group.resolvedMaxAdvanceDays();
         if (daysAhead > maxDays) {
-            throw new BusinessConflictException(
-                    "BOOKING_HORIZON_EXCEEDED",
-                    Boolean.TRUE.equals(group.getAllowNextMonthBooking())
+            throw new BusinessConflictException(ErrorCode.BOOKING_HORIZON_EXCEEDED, Boolean.TRUE.equals(group.getAllowNextMonthBooking())
                             ? "Cụm sân mở đặt lịch trước tối đa " + maxDays + " ngày."
                             : "Chủ sân hiện chỉ mở đặt lịch trước tối đa " + maxDays + " ngày (chưa mở tháng sau).");
         }
@@ -544,7 +543,8 @@ public class InventoryService {
         }
     }
 
-    private List<PublishedListingResponse> assembleListings(List<ResourceGroup> groups, Instant from, Instant to) {
+    // Shared by the bounded public catalogue reader; groups must already be visibility-filtered.
+    List<PublishedListingResponse> assembleListings(List<ResourceGroup> groups, Instant from, Instant to) {
         if (groups.isEmpty())
             return List.of();
         var groupIds = groups.stream().map(ResourceGroup::getId).toList();
@@ -860,9 +860,7 @@ public class InventoryService {
             if (candidate.isEmpty()) {
                 String slotText = lockRow.startAt() != null ? slotFormatter.format(lockRow.startAt())
                         : lockRow.periodText();
-                throw new BusinessConflictException(
-                        "UNIT_HAS_UNTRANSFERABLE_ORDERS",
-                        Messages.get("inventory.unit_cannot_reassign_full", sourceUnit.getUnitNumber(), slotText));
+                throw new BusinessConflictException(ErrorCode.UNIT_HAS_UNTRANSFERABLE_ORDERS, Messages.get("inventory.unit_cannot_reassign_full", sourceUnit.getUnitNumber(), slotText));
             }
 
             UUID targetUnitId = candidate.get().unitId();
@@ -976,10 +974,10 @@ public class InventoryService {
         ResourceGroup group = getResourceGroup(request.getGroupId());
         ZoneId zone = com.yieldengine.utils.TimeAndRangeUtils.resolveZoneId(group.getTimezone());
         if (!OperatingHoursWindow.scheduleCovers(group.getOperatingHours(), request.getSlotStart(), request.getSlotEnd(), zone)) {
-            throw new BusinessConflictException("VENUE_CLOSED", "Khung giờ nằm ngoài giờ hoạt động đã cài đặt.");
+            throw new BusinessConflictException(ErrorCode.VENUE_CLOSED, "Khung giờ nằm ngoài giờ hoạt động đã cài đặt.");
         }
         if (timeSlotRepository.existsById(new SlotId(group.getId(), request.getSlotStart()))) {
-            throw new BusinessConflictException("SLOT_ALREADY_EXISTS", "Khung giờ này đã được tạo cho cụm sân.");
+            throw new BusinessConflictException(ErrorCode.SLOT_ALREADY_EXISTS);
         }
 
         int capacity = (request.getTotalCapacity() != null && request.getTotalCapacity() > 0)

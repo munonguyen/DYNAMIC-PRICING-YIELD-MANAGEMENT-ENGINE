@@ -1,0 +1,1108 @@
+{
+  "sourceBaseline": "/var/folders/l6/2k48kj0x05lb8v9w0ds80z0c0000gn/T/arena-errorcode-baseline-0ng5he7w",
+  "namedCallSites": [
+    {
+      "file": "src/main/java/com/yieldengine/security/RbacGuard.java",
+      "exception": "UnauthorizedException",
+      "code": "AUTH_SESSION_REQUIRED",
+      "status": "UNAUTHORIZED",
+      "descriptor": "AUTH_SESSION_REQUIRED",
+      "messageExpression": "Messages.get(\"auth.session_required\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/security/RbacGuard.java",
+      "exception": "ForbiddenAccessException",
+      "code": "AUTH_FORBIDDEN_PLATFORM",
+      "status": "FORBIDDEN",
+      "descriptor": "AUTH_FORBIDDEN_PLATFORM",
+      "messageExpression": "Messages.get(\"auth.forbidden_platform\", Arrays.toString(allowedRoles))"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/security/RbacGuard.java",
+      "exception": "ForbiddenAccessException",
+      "code": "AUTH_FORBIDDEN_ROLE",
+      "status": "FORBIDDEN",
+      "descriptor": "AUTH_FORBIDDEN_ROLE",
+      "messageExpression": "Messages.get(\"auth.forbidden_role\", Arrays.toString(allowedRoles))"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/security/RbacGuard.java",
+      "exception": "ForbiddenAccessException",
+      "code": "AUTH_FORBIDDEN_TENANT",
+      "status": "FORBIDDEN",
+      "descriptor": "AUTH_FORBIDDEN_TENANT",
+      "messageExpression": "Messages.get(\"auth.forbidden_tenant\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/security/RbacGuard.java",
+      "exception": "ForbiddenAccessException",
+      "code": "AUTH_FORBIDDEN_TENANT_ACCESS",
+      "status": "FORBIDDEN",
+      "descriptor": "AUTH_FORBIDDEN_TENANT_ACCESS",
+      "messageExpression": "Messages.get(\"auth.forbidden_tenant_access\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/security/RbacGuard.java",
+      "exception": "ForbiddenAccessException",
+      "code": "AUTH_FORBIDDEN_NO_TENANT",
+      "status": "FORBIDDEN",
+      "descriptor": "AUTH_FORBIDDEN_NO_TENANT",
+      "messageExpression": "Messages.get(\"auth.forbidden_no_tenant\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/security/turnstile/TurnstileErrors.java",
+      "exception": "AppException",
+      "code": "AUTH_TURNSTILE_REQUIRED",
+      "status": "FORBIDDEN",
+      "descriptor": "AUTH_TURNSTILE_REQUIRED",
+      "messageExpression": "Messages.isEnglish()\n                ? \"Complete the security verification before signing in.\"\n                : \"Vui lòng hoàn tất xác minh bảo mật trước khi đăng nhập.\""
+    },
+    {
+      "file": "src/main/java/com/yieldengine/security/turnstile/TurnstileErrors.java",
+      "exception": "AppException",
+      "code": "AUTH_TURNSTILE_INVALID",
+      "status": "FORBIDDEN",
+      "descriptor": "AUTH_TURNSTILE_INVALID",
+      "messageExpression": "Messages.isEnglish()\n                ? \"Security verification expired or was not accepted. Please verify again.\"\n                : \"Xác minh bảo mật đã hết hạn hoặc không hợp lệ. Vui lòng xác minh lại.\""
+    },
+    {
+      "file": "src/main/java/com/yieldengine/security/turnstile/TurnstileErrors.java",
+      "exception": "AppException",
+      "code": "AUTH_TURNSTILE_UNAVAILABLE",
+      "status": "SERVICE_UNAVAILABLE",
+      "descriptor": "AUTH_TURNSTILE_UNAVAILABLE",
+      "messageExpression": "Messages.isEnglish()\n                ? \"Security verification is temporarily unavailable. Please try again.\"\n                : \"Xác minh bảo mật tạm thời chưa sẵn sàng. Vui lòng thử lại.\""
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/AccountCenterService.java",
+      "exception": "UnauthorizedException",
+      "code": "PROFILE_REAUTHENTICATION_REQUIRED",
+      "status": "UNAUTHORIZED",
+      "descriptor": "PROFILE_REAUTHENTICATION_REQUIRED",
+      "messageExpression": "Messages.get(\"account.contact_reauthentication_required\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/AccountantRevenueService.java",
+      "exception": "BusinessConflictException",
+      "code": "TAX_TREATMENT_NOT_CONFIGURED",
+      "status": "CONFLICT",
+      "descriptor": "TAX_TREATMENT_NOT_CONFIGURED",
+      "messageExpression": "\"Chưa có hồ sơ phân loại thuế và mức thuế được phê duyệt; không thể phát hành hóa đơn với thuế suất mặc định.\""
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/AuthService.java",
+      "exception": "UnauthorizedException",
+      "code": "AUTH_INVALID_CREDENTIALS",
+      "status": "UNAUTHORIZED",
+      "descriptor": "AUTH_INVALID_CREDENTIALS",
+      "messageExpression": "AuthAndRbacValidator.genericAuthError()"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/AuthService.java",
+      "exception": "UnauthorizedException",
+      "code": "AUTH_ACCOUNT_LOCKED",
+      "status": "UNAUTHORIZED",
+      "descriptor": "AUTH_ACCOUNT_LOCKED",
+      "messageExpression": "Messages.get(\"auth.account_locked_now\", 15)"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/AuthService.java",
+      "exception": "UnauthorizedException",
+      "code": "AUTH_INVALID_CREDENTIALS_ATTEMPTS_LEFT",
+      "status": "UNAUTHORIZED",
+      "descriptor": "AUTH_INVALID_CREDENTIALS_ATTEMPTS_LEFT",
+      "messageExpression": "Messages.get(\"auth.invalid_credentials_attempts_left\", remaining)"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/AuthService.java",
+      "exception": "UnauthorizedException",
+      "code": "AUTH_INVALID_CREDENTIALS",
+      "status": "UNAUTHORIZED",
+      "descriptor": "AUTH_INVALID_CREDENTIALS",
+      "messageExpression": "AuthAndRbacValidator.genericAuthError()"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/AuthService.java",
+      "exception": "AppException",
+      "code": "AUTH_EMAIL_VERIFICATION_REQUIRED",
+      "status": "FORBIDDEN",
+      "descriptor": "AUTH_EMAIL_VERIFICATION_REQUIRED",
+      "messageExpression": "Messages.get(\"auth.email_verification_required\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/AuthService.java",
+      "exception": "BusinessConflictException",
+      "code": "AUTH_GOOGLE_UNVERIFIED_LOCAL_EMAIL",
+      "status": "CONFLICT",
+      "descriptor": "AUTH_GOOGLE_UNVERIFIED_LOCAL_EMAIL",
+      "messageExpression": "Messages.get(\"auth.google_unverified_local_email\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/AuthService.java",
+      "exception": "UnauthorizedException",
+      "code": "AUTH_INVALID_CREDENTIALS",
+      "status": "UNAUTHORIZED",
+      "descriptor": "AUTH_INVALID_CREDENTIALS",
+      "messageExpression": "AuthAndRbacValidator.genericAuthError()"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/AuthService.java",
+      "exception": "UnauthorizedException",
+      "code": "AUTH_INVALID_CREDENTIALS",
+      "status": "UNAUTHORIZED",
+      "descriptor": "AUTH_INVALID_CREDENTIALS",
+      "messageExpression": "AuthAndRbacValidator.genericAuthError()"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/AuthService.java",
+      "exception": "BusinessConflictException",
+      "code": "AUTH_EMAIL_ALREADY_VERIFIED",
+      "status": "CONFLICT",
+      "descriptor": "AUTH_EMAIL_ALREADY_VERIFIED",
+      "messageExpression": "Messages.get(\"auth.email_already_verified\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/AuthService.java",
+      "exception": "UnauthorizedException",
+      "code": "AUTH_EMAIL_VERIFICATION_REQUIRED",
+      "status": "UNAUTHORIZED",
+      "descriptor": "AUTH_EMAIL_VERIFICATION_REQUIRED_FOR_ACTIVATION",
+      "messageExpression": "Messages.get(\"auth.email_verification_required\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/BankAndIdentityKycService.java",
+      "exception": "BusinessConflictException",
+      "code": "BANK_KYC_ALREADY_PENDING",
+      "status": "CONFLICT",
+      "descriptor": "BANK_KYC_ALREADY_PENDING",
+      "messageExpression": "Messages.get(\"kyc.bank_already_pending\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/BankAndIdentityKycService.java",
+      "exception": "BusinessConflictException",
+      "code": "DIRECT_TRANSFER_DISABLED_ESCROW_ONLY",
+      "status": "CONFLICT",
+      "descriptor": "DIRECT_TRANSFER_DISABLED_ESCROW_ONLY",
+      "messageExpression": "Messages.get(\"kyc.direct_transfer_disabled\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/BookingOrchestratorService.java",
+      "exception": "BusinessConflictException",
+      "code": "METERED_POLICY_INVALID",
+      "status": "CONFLICT",
+      "descriptor": "METERED_POLICY_INVALID",
+      "messageExpression": "Messages.get(\"inventory.metered_config_invalid\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/BookingOrchestratorService.java",
+      "exception": "BusinessConflictException",
+      "code": "VENUE_CLOSED",
+      "status": "CONFLICT",
+      "descriptor": "VENUE_CLOSED",
+      "messageExpression": "Messages.get(\"booking.venue_closed_in_window\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/BookingOrchestratorService.java",
+      "exception": "BusinessConflictException",
+      "code": "PAYMENT_PROVIDER_NOT_ENABLED",
+      "status": "CONFLICT",
+      "descriptor": "PAYMENT_PROVIDER_NOT_ENABLED",
+      "messageExpression": "Messages.get(\"booking.payment_provider_not_enabled\", provider)"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/BookingOrchestratorService.java",
+      "exception": "BusinessConflictException",
+      "code": "METERED_PREPAYMENT_REQUIRED",
+      "status": "CONFLICT",
+      "descriptor": "METERED_PREPAYMENT_REQUIRED",
+      "messageExpression": "Messages.get(\"booking.metered_prepayment_online_required\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/CheckInService.java",
+      "exception": "BusinessConflictException",
+      "code": "BOOKING_QR_REVOKED_OR_MISMATCHED",
+      "status": "CONFLICT",
+      "descriptor": "BOOKING_QR_REVOKED_OR_MISMATCHED",
+      "messageExpression": "Messages.get(\"checkin.qr_revoked_or_mismatched\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/CheckInService.java",
+      "exception": "BusinessConflictException",
+      "code": "METERED_REQUIRES_START_STOP",
+      "status": "CONFLICT",
+      "descriptor": "METERED_REQUIRES_START_STOP",
+      "messageExpression": "Messages.get(\"checkin.metered_requires_start_stop\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/CheckInService.java",
+      "exception": "BusinessConflictException",
+      "code": "BALANCE_ONLINE_REQUIRED",
+      "status": "CONFLICT",
+      "descriptor": "BALANCE_ONLINE_REQUIRED",
+      "messageExpression": "Messages.get(\"checkin.balance_online_required\", remaining)"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/CheckoutPaymentService.java",
+      "exception": "BusinessConflictException",
+      "code": "PAYMENT_PROVIDER_NOT_ENABLED",
+      "status": "CONFLICT",
+      "descriptor": "PAYMENT_PROVIDER_NOT_ENABLED",
+      "messageExpression": "\"payOS is not enabled.\""
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/CommunityHubService.java",
+      "exception": "ResourceNotFoundException",
+      "code": "COMMUNITY_POST_NOT_FOUND",
+      "status": "NOT_FOUND",
+      "descriptor": "COMMUNITY_POST_NOT_FOUND",
+      "messageExpression": "Messages.get(\"community.post_not_found\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/CommunityHubService.java",
+      "exception": "ForbiddenAccessException",
+      "code": "AUTH_FORBIDDEN_POST",
+      "status": "FORBIDDEN",
+      "descriptor": "AUTH_FORBIDDEN_POST",
+      "messageExpression": "Messages.get(\"community.post_manage_forbidden\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/CommunityHubService.java",
+      "exception": "ResourceNotFoundException",
+      "code": "COMMUNITY_POST_NOT_FOUND",
+      "status": "NOT_FOUND",
+      "descriptor": "COMMUNITY_POST_NOT_FOUND",
+      "messageExpression": "Messages.get(\"community.post_not_found\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/CommunityHubService.java",
+      "exception": "BusinessConflictException",
+      "code": "COMMUNITY_POST_NOT_PUBLISHED",
+      "status": "CONFLICT",
+      "descriptor": "COMMUNITY_POST_NOT_PUBLISHED",
+      "messageExpression": "Messages.get(\"community.post_not_approved\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/CommunityHubService.java",
+      "exception": "ResourceNotFoundException",
+      "code": "COMMUNITY_COMMENT_NOT_FOUND",
+      "status": "NOT_FOUND",
+      "descriptor": "COMMUNITY_COMMENT_NOT_FOUND",
+      "messageExpression": "Messages.get(\"community.comment_not_found\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/CommunityHubService.java",
+      "exception": "ResourceNotFoundException",
+      "code": "COMMUNITY_POST_NOT_FOUND",
+      "status": "NOT_FOUND",
+      "descriptor": "COMMUNITY_POST_NOT_FOUND",
+      "messageExpression": "Messages.get(\"community.post_not_found\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/CommunityHubService.java",
+      "exception": "ResourceNotFoundException",
+      "code": "REPORT_TARGET_NOT_FOUND",
+      "status": "NOT_FOUND",
+      "descriptor": "REPORT_TARGET_NOT_FOUND",
+      "messageExpression": "Messages.get(\"community.report_target_not_found\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/CommunityHubService.java",
+      "exception": "ResourceNotFoundException",
+      "code": "COMMUNITY_POST_NOT_FOUND",
+      "status": "NOT_FOUND",
+      "descriptor": "COMMUNITY_POST_NOT_FOUND",
+      "messageExpression": "Messages.get(\"community.post_not_found\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/CommunityHubService.java",
+      "exception": "ResourceNotFoundException",
+      "code": "REPORT_TARGET_NOT_FOUND",
+      "status": "NOT_FOUND",
+      "descriptor": "REPORT_TARGET_NOT_FOUND",
+      "messageExpression": "Messages.get(\"community.report_target_not_found\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/ContactVerificationService.java",
+      "exception": "BusinessConflictException",
+      "code": "CHECKOUT_PHONE_REQUIRED",
+      "status": "CONFLICT",
+      "descriptor": "CHECKOUT_PHONE_REQUIRED",
+      "messageExpression": "Messages.get(\"contact_verify.checkout_phone_only\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/ContactVerificationService.java",
+      "exception": "BusinessConflictException",
+      "code": "CHECKOUT_PHONE_REQUIRED",
+      "status": "CONFLICT",
+      "descriptor": "CHECKOUT_PHONE_REQUIRED",
+      "messageExpression": "Messages.get(\"contact_verify.checkout_phone_only\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/ContactVerificationService.java",
+      "exception": "BusinessConflictException",
+      "code": "PHONE_VERIFICATION_REQUIRED",
+      "status": "CONFLICT",
+      "descriptor": "PHONE_VERIFICATION_REQUIRED",
+      "messageExpression": "Messages.get(\"contact_verify.phone_required_for_booking\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/ContactVerificationService.java",
+      "exception": "BusinessConflictException",
+      "code": "AUTH_EMAIL_ALREADY_VERIFIED",
+      "status": "CONFLICT",
+      "descriptor": "AUTH_EMAIL_ALREADY_VERIFIED",
+      "messageExpression": "Messages.get(\"auth.email_already_verified\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/ContactVerificationService.java",
+      "exception": "BusinessConflictException",
+      "code": "AUTH_EMAIL_ALREADY_VERIFIED",
+      "status": "CONFLICT",
+      "descriptor": "AUTH_EMAIL_ALREADY_VERIFIED",
+      "messageExpression": "Messages.get(\"auth.email_already_verified\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/ContactVerificationService.java",
+      "exception": "AppException",
+      "code": "OTP_CHANNEL_UNAVAILABLE",
+      "status": "SERVICE_UNAVAILABLE",
+      "descriptor": "OTP_CHANNEL_UNAVAILABLE",
+      "messageExpression": "Messages.get(\"EMAIL\".equals(channel) ? \"contact_verify.channel_unavailable.email\" : \"contact_verify.channel_unavailable.sms\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/CourtDiscoveryService.java",
+      "exception": "BusinessConflictException",
+      "code": "COURT_PROFILE_VERSION_CONFLICT",
+      "status": "CONFLICT",
+      "descriptor": "COURT_PROFILE_VERSION_CONFLICT",
+      "messageExpression": "\"Court details changed. Reload them before saving.\""
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/CourtFloorPlanService.java",
+      "exception": "BusinessConflictException",
+      "code": "FLOORPLAN_VERSION_CONFLICT",
+      "status": "CONFLICT",
+      "descriptor": "FLOORPLAN_VERSION_CONFLICT",
+      "messageExpression": "Messages.get(\"booking.floorplan_stale\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/CourtReviewService.java",
+      "exception": "ResourceNotFoundException",
+      "code": "REVIEW_BOOKING_NOT_FOUND",
+      "status": "NOT_FOUND",
+      "descriptor": "REVIEW_BOOKING_NOT_FOUND",
+      "messageExpression": "Messages.get(\"review.booking_not_found\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/CourtReviewService.java",
+      "exception": "BusinessConflictException",
+      "code": "REVIEW_BOOKING_NOT_ELIGIBLE",
+      "status": "CONFLICT",
+      "descriptor": "REVIEW_BOOKING_NOT_ELIGIBLE",
+      "messageExpression": "Messages.get(\"review.reservation_not_eligible\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/CourtReviewService.java",
+      "exception": "BusinessConflictException",
+      "code": "REVIEW_ALREADY_EXISTS",
+      "status": "CONFLICT",
+      "descriptor": "REVIEW_ALREADY_EXISTS",
+      "messageExpression": "Messages.get(\"review.already_submitted\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/CourtReviewService.java",
+      "exception": "ResourceNotFoundException",
+      "code": "REVIEW_NOT_FOUND",
+      "status": "NOT_FOUND",
+      "descriptor": "REVIEW_NOT_FOUND",
+      "messageExpression": "Messages.get(\"review.not_found\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/CourtReviewService.java",
+      "exception": "ForbiddenAccessException",
+      "code": "AUTH_FORBIDDEN_REVIEW",
+      "status": "FORBIDDEN",
+      "descriptor": "AUTH_FORBIDDEN_REVIEW",
+      "messageExpression": "Messages.get(\"review.edit_forbidden\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/CourtReviewService.java",
+      "exception": "BusinessConflictException",
+      "code": "REVIEW_EDIT_LIMIT",
+      "status": "CONFLICT",
+      "descriptor": "REVIEW_EDIT_LIMIT",
+      "messageExpression": "Messages.get(\"review.edit_limit_2\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/CourtReviewService.java",
+      "exception": "ResourceNotFoundException",
+      "code": "REVIEW_NOT_FOUND",
+      "status": "NOT_FOUND",
+      "descriptor": "REVIEW_NOT_FOUND",
+      "messageExpression": "Messages.get(\"review.not_found\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/CourtReviewService.java",
+      "exception": "ResourceNotFoundException",
+      "code": "REVIEW_NOT_FOUND",
+      "status": "NOT_FOUND",
+      "descriptor": "REVIEW_NOT_FOUND",
+      "messageExpression": "Messages.get(\"review.not_found\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/CourtReviewService.java",
+      "exception": "ForbiddenAccessException",
+      "code": "AUTH_FORBIDDEN_TENANT",
+      "status": "FORBIDDEN",
+      "descriptor": "AUTH_FORBIDDEN_TENANT",
+      "messageExpression": "Messages.get(\"review.reply_tenant_mismatch\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/CourtReviewService.java",
+      "exception": "ResourceNotFoundException",
+      "code": "REVIEW_NOT_FOUND",
+      "status": "NOT_FOUND",
+      "descriptor": "REVIEW_NOT_FOUND",
+      "messageExpression": "Messages.get(\"review.not_found\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/GoogleOAuthService.java",
+      "exception": "UnauthorizedException",
+      "code": "AUTH_GOOGLE_EXCHANGE_FAILED",
+      "status": "UNAUTHORIZED",
+      "descriptor": "AUTH_GOOGLE_EXCHANGE_FAILED",
+      "messageExpression": "Messages.get(\"auth.google_exchange_failed\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/GoogleOAuthService.java",
+      "exception": "BusinessConflictException",
+      "code": "AUTH_GOOGLE_DISABLED",
+      "status": "CONFLICT",
+      "descriptor": "AUTH_GOOGLE_DISABLED",
+      "messageExpression": "Messages.get(\"auth.google_disabled\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/InventoryService.java",
+      "exception": "BusinessConflictException",
+      "code": "BOOKING_HORIZON_EXCEEDED",
+      "status": "CONFLICT",
+      "descriptor": "BOOKING_HORIZON_EXCEEDED",
+      "messageExpression": "Boolean.TRUE.equals(group.getAllowNextMonthBooking())\n                            ? \"Cụm sân mở đặt lịch trước tối đa \" + maxDays + \" ngày.\"\n                            : \"Chủ sân hiện chỉ mở đặt lịch trước tối đa \" + maxDays + \" ngày (chưa mở tháng sau).\""
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/InventoryService.java",
+      "exception": "BusinessConflictException",
+      "code": "UNIT_HAS_UNTRANSFERABLE_ORDERS",
+      "status": "CONFLICT",
+      "descriptor": "UNIT_HAS_UNTRANSFERABLE_ORDERS",
+      "messageExpression": "Messages.get(\"inventory.unit_cannot_reassign_full\", sourceUnit.getUnitNumber(), slotText)"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/InventoryService.java",
+      "exception": "BusinessConflictException",
+      "code": "VENUE_CLOSED",
+      "status": "CONFLICT",
+      "descriptor": "VENUE_CLOSED",
+      "messageExpression": "\"Khung giờ nằm ngoài giờ hoạt động đã cài đặt.\""
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/InventoryService.java",
+      "exception": "BusinessConflictException",
+      "code": "SLOT_ALREADY_EXISTS",
+      "status": "CONFLICT",
+      "descriptor": "SLOT_ALREADY_EXISTS",
+      "messageExpression": "\"Khung giờ này đã được tạo cho cụm sân.\""
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/MeteredRentalService.java",
+      "exception": "BusinessConflictException",
+      "code": "METERED_RESERVATION_NOT_CONFIRMED",
+      "status": "CONFLICT",
+      "descriptor": "METERED_RESERVATION_NOT_CONFIRMED",
+      "messageExpression": "Messages.get(\"booking.qr_issue_requires_confirmed\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/MeteredRentalService.java",
+      "exception": "BusinessConflictException",
+      "code": "METERED_SESSION_NOT_STARTABLE",
+      "status": "CONFLICT",
+      "descriptor": "METERED_SESSION_NOT_STARTABLE",
+      "messageExpression": "Messages.get(\"checkin.metered_session_not_startable\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/MeteredRentalService.java",
+      "exception": "BusinessConflictException",
+      "code": "BOOKING_QR_ALREADY_USED",
+      "status": "CONFLICT",
+      "descriptor": "BOOKING_QR_ALREADY_USED",
+      "messageExpression": "Messages.get(\"booking.qr_already_used\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/MeteredRentalService.java",
+      "exception": "BusinessConflictException",
+      "code": "METERED_START_OUTSIDE_WINDOW",
+      "status": "CONFLICT",
+      "descriptor": "METERED_START_OUTSIDE_WINDOW",
+      "messageExpression": "Messages.get(\"checkin.metered_start_outside_window\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/MeteredRentalService.java",
+      "exception": "BusinessConflictException",
+      "code": "METERED_MINIMUM_EXCEEDS_REMAINING_WINDOW",
+      "status": "CONFLICT",
+      "descriptor": "METERED_MINIMUM_EXCEEDS_REMAINING_WINDOW",
+      "messageExpression": "Messages.get(\"checkin.metered_minimum_exceeds_window\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/MeteredRentalService.java",
+      "exception": "BusinessConflictException",
+      "code": "METERED_SESSION_NOT_STARTED",
+      "status": "CONFLICT",
+      "descriptor": "METERED_SESSION_NOT_STARTED",
+      "messageExpression": "Messages.get(\"checkin.metered_session_not_started\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/MeteredRentalService.java",
+      "exception": "BusinessConflictException",
+      "code": "METERED_SESSION_NOT_ACTIVE",
+      "status": "CONFLICT",
+      "descriptor": "METERED_SESSION_NOT_ACTIVE",
+      "messageExpression": "Messages.get(\"checkin.metered_session_not_active\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/MeteredRentalService.java",
+      "exception": "ForbiddenAccessException",
+      "code": "METERED_SESSION_FORBIDDEN",
+      "status": "FORBIDDEN",
+      "descriptor": "METERED_SESSION_FORBIDDEN",
+      "messageExpression": "Messages.get(\"auth.forbidden_resource\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/MeteredRentalService.java",
+      "exception": "BusinessConflictException",
+      "code": "METERED_RESERVATION_NOT_CONFIRMED",
+      "status": "CONFLICT",
+      "descriptor": "METERED_RESERVATION_NOT_CONFIRMED",
+      "messageExpression": "Messages.get(\"booking.qr_issue_requires_confirmed\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/MeteredRentalService.java",
+      "exception": "BusinessConflictException",
+      "code": "METERED_POLICY_SNAPSHOT_INVALID",
+      "status": "CONFLICT",
+      "descriptor": "METERED_POLICY_SNAPSHOT_INVALID",
+      "messageExpression": "Messages.get(\"inventory.metered_config_invalid\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/MeteredRentalService.java",
+      "exception": "BusinessConflictException",
+      "code": "BOOKING_QR_REVOKED_OR_MISMATCHED",
+      "status": "CONFLICT",
+      "descriptor": "BOOKING_QR_REVOKED_OR_MISMATCHED",
+      "messageExpression": "Messages.get(\"checkin.qr_revoked_or_mismatched\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/MeteredRentalService.java",
+      "exception": "BusinessConflictException",
+      "code": "METERED_MODE_REQUIRED",
+      "status": "CONFLICT",
+      "descriptor": "METERED_MODE_REQUIRED",
+      "messageExpression": "Messages.get(\"checkin.metered_mode_required\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/MeteredRentalService.java",
+      "exception": "BusinessConflictException",
+      "code": "METERED_PREPAYMENT_REQUIRED",
+      "status": "CONFLICT",
+      "descriptor": "METERED_PREPAYMENT_REQUIRED",
+      "messageExpression": "Messages.get(\"checkin.metered_prepayment_required\", capAmount)"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/MeteredRentalService.java",
+      "exception": "BusinessConflictException",
+      "code": "METERED_POLICY_SNAPSHOT_INVALID",
+      "status": "CONFLICT",
+      "descriptor": "METERED_POLICY_SNAPSHOT_INVALID",
+      "messageExpression": "Messages.get(\"inventory.metered_config_invalid\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/MeteredRentalService.java",
+      "exception": "BusinessConflictException",
+      "code": "METERED_IDEMPOTENCY_KEY_MISMATCH",
+      "status": "CONFLICT",
+      "descriptor": "METERED_IDEMPOTENCY_KEY_MISMATCH",
+      "messageExpression": "Messages.get(\"checkin.metered_idempotency_mismatch\", phase)"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/MeteredRentalService.java",
+      "exception": "BusinessConflictException",
+      "code": "METERED_IDEMPOTENCY_KEY_REQUIRED",
+      "status": "CONFLICT",
+      "descriptor": "METERED_IDEMPOTENCY_KEY_REQUIRED",
+      "messageExpression": "Messages.get(\"checkin.metered_idempotency_key_required\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/ModerationService.java",
+      "exception": "ResourceNotFoundException",
+      "code": "COMMUNITY_POST_NOT_FOUND",
+      "status": "NOT_FOUND",
+      "descriptor": "COMMUNITY_POST_NOT_FOUND",
+      "messageExpression": "Messages.get(\"community.post_not_found\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/ModerationService.java",
+      "exception": "ResourceNotFoundException",
+      "code": "COMMUNITY_COMMENT_NOT_FOUND",
+      "status": "NOT_FOUND",
+      "descriptor": "COMMUNITY_COMMENT_NOT_FOUND",
+      "messageExpression": "Messages.get(\"moderation.comment_not_found\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/ModerationService.java",
+      "exception": "ResourceNotFoundException",
+      "code": "REVIEW_NOT_FOUND",
+      "status": "NOT_FOUND",
+      "descriptor": "REVIEW_NOT_FOUND",
+      "messageExpression": "Messages.get(\"moderation.review_not_found\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/ModerationService.java",
+      "exception": "ResourceNotFoundException",
+      "code": "REPORT_NOT_FOUND",
+      "status": "NOT_FOUND",
+      "descriptor": "REPORT_NOT_FOUND",
+      "messageExpression": "Messages.get(\"moderation.report_not_found\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/ModerationService.java",
+      "exception": "ResourceNotFoundException",
+      "code": "KEYWORD_RULE_NOT_FOUND",
+      "status": "NOT_FOUND",
+      "descriptor": "KEYWORD_RULE_NOT_FOUND",
+      "messageExpression": "Messages.get(\"moderation.keyword_rule_not_found\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/PricingEngineService.java",
+      "exception": "BusinessConflictException",
+      "code": "METERED_POLICY_INVALID",
+      "status": "CONFLICT",
+      "descriptor": "METERED_POLICY_INVALID",
+      "messageExpression": "Messages.get(\"inventory.metered_config_invalid\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/PricingEngineService.java",
+      "exception": "BusinessConflictException",
+      "code": "VENUE_CLOSED",
+      "status": "CONFLICT",
+      "descriptor": "VENUE_CLOSED",
+      "messageExpression": "Messages.get(\"booking.venue_closed_in_window\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/QrTicketEmailService.java",
+      "exception": "BusinessConflictException",
+      "code": "PROFILE_EMAIL_VERIFICATION_REQUIRED",
+      "status": "CONFLICT",
+      "descriptor": "PROFILE_EMAIL_VERIFICATION_REQUIRED",
+      "messageExpression": "Messages.get(\"email.ticket.verified_profile_required\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/QrTicketEmailService.java",
+      "exception": "BusinessConflictException",
+      "code": "PROFILE_EMAIL_VERIFICATION_REQUIRED",
+      "status": "CONFLICT",
+      "descriptor": "PROFILE_EMAIL_VERIFICATION_REQUIRED",
+      "messageExpression": "Messages.get(\"email.ticket.verified_profile_required\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/TimeSlotSequenceHelper.java",
+      "exception": "BusinessConflictException",
+      "code": "DURATION_OUT_OF_RANGE",
+      "status": "CONFLICT",
+      "descriptor": "DURATION_OUT_OF_RANGE",
+      "messageExpression": "Messages.get(\"timeslot.duration_out_of_range\", maxAllowed)"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/TimeSlotSequenceHelper.java",
+      "exception": "BusinessConflictException",
+      "code": "BOOKING_HORIZON_EXCEEDED",
+      "status": "CONFLICT",
+      "descriptor": "BOOKING_HORIZON_EXCEEDED",
+      "messageExpression": "Boolean.TRUE.equals(group.getAllowNextMonthBooking())\n                            ? Messages.get(\"timeslot.horizon_exceeded\", maxDays)\n                            : Messages.get(\"timeslot.horizon_next_month_locked\", maxDays)"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/VenueMasterFloorService.java",
+      "exception": "BusinessConflictException",
+      "code": "VENUE_FLOOR_VERSION_CONFLICT",
+      "status": "CONFLICT",
+      "descriptor": "VENUE_FLOOR_VERSION_CONFLICT",
+      "messageExpression": "Messages.get(\"masterfloor.version_conflict\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/payos/PayOsBalanceService.java",
+      "exception": "BusinessConflictException",
+      "code": "PAYMENT_PROVIDER_NOT_ENABLED",
+      "status": "CONFLICT",
+      "descriptor": "PAYMENT_PROVIDER_NOT_ENABLED",
+      "messageExpression": "\"payOS is not enabled for this venue.\""
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/payos/PayOsBalanceService.java",
+      "exception": "BusinessConflictException",
+      "code": "PAYOS_BALANCE_NOT_PAYABLE",
+      "status": "CONFLICT",
+      "descriptor": "PAYOS_BALANCE_NOT_PAYABLE",
+      "messageExpression": "\"No payable balance remains in this payment window.\""
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/payos/PayOsBalanceService.java",
+      "exception": "BusinessConflictException",
+      "code": "LEGACY_PAYMENT_REVIEW_REQUIRED",
+      "status": "CONFLICT",
+      "descriptor": "LEGACY_PAYMENT_REVIEW_REQUIRED",
+      "messageExpression": "\"Reconcile the historical pending payment first.\""
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/payos/PayOsBalanceService.java",
+      "exception": "BusinessConflictException",
+      "code": "PAYOS_PAYMENT_CONFLICT",
+      "status": "CONFLICT",
+      "descriptor": "PAYOS_PAYMENT_CONFLICT",
+      "messageExpression": "\"Reconcile the existing payOS balance first.\""
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/payos/PayOsBalanceService.java",
+      "exception": "BusinessConflictException",
+      "code": "PAYOS_BALANCE_PENDING",
+      "status": "CONFLICT",
+      "descriptor": "PAYOS_BALANCE_PENDING",
+      "messageExpression": "\"Resolve the pending online balance before collecting at the venue.\""
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/payos/PayOsGatewayClient.java",
+      "exception": "AppException",
+      "code": "PAYOS_NOT_CONFIGURED",
+      "status": "SERVICE_UNAVAILABLE",
+      "descriptor": "PAYOS_NOT_CONFIGURED",
+      "messageExpression": "\"payOS collection is not configured or enabled.\""
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/payos/PayOsGatewayClient.java",
+      "exception": "AppException",
+      "code": "PAYOS_RESULT_PENDING",
+      "status": "SERVICE_UNAVAILABLE",
+      "descriptor": "PAYOS_RESULT_PENDING",
+      "messageExpression": "\"payOS response is not yet verified. Retry this payment attempt; do not create another order.\""
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/payos/PayOsPaymentTransactions.java",
+      "exception": "BusinessConflictException",
+      "code": "PAYOS_PAYMENT_CONFLICT",
+      "status": "CONFLICT",
+      "descriptor": "PAYOS_PAYMENT_CONFLICT",
+      "messageExpression": "message"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/service/payos/PayOsSignature.java",
+      "exception": "AppException",
+      "code": "PAYOS_INVALID_SIGNATURE",
+      "status": "BAD_REQUEST",
+      "descriptor": "PAYOS_INVALID_SIGNATURE",
+      "messageExpression": "\"Invalid payOS signed data.\""
+    },
+    {
+      "file": "src/main/java/com/yieldengine/utils/CommunityRateLimiter.java",
+      "exception": "BusinessConflictException",
+      "code": "COMMUNITY_RATE_LIMITED",
+      "status": "CONFLICT",
+      "descriptor": "COMMUNITY_RATE_LIMITED",
+      "messageExpression": "Messages.get(\"community.rate_limited\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/utils/CommunityRateLimiter.java",
+      "exception": "BusinessConflictException",
+      "code": "COMMUNITY_RATE_LIMITED",
+      "status": "CONFLICT",
+      "descriptor": "COMMUNITY_RATE_LIMITED",
+      "messageExpression": "Messages.get(\"community.rate_limited\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/AuthAndRbacValidator.java",
+      "exception": "BusinessConflictException",
+      "code": "AUTH_USERNAME_TAKEN",
+      "status": "CONFLICT",
+      "descriptor": "AUTH_USERNAME_TAKEN",
+      "messageExpression": "Messages.get(\"auth.username_taken\", username.trim())"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/AuthAndRbacValidator.java",
+      "exception": "BusinessConflictException",
+      "code": "AUTH_EMAIL_TAKEN",
+      "status": "CONFLICT",
+      "descriptor": "AUTH_EMAIL_TAKEN",
+      "messageExpression": "Messages.get(\"auth.email_taken\", email.trim())"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/AuthAndRbacValidator.java",
+      "exception": "UnauthorizedException",
+      "code": "AUTH_ACCOUNT_INACTIVE",
+      "status": "UNAUTHORIZED",
+      "descriptor": "AUTH_ACCOUNT_INACTIVE",
+      "messageExpression": "Messages.get(\"auth.account_inactive\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/AuthAndRbacValidator.java",
+      "exception": "UnauthorizedException",
+      "code": "AUTH_ACCOUNT_LOCKED",
+      "status": "UNAUTHORIZED",
+      "descriptor": "AUTH_ACCOUNT_LOCKED",
+      "messageExpression": "Messages.get(\"auth.account_temporarily_locked\", remainMins)"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/AuthAndRbacValidator.java",
+      "exception": "UnauthorizedException",
+      "code": "AUTH_ACCOUNT_LOCKED",
+      "status": "UNAUTHORIZED",
+      "descriptor": "AUTH_ACCOUNT_LOCKED",
+      "messageExpression": "Messages.get(\"auth.account_locked_now\", 15)"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/AuthAndRbacValidator.java",
+      "exception": "BusinessConflictException",
+      "code": "AUTH_LAST_ADMIN",
+      "status": "CONFLICT",
+      "descriptor": "AUTH_LAST_ADMIN",
+      "messageExpression": "Messages.get(\"auth.last_admin_lock\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/AuthAndRbacValidator.java",
+      "exception": "ResourceNotFoundException",
+      "code": "AUTH_VENUE_NOT_FOUND",
+      "status": "NOT_FOUND",
+      "descriptor": "AUTH_VENUE_NOT_FOUND",
+      "messageExpression": "Messages.get(\"auth.venue_not_found\", tenantId)"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/AuthAndRbacValidator.java",
+      "exception": "BusinessConflictException",
+      "code": "AUTH_ROLE_ASSIGNED",
+      "status": "CONFLICT",
+      "descriptor": "AUTH_ROLE_ASSIGNED",
+      "messageExpression": "Messages.get(\"auth.role_already_assigned\", role.getCode())"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/AuthAndRbacValidator.java",
+      "exception": "ResourceNotFoundException",
+      "code": "AUTH_VENUE_NOT_FOUND",
+      "status": "NOT_FOUND",
+      "descriptor": "AUTH_VENUE_NOT_FOUND",
+      "messageExpression": "Messages.get(\"auth.venue_not_found\", tenantId)"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/BookingAndOpsValidator.java",
+      "exception": "ForbiddenAccessException",
+      "code": "BOOKING_CANCEL_FORBIDDEN",
+      "status": "FORBIDDEN",
+      "descriptor": "BOOKING_CANCEL_FORBIDDEN",
+      "messageExpression": "Messages.get(\"booking.cancel_forbidden\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/BookingAndOpsValidator.java",
+      "exception": "ForbiddenAccessException",
+      "code": "BOOKING_QR_FORBIDDEN",
+      "status": "FORBIDDEN",
+      "descriptor": "BOOKING_QR_FORBIDDEN",
+      "messageExpression": "Messages.get(\"booking.qr_issue_forbidden\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/BookingAndOpsValidator.java",
+      "exception": "BusinessConflictException",
+      "code": "BOOKING_QR_NOT_CONFIRMED",
+      "status": "CONFLICT",
+      "descriptor": "BOOKING_QR_NOT_CONFIRMED",
+      "messageExpression": "Messages.get(\"booking.qr_issue_requires_confirmed\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/BookingAndOpsValidator.java",
+      "exception": "ForbiddenAccessException",
+      "code": "BOOKING_QR_TENANT_MISMATCH",
+      "status": "FORBIDDEN",
+      "descriptor": "BOOKING_QR_TENANT_MISMATCH",
+      "messageExpression": "Messages.get(\"booking.qr_scan_forbidden\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/BookingAndOpsValidator.java",
+      "exception": "BusinessConflictException",
+      "code": "BOOKING_QR_ALREADY_USED",
+      "status": "CONFLICT",
+      "descriptor": "BOOKING_QR_ALREADY_USED",
+      "messageExpression": "Messages.get(\"booking.qr_already_used\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/BookingAndOpsValidator.java",
+      "exception": "ForbiddenAccessException",
+      "code": "BOOKING_MANUAL_CHECKIN_FORBIDDEN",
+      "status": "FORBIDDEN",
+      "descriptor": "BOOKING_MANUAL_CHECKIN_FORBIDDEN",
+      "messageExpression": "Messages.get(\"booking.manual_checkin_forbidden\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/BookingAndOpsValidator.java",
+      "exception": "BusinessConflictException",
+      "code": "BOOKING_ALREADY_CHECKED_IN",
+      "status": "CONFLICT",
+      "descriptor": "BOOKING_ALREADY_CHECKED_IN",
+      "messageExpression": "Messages.get(\"booking.manual_checkin_duplicate\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/BookingAndOpsValidator.java",
+      "exception": "ForbiddenAccessException",
+      "code": "BOOKING_VENUE_FORBIDDEN",
+      "status": "FORBIDDEN",
+      "descriptor": "BOOKING_VENUE_FORBIDDEN",
+      "messageExpression": "Messages.get(\"booking.venue_ops_forbidden\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/BookingAndOpsValidator.java",
+      "exception": "BusinessConflictException",
+      "code": "BOOKING_NOSHOW_TOO_EARLY",
+      "status": "CONFLICT",
+      "descriptor": "BOOKING_NOSHOW_TOO_EARLY",
+      "messageExpression": "Messages.get(\"booking.noshow_grace_not_elapsed\", graceMinutes)"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/BookingAndOpsValidator.java",
+      "exception": "ForbiddenAccessException",
+      "code": "CHAT_STAFF_DISABLED",
+      "status": "FORBIDDEN",
+      "descriptor": "CHAT_STAFF_DISABLED",
+      "messageExpression": "Messages.get(\"booking.chat_staff_disabled\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/BookingAndOpsValidator.java",
+      "exception": "ForbiddenAccessException",
+      "code": "CHAT_FORBIDDEN",
+      "status": "FORBIDDEN",
+      "descriptor": "CHAT_FORBIDDEN",
+      "messageExpression": "Messages.get(\"booking.chat_forbidden_user\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/BookingAndOpsValidator.java",
+      "exception": "ForbiddenAccessException",
+      "code": "CHAT_LIST_FORBIDDEN",
+      "status": "FORBIDDEN",
+      "descriptor": "CHAT_LIST_FORBIDDEN",
+      "messageExpression": "Messages.get(\"booking.chat_list_forbidden\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/CourtFloorPlanValidator.java",
+      "exception": "BusinessConflictException",
+      "code": "FLOORPLAN_VERSION_CONFLICT",
+      "status": "CONFLICT",
+      "descriptor": "FLOORPLAN_VERSION_CONFLICT",
+      "messageExpression": "Messages.get(\"booking.floorplan_stale\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/InventoryAndPolicyValidator.java",
+      "exception": "BusinessConflictException",
+      "code": "SPORT_CODE_EXISTS",
+      "status": "CONFLICT",
+      "descriptor": "SPORT_CODE_EXISTS",
+      "messageExpression": "Messages.get(\"inventory.sport_code_exists\", normalizedCode)"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/InventoryAndPolicyValidator.java",
+      "exception": "BusinessConflictException",
+      "code": "PUBLISH_NEEDS_ACTIVE_UNITS",
+      "status": "CONFLICT",
+      "descriptor": "PUBLISH_NEEDS_ACTIVE_UNITS",
+      "messageExpression": "Messages.get(\"inventory.publish_needs_active_units\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/InventoryAndPolicyValidator.java",
+      "exception": "BusinessConflictException",
+      "code": "PUBLISH_NEEDS_YIELD_RULE",
+      "status": "CONFLICT",
+      "descriptor": "PUBLISH_NEEDS_YIELD_RULE",
+      "messageExpression": "Messages.get(\"inventory.publish_needs_yield_rule\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/InventoryAndPolicyValidator.java",
+      "exception": "BusinessConflictException",
+      "code": "UNIT_CODE_EXISTS",
+      "status": "CONFLICT",
+      "descriptor": "UNIT_CODE_EXISTS",
+      "messageExpression": "Messages.get(\"inventory.unit_code_exists\", code)"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/InventoryAndPolicyValidator.java",
+      "exception": "BusinessConflictException",
+      "code": "UNIT_CODE_EXISTS",
+      "status": "CONFLICT",
+      "descriptor": "UNIT_CODE_EXISTS",
+      "messageExpression": "Messages.get(\"inventory.unit_code_exists\", nextCode)"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/InventoryAndPolicyValidator.java",
+      "exception": "BusinessConflictException",
+      "code": "UNIT_LAST_ACTIVE",
+      "status": "CONFLICT",
+      "descriptor": "UNIT_LAST_ACTIVE",
+      "messageExpression": "Messages.get(\"inventory.unit_last_active_guard\")"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/InventoryAndPolicyValidator.java",
+      "exception": "BusinessConflictException",
+      "code": "UNIT_HAS_ACTIVE_ORDERS",
+      "status": "CONFLICT",
+      "descriptor": "UNIT_HAS_ACTIVE_ORDERS",
+      "messageExpression": "Messages.get(\"inventory.unit_busy_active_orders\", unit.getUnitNumber())"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/ReviewAndCommunityValidator.java",
+      "exception": "BusinessConflictException",
+      "code": "CONTENT_TOXIC_BLOCKED",
+      "status": "CONFLICT",
+      "descriptor": "CONTENT_TOXIC_BLOCKED",
+      "messageExpression": "Messages.get(\"community.toxic_blocked\", formatFlags(scan.matchedFlags()))"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/ReviewAndCommunityValidator.java",
+      "exception": "BusinessConflictException",
+      "code": "CONTENT_TOXIC_BLOCKED",
+      "status": "CONFLICT",
+      "descriptor": "CONTENT_TOXIC_BLOCKED",
+      "messageExpression": "Messages.get(\"community.toxic_blocked\", formatFlags(scan.matchedFlags()))"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/ReviewAndCommunityValidator.java",
+      "exception": "BusinessConflictException",
+      "code": "COMMUNITY_USER_MUTED",
+      "status": "CONFLICT",
+      "descriptor": "COMMUNITY_USER_MUTED",
+      "messageExpression": "Messages.get(\"community.user_muted\", untilStr, muteReason != null ? muteReason : Messages.get(\"community.default_mute_reason\"))"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/ReviewAndCommunityValidator.java",
+      "exception": "BusinessConflictException",
+      "code": "CONTENT_TOXIC_BLOCKED",
+      "status": "CONFLICT",
+      "descriptor": "CONTENT_TOXIC_BLOCKED",
+      "messageExpression": "Messages.get(\"community.toxic_blocked\", formatFlags(scan.matchedFlags()))"
+    },
+    {
+      "file": "src/main/java/com/yieldengine/validate/ReviewAndCommunityValidator.java",
+      "exception": "BusinessConflictException",
+      "code": "CONTENT_TOXIC_BLOCKED",
+      "status": "CONFLICT",
+      "descriptor": "CONTENT_TOXIC_BLOCKED",
+      "messageExpression": "Messages.get(\"community.toxic_blocked\", formatFlags(scan.matchedFlags()))"
+    }
+  ],
+  "reservedFilesUntouched": {
+    "src/main/java/com/yieldengine/exception/GlobalExceptionHandler.java": "codex-internal-fix-01a23ad2",
+    "src/main/java/com/yieldengine/service/CheckoutPaymentService.java": "codex-internal-fix-01a23ad2",
+    "src/main/java/com/yieldengine/service/ContactVerificationService.java": "codex-payos-01a2351e",
+    "src/main/java/com/yieldengine/service/ModerationService.java": "codex-internal-fix-01a23ad2"
+  },
+  "wireShapeUnchanged": true
+}

@@ -1,5 +1,8 @@
 package com.yieldengine.service;
 
+import com.yieldengine.id.UuidV7;
+
+import com.yieldengine.exception.ErrorCode;
 import com.yieldengine.entity.MeteredRentalSession;
 import com.yieldengine.entity.MeteredRentalSessionEvent;
 import com.yieldengine.entity.CheckIn;
@@ -60,8 +63,7 @@ public class MeteredRentalService {
                 payload.getSlotStart(), payload.getQrJti());
         requireMeteredReservation(reservation);
         if (!"CONFIRMED".equals(reservation.getStatus())) {
-            throw new BusinessConflictException("METERED_RESERVATION_NOT_CONFIRMED",
-                    Messages.get("booking.qr_issue_requires_confirmed"));
+            throw new BusinessConflictException(ErrorCode.METERED_RESERVATION_NOT_CONFIRMED);
         }
 
         Instant now = dbClockRepository.now();
@@ -80,21 +82,18 @@ public class MeteredRentalService {
             session = createReadySession(reservation);
         }
         if (session.getStatus() != MeteredRentalStatus.READY) {
-            throw new BusinessConflictException("METERED_SESSION_NOT_STARTABLE",
-                    Messages.get("checkin.metered_session_not_startable"));
+            throw new BusinessConflictException(ErrorCode.METERED_SESSION_NOT_STARTABLE);
         }
         if (checkInRepository.existsByReservationId(reservation.getReservationId())) {
-            throw new BusinessConflictException("BOOKING_QR_ALREADY_USED", Messages.get("booking.qr_already_used"));
+            throw new BusinessConflictException(ErrorCode.BOOKING_QR_ALREADY_USED);
         }
         if (now.isBefore(session.getStartedAt() == null ? reservation.getSlotStart() : session.getStartedAt())
                 || !now.isBefore(session.getHardEndAt())) {
-            throw new BusinessConflictException("METERED_START_OUTSIDE_WINDOW",
-                    Messages.get("checkin.metered_start_outside_window"));
+            throw new BusinessConflictException(ErrorCode.METERED_START_OUTSIDE_WINDOW);
         }
         long remainingMinutes = Duration.between(now, session.getHardEndAt()).toMinutes();
         if (remainingMinutes < session.getMinimumBillableMinutes()) {
-            throw new BusinessConflictException("METERED_MINIMUM_EXCEEDS_REMAINING_WINDOW",
-                    Messages.get("checkin.metered_minimum_exceeds_window"));
+            throw new BusinessConflictException(ErrorCode.METERED_MINIMUM_EXCEEDS_REMAINING_WINDOW);
         }
 
         session.setStatus(MeteredRentalStatus.ACTIVE);
@@ -128,8 +127,7 @@ public class MeteredRentalService {
 
         MeteredRentalSession session = sessionRepository
                 .lockByReservation(reservation.getReservationId(), reservation.getSlotStart())
-                .orElseThrow(() -> new BusinessConflictException("METERED_SESSION_NOT_STARTED",
-                        Messages.get("checkin.metered_session_not_started")));
+                .orElseThrow(() -> new BusinessConflictException(ErrorCode.METERED_SESSION_NOT_STARTED));
         Instant now = dbClockRepository.now();
         MeteredRentalSessionEvent priorStop = findEvent(session, "STOPPED");
         if (priorStop != null) {
@@ -137,8 +135,7 @@ public class MeteredRentalService {
             return toResponse(session, now);
         }
         if (session.getStatus() != MeteredRentalStatus.ACTIVE || session.getStartedAt() == null) {
-            throw new BusinessConflictException("METERED_SESSION_NOT_ACTIVE",
-                    Messages.get("checkin.metered_session_not_active"));
+            throw new BusinessConflictException(ErrorCode.METERED_SESSION_NOT_ACTIVE);
         }
 
         Instant stoppedAt = now.isAfter(session.getHardEndAt()) ? session.getHardEndAt() : now;
@@ -185,7 +182,7 @@ public class MeteredRentalService {
         Reservation reservation = reservationRepository.findByReservationId(reservationId)
                 .orElseThrow(() -> new ResourceNotFoundException(Messages.get("checkin.qr_not_found")));
         if (reservation.getUserId() == null || !reservation.getUserId().equals(actor.userId())) {
-            throw new ForbiddenAccessException("METERED_SESSION_FORBIDDEN", Messages.get("auth.forbidden_resource"));
+            throw new ForbiddenAccessException(ErrorCode.METERED_SESSION_FORBIDDEN);
         }
         requireMeteredReservation(reservation);
         Instant now = dbClockRepository.now();
@@ -204,8 +201,7 @@ public class MeteredRentalService {
 
     private MeteredRentalSession createReadySession(Reservation reservation) {
         if (!"CONFIRMED".equals(reservation.getStatus())) {
-            throw new BusinessConflictException("METERED_RESERVATION_NOT_CONFIRMED",
-                    Messages.get("booking.qr_issue_requires_confirmed"));
+            throw new BusinessConflictException(ErrorCode.METERED_RESERVATION_NOT_CONFIRMED);
         }
         Map<String, Object> snapshot = reservation.getPolicySnapshot();
         long rate = snapshotLong(snapshot, "meteredHourlyRateVnd");
@@ -213,11 +209,10 @@ public class MeteredRentalService {
         int minimum = Math.toIntExact(snapshotLong(snapshot, "meteredMinimumBillableMinutes"));
         Instant hardEnd = resolvedHardEnd(reservation);
         if (rate <= 0 || increment <= 0 || minimum <= 0 || !hardEnd.isAfter(reservation.getSlotStart())) {
-            throw new BusinessConflictException("METERED_POLICY_SNAPSHOT_INVALID",
-                    Messages.get("inventory.metered_config_invalid"));
+            throw new BusinessConflictException(ErrorCode.METERED_POLICY_SNAPSHOT_INVALID);
         }
         MeteredRentalSession session = MeteredRentalSession.builder()
-                .id(UUID.randomUUID())
+                .id(UuidV7.next())
                 .tenantId(reservation.getTenantId())
                 .groupId(reservation.getGroupId())
                 .reservationId(reservation.getReservationId())
@@ -240,16 +235,14 @@ public class MeteredRentalService {
                 || !reservation.getReservationId().equals(reservationId)
                 || !reservation.getSlotStart().equals(slotStart)
                 || reservation.getQrJti() == null || !reservation.getQrJti().equals(qrJti)) {
-            throw new BusinessConflictException("BOOKING_QR_REVOKED_OR_MISMATCHED",
-                    Messages.get("checkin.qr_revoked_or_mismatched"));
+            throw new BusinessConflictException(ErrorCode.BOOKING_QR_REVOKED_OR_MISMATCHED);
         }
     }
 
     private void requireMeteredReservation(Reservation reservation) {
         Map<String, Object> snapshot = reservation.getPolicySnapshot();
         if (snapshot == null || !"METERED".equals(snapshot.get("rentalMode"))) {
-            throw new BusinessConflictException("METERED_MODE_REQUIRED",
-                    Messages.get("checkin.metered_mode_required"));
+            throw new BusinessConflictException(ErrorCode.METERED_MODE_REQUIRED);
         }
     }
 
@@ -258,8 +251,7 @@ public class MeteredRentalService {
         long verifiedAmount = ticketPassService.resolveEscrowSettlementAmount(reservation);
         if (capAmount <= 0 || reservation.getDepositAmount() == null
                 || reservation.getDepositAmount() < capAmount || verifiedAmount < capAmount) {
-            throw new BusinessConflictException("METERED_PREPAYMENT_REQUIRED",
-                    Messages.get("checkin.metered_prepayment_required", capAmount));
+            throw new BusinessConflictException(ErrorCode.METERED_PREPAYMENT_REQUIRED, Messages.get("checkin.metered_prepayment_required", capAmount));
         }
     }
 
@@ -294,8 +286,7 @@ public class MeteredRentalService {
         if (value instanceof String text) {
             try { return Long.parseLong(text); } catch (NumberFormatException ignored) { }
         }
-        throw new BusinessConflictException("METERED_POLICY_SNAPSHOT_INVALID",
-                Messages.get("inventory.metered_config_invalid"));
+        throw new BusinessConflictException(ErrorCode.METERED_POLICY_SNAPSHOT_INVALID);
     }
 
     private MeteredRentalSessionEvent findEvent(MeteredRentalSession session, String type) {
@@ -305,15 +296,13 @@ public class MeteredRentalService {
     private void requireMatchingReplay(MeteredRentalSessionEvent event, String requestKey,
             UUID actorId, String phase) {
         if (!requestKey.equals(event.getIdempotencyKey()) || !actorId.equals(event.getActorId())) {
-            throw new BusinessConflictException("METERED_IDEMPOTENCY_KEY_MISMATCH",
-                    Messages.get("checkin.metered_idempotency_mismatch", phase));
+            throw new BusinessConflictException(ErrorCode.METERED_IDEMPOTENCY_KEY_MISMATCH, Messages.get("checkin.metered_idempotency_mismatch", phase));
         }
     }
 
     private String requireIdempotencyKey(String key) {
         if (!StringUtils.hasText(key) || key.trim().length() > 120) {
-            throw new BusinessConflictException("METERED_IDEMPOTENCY_KEY_REQUIRED",
-                    Messages.get("checkin.metered_idempotency_key_required"));
+            throw new BusinessConflictException(ErrorCode.METERED_IDEMPOTENCY_KEY_REQUIRED);
         }
         return key.trim();
     }
@@ -321,7 +310,7 @@ public class MeteredRentalService {
     private void recordEvent(MeteredRentalSession session, String type, String key,
             UUID actorId, Instant occurredAt) {
         eventRepository.saveAndFlush(MeteredRentalSessionEvent.builder()
-                .id(UUID.randomUUID())
+                .id(UuidV7.next())
                 .sessionId(session.getId())
                 .eventType(type)
                 .idempotencyKey(key)

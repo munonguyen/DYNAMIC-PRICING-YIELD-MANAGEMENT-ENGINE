@@ -1,0 +1,50 @@
+{
+  "scenarios": [
+    {
+      "name": "profile sends only after click and verifies through backend",
+      "pass": true
+    },
+    {
+      "name": "provider rejection cannot show sent or OTP form",
+      "pass": true
+    },
+    {
+      "name": "changed phone cancels late SMS response",
+      "pass": true
+    },
+    {
+      "name": "unmount cancels late profile verification",
+      "pass": true
+    },
+    {
+      "name": "matching Firebase readiness overrides absent legacy sender",
+      "pass": true
+    },
+    {
+      "name": "changed checkout reservation rejects late proof",
+      "pass": true
+    },
+    {
+      "name": "wrong project fails closed",
+      "pass": true
+    },
+    {
+      "name": "unavailable readiness fails closed",
+      "pass": true
+    },
+    {
+      "name": "disabled Firebase retains existing SMS path",
+      "pass": true
+    },
+    {
+      "name": "captcha delay never extends expired challenge",
+      "pass": true
+    },
+    {
+      "name": "desktop layout keeps phone controls usable",
+      "pass": true
+    }
+  ],
+  "realSmsSent": false,
+  "externalRequestsAllowed": false
+}

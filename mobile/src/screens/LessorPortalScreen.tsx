@@ -27,7 +27,8 @@ import type {
 } from '@/types/domain';
 import { mobileApiClient } from '@/services/apiClient';
 import { COLORS, RADII, SHADOWS, SPACING, TYPOGRAPHY } from '@/theme';
-import { formatDateTimeVi, formatVnd } from '@/utils/formatters';
+import { formatDateTimeVi, formatReviewStars, formatVnd } from '@/utils/formatters';
+import { courtFormatLabel, formatsForSport } from '@/data/courtFormats';
 import { PrimaryButton } from '@/components/common/PrimaryButton';
 import { PillChip } from '@/components/common/PillChip';
 import { QrMatrixView } from '@/components/common/QrMatrixView';
@@ -157,7 +158,8 @@ export const LessorPortalScreen: React.FC<LessorPortalScreenProps> = ({
   onOpenChat,
   onCatalogueChanged,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.resolvedLanguage || i18n.language || 'vi';
   const canEditSchedule = session.roles.some(
     (r) => r.roleCode === 'MANAGER' || r.roleCode === 'ADMIN'
   );
@@ -174,6 +176,8 @@ export const LessorPortalScreen: React.FC<LessorPortalScreenProps> = ({
   const [newGroupCode, setNewGroupCode] = useState('');
   const [newGroupName, setNewGroupName] = useState('');
   const [newGroupSport, setNewGroupSport] = useState(sports[0]?.code || 'PICKLEBALL');
+  const [newGroupFormatCodes, setNewGroupFormatCodes] = useState<string[]>([]);
+  const [newGroupCheckinMode, setNewGroupCheckinMode] = useState<'QR_STAFF' | 'PIN_COUNTER' | 'QR_AND_PIN'>('QR_STAFF');
   const [newGroupUnits, setNewGroupUnits] = useState('4');
   const [newGroupPrice, setNewGroupPrice] = useState('200000');
   const [newGroupAllowDirect, setNewGroupAllowDirect] = useState(false);
@@ -283,7 +287,7 @@ export const LessorPortalScreen: React.FC<LessorPortalScreenProps> = ({
     setError(null);
     const base = Math.max(50000, Number(newGroupPrice) || 200000);
     try {
-      await mobileApiClient.createManagedGroup({
+      const created = await mobileApiClient.createManagedGroup({
         tenantId,
         code: newGroupCode.trim().toUpperCase(),
         name: newGroupName.trim(),
@@ -294,11 +298,15 @@ export const LessorPortalScreen: React.FC<LessorPortalScreenProps> = ({
         maxPrice: Math.round(base * 1.6),
         depositPercent: 35,
         slotMinutes: 60,
-        checkinMode: 'QR_STAFF',
+        checkinMode: newGroupCheckinMode,
         balancePaymentMode: newGroupAllowDirect ? 'DIRECT_OPTIONAL' : 'AT_VENUE',
       });
+      if (created?.id && newGroupFormatCodes.length > 0) {
+        await mobileApiClient.saveCourtPlayProfile(created.id, newGroupFormatCodes, 0).catch(() => undefined);
+      }
       setNewGroupCode('');
       setNewGroupName('');
+      setNewGroupFormatCodes([]);
       setNewGroupAllowDirect(false);
       setNotice(t('lessorPortal.groupCreated'));
       await loadPortal();
@@ -1058,10 +1066,34 @@ export const LessorPortalScreen: React.FC<LessorPortalScreenProps> = ({
                       key={s.code}
                       label={s.name}
                       active={newGroupSport === s.code}
-                      onPress={() => setNewGroupSport(s.code)}
+                      onPress={() => {
+                        setNewGroupSport(s.code);
+                        setNewGroupFormatCodes([]);
+                      }}
                     />
                   ))}
                 </ScrollView>
+                <View style={{ gap: 6 }}>
+                  <Text style={styles.muted}>{t('lessorPortal.createFormatsTitle')}</Text>
+                  <Text style={[styles.muted, { fontSize: 11 }]}>{t('lessorPortal.createFormatsHint')}</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                    {formatsForSport(newGroupSport).map((f) => {
+                      const active = newGroupFormatCodes.includes(f.code);
+                      return (
+                        <PillChip
+                          key={f.code}
+                          label={`${courtFormatLabel(f, lang)} (${f.simultaneousPlayers})`}
+                          active={active}
+                          onPress={() =>
+                            setNewGroupFormatCodes((prev) =>
+                              prev.includes(f.code) ? prev.filter((c) => c !== f.code) : [...prev, f.code]
+                            )
+                          }
+                        />
+                      );
+                    })}
+                  </ScrollView>
+                </View>
                 <View style={styles.row2}>
                   <TextInput
                     value={newGroupUnits}
@@ -1077,6 +1109,25 @@ export const LessorPortalScreen: React.FC<LessorPortalScreenProps> = ({
                     keyboardType="numeric"
                     style={[styles.input, { flex: 1 }]}
                   />
+                </View>
+                <View style={{ gap: 6 }}>
+                  <Text style={styles.muted}>{t('lessorPortal.createCheckinModeTitle')}</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                    {(
+                      [
+                        { id: 'QR_STAFF' as const, label: t('lessorPortal.checkinModeQrOnly') },
+                        { id: 'PIN_COUNTER' as const, label: t('lessorPortal.checkinModePinOnly') },
+                        { id: 'QR_AND_PIN' as const, label: t('lessorPortal.checkinModeBoth') },
+                      ] as const
+                    ).map((opt) => (
+                      <PillChip
+                        key={opt.id}
+                        label={opt.label}
+                        active={newGroupCheckinMode === opt.id}
+                        onPress={() => setNewGroupCheckinMode(opt.id)}
+                      />
+                    ))}
+                  </ScrollView>
                 </View>
                 <View style={styles.rowBetween}>
                   <Text style={styles.muted}>{t('lessorPortal.allowDirectSwitch')}</Text>
@@ -1380,7 +1431,7 @@ export const LessorPortalScreen: React.FC<LessorPortalScreenProps> = ({
                 <View style={styles.card}>
                   <View style={styles.rowBetween}>
                     <Text style={styles.cardTitle}>
-                      {rev.authorName} • {'★'.repeat(Math.max(1, Math.round(rev.rating || 5)))}
+                      {rev.authorName} • {formatReviewStars(rev.rating)}
                     </Text>
                     <Text style={styles.badge}>{rev.groupName || t('lessorPortal.fallbackGroupBadge')}</Text>
                   </View>

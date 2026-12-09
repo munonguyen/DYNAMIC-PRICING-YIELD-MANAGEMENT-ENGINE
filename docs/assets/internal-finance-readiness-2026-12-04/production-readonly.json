@@ -1,0 +1,21 @@
+{
+  "observedAt": "2026-12-04T06:57:05.602491+00:00",
+  "appSha256": "28751ac0538bfc03730943edf8014a7707e230b932222adca957d2d43d45d183",
+  "service": "active",
+  "readOnly": true,
+  "aggregateExitCode": 0,
+  "aggregates": {
+    "schema": {
+      "version": 55,
+      "failed": 0,
+      "rows": 53
+    },
+    "unbalancedJournals": 0,
+    "journalTenantMismatch": 0,
+    "duplicateCheckins": 0,
+    "onlineSuccessWithoutGatewayProof": 0,
+    "pendingPayos": 0,
+    "paymentReviewQueue": 0,
+    "enabledMeteredGroups": 0
+  }
+}

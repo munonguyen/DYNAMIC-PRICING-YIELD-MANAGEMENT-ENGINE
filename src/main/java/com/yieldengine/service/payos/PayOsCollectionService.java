@@ -23,6 +23,9 @@ public class PayOsCollectionService {
     private final PayOsPaymentRepository links;
     private final PayOsGatewayClient gateway;
     private final PayOsSignature signature;
+    private final com.yieldengine.repository.saga.PaymentSagaRepository sagas;
+    private final com.yieldengine.service.saga.PaymentInboxService inbox;
+    private final com.yieldengine.service.saga.PaymentSagaWorker sagaWorker;
 
     public void create(CreateQrPaymentRequest request, UUID owner) {
         requireConfigured(); initiate(transactions.prepare(request, owner));
@@ -53,6 +56,12 @@ public class PayOsCollectionService {
     }
 
     private void initiate(Link link) {
+        if(sagas.owns(link.orderCode())) {
+            sagaWorker.drain(link.orderCode(),4);
+            var current=links.find(link.orderCode()).orElseThrow();
+            if(!"READY".equals(current.state())) throw PayOsGatewayClient.uncertain();
+            return;
+        }
         if ("READY".equals(link.state())) return;
         if (!links.claimGatewayCall(link.orderCode())) throw PayOsGatewayClient.uncertain();
         try {
@@ -96,7 +105,7 @@ public class PayOsCollectionService {
                 || PayOsSignature.text(data, "accountNumber").isBlank()
                 || PayOsSignature.text(data, "accountNumber").length() > 64) throw PayOsSignature.invalid();
         var link = links.find(code);
-        if (link.isPresent() && link.get().linkId() != null && link.get().account() == null
+        if (link.isPresent() && !sagas.owns(code) && link.get().linkId() != null && link.get().account() == null
                 && properties.channelFingerprint().equals(link.get().channel())
                 && link.get().linkId().equals(data.path("paymentLinkId").asText())) {
             var recovery = gateway.lookup(link.get());
@@ -108,7 +117,10 @@ public class PayOsCollectionService {
             var bankTime = LocalDateTime.parse(PayOsSignature.text(data, "transactionDateTime"),
                     DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss").withResolverStyle(ResolverStyle.STRICT))
                     .atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toInstant();
-            transactions.receive(data, signature.digest(data), bankTime);
+            if(link.isPresent() && sagas.owns(code)) {
+                inbox.persist(data,signature.digest(data),bankTime);
+                sagaWorker.drain(code,6);
+            } else transactions.receive(data, signature.digest(data), bankTime);
         } catch (java.time.DateTimeException error) {
             throw PayOsSignature.invalid();
         }

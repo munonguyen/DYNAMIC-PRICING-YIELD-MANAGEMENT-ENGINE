@@ -82,7 +82,7 @@ class QrTicketEmailTest {
     }
 
     @Test
-    @DisplayName("Dispatches HTML email with ZXing PNG QR attachment over real SMTP to munonguyen2005@gmail.com")
+    @DisplayName("Dispatches one related inline QR image over loopback SMTP without image attachments")
     void sendsRealMimeQrTicketEmailToMunonguyen2005() throws Exception {
         UUID tenantId = UUID.randomUUID();
         UUID groupId = UUID.randomUUID();
@@ -127,7 +127,6 @@ class QrTicketEmailTest {
         when(pricingEngineService.getActiveQrKeyId()).thenReturn("QR_KEY_2026_V1");
         when(priceLockTokenService.generateQrToken(any(), any(), any(), any(), any(), any()))
                 .thenReturn("eyJwbGFjZWhvbGRlciI6InFyIn0.SIGNATURE_HMAC");
-        when(priceLockTokenService.deriveCheckInPin(reservationId, qrJti)).thenReturn("482913");
 
         EmailDispatchResult result =
                 emailService.sendQrTicketEmailForReservation(reservationId, "munonguyen2005@gmail.com", "Nguyễn Muno");
@@ -147,18 +146,19 @@ class QrTicketEmailTest {
         List<Part> parts = mimeParts(received[0]);
         assertTrue(parts.stream().anyMatch(part -> hasContentId(part, "arenapulseBrand")));
         assertTrue(parts.stream().anyMatch(part -> hasContentId(part, "arenapulseTicketQr")));
-        assertTrue(parts.stream().anyMatch(part -> {
-            try {
-                return Part.ATTACHMENT.equalsIgnoreCase(part.getDisposition()) && part.isMimeType("image/png");
-            } catch (Exception error) {
-                throw new AssertionError(error);
-            }
-        }));
+        Part htmlPart = parts.stream().filter(part -> {
+            try { return part.isMimeType("text/html"); } catch (Exception error) { throw new AssertionError(error); }
+        }).findFirst().orElseThrow();
+        assertFalse(htmlPart.getContent().toString().contains("482913"));
+        org.mockito.Mockito.verify(priceLockTokenService, org.mockito.Mockito.never()).deriveCheckInPin(any(), any());
+        assertInlineMime(received[0], true);
     }
 
-    @Test
-    @DisplayName("Dispatches numeric PIN email without QR image or attachment for PIN_COUNTER venues")
-    void sendsPinOnlyEmailWithoutQrForNoScannerVenue() throws Exception {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"PIN_COUNTER", "MANUAL", "QR_AND_PIN"})
+    @DisplayName("Dispatches mode-specific related email with no separate attachments")
+    void sendsPinOnlyEmailWithoutQrForNoScannerVenue(String mode) throws Exception {
+        boolean dual = "QR_AND_PIN".equals(mode);
         UUID tenantId = UUID.randomUUID();
         UUID groupId = UUID.randomUUID();
         UUID bookingId = UUID.randomUUID();
@@ -170,7 +170,7 @@ class QrTicketEmailTest {
                 .checkinMode("PIN_COUNTER").build();
         ResourceGroup group = ResourceGroup.builder()
                 .tenant(tenant).code("PB_PIN").name("Cụm Không Máy Quét").noshowGraceMinutes(15)
-                .basePrice(180_000L).minPrice(120_000L).maxPrice(260_000L).checkinMode("PIN_COUNTER").build();
+                .basePrice(180_000L).minPrice(120_000L).maxPrice(260_000L).checkinMode(mode).build();
         group.setId(groupId);
 
         Unit unit = Unit.builder().tenantId(tenantId).resourceGroup(group).unitNumber("SAN_02").status("ACTIVE").build();
@@ -197,15 +197,19 @@ class QrTicketEmailTest {
         when(paymentRepository.sumSuccessfulPaidByBookingId(bookingId)).thenReturn(60_000L);
         when(paymentRepository.sumSuccessfulEscrowByBookingId(bookingId)).thenReturn(60_000L);
         when(priceLockTokenService.deriveCheckInPin(reservationId, qrJti)).thenReturn("651905");
+        if (dual) {
+            when(pricingEngineService.getActiveQrKeyId()).thenReturn("QR_KEY_2026_V1");
+            when(priceLockTokenService.generateQrToken(any(), any(), any(), any(), any(), any())).thenReturn("fixture-signed-qr");
+        }
 
         EmailDispatchResult result =
                 emailService.sendQrTicketEmailForReservation(reservationId, "bach@gmail.com", "Trần Hoàng Bách");
 
         assertTrue(result.sentOverSmtp());
-        assertEquals(0, result.qrPngBytes());
+        assertEquals(dual, result.qrPngBytes() > 0);
         MimeMessage[] received = greenMail.getReceivedMessages();
         assertEquals(1, received.length);
-        assertTrue(received[0].getSubject().contains("Mã số nhận sân"));
+        if (!dual) assertTrue(received[0].getSubject().contains("Mã số nhận sân"));
         List<Part> parts = mimeParts(received[0]);
         Part html = parts.stream().filter(part -> {
             try {
@@ -216,15 +220,41 @@ class QrTicketEmailTest {
         }).findFirst().orElseThrow();
         String body = html.getContent().toString();
         assertTrue(body.contains("651905"));
-        assertFalse(body.contains("arenapulseTicketQr"));
+        assertEquals(dual, body.contains("arenapulseTicketQr"));
+        assertFalse(body.contains("{{"));
+        assertFalse(body.contains("CODEX INTEGRATION GUIDE"));
         assertTrue(body.contains("cid:arenapulseBrand"));
         Part brand = parts.stream().filter(part -> hasContentId(part, "arenapulseBrand")).findFirst().orElseThrow();
         assertTrue(brand.isMimeType("image/png"));
         assertNotNull(javax.imageio.ImageIO.read(brand.getInputStream()));
-        assertFalse(parts.stream().anyMatch(part -> hasContentId(part, "arenapulseTicketQr")));
+        assertEquals(dual, parts.stream().anyMatch(part -> hasContentId(part, "arenapulseTicketQr")));
+        assertInlineMime(received[0], dual);
+    }
+
+    private static void assertInlineMime(MimeMessage message, boolean includesQr) throws Exception {
+        assertTrue(message.isMimeType("multipart/related"), message.getContentType());
+        List<Part> parts = mimeParts(message);
+        assertEquals(1, parts.stream().filter(part -> hasContentId(part, "arenapulseBrand")).count());
+        assertEquals(includesQr ? 1 : 0,
+                parts.stream().filter(part -> hasContentId(part, "arenapulseTicketQr")).count());
+        int htmlCount = 0, pngCount = 0;
         for (Part part : parts) {
             assertNotEquals(Part.ATTACHMENT, part.getDisposition());
+            assertFalse(part.isMimeType("multipart/mixed"));
+            if (part.isMimeType("image/png")) {
+                pngCount++;
+                assertEquals(Part.INLINE, part.getDisposition());
+                assertNotNull(javax.imageio.ImageIO.read(part.getInputStream()));
+            }
+            if (part.isMimeType("text/html")) {
+                htmlCount++;
+                String body = part.getContent().toString();
+                assertEquals(includesQr ? 1 : 0, body.split("cid:arenapulseTicketQr", -1).length - 1);
+                assertTrue(body.contains("white-space:nowrap;\">arenapulse.online</a>"));
+            }
         }
+        assertEquals(1, htmlCount);
+        assertEquals(includesQr ? 2 : 1, pngCount); // Brand plus exactly one QR only in QR-capable modes.
     }
 
     private static List<Part> mimeParts(Part part) throws Exception {
