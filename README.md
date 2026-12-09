@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="docs/assets/architecture-overview-2026-12-04/arenapulse-logo.svg" alt="ArenaPulse" width="340" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-overview-2026-12-04/arenapulse-logo-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/architecture-overview-2026-12-04/arenapulse-logo-light.png" />
+    <img src="docs/assets/architecture-overview-2026-12-04/arenapulse-logo-light.png" alt="ArenaPulse" width="340" />
+  </picture>
 </p>
 
 <h1 align="center">ArenaPulse</h1>
@@ -8,7 +12,7 @@
 <p align="center">
   <a href="https://arenapulse.online">Website</a> ·
   <a href="#kiến-trúc-hệ-thống">Kiến trúc hệ thống</a> ·
-  <a href="#kiến-trúc-aws">Kiến trúc AWS</a> ·
+  <a href="#kiến-trúc-aws--cicd">Kiến trúc AWS &amp; CI/CD</a> ·
   <a href="docs/assets/architecture-overview-2026-12-04/ArenaPulse-Architecture.drawio">Draw.io source</a>
 </p>
 
@@ -22,13 +26,15 @@ Luồng ứng dụng từ Web/Mobile đến backend, dữ liệu và các hệ t
 
 [Phóng to SVG](docs/assets/architecture-overview-2026-12-04/system-architecture.svg) · [Chỉnh sửa bằng Draw.io](docs/assets/architecture-overview-2026-12-04/ArenaPulse-Architecture.drawio)
 
-## Kiến trúc AWS
+## Kiến trúc AWS & CI/CD
 
-Sơ đồ hạ tầng theo các biên bản phát hành đã ghi nhận: **CloudFront → S3** cho Web; **CloudFront → EC2/nginx** cho API và Socket.IO. PostgreSQL/Redis là các kho ứng dụng hiện có; không mặc định chúng là RDS/ElastiCache. Đây là tài liệu kiến trúc, không phải một lần triển khai AWS mới.
+Sơ đồ hạ tầng và luồng phát hành theo các biên bản triển khai và pipeline hiện có:
+- **Runtime AWS (`ap-southeast-1`):** **CloudFront → S3 (OAC)** cho Web; **CloudFront → EC2/nginx** cho API (`arenapulse-backend` systemd) và Socket.IO. PostgreSQL/Redis là các kho ứng dụng hiện có; không mặc định chúng là RDS/ElastiCache.
+- **CI/CD ([`Jenkinsfile`](Jenkinsfile)):** **GitHub (`main`) → Jenkins LTS (Docker, JDK 21)** tự động quét thay đổi (`Poll SCM H/5`), build Backend (`Maven 3.9`) + Frontend (`Node 22`), lưu artifact JAR và dừng tại **Manual Release Gate** (`Approve Deploy`, tự động `SKIP` sau 10 phút) trước khi chạy `DRY_RUN_CHECK`, đẩy Web lên **S3 + CloudFront invalidation** qua **AWS IAM scoped user**, hoặc đẩy JAR qua **SSH/SCP** lên **EC2**.
 
-[![Kiến trúc triển khai AWS của ArenaPulse](docs/assets/architecture-overview-2026-12-04/aws-deployment.png)](docs/assets/architecture-overview-2026-12-04/aws-deployment.svg)
+[![Kiến trúc triển khai AWS và CI/CD của ArenaPulse](docs/assets/architecture-overview-2026-12-04/aws-deployment.png)](docs/assets/architecture-overview-2026-12-04/aws-deployment.svg)
 
-[Phóng to SVG](docs/assets/architecture-overview-2026-12-04/aws-deployment.svg) · [Nguồn và phạm vi xác minh](docs/architecture-overview-2026-12-04.md)
+[Phóng to SVG](docs/assets/architecture-overview-2026-12-04/aws-deployment.svg) · [Jenkinsfile](Jenkinsfile) · [Nguồn và phạm vi xác minh](docs/architecture-overview-2026-12-04.md)
 
 ### AWS Organization vNext — đề xuất
 
@@ -74,6 +80,7 @@ Người dùng chọn **Gần tôi** trong danh sách cho thuê, cho phép đị
 | Dữ liệu | PostgreSQL 16 · Redis · Caffeine |
 | Tìm kiếm / read model | PostgreSQL canonical; Elasticsearch tùy cấu hình |
 | Realtime | Node.js · Socket.IO |
+| CI/CD | Jenkins LTS (Docker) · Maven 3.9 · Node 22 · AWS CLI v2 · SSH/SCP |
 | Adapter tùy chọn | MongoDB · SMTP/SMS theo cấu hình |
 
 ## Chạy local

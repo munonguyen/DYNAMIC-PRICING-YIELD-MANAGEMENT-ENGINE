@@ -14,10 +14,13 @@ Ngày cập nhật tài liệu: **04/12/2026, giờ Việt Nam**. Ba sơ đồ l
 
 Đây là sơ đồ logic. Nó không tuyên bố mọi service/source local đã có trong artifact production. Tính năng “Gần tôi” được ghi riêng là **local vNext**.
 
-## Kiến trúc triển khai AWS
+## Kiến trúc triển khai AWS & CI/CD
 
-![Kiến trúc AWS](assets/architecture-overview-2026-12-04/aws-deployment.png)
+![Kiến trúc AWS và CI/CD](assets/architecture-overview-2026-12-04/aws-deployment.png)
 
+- **CI/CD (`Jenkinsfile`):** Jenkins LTS chạy trong Docker (JDK 21, Maven 3.9, Node 22, AWS CLI v2) kết nối GitHub qua SSH Deploy Key, tự động quét nhánh `main` (`Poll SCM H/5`), đóng gói JAR + `frontend/dist` và yêu cầu duyệt tay tại **Manual Release Gate** (`SKIP` / `DRY_RUN_CHECK` / `FRONTEND_S3` / `BACKEND_EC2`).
+- **Deploy Web (`CD-1`):** Dùng **AWS IAM scoped user** (chỉ cấp quyền `s3:ListBucket/GetObject/PutObject` cho bucket Web và `cloudfront:CreateInvalidation/GetInvalidation`) để đồng bộ `assets/` immutable (không `--delete`), cập nhật `index.html` (`no-cache`) và xoá cache CloudFront.
+- **Deploy Backend (`CD-2`):** Dùng SSH/SCP tải JAR lên EC2, tự động backup JAR cũ trước khi thay thế và restart service `arenapulse-backend`.
 - CloudFront cung cấp HTTPS tại `arenapulse.online`; certificate ACM cho edge nằm ở `us-east-1` theo biên bản hạ tầng.
 - Web build ở S3 được CloudFront truy cập qua origin access control.
 - `/api/*` và `/socket.io/*` được chuyển tới EC2/nginx. Spring Boot JAR và Node/Socket.IO là các runtime ứng dụng.

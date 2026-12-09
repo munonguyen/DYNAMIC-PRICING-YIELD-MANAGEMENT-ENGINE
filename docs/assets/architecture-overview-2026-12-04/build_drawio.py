@@ -5,12 +5,12 @@ import xml.etree.ElementTree as ET
 OUT = Path(__file__).resolve().parent
 INK='#232F3E'; GRAY='#667085'; GREEN='#16835D'; PURPLE='#8C4FFF'; ORANGE='#ED7100'; PINK='#E7157B'; BLUE='#147EBA'
 class Page:
- def __init__(self,id,title,subtitle):
+ def __init__(self,id,title,subtitle,width=1450,height=980):
   self.diagram=ET.Element('diagram',id=id,name=title)
-  self.model=ET.SubElement(self.diagram,'mxGraphModel',dx='1450',dy='980',grid='0',gridSize='10',page='1',pageScale='1',pageWidth='1450',pageHeight='980',background='#FFFFFF',math='0',shadow='0')
+  self.model=ET.SubElement(self.diagram,'mxGraphModel',dx=str(width),dy=str(height),grid='0',gridSize='10',page='1',pageScale='1',pageWidth=str(width),pageHeight=str(height),background='#FFFFFF',math='0',shadow='0')
   self.root=ET.SubElement(self.model,'root');ET.SubElement(self.root,'mxCell',id='0');ET.SubElement(self.root,'mxCell',id='1',parent='0');self.n=1
-  self.text(title,40,28,1370,45,28,bold=True)
-  self.text(subtitle,40,82,1370,35,16,color=GRAY)
+  self.text(title,40,28,width-80,45,28,bold=True)
+  self.text(subtitle,40,82,width-80,35,16,color=GRAY)
  def cell(self,label,x,y,w,h,style):
   self.n+=1;id=str(self.n);v=ET.SubElement(self.root,'mxCell',id=id,parent='1',vertex='1',value=label,style=style)
   ET.SubElement(v,'mxGeometry',x=str(x),y=str(y),width=str(w),height=str(h),attrib={'as':'geometry'});return id
@@ -70,28 +70,45 @@ system.edge([(470,500),(470,675),(502,675),(502,755)],'Payment API / callback')
 system.edge([(820,270),(930,270),(930,675),(810,675),(810,755)],'OAuth / delivery')
 system.note('LOCAL vNEXT: “Near me” → opt-in position → PostgreSQL bounding box + Haversine → sorted rental list → Google Maps directions.\nNearby source is tested locally; production activation and real venue-coordinate verification are separate.',40,900,1350,66)
 
-aws=Page('aws-deployment','ArenaPulse | AWS DEPLOYMENT ARCHITECTURE','Existing deployment topology from recorded release evidence • ap-southeast-1 origin • proposed Organization shown on a separate page')
-aws.group('DEPLOYMENT CONTEXT · AWS + EXTERNAL PROVIDERS',280,145,1110,650,PURPLE)
-aws.icon('Users & applications\narenapulse.online','users',90,420,GRAY,resource=False,w=70)
-aws.icon('Amazon CloudFront\nHTTPS edge distribution','cloudfront',420,410,PURPLE,w=76)
-aws.icon('AWS Certificate Manager\nTLS · us-east-1','certificate_manager',425,210,GREEN,w=64)
-aws.icon('Amazon S3\nWeb build · OAC','s3',760,210,GREEN,w=76)
-aws.box('External providers\npayOS · Google OAuth',1060,220,260,90,GRAY,size=18)
-aws.group('AMAZON EC2 ORIGIN · SINGAPORE',660,430,680,320,ORANGE)
-aws.icon('Amazon EC2\nApplication host','ec2',690,485,ORANGE,w=62)
-aws.box('nginx\nAPI + Socket.IO routing',835,485,185,65,ORANGE,size=17)
-aws.box('Spring Boot JAR\nNode.js / Socket.IO',1090,485,215,65,GREEN,size=17)
-aws.db('PostgreSQL\nExisting application database',865,620,w=125,h=58)
-aws.db('Redis\nExisting session store',1130,620,w=125,h=58)
-aws.edge([(160,455),(420,455)],'1 · HTTPS')
-aws.edge([(496,435),(590,435),(590,175),(798,175),(798,210)],'2a · Web assets')
-aws.edge([(496,455),(585,455),(585,615),(815,615),(815,516),(835,516)],'2b · /api/* and /socket.io/*')
-aws.edge([(457,274),(570,274),(570,385),(457,385),(457,410)],'TLS',dash=True)
-aws.edge([(1020,516),(1090,516)],'3')
-aws.edge([(1198,550),(1198,585),(927,585),(927,620)],'4 · SQL')
-aws.edge([(1230,550),(1230,620)])
-aws.edge([(1190,310),(1190,375),(1380,375),(1380,560),(1305,560),(1305,525)],'Provider API / callback',dash=True)
-aws.note('Web origin: S3 + CloudFront. API origin: EC2 + nginx. PostgreSQL and Redis are application stores; this diagram does not substitute RDS / ElastiCache.\nNo API Gateway, Amazon Location, Lambda or managed database is added by the local nearby feature.',40,840,1350,76)
+aws=Page('aws-deployment','ArenaPulse | AWS DEPLOYMENT & CI/CD ARCHITECTURE','Runtime topology (ap-southeast-1) + Jenkins CI/CD pipeline with manual release gate • 09 Dec 2026',width=1520,height=1160)
+# Top band: CI/CD Pipeline
+aws.group('CI/CD DELIVERY PIPELINE · GITHUB + JENKINS (DOCKER)',40,130,1440,205,BLUE)
+aws.box('GitHub Repository\nmain branch · Jenkinsfile\nSSH Deploy Key',68,185,222,96,INK,size=16)
+aws.box('Jenkins LTS (Docker · JDK 21)\nPoll SCM (H/5) · Maven 3.9 · Node 22\nBuild JAR + Vite dist · AWS CLI v2',445,178,300,110,BLUE,size=16)
+aws.box('Manual Release Gate\nApprove Deploy (10m timeout)\nSKIP · DRY_RUN · S3 · EC2',890,185,245,96,PINK,size=16)
+aws.icon('AWS IAM · Scoped User\nS3 + CloudFront only','identity_and_access_management',1305,174,PINK,w=64)
+aws.edge([(290,233),(445,233)],'CI-1 · SSH / Poll',color=BLUE)
+aws.edge([(745,233),(890,233)],'CI-2 · Artifacts',color=BLUE)
+aws.edge([(1135,208),(1305,208)],'CI-3 · Scoped key',color=PINK,dash=True)
+
+# Lower band: AWS Production Runtime
+aws.group('AWS PRODUCTION RUNTIME · AP-SOUTHEAST-1',290,400,1190,610,PURPLE)
+aws.icon('Users & applications\narenapulse.online','users',85,650,GRAY,resource=False,w=70)
+aws.icon('AWS Certificate Manager\nTLS · us-east-1','certificate_manager',398,455,GREEN,w=64)
+aws.icon('Amazon CloudFront\nHTTPS edge distribution','cloudfront',392,650,PURPLE,w=76)
+aws.icon('Amazon S3\nWeb build · OAC','s3',790,455,GREEN,w=76)
+aws.box('External providers\npayOS · Google OAuth',1155,460,275,86,GRAY,size=17)
+aws.group('AMAZON EC2 ORIGIN · SINGAPORE',675,655,765,325,ORANGE)
+aws.icon('Amazon EC2\nApplication host','ec2',695,708,ORANGE,w=62)
+aws.box('nginx\nAPI + Socket.IO routing',860,708,200,68,ORANGE,size=17)
+aws.box('Spring Boot JAR (systemd)\nNode.js / Socket.IO',1130,708,275,68,GREEN,size=17)
+aws.db('PostgreSQL\nExisting application database',895,845,w=125,h=58)
+aws.db('Redis\nExisting session store',1205,845,w=125,h=58)
+
+# CI/CD -> AWS deploy edges (clean non-overlapping corridors)
+aws.edge([(1337,310),(1337,368),(828,368),(828,455)],'CD-1 · S3 sync + CloudFront invalidation',color=BLUE,dash=True)
+aws.edge([(1012,281),(1012,615),(1240,615),(1240,708)],'CD-2 · SSH/SCP JAR + systemd restart',color=ORANGE,dash=True)
+
+# Runtime edges
+aws.edge([(155,688),(392,688)],'1 · HTTPS')
+aws.edge([(430,582),(430,650)],'TLS',dash=True)
+aws.edge([(468,668),(625,668),(625,493),(790,493)],'2a · Web assets')
+aws.edge([(468,706),(575,706),(575,868),(842,868),(842,742),(860,742)],'2b · /api/* & /socket.io/*')
+aws.edge([(1060,742),(1130,742)],'3')
+aws.edge([(1235,776),(1235,812),(957,812),(957,845)],'4 · SQL')
+aws.edge([(1267,776),(1267,845)])
+aws.edge([(1340,546),(1340,708)],'Provider API / callback',dash=True)
+aws.note('Runtime: CloudFront + S3 (Web) and EC2 + nginx (API/Socket.IO, systemd arenapulse-backend). PostgreSQL and Redis are existing application stores (not RDS/ElastiCache).\nCI/CD: Jenkins LTS (Docker) polls GitHub main, builds Spring Boot JAR + Vite dist, and requires Manual Release Gate approval before S3/CloudFront or EC2 deployment.',40,1040,1440,76)
 
 org=Page('aws-organization','ArenaPulse | AWS ORGANIZATION · PROPOSED','Design only • management + developer + tester + production accounts • not provisioned by this documentation change')
 org.group('AWS ORGANIZATION · TARGET ACCOUNT BOUNDARIES',210,145,1180,625)

@@ -11,10 +11,10 @@
   },
   {
     "name": "aws-deployment",
-    "width": 1472,
-    "height": 929,
-    "vertices": 24,
-    "edges": 8,
+    "width": 1502,
+    "height": 1129,
+    "vertices": 31,
+    "edges": 13,
     "awsStencilCount": 1050,
     "renderer": "Installed Draw.io Integration viewer-static + stencils.min.js",
     "pngScale": 2
