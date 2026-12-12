@@ -8,6 +8,7 @@ import {
   Search,
   Send,
   Sparkles,
+  UserRound,
   Wifi,
   WifiOff,
   X,
@@ -287,6 +288,21 @@ export function VenueChatWorkspace({
     onMessage: handleIncomingSocketMessage,
   });
 
+  const [isBrowserOnline, setIsBrowserOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+
+  useEffect(() => {
+    const handleOnline = () => setIsBrowserOnline(true);
+    const handleOffline = () => setIsBrowserOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
   useEffect(() => {
     if (!userId) return;
     let pending = false;
@@ -410,15 +426,36 @@ export function VenueChatWorkspace({
                     ? t('sharedExtra.chat.headerTitleOperator')
                     : t('sharedExtra.chat.headerTitleCustomer')}
                 </h2>
+                {!isVenueOperator && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/12 px-2.5 py-0.5 text-[10.5px] font-bold text-white">
+                    <UserRound className="h-3 w-3 text-[#E7F7D4]" aria-hidden="true" />
+                    <span>{t('sharedExtra.chat.humanBadge')}</span>
+                  </span>
+                )}
                 <span
+                  role="status"
+                  aria-live="polite"
+                  aria-label={
+                    isBrowserOnline
+                      ? t('sharedExtra.chat.networkStatusAriaOnline')
+                      : t('sharedExtra.chat.networkStatusAriaOffline')
+                  }
                   className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
-                    connected
+                    isBrowserOnline
                       ? 'bg-[#E7F7D4]/20 text-[#E7F7D4]'
-                      : 'bg-amber-400/20 text-amber-100'
+                      : 'bg-rose-500/25 text-rose-100 ring-1 ring-rose-300/40'
                   }`}
                 >
-                  {connected ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
-                  {connected ? t('sharedExtra.chat.realtimeConnected') : t('sharedExtra.chat.syncing')}
+                  {isBrowserOnline ? (
+                    <Wifi className="h-3 w-3" aria-hidden="true" />
+                  ) : (
+                    <WifiOff className="h-3 w-3" aria-hidden="true" />
+                  )}
+                  <span>
+                    {isBrowserOnline
+                      ? t('sharedExtra.chat.networkOnline')
+                      : t('sharedExtra.chat.networkOffline')}
+                  </span>
                 </span>
               </div>
               <p className="truncate text-xs text-emerald-100/80">
@@ -470,6 +507,16 @@ export function VenueChatWorkspace({
             )}
           </div>
         </header>
+
+        {!isBrowserOnline && (
+          <div
+            role="status"
+            className="flex items-center gap-2 border-b border-rose-200 bg-rose-50 px-5 py-2 text-xs font-medium text-rose-900"
+          >
+            <WifiOff className="h-3.5 w-3.5 shrink-0 text-rose-700" aria-hidden="true" />
+            <span>{t('sharedExtra.chat.offlineBanner')}</span>
+          </div>
+        )}
 
         {!userId ? (
           <div className="px-6 py-16 text-center space-y-2">

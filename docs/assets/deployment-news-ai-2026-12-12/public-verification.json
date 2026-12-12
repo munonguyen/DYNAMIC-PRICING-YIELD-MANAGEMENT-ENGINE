@@ -1,0 +1,44 @@
+{
+  "checkedAtLocal": "2026-12-12 23:24 Asia/Ho_Chi_Minh",
+  "assets": [
+    {
+      "path": "/",
+      "status": 200,
+      "sha256": "076c3ae16b11edc4f1e236e58b54429c301f97b7a760ab6d8856ab3281e7679d"
+    },
+    {
+      "path": "/assets/index-Cf4aryAW.js",
+      "status": 200,
+      "sha256": "17eb7a51fc5d9467ee6285c59f29278932e7adccc916f28e6d483d9a03afd7c9"
+    },
+    {
+      "path": "/assets/index-BZi1-MtY.css",
+      "status": 200,
+      "sha256": "c0e9b2d25721fe0deab409b4f4c507af691e60a9f58c736a70e0592117ba475b"
+    },
+    {
+      "path": "/assets/NewsPage-C4RIyXCS.js",
+      "status": 200,
+      "sha256": "06041e8b5eeabc1b6b0d3fe66d16d9ac1ca4dcde5346104452524e3b16ee84d1"
+    }
+  ],
+  "api": [
+    {
+      "path": "/api/v1/news",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/advisor/config",
+      "status": 200,
+      "body": {
+        "enabled": false
+      }
+    },
+    {
+      "path": "/api/v1/news/publishing-context",
+      "status": 401,
+      "code": "AUTH_SESSION_REQUIRED"
+    }
+  ],
+  "cloudfrontInvalidation": "I832BVCBNGV1M36LPKC9UCF55A completed"
+}

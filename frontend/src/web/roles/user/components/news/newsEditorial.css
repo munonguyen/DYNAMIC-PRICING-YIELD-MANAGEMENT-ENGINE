@@ -1,0 +1,61 @@
+/* Scoped editorial & sports poster styling for NewsPage and news/ components. */
+
+.ap-news-shell {
+  --ap-forest: #16422c;
+  --ap-forest-deep: #0b2217;
+  --ap-obsidian: #0f172a;
+  --ap-lime: #e7f7d4;
+  --ap-lime-bright: #c7f284;
+  --ap-ivory: #fafbf9;
+}
+
+.ap-news-poster-dark {
+  background:
+    radial-gradient(120% 90% at 92% 8%, rgba(199, 242, 132, 0.16) 0%, rgba(199, 242, 132, 0) 56%),
+    radial-gradient(90% 80% at 8% 100%, rgba(22, 66, 44, 0.55) 0%, rgba(11, 22, 17, 0) 62%),
+    linear-gradient(145deg, #0b1712 0%, #10241b 52%, #0c131d 100%);
+}
+
+.ap-news-poster-tournament {
+  background:
+    radial-gradient(110% 85% at 85% 0%, rgba(231, 247, 212, 0.18) 0%, rgba(231, 247, 212, 0) 54%),
+    linear-gradient(160deg, #123323 0%, #16422c 48%, #0d1f17 100%);
+}
+
+.ap-news-poster-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.ap-news-date-tile {
+  font-variant-numeric: tabular-nums;
+}
+
+.ap-news-focus:focus-visible {
+  outline: 2px solid #16422c;
+  outline-offset: 2px;
+}
+
+.ap-news-focus-dark:focus-visible {
+  outline: 2px solid #e7f7d4;
+  outline-offset: 2px;
+}
+
+.ap-news-vs-medallion {
+  background: linear-gradient(135deg, #e7f7d4 0%, #c7f284 100%);
+  color: #0b2217;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ap-news-shell *,
+  .ap-news-shell *::before,
+  .ap-news-shell *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

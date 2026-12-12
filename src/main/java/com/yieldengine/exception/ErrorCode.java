@@ -13,6 +13,10 @@ import java.util.Objects;
  */
 public enum ErrorCode {
     ACCESS_FORBIDDEN(null, "auth.forbidden_resource", HttpStatus.FORBIDDEN),
+    ADVISOR_UNAVAILABLE("ADVISOR_UNAVAILABLE", "Court advice is temporarily unavailable. You can still message the venue.",
+            "Tư vấn sân tạm thời chưa sẵn sàng. Bạn vẫn có thể nhắn nhân viên sân.", HttpStatus.SERVICE_UNAVAILABLE),
+    ADVISOR_RATE_LIMITED("ADVISOR_RATE_LIMITED", "Please wait before sending another advice request.",
+            "Vui lòng chờ trước khi gửi thêm yêu cầu tư vấn.", HttpStatus.TOO_MANY_REQUESTS),
     AUTH_ACCOUNT_INACTIVE("AUTH_ACCOUNT_INACTIVE", "auth.account_inactive", HttpStatus.UNAUTHORIZED),
     AUTH_ACCOUNT_LOCKED("AUTH_ACCOUNT_LOCKED", "auth.account_locked_now", HttpStatus.UNAUTHORIZED),
     AUTH_EMAIL_ALREADY_VERIFIED("AUTH_EMAIL_ALREADY_VERIFIED", "auth.email_already_verified", HttpStatus.CONFLICT),

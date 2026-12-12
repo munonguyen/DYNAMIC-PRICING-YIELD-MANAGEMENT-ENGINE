@@ -882,7 +882,38 @@ export interface PersonalUserNotification {
   actionTargetPage?: AppPageId;
 }
 
-export type NewsCategory = 'YIELD_TECH' | 'COURT_GUIDE' | 'COMMUNITY' | 'FINANCE_LAW';
+export type NewsCategory = 'YIELD_TECH' | 'COURT_GUIDE' | 'COMMUNITY' | 'FINANCE_LAW' | 'MATCH' | 'TOURNAMENT';
+export type NewsLayout = 'EDITORIAL' | 'MATCHDAY' | 'TOURNAMENT' | 'SPOTLIGHT';
+
+export interface NewsEventInput {
+  tenantId: string;
+  sportName: string;
+  startsAt: string;
+  endsAt: string;
+  registrationDeadline?: string | null;
+  teamA?: string | null;
+  teamB?: string | null;
+  format?: string | null;
+  skillLevel?: string | null;
+  capacity?: number | null;
+  participationFeeVnd?: number | null;
+  prizePoolVnd?: number | null;
+  registrationUrl?: string | null;
+  contactPhone?: string | null;
+  status?: 'SCHEDULED' | 'CANCELLED';
+}
+
+export interface NewsEventDetails extends NewsEventInput {
+  venueName: string;
+  venueAddress: string;
+  organizerName: string;
+  status: 'SCHEDULED' | 'CANCELLED';
+}
+
+export interface NewsPublishingContext {
+  canPublishEditorial: boolean;
+  venues: { tenantId: string; name: string; address: string }[];
+}
 
 export interface PublishNewsArticle {
   category: NewsCategory;
@@ -891,6 +922,9 @@ export interface PublishNewsArticle {
   heading: string;
   body: string;
   quote: string;
+  layout?: NewsLayout;
+  coverImageUrl?: string;
+  event?: NewsEventInput | null;
 }
 
 export interface NewsArticleSection {
@@ -917,6 +951,8 @@ export interface NewsArticleItem {
   sections: NewsArticleSection[];
   ctaLabel?: string;
   ctaTargetPage?: AppPageId;
+  layout?: NewsLayout | null;
+  event?: NewsEventDetails | null;
 }
 
 export type RankingPeriod = 'WEEK' | 'MONTH' | 'ALL_TIME';

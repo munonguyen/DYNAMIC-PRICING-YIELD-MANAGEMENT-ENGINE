@@ -8,6 +8,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 @Repository
 @RequiredArgsConstructor
@@ -29,10 +30,33 @@ public class EditorialArticleRepositoryCustomImpl implements EditorialArticleRep
     }
 
     @Override
-    public void insertArticle(String id, String slug, Instant publishedAt, String contentJson) {
+    public void insertArticle(String id, String slug, Instant publishedAt, String contentJson, UUID authorUserId, UUID tenantId) {
         jdbc.update("""
-                INSERT INTO editorial_articles (id, slug, published_at, content) VALUES (?, ?, ?, CAST(? AS jsonb))
-                """, id, slug, Timestamp.from(publishedAt), contentJson);
+                INSERT INTO editorial_articles (id, slug, published_at, content, author_user_id, tenant_id)
+                VALUES (?, ?, ?, CAST(? AS jsonb), ?, ?)
+                """, id, slug, Timestamp.from(publishedAt), contentJson, authorUserId, tenantId);
+    }
+
+    @Override
+    public List<String> findLatestContentsByAuthor(UUID authorUserId, int limit) {
+        return jdbc.query("""
+                SELECT content FROM editorial_articles WHERE author_user_id = ?
+                ORDER BY published_at DESC, id DESC LIMIT ?
+                """, (rs, i) -> rs.getString(1), authorUserId, limit);
+    }
+
+    @Override
+    public Optional<Authorship> findAuthorshipBySlug(String slug) {
+        return jdbc.query("""
+                SELECT author_user_id, tenant_id FROM editorial_articles WHERE slug = ? FOR UPDATE
+                """, (rs, i) -> new Authorship(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)), slug)
+                .stream().findFirst();
+    }
+
+    @Override
+    public void updateContent(String slug, String contentJson, UUID tenantId) {
+        jdbc.update("UPDATE editorial_articles SET content = CAST(? AS jsonb), tenant_id = ? WHERE slug = ?",
+                contentJson, tenantId, slug);
     }
 }
 

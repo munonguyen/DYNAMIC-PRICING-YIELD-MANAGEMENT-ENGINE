@@ -1,0 +1,30 @@
+{
+  "backendMaven": {
+    "tests": 75,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "suites": {
+      "CourtAdvisorServiceTest": 34,
+      "ChatEditorialRankingsIntegrationTest": 3,
+      "VenueEventNewsIntegrationTest": 37,
+      "EditorialArticleSlugTest": 1
+    },
+    "database": "disposable PostgreSQL 18.4"
+  },
+  "advisorSidecar": {
+    "tests": 17,
+    "failures": 0,
+    "externalModelCalled": false
+  },
+  "frontend": {
+    "typescriptViteBuild": "PASS",
+    "transformedModules": 2330,
+    "productionBrowserPostDeploy": "HTTP/hash verification only"
+  },
+  "newsFixtureBrowserChecks": {
+    "tests": 10,
+    "result": "PASS",
+    "scope": "isolated fixture UI checks recorded in source report"
+  }
+}

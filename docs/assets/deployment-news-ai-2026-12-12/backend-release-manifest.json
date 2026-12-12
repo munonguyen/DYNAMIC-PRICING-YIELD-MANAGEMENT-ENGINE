@@ -1,0 +1,29 @@
+{
+  "releaseId": "arena-news-ai-20261212-161149Z",
+  "status": "deployed_verified",
+  "finishedAtUtc": "2026-12-12T16:16:10.302821+00:00",
+  "baselineJarSha256": "28751ac0538bfc03730943edf8014a7707e230b932222adca957d2d43d45d183",
+  "candidateJarSha256": "097ef82157f2f39d6ce243a1427ce102dc23caff6e39e53fea91e2c1620a1a82",
+  "installedJarSha256": "097ef82157f2f39d6ce243a1427ce102dc23caff6e39e53fea91e2c1620a1a82",
+  "schemaBefore": 55,
+  "schemaAfter": 67,
+  "failedMigrationsAfter": 0,
+  "databaseBackupSha256": "3f6f6fd2fbcbc395bdd53fb641fadf86a3cc36fe92b8a33a09b88d018ef1aaa9",
+  "databaseBackupBytes": 349975,
+  "databaseBackupTocEntries": 630,
+  "runtimeConfigUnchanged": true,
+  "paymentsCountBefore": 39,
+  "paymentsCountAfter": 39,
+  "paymentsFingerprintBefore": "85b3e2f0c670286ff6c75b30de230295",
+  "paymentsFingerprintAfter": "85b3e2f0c670286ff6c75b30de230295",
+  "paymentsFingerprintUnchanged": true,
+  "reservationsCountBefore": 48,
+  "reservationsCountAfter": 48,
+  "aiEnabled": false,
+  "runtimeChecks": {
+    "news": 200,
+    "advisorConfig": 200,
+    "publishingContext": 401,
+    "advisorBody": "{\"enabled\":false}"
+  }
+}

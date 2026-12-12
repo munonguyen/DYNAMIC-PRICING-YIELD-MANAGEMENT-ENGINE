@@ -1,25 +1,33 @@
 package com.yieldengine.service;
 
-import com.yieldengine.id.UuidV7;
-
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.yieldengine.i18n.Messages;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yieldengine.entity.Tenant;
+import com.yieldengine.exception.AppException;
+import com.yieldengine.exception.ErrorCode;
+import com.yieldengine.exception.ForbiddenAccessException;
 import com.yieldengine.exception.ResourceNotFoundException;
+import com.yieldengine.exception.UnauthorizedException;
+import com.yieldengine.id.UuidV7;
+import com.yieldengine.i18n.Messages;
 import com.yieldengine.record.security.SessionPrincipal;
+import com.yieldengine.repository.TenantRepository;
 import com.yieldengine.repository.UserRepository;
 import com.yieldengine.repository.custom.EditorialArticleRepositoryCustom;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.text.Normalizer;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -30,10 +38,12 @@ import java.util.UUID;
 public class EditorialArticleService {
     private static final DateTimeFormatter VIETNAM_DATE =
             DateTimeFormatter.ofPattern("dd/MM/uuuu").withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
+    private static final BigDecimal MAX_EVENT_MONEY = new BigDecimal("1000000000000");
 
     private final EditorialArticleRepositoryCustom repository;
     private final ObjectMapper json;
     private final UserRepository users;
+    private final TenantRepository tenants;
 
     @Transactional(readOnly = true)
     public List<Article> list() {
@@ -46,44 +56,244 @@ public class EditorialArticleService {
                 .orElseThrow(() -> new ResourceNotFoundException(Messages.get("editorial.not_found")));
     }
 
+    /** The venue picker is based on server-side grants, independent of the selected UI role. */
+    @Transactional(readOnly = true)
+    public PublishingContext publishingContext(SessionPrincipal actor) {
+        requireActor(actor);
+        boolean admin = actor.hasPlatformRole("ADMIN");
+        List<Tenant> available;
+        if (admin) {
+            available = tenants.findAll();
+        } else {
+            var ids = actor.roles() == null ? List.<UUID>of() : actor.roles().stream()
+                    .filter(role -> "TENANT".equals(role.scope()) && role.tenantId() != null)
+                    .filter(role -> "MANAGER".equalsIgnoreCase(role.roleCode())
+                            || "STAFF".equalsIgnoreCase(role.roleCode()))
+                    .map(role -> role.tenantId()).distinct().toList();
+            available = ids.isEmpty() ? List.of() : tenants.findAllById(ids);
+        }
+        var venues = available.stream()
+                .filter(tenant -> "ACTIVE".equalsIgnoreCase(tenant.getStatus()))
+                .sorted(Comparator.comparing(tenant -> Objects.toString(tenant.getName(), ""),
+                        String.CASE_INSENSITIVE_ORDER))
+                .map(tenant -> new PublishingVenue(tenant.getId(), tenant.getName(),
+                        Objects.toString(tenant.getAddress(), ""))).toList();
+        return new PublishingContext(admin, venues);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Article> listMine(SessionPrincipal actor) {
+        requireActor(actor);
+        return repository.findLatestContentsByAuthor(actor.userId(), 100).stream().map(this::decode).toList();
+    }
+
     @Transactional
     public Article publish(SessionPrincipal actor, Publish request) {
+        requireActor(actor);
+        validateContent(request);
         Instant now = Instant.now();
+        EventDetails event = prepareEvent(actor, request, now, true);
         UUID id = UuidV7.next();
-        String title = request.title().strip();
+        Article article = buildArticle(request, id.toString(), slug(request.title().strip(), id),
+                authorName(actor), authorRole(actor, event), VIETNAM_DATE.format(now), false, event);
+        repository.insertArticle(article.id(), article.slug(), now, encode(article), actor.userId(),
+                event == null ? null : event.tenantId());
+        return article;
+    }
+
+    @Transactional
+    public Article update(SessionPrincipal actor, String slug, Publish request) {
+        requireActor(actor);
+        // The repository locks the row before ownership and immutable venue binding are checked.
+        var authorship = repository.findAuthorshipBySlug(slug)
+                .orElseThrow(() -> new ResourceNotFoundException(Messages.get("editorial.not_found")));
+        boolean admin = actor.hasPlatformRole("ADMIN");
+        if (!admin && (!actor.userId().equals(authorship.authorUserId())
+                || !actor.hasTenantRole(authorship.tenantId(), "MANAGER", "STAFF"))) {
+            throw new ForbiddenAccessException(Messages.get("editorial.event.edit_forbidden"));
+        }
+        validateContent(request);
+        Article previous = read(slug);
+        if (previous.category().isEvent() != request.category().isEvent()
+                || (previous.category().isEvent() && previous.category() != request.category())) {
+            throw invalid("editorial.event.immutable_type");
+        }
+        if (request.category().isEvent() && (request.event() == null
+                || !Objects.equals(authorship.tenantId(), request.event().tenantId()))) {
+            throw invalid("editorial.event.immutable_tenant");
+        }
+        EventDetails event = prepareEvent(actor, request, Instant.now(), false);
+        Article updated = buildArticle(request, previous.id(), previous.slug(), previous.authorName(),
+                previous.authorRole(), previous.publishedDate(), previous.featured(), event);
+        repository.updateContent(slug, encode(updated), event == null ? null : event.tenantId());
+        return updated;
+    }
+
+    /** Cancel the latest stored event without resubmitting stale editorial or schedule fields. */
+    @Transactional
+    public Article cancel(SessionPrincipal actor, String slug) {
+        requireActor(actor);
+        var authorship = repository.findAuthorshipBySlug(slug)
+                .orElseThrow(() -> new ResourceNotFoundException(Messages.get("editorial.not_found")));
+        if (!actor.hasPlatformRole("ADMIN") && (!actor.userId().equals(authorship.authorUserId())
+                || !actor.hasTenantRole(authorship.tenantId(), "MANAGER", "STAFF"))) {
+            throw new ForbiddenAccessException(Messages.get("editorial.event.edit_forbidden"));
+        }
+        Article current = read(slug);
+        EventDetails e = current.event();
+        if (e == null) throw invalid("editorial.event.required");
+        if (e.status() == EventStatus.CANCELLED) return current;
+        EventDetails cancelledEvent = new EventDetails(e.tenantId(), e.sportName(), e.startsAt(), e.endsAt(),
+                e.registrationDeadline(), e.teamA(), e.teamB(), e.format(), e.skillLevel(), e.capacity(),
+                e.participationFeeVnd(), e.prizePoolVnd(), e.registrationUrl(), e.contactPhone(),
+                EventStatus.CANCELLED, e.venueName(), e.venueAddress(), e.organizerName());
+        Article cancelled = new Article(current.id(), current.slug(), current.category(), current.categoryLabel(),
+                current.title(), current.sapo(), current.authorName(), current.authorRole(), current.publishedDate(),
+                current.readMinutes(), current.coverImageUrl(), current.imageCaption(), current.featured(),
+                current.pullQuote(), current.keyTakeaways(), current.sections(), current.ctaLabel(),
+                current.ctaTargetPage(), current.layout(), cancelledEvent);
+        repository.updateContent(slug, encode(cancelled), authorship.tenantId());
+        return cancelled;
+    }
+
+    private Article buildArticle(Publish request, String id, String slug, String author, String authorRole,
+                                 String publishedDate, boolean featured, EventDetails event) {
         String sapo = request.sapo().strip();
         var paragraphs = request.body().lines().map(String::strip).filter(line -> !line.isEmpty()).toList();
-        String heading = request.heading() == null || request.heading().isBlank()
-                ? Messages.get("editorial.default_heading") : request.heading().strip();
-        String quote = request.quote() == null || request.quote().isBlank() ? sapo : request.quote().strip();
-        String author = users.findById(actor.userId()).map(user -> {
+        String heading = clean(request.heading());
+        if (heading == null) heading = Messages.get("editorial.default_heading");
+        String quote = clean(request.quote());
+        if (quote == null) quote = sapo;
+        int words = request.body().strip().split("\\s+").length;
+        Layout layout = request.layout() == null ? defaultLayout(request.category()) : request.layout();
+        String image = clean(request.coverImageUrl());
+        if (image == null) {
+            image = request.category() == Category.MATCH ? "/images/court-football-night.jpg"
+                    : request.category() == Category.TOURNAMENT ? "/images/court-pickleball-padel.jpg"
+                    : "/images/sport-complex-aerial.jpg";
+        }
+        validateUrl(image, true);
+        return new Article(id, slug, request.category(), request.category().label(), request.title().strip(), sapo,
+                author, authorRole, publishedDate, Math.max(1, (words + 179) / 180), image, "", featured,
+                quote, List.of(), List.of(new Section(heading, paragraphs)),
+                Messages.get("editorial.default_cta"), "courts", layout, event);
+    }
+
+    private EventDetails prepareEvent(SessionPrincipal actor, Publish request, Instant now, boolean creating) {
+        if (!request.category().isEvent()) {
+            if (!actor.hasPlatformRole("ADMIN")) throw new ForbiddenAccessException(ErrorCode.AUTH_FORBIDDEN_PLATFORM);
+            if (request.event() != null) throw invalid("editorial.event.unexpected");
+            if (request.layout() != null && request.layout() != Layout.EDITORIAL) throw invalid("editorial.event.layout_invalid");
+            return null;
+        }
+        EventInput input = request.event();
+        if (input == null) throw invalid("editorial.event.required");
+        if (input.tenantId() == null) throw invalid("editorial.event.tenant_required");
+        if (!actor.hasPlatformRole("ADMIN") && !actor.hasTenantRole(input.tenantId(), "MANAGER", "STAFF")) {
+            throw new ForbiddenAccessException(ErrorCode.AUTH_FORBIDDEN_TENANT_ACCESS);
+        }
+        Tenant venue = tenants.findById(input.tenantId())
+                .orElseThrow(() -> new ResourceNotFoundException(Messages.get("editorial.event.tenant_required")));
+        if (!"ACTIVE".equalsIgnoreCase(venue.getStatus())) throw invalid("editorial.event.tenant_inactive");
+        if (request.layout() == Layout.EDITORIAL) throw invalid("editorial.event.layout_invalid");
+        if (input.startsAt() == null || input.endsAt() == null || !input.endsAt().isAfter(input.startsAt())) {
+            throw invalid("editorial.event.schedule_invalid");
+        }
+        if (creating && !input.startsAt().isAfter(now)) throw invalid("editorial.event.start_future");
+        if (input.registrationDeadline() != null && input.registrationDeadline().isAfter(input.startsAt())) {
+            throw invalid("editorial.event.deadline_invalid");
+        }
+        EventStatus status = input.status() == null ? EventStatus.SCHEDULED : input.status();
+        if (creating && status != EventStatus.SCHEDULED) throw invalid("editorial.event.status_invalid");
+        String teamA = clean(input.teamA()), teamB = clean(input.teamB()), format = clean(input.format());
+        if (request.category() == Category.MATCH
+                && (teamA == null || teamB == null || teamA.equalsIgnoreCase(teamB))) {
+            throw invalid("editorial.event.match_teams");
+        }
+        if (request.category() == Category.TOURNAMENT && format == null) throw invalid("editorial.event.tournament_format");
+        if (input.capacity() != null && (input.capacity() < 1 || input.capacity() > 100000)) {
+            throw invalid("editorial.event.capacity_invalid");
+        }
+        validateMoney(input.participationFeeVnd());
+        validateMoney(input.prizePoolVnd());
+        String registrationUrl = clean(input.registrationUrl()), phone = clean(input.contactPhone());
+        if (registrationUrl != null) validateUrl(registrationUrl, false);
+        if (phone != null && !phone.matches("[+0-9(). -]{5,30}")) throw invalid("editorial.invalid");
+        validateText(input.sportName(), 100, true);
+        validateText(teamA, 100, false);
+        validateText(teamB, 100, false);
+        validateText(format, 100, false);
+        validateText(input.skillLevel(), 100, false);
+        return new EventDetails(input.tenantId(), input.sportName().strip(), input.startsAt(), input.endsAt(),
+                input.registrationDeadline(), teamA, teamB, format, clean(input.skillLevel()), input.capacity(),
+                input.participationFeeVnd(), input.prizePoolVnd(), registrationUrl, phone, status,
+                venue.getName(), Objects.toString(venue.getAddress(), ""), venue.getName());
+    }
+
+    private String authorName(SessionPrincipal actor) {
+        return users.findById(actor.userId()).map(user -> {
             String first = Objects.toString(user.getFirstName(), "").strip();
             String last = Objects.toString(user.getLastName(), "").strip();
             return (first + " " + last).strip();
-        }).filter(name -> !name.isEmpty()).orElse(actor.username());
-        int words = request.body().strip().split("\\s+").length;
-        Article article = new Article(
-                id.toString(),
-                slug(title, id),
-                request.category(),
-                request.category().label(),
-                title,
-                sapo,
-                author,
-                Messages.get("editorial.default_author_role"),
-                VIETNAM_DATE.format(now),
-                Math.max(1, (words + 179) / 180),
-                "/images/sport-complex-aerial.jpg",
-                "",
-                false,
-                quote,
-                List.of(),
-                List.of(new Section(heading, paragraphs)),
-                Messages.get("editorial.default_cta"),
-                "courts"
-        );
-        repository.insertArticle(article.id(), article.slug(), now, encode(article));
-        return article;
+        }).filter(name -> !name.isEmpty()).orElse(Objects.toString(actor.username(), "ArenaPulse"));
+    }
+
+    private String authorRole(SessionPrincipal actor, EventDetails event) {
+        if (event == null || actor.hasPlatformRole("ADMIN")) return Messages.get("editorial.default_author_role");
+        return Messages.get("editorial.author_role." + (actor.hasTenantRole(event.tenantId(), "MANAGER") ? "MANAGER" : "STAFF"));
+    }
+
+    private static void requireActor(SessionPrincipal actor) {
+        if (actor == null || actor.userId() == null) throw new UnauthorizedException(ErrorCode.AUTH_SESSION_REQUIRED);
+    }
+
+    private static void validateContent(Publish request) {
+        if (request == null || request.category() == null) throw invalid("editorial.invalid");
+        validateText(request.title(), 200, true);
+        validateText(request.sapo(), 500, true);
+        validateText(request.body(), 10000, true);
+        validateText(request.heading(), 200, false);
+        validateText(request.quote(), 400, false);
+    }
+
+    private static void validateText(String value, int max, boolean required) {
+        if ((required && (value == null || value.isBlank())) || (value != null && value.length() > max)) {
+            throw invalid("editorial.invalid");
+        }
+    }
+
+    private static void validateMoney(BigDecimal value) {
+        if (value != null && (value.signum() < 0 || value.compareTo(MAX_EVENT_MONEY) > 0
+                || value.stripTrailingZeros().scale() > 0)) throw invalid("editorial.event.money_invalid");
+    }
+
+    private static void validateUrl(String value, boolean localAllowed) {
+        if (value.length() > 2000 || value.codePoints().anyMatch(Character::isISOControl) || value.contains("\\")) {
+            throw invalid("editorial.event.url_invalid");
+        }
+        try {
+            URI uri = new URI(value);
+            if (localAllowed && value.startsWith("/") && !value.startsWith("//")
+                    && !uri.isAbsolute() && uri.getRawAuthority() == null) return;
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null) {
+                throw invalid("editorial.event.url_invalid");
+            }
+        } catch (URISyntaxException ex) {
+            throw invalid("editorial.event.url_invalid");
+        }
+    }
+
+    private static String clean(String value) {
+        return value == null || value.isBlank() ? null : value.strip();
+    }
+
+    private static AppException invalid(String key) {
+        return new AppException(ErrorCode.INVALID_ARGUMENT, Messages.get(key));
+    }
+
+    private static Layout defaultLayout(Category category) {
+        return category == Category.MATCH ? Layout.MATCHDAY
+                : category == Category.TOURNAMENT ? Layout.TOURNAMENT : Layout.EDITORIAL;
     }
 
     static String slug(String title, UUID id) {
@@ -111,46 +321,49 @@ public class EditorialArticleService {
     }
 
     public enum Category {
-        YIELD_TECH,
-        COURT_GUIDE,
-        COMMUNITY,
-        FINANCE_LAW;
-
-        public String label() {
-            return Messages.get("editorial.category." + name());
-        }
+        YIELD_TECH, COURT_GUIDE, COMMUNITY, FINANCE_LAW, MATCH, TOURNAMENT;
+        public String label() { return Messages.get("editorial.category." + name()); }
+        public boolean isEvent() { return this == MATCH || this == TOURNAMENT; }
     }
 
+    public enum Layout { EDITORIAL, MATCHDAY, TOURNAMENT, SPOTLIGHT }
+    public enum EventStatus { SCHEDULED, CANCELLED }
     public record Section(String heading, List<String> paragraphs) {}
+    public record PublishingVenue(UUID tenantId, String name, String address) {}
+    public record PublishingContext(boolean canPublishEditorial, List<PublishingVenue> venues) {}
 
-    public record Article(
-            String id,
-            String slug,
-            Category category,
-            String categoryLabel,
-            String title,
-            String sapo,
-            String authorName,
-            String authorRole,
-            String publishedDate,
-            int readMinutes,
-            String coverImageUrl,
-            String imageCaption,
-            boolean featured,
-            String pullQuote,
-            List<String> keyTakeaways,
-            List<Section> sections,
-            String ctaLabel,
-            String ctaTargetPage
-    ) {}
+    public record Article(String id, String slug, Category category, String categoryLabel, String title,
+                          String sapo, String authorName, String authorRole, String publishedDate, int readMinutes,
+                          String coverImageUrl, String imageCaption, boolean featured, String pullQuote,
+                          List<String> keyTakeaways, List<Section> sections, String ctaLabel, String ctaTargetPage,
+                          Layout layout, EventDetails event) {
+        public Article { if (layout == null) layout = defaultLayout(category); }
+    }
 
-    public record Publish(
-            @NotNull Category category,
-            @NotBlank @Size(max = 200) String title,
-            @NotBlank @Size(max = 500) String sapo,
-            @Size(max = 200) String heading,
-            @NotBlank @Size(max = 10000) String body,
-            @Size(max = 400) String quote
-    ) {}
+    public record Publish(@NotNull Category category,
+                          @NotBlank @Size(max = 200) String title,
+                          @NotBlank @Size(max = 500) String sapo,
+                          @Size(max = 200) String heading,
+                          @NotBlank @Size(max = 10000) String body,
+                          @Size(max = 400) String quote,
+                          Layout layout,
+                          @Size(max = 2000) String coverImageUrl,
+                          @Valid EventInput event) {}
+
+    public record EventInput(@NotNull UUID tenantId,
+                             @NotBlank @Size(max = 100) String sportName,
+                             @NotNull Instant startsAt, @NotNull Instant endsAt, Instant registrationDeadline,
+                             @Size(max = 100) String teamA, @Size(max = 100) String teamB,
+                             @Size(max = 100) String format, @Size(max = 100) String skillLevel,
+                             @Min(1) @Max(100000) Integer capacity,
+                             @DecimalMin("0") @DecimalMax("1000000000000") @Digits(integer = 13, fraction = 0) BigDecimal participationFeeVnd,
+                             @DecimalMin("0") @DecimalMax("1000000000000") @Digits(integer = 13, fraction = 0) BigDecimal prizePoolVnd,
+                             @Size(max = 2000) String registrationUrl, @Size(max = 30) String contactPhone,
+                             EventStatus status) {}
+
+    public record EventDetails(UUID tenantId, String sportName, Instant startsAt, Instant endsAt,
+                               Instant registrationDeadline, String teamA, String teamB, String format,
+                               String skillLevel, Integer capacity, BigDecimal participationFeeVnd,
+                               BigDecimal prizePoolVnd, String registrationUrl, String contactPhone,
+                               EventStatus status, String venueName, String venueAddress, String organizerName) {}
 }
-
