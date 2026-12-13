@@ -7,7 +7,7 @@ revision=$(git rev-parse HEAD)
 digest=$(sha256sum "${jars[0]}" | cut -d' ' -f1)
 echo "Advisor revision $revision SHA-256 $digest"
 
-remote="$EC2_USER@$EC2_HOST"
+remote="$ADVISOR_EC2_USER@$EC2_HOST"
 opts=(-i "$EC2_KEY" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new)
 upload=$(ssh "${opts[@]}" "$remote" 'mktemp /tmp/arena-advisor.XXXXXXXXXX')
 [[ $upload =~ ^/tmp/arena-advisor[.][A-Za-z0-9]{10}$ ]]

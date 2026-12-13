@@ -17,6 +17,8 @@ pipeline {
         CLOUDFRONT_ID      = 'E1CBOJA74ST4DL'
         EC2_SERVICE        = 'arenapulse-backend'
         EC2_APP_DIR        = '/opt/arenapulse'
+        // The advisor runs on the Ubuntu host, the saved SSH credential defaults to Amazon Linux.
+        ADVISOR_EC2_USER   = 'ubuntu'
     }
 
     stages {
@@ -75,7 +77,7 @@ pipeline {
             when { expression { env.ADVISOR_CHANGED == 'true' } }
             steps {
                 withCredentials([
-                    sshUserPrivateKey(credentialsId: 'ec2-arenapulse-ssh', keyFileVariable: 'EC2_KEY', usernameVariable: 'EC2_USER'),
+                    sshUserPrivateKey(credentialsId: 'ec2-arenapulse-ssh', keyFileVariable: 'EC2_KEY'),
                     string(credentialsId: 'ec2-arenapulse-host', variable: 'EC2_HOST')
                 ]) {
                     sh 'bash deploy/advisor-ai/publish.sh'
