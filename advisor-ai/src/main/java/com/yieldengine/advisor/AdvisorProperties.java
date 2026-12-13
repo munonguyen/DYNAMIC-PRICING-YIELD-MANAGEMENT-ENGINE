@@ -4,10 +4,13 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "advisor")
 public class AdvisorProperties {
+    public enum Provider { OPENAI_COMPATIBLE, OPENROUTER_FREE, OLLAMA_LOCAL }
     public enum WireApi { CHAT_COMPLETIONS, RESPONSES }
     public enum ReasoningEffort { DEFAULT, NONE, MINIMAL, LOW, MEDIUM, HIGH, XHIGH }
 
     private boolean enabled;
+    private Provider provider = Provider.OPENAI_COMPATIBLE;
+    private String openrouterKey = "";
     private String apiKey = "";
     private String model = "";
     private String internalToken = "";
@@ -17,6 +20,10 @@ public class AdvisorProperties {
 
     public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    public Provider getProvider() { return provider; }
+    public void setProvider(Provider provider) { this.provider = provider; }
+    public String getOpenrouterKey() { return openrouterKey; }
+    public void setOpenrouterKey(String openrouterKey) { this.openrouterKey = openrouterKey; }
     public String getApiKey() { return apiKey; }
     public void setApiKey(String apiKey) { this.apiKey = apiKey; }
     public String getModel() { return model; }
@@ -31,7 +38,12 @@ public class AdvisorProperties {
     public void setReasoningEffort(ReasoningEffort reasoningEffort) { this.reasoningEffort = reasoningEffort; }
 
     public boolean configured() {
-        return enabled && hasText(apiKey) && hasText(model) && hasText(internalToken);
+        if (!enabled || !hasText(internalToken)) return false;
+        return switch (provider) {
+            case OPENAI_COMPATIBLE -> hasText(apiKey) && hasText(model);
+            case OPENROUTER_FREE -> hasText(openrouterKey);
+            case OLLAMA_LOCAL -> true;
+        };
     }
     private static boolean hasText(String value) { return value != null && !value.isBlank(); }
 }

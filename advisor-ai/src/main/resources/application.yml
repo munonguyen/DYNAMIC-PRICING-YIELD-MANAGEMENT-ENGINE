@@ -18,6 +18,8 @@ spring:
       fail-on-unknown-properties: true
 advisor:
   enabled: ${ADVISOR_ENABLED:false}
+  provider: ${ADVISOR_PROVIDER:openai-compatible}
+  openrouter-key: ${OPENROUTER_API_KEY:}
   api-key: ${OPENAI_API_KEY:}
   model: ${ADVISOR_MODEL:}
   internal-token: ${ADVISOR_INTERNAL_TOKEN:}

@@ -1,6 +1,11 @@
 pipeline {
     agent any
 
+    options {
+        skipDefaultCheckout(true)
+        disableConcurrentBuilds()
+    }
+
     tools {
         maven 'Maven-3.9'
         nodejs 'Node-22'
@@ -17,17 +22,41 @@ pipeline {
     stages {
         stage('Checkout') {
             steps {
-                checkout scm
+                script {
+                    def revision = checkout scm
+                    env.ADVISOR_CHANGED = 'false'
+                    env.ADVISOR_ONLY = 'false'
+                    if (revision.GIT_BRANCH in ['origin/main', 'main']) {
+                        withEnv(["BASE_REV=${revision.GIT_PREVIOUS_SUCCESSFUL_COMMIT ?: ''}"]) {
+                            def scope = sh(script: 'bash deploy/advisor-ai/scope.sh', returnStdout: true).trim()
+                            env.ADVISOR_CHANGED = (scope != 'other').toString()
+                            env.ADVISOR_ONLY = (scope == 'advisor').toString()
+                            echo "Release scope: ${scope}"
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('Verify Spring AI advisor') {
+            steps {
+                sh 'mvn -B -ntp -f advisor-ai/pom.xml clean verify'
+                archiveArtifacts artifacts: 'advisor-ai/target/arena-advisor-ai-*.jar', fingerprint: true
+            }
+            post {
+                always { junit testResults: 'advisor-ai/target/surefire-reports/TEST-*.xml', allowEmptyResults: true }
             }
         }
 
         stage('Build Backend (Spring Boot)') {
+            when { expression { env.ADVISOR_ONLY != 'true' } }
             steps {
                 sh 'mvn -B clean package -DskipTests'
             }
         }
 
         stage('Build Frontend (React + Vite)') {
+            when { expression { env.ADVISOR_ONLY != 'true' } }
             steps {
                 dir('frontend') {
                     sh 'npm ci && npm run build'
@@ -36,12 +65,26 @@ pipeline {
         }
 
         stage('Archive Artifacts') {
+            when { expression { env.ADVISOR_ONLY != 'true' } }
             steps {
                 archiveArtifacts artifacts: 'target/*.jar', fingerprint: true
             }
         }
 
+        stage('Deploy advisor JAR (EC2, no activation)') {
+            when { expression { env.ADVISOR_CHANGED == 'true' } }
+            steps {
+                withCredentials([
+                    sshUserPrivateKey(credentialsId: 'ec2-arenapulse-ssh', keyFileVariable: 'EC2_KEY', usernameVariable: 'EC2_USER'),
+                    string(credentialsId: 'ec2-arenapulse-host', variable: 'EC2_HOST')
+                ]) {
+                    sh 'bash deploy/advisor-ai/publish.sh'
+                }
+            }
+        }
+
         stage('Deploy Frontend (S3 + CloudFront)') {
+            when { expression { env.ADVISOR_ONLY != 'true' } }
             steps {
                 withCredentials([
                     string(credentialsId: 'aws-access-key-id', variable: 'AWS_ACCESS_KEY_ID'),
@@ -105,6 +148,7 @@ pipeline {
         }
 
         stage('Approve Backend Deploy') {
+            when { expression { env.ADVISOR_ONLY != 'true' } }
             steps {
                 script {
                     try {

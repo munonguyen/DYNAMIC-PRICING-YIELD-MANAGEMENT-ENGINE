@@ -16,8 +16,12 @@ class AdvisorLiveCheck {
 
     @Test
     void providerFindsOnlyTheAffordableFootballCourt() {
-        assertThat(System.getenv("ADVISOR_OPENAI_BASE_URL")).isNotBlank();
-        assertThat(System.getenv("ADVISOR_MODEL")).isNotBlank();
+        if (properties.getProvider() == AdvisorProperties.Provider.OPENAI_COMPATIBLE) {
+            assertThat(System.getenv("ADVISOR_OPENAI_BASE_URL")).isNotBlank();
+            assertThat(System.getenv("ADVISOR_MODEL")).isNotBlank();
+        } else {
+            assertThat(System.getenv("ADVISOR_PROVIDER")).isNotBlank();
+        }
         assertThat(properties.configured()).as("Explicit provider configuration").isTrue();
         var result = service.advise(request());
         assertThat(result.answer().isBlank()).isFalse();

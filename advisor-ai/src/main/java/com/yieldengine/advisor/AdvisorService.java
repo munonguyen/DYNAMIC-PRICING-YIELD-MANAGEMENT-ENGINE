@@ -57,6 +57,9 @@ public class AdvisorService {
             throw new AdvisorUnavailableException();
         }
         try {
+            if (properties.getProvider() != AdvisorProperties.Provider.OPENAI_COMPATIBLE) {
+                return FreeCourtAdvice.advise(input, access.client(), json);
+            }
             var common = new LinkedHashMap<String, Object>();
             common.put("language", input.language());
             common.put("currentTime", clock.instant().atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toString());

@@ -17,7 +17,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
-@SpringBootTest(properties = {"advisor.enabled=true", "advisor.api-key=", "advisor.model=", "advisor.internal-token=fixture-internal-token"})
+@SpringBootTest(properties = {"advisor.enabled=true", "advisor.provider=openai-compatible",
+        "advisor.api-key=", "advisor.model=", "advisor.internal-token=fixture-internal-token"})
 @AutoConfigureMockMvc
 class AdvisorHttpTest {
     @Autowired MockMvc mvc;
