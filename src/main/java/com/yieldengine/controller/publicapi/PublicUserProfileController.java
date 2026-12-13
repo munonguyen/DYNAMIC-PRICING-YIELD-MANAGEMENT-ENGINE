@@ -15,7 +15,8 @@ public class PublicUserProfileController {
     private final UserSocialProfileService profiles;
     private final UserProfileMediaService media;
     @GetMapping public ResponseEntity<PublicUserProfile> profile(@PathVariable UUID userId){
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(profiles.getPublic(userId));
+        var viewer=AuthContext.current().map(SessionPrincipal::userId).orElse(null);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(profiles.getPublic(userId,viewer));
     }
     @GetMapping("/posts") public ResponseEntity<ProfilePostsPage> posts(@PathVariable UUID userId,
             @RequestParam(required=false) String cursor,@RequestParam(defaultValue="15") int limit){

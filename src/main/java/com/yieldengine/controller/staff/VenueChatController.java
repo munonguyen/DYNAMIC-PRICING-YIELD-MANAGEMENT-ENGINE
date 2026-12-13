@@ -2,10 +2,12 @@ package com.yieldengine.controller.staff;
 
 import com.yieldengine.entity.Conversation;
 import com.yieldengine.entity.Message;
+import com.yieldengine.exception.ResourceNotFoundException;
 import com.yieldengine.record.ops.ConversationSummaryResponse;
 import com.yieldengine.record.ops.OpenConversationRequest;
 import com.yieldengine.record.ops.SendMessageRequest;
 import com.yieldengine.service.ChatService;
+import com.yieldengine.service.CommunityChatService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -24,6 +26,7 @@ import java.util.UUID;
 public class VenueChatController {
 
     private final ChatService chatService;
+    private final CommunityChatService communityChatService;
 
     @Operation(summary = "[USER / STAFF / MANAGER] Open or retrieve conversation thread (UC-18)")
     @PostMapping
@@ -59,7 +62,11 @@ public class VenueChatController {
     @Operation(summary = "[USER / STAFF / MANAGER / ADMIN] Verify read access to conversation without marking read")
     @GetMapping("/{id}/access")
     public ResponseEntity<Void> checkConversationAccess(@PathVariable UUID id) {
-        chatService.checkConversationAccess(id);
+        try {
+            chatService.checkConversationAccess(id);
+        } catch (ResourceNotFoundException venueConversationMissing) {
+            communityChatService.checkConversationAccess(id);
+        }
         return ResponseEntity.noContent().build();
     }
 

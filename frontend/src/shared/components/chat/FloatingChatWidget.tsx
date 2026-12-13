@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { MessageSquare, Sparkles, UserRound, X } from 'lucide-react';
+import { MessageSquare, Sparkles, UserRound, Users, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import type { AuthSession, PublishedListing, RoleCode } from '@shared/types/marketplace';
+import { CommunityChatWorkspace } from './CommunityChatWorkspace';
 import { VenueChatWorkspace } from './VenueChatWorkspace';
 import { CourtAdvisorPanel } from './CourtAdvisorPanel';
 import { EXPO_EASE } from '@shared/components/ui/motionPrimitives';
@@ -20,7 +21,7 @@ interface Props {
   session: AuthSession | null;
 }
 
-type FloatingChatTab = 'ADVISOR' | 'STAFF';
+type FloatingChatTab = 'COMMUNITY' | 'ADVISOR' | 'STAFF';
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -45,11 +46,13 @@ export function FloatingChatWidget({
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
   const isUserMode = activeRole === 'USER';
-  const [activeTab, setActiveTab] = useState<FloatingChatTab>('ADVISOR');
+  const [activeTab, setActiveTab] = useState<FloatingChatTab>(() =>
+    activeRole === 'USER' ? 'COMMUNITY' : 'STAFF'
+  );
 
-  // Reset to default AI Advisor tab for USER whenever role or user session changes
+  // Reset to default Community Messenger tab for USER whenever role or user session changes
   useEffect(() => {
-    setActiveTab(activeRole === 'USER' ? 'ADVISOR' : 'STAFF');
+    setActiveTab(activeRole === 'USER' ? 'COMMUNITY' : 'STAFF');
   }, [activeRole, session?.userId, session?.accessToken]);
 
   // Escape-to-close, focus entry, focus trap, and focus restoration on close
@@ -175,6 +178,23 @@ export function FloatingChatWidget({
                   <button
                     type="button"
                     role="tab"
+                    id="floating-chat-tab-community"
+                    aria-selected={activeTab === 'COMMUNITY'}
+                    aria-controls="floating-chat-panel-community"
+                    onClick={() => setActiveTab('COMMUNITY')}
+                    className={`inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E7F7D4] ${
+                      activeTab === 'COMMUNITY'
+                        ? 'bg-[#E7F7D4] text-[#0B2217] shadow-2xs'
+                        : 'bg-white/10 text-white/90 hover:bg-white/20'
+                    }`}
+                  >
+                    <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="whitespace-nowrap">{t('courtAdvisor.tabs.community')}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="tab"
                     id="floating-chat-tab-advisor"
                     aria-selected={activeTab === 'ADVISOR'}
                     aria-controls="floating-chat-panel-advisor"
@@ -217,8 +237,17 @@ export function FloatingChatWidget({
                 </button>
               </div>
 
-              {/* Active Tab Panel (keep AI panel mounted across tab switches; lazy-mount Staff chat) */}
+              {/* Active Tab Panel (keep AI panel mounted across tab switches; lazy-mount Community & Staff chat) */}
               <div className="min-h-0 flex-1 overflow-y-auto">
+                {activeTab === 'COMMUNITY' && (
+                  <div
+                    role="tabpanel"
+                    id="floating-chat-panel-community"
+                    aria-labelledby="floating-chat-tab-community"
+                  >
+                    <CommunityChatWorkspace session={session} />
+                  </div>
+                )}
                 <div
                   role="tabpanel"
                   id="floating-chat-panel-advisor"

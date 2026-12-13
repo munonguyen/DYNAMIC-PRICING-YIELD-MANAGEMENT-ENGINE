@@ -11,6 +11,7 @@ import {
   Globe,
   Heart,
   Home,
+  LoaderCircle,
   Lock,
   Mail,
   MapPin,
@@ -22,6 +23,8 @@ import {
   ShieldCheck,
   Trash2,
   User,
+  UserCheck,
+  UserPlus,
   X,
 } from 'lucide-react';
 import '@shared/i18n/socialProfile';
@@ -62,6 +65,11 @@ export interface Props {
   accountSummary?: AccountSummaryInfo | null;
   isEditing?: boolean;
   onToggleEdit?: () => void;
+  canFollow?: boolean;
+  isFollowing?: boolean;
+  followBusy?: boolean;
+  followError?: string | null;
+  onToggleFollow?: () => Promise<void> | void;
   onSave: (value: UpdateSocialProfile) => Promise<void>;
   onUploadMedia: (kind: ProfileMediaKind, file: File) => Promise<void>;
   onRemoveMedia: (kind: ProfileMediaKind) => Promise<void>;
@@ -121,6 +129,7 @@ export function UserSocialProfileView(props: Props) {
   const {
     profile, personal, posts, nextCursor, totalPosts, loadingPosts, postsError,
     saving, busyMedia, error, accountSummary, isEditing = false, onToggleEdit,
+    canFollow = false, isFollowing = false, followBusy = false, followError = null, onToggleFollow,
     onSave, onUploadMedia, onRemoveMedia, onLoadMore, onRetryPosts, onOpenCommunity,
   } = props;
   const { t, i18n } = useTranslation('socialProfile');
@@ -330,6 +339,34 @@ export function UserSocialProfileView(props: Props) {
             </div>
 
             <div className="flex flex-wrap gap-2">
+              {canFollow && !isOwner && onToggleFollow && (
+                <button
+                  type="button"
+                  disabled={followBusy}
+                  aria-pressed={isFollowing}
+                  onClick={() => void onToggleFollow()}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16422C] ${
+                    isFollowing
+                      ? 'border border-[#16422C]/35 bg-[#E7F7D4] text-[#0B2217] hover:bg-[#D7F0BC]'
+                      : 'bg-[#16422C] text-white hover:bg-[#0F2E1F]'
+                  }`}
+                >
+                  {followBusy ? (
+                    <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : isFollowing ? (
+                    <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>
+                    {followBusy
+                      ? tMain('communityMessenger.profile.followSaving')
+                      : isFollowing
+                        ? tMain('communityMessenger.profile.followingBtn')
+                        : tMain('communityMessenger.profile.followBtn')}
+                  </span>
+                </button>
+              )}
               {isOwner && (
                 <button
                   type="button"
@@ -365,9 +402,9 @@ export function UserSocialProfileView(props: Props) {
           <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-relaxed text-neutral-700">
             {profile.bio?.trim() ? profile.bio : <span className="text-neutral-400">{t('intro.bioEmpty')}</span>}
           </p>
-          {(error || mediaError) && (
+          {(error || mediaError || followError) && (
             <p role="alert" className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
-              <AlertCircle className="h-4 w-4 shrink-0" /> {mediaError || error}
+              <AlertCircle className="h-4 w-4 shrink-0" /> {mediaError || followError || error}
             </p>
           )}
         </div>

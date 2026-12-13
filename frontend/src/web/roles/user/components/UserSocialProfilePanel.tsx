@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, LoaderCircle, RefreshCw } from 'lucide-react';
 import '@shared/i18n/socialProfile';
+import { communityChatApi } from '@shared/api/communityChatApi';
 import { marketplaceApi } from '@shared/api/marketplaceApi';
 import { useSocialProfile } from '@shared/hooks/useSocialProfile';
 import type { PersonalUserProfile } from '@shared/types/socialProfile';
@@ -31,8 +32,45 @@ export function UserSocialProfilePanel({
   onOpenCommunity,
 }: UserSocialProfilePanelProps) {
   const { t } = useTranslation('socialProfile');
+  const { t: tMain } = useTranslation();
   const controller = useSocialProfile(userId, currentUserId, onChanged);
   const isOwner = currentUserId === userId;
+  const canFollow = Boolean(currentUserId && !isOwner);
+
+  const [followingOverride, setFollowingOverride] = useState<boolean | null>(null);
+  const [followBusy, setFollowBusy] = useState(false);
+  const [followError, setFollowError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFollowingOverride(null);
+    setFollowBusy(false);
+    setFollowError(null);
+  }, [userId, currentUserId, controller.profile?.isFollowing]);
+
+  const isFollowing =
+    followingOverride !== null ? followingOverride : Boolean(controller.profile?.isFollowing);
+
+  const handleToggleFollow = useCallback(async () => {
+    if (!canFollow || followBusy) return;
+    const currentlyFollowing =
+      followingOverride !== null ? followingOverride : Boolean(controller.profile?.isFollowing);
+    setFollowBusy(true);
+    setFollowError(null);
+    try {
+      const response = currentlyFollowing
+        ? await communityChatApi.unfollowProfile(userId)
+        : await communityChatApi.followProfile(userId);
+      setFollowingOverride(Boolean(response.following));
+    } catch (err) {
+      setFollowError(
+        err instanceof Error && err.message
+          ? err.message
+          : tMain('communityMessenger.profile.followError')
+      );
+    } finally {
+      setFollowBusy(false);
+    }
+  }, [canFollow, controller.profile?.isFollowing, followBusy, followingOverride, tMain, userId]);
 
   useEffect(() => {
     if (!isOwner) return;
@@ -72,6 +110,11 @@ export function UserSocialProfilePanel({
     accountSummary={accountSummary}
     isEditing={isEditing}
     onToggleEdit={onToggleEdit}
+    canFollow={canFollow}
+    isFollowing={isFollowing}
+    followBusy={followBusy}
+    followError={followError}
+    onToggleFollow={canFollow ? handleToggleFollow : undefined}
     onSave={controller.save}
     onUploadMedia={(kind, file) => controller.media(kind, () => marketplaceApi.uploadUserProfilePhoto(kind, file))}
     onRemoveMedia={(kind) => controller.media(kind, () => marketplaceApi.removeUserProfilePhoto(kind))}

@@ -18,6 +18,7 @@ interface UseChatSocketOptions {
   activeConversationId?: string | null;
   enabled?: boolean;
   onMessage?: (msg: RealtimeChatMessage) => void;
+  onCommunityInboxRefresh?: (conversationId?: string) => void;
 }
 
 export function useChatSocket({
@@ -25,10 +26,13 @@ export function useChatSocket({
   activeConversationId,
   enabled = true,
   onMessage,
+  onCommunityInboxRefresh,
 }: UseChatSocketOptions) {
   const socketRef = useRef<Socket | null>(null);
   const onMessageRef = useRef(onMessage);
   onMessageRef.current = onMessage;
+  const onCommunityInboxRefreshRef = useRef(onCommunityInboxRefresh);
+  onCommunityInboxRefreshRef.current = onCommunityInboxRefresh;
 
   const [connected, setConnected] = useState(false);
   const [onlineUserIds, setOnlineUserIds] = useState<Set<string>>(() => new Set());
@@ -73,6 +77,10 @@ export function useChatSocket({
         setTypingByConv((prev) => ({ ...prev, [msg.conversationId]: null }));
       }
       onMessageRef.current?.(msg);
+    });
+
+    socket.on('community:inbox-refresh', (payload: { conversationId?: string }) => {
+      onCommunityInboxRefreshRef.current?.(payload?.conversationId);
     });
 
     socket.on('chat:typing', (payload: { conversationId?: string; userId?: string; fullName?: string; isTyping?: boolean }) => {
