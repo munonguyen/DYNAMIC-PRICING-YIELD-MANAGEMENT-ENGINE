@@ -1853,6 +1853,31 @@
     }
   },
   "news": {
+    "desk": {
+      "today": "Kết quả hôm nay",
+      "noneToday": "Chưa có tỷ số được công bố hôm nay.",
+      "latest": "Tin mới",
+      "resume": "Tiếp tục chạy tin",
+      "pause": "Tạm dừng chạy tin",
+      "open": "Giải đang mở đăng ký",
+      "less": "Thu gọn",
+      "more": "Xem thêm {{count}}",
+      "all": "Tất cả",
+      "sports": "Chọn môn thể thao",
+      "heading": "Tin tức & kết quả thể thao",
+      "other": "Tin khác",
+      "quick": "Có thể để trống tiêu đề, tóm tắt và nội dung. Hệ thống sẽ tạo bản tin từ tỷ số và thông tin sân.",
+      "optional": "Không bắt buộc",
+      "summary": "{{sport}} tại {{venue}} · {{date}}",
+      "final": "Kết quả chung cuộc",
+      "search": "Tìm đội, giải, sân hoặc tác giả",
+      "navNext": "Xem các môn tiếp theo",
+      "navPrev": "Xem các môn trước",
+      "noMatch": "Chưa có tin cho môn này.",
+      "sportPage": "Tin tức & kết quả {{sport}}",
+      "news": "Tin thể thao",
+      "filters": "Lọc tin"
+    },
     "board": {
       "results": "Kết quả trận đấu",
       "registration": "Đăng ký giải đấu",

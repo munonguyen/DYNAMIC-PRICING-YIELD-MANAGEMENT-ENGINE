@@ -1853,6 +1853,31 @@
     }
   },
   "news": {
+    "desk": {
+      "today": "Today’s results",
+      "noneToday": "No scores published today.",
+      "latest": "Latest",
+      "resume": "Resume ticker",
+      "pause": "Pause ticker",
+      "open": "Open tournaments",
+      "less": "Show less",
+      "more": "Show {{count}} more",
+      "all": "All sports",
+      "sports": "Choose a sport",
+      "heading": "Sports news & results",
+      "other": "More stories",
+      "quick": "Title, summary and article text are optional. The score and venue details will be used to create a match report.",
+      "optional": "Optional",
+      "summary": "{{sport}} at {{venue}} · {{date}}",
+      "final": "Final score",
+      "search": "Find a team, event, venue or author",
+      "navNext": "Next sports",
+      "navPrev": "Previous sports",
+      "noMatch": "No news for this sport yet.",
+      "sportPage": "{{sport}} news & results",
+      "news": "Sports news",
+      "filters": "Filter news"
+    },
     "board": {
       "results": "Match results",
       "registration": "Tournament registration",

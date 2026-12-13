@@ -29,7 +29,7 @@ function fixtures() {
     { ...base, id: 'fixture-spotlight', slug: 'cau-long-giao-huu', category: 'MATCH', layout: 'SPOTLIGHT', title: 'Đêm giao hữu cầu lông · Kết nối cộng đồng', coverImageUrl: '/images/real-badminton-indoor.jpg', event: { ...event, sportName: 'Cầu lông', teamA: 'CLB Riverside', teamB: 'CLB Sunrise', startsAt: at(-1), endsAt: at(2) } },
     { ...base, id: 'fixture-editorial', slug: 'cam-nang-chon-san', category: 'COURT_GUIDE', layout: 'EDITORIAL', categoryLabel: 'Cẩm nang sân', title: 'Chọn mặt sân phù hợp cho buổi tập của bạn', coverImageUrl: '/images/sport-complex-aerial.jpg', event: null },
     { ...base, id: 'fixture-cancelled', slug: 'tran-dau-da-huy', category: 'MATCH', layout: 'MATCHDAY', title: 'Trận giao hữu đã hủy', coverImageUrl: '/images/court-football-night.jpg', event: { ...event, status: 'CANCELLED' } },
-    { ...base, id: 'fixture-result', slug: 'ket-qua', category: 'MATCH', layout: 'MATCHDAY', title: 'Kết quả trận giao hữu', coverImageUrl: '/images/court-football-night.jpg', event: { ...event, startsAt: at(-24), endsAt: at(-22), teamAScore: 3, teamBScore: 0 } },
+    { ...base, id: 'fixture-result', slug: 'ket-qua', category: 'MATCH', layout: 'MATCHDAY', title: 'Kết quả trận giao hữu', coverImageUrl: '/images/court-football-night.jpg', event: { ...event, startsAt: at(-2), endsAt: at(-0.01), teamAScore: 3, teamBScore: 0 } },
     { ...base, id: 'fixture-ended', slug: 'giai-dau-da-ket-thuc', category: 'TOURNAMENT', layout: 'TOURNAMENT', title: 'Giải đấu đã kết thúc', coverImageUrl: '/images/court-pickleball-padel.jpg', event: { ...event, startsAt: at(-72), endsAt: at(-65), format: 'Vòng tròn', prizePoolVnd: null, registrationUrl: 'https://example.test/organizer-registration' } },
   ];
 }
@@ -77,7 +77,10 @@ try {
     await board.getByText('3 – 0').waitFor();
     assert.equal(await board.getByRole('link').count(), 1);
     assert.equal(await board.getByRole('link').getAttribute('href'), 'https://example.test/organizer-registration');
-    await page.getByText(lang === 'vi' ? 'Đọc nhiều tuần này' : 'Most Read This Week', { exact: true }).first().waitFor({ timeout: 3000 });
+    await page.locator('.sports-lead').waitFor();
+    assert.equal(await page.locator('.sports-front aside img').count(), 4);
+    assert.equal(await page.getByTestId('scores-ticker').locator('.sports-loop').count(), 1);
+    await page.screenshot({ path: path.join(output, 'top-' + role + '-' + width + '.png') });
     await board.getByText('3 – 0').click();
     await page.locator('article').getByText('3 – 0').first().waitFor({ timeout: 4000 });
     // Shareable event detail must show factual venue/date metadata in GMT+7.
@@ -123,10 +126,12 @@ try {
       for (const score of [true, false]) {
         await page.goto('http://127.0.0.1:' + (process.env.NEWS_QA_PORT || 5417) + '/news-preview?lang=' + lang + '&role=' + role);
         await board.getByRole('button', { name: score ? (en ? 'Post result' : 'Đăng kết quả') : (en ? 'Announce tournament' : 'Mở đăng ký'), exact: true }).click();
-        await page.locator('#news-title').fill(score ? 'Kết quả giao hữu' : 'Giải đấu cầu lông');
-        await page.locator('#news-sapo').fill('Thông báo của ban tổ chức tại sân.');
+        if (!score) {
+          await page.locator('#news-title').fill('Giải đấu cầu lông');
+          await page.locator('#news-sapo').fill('Thông báo của ban tổ chức tại sân.');
+          await page.locator('#news-body').fill('Thông tin cập nhật từ ban tổ chức giải thể thao.');
+        }
         await page.locator('#news-sport').fill('Cầu lông');
-        await page.locator('#news-body').fill('Thông tin cập nhật từ ban tổ chức giải thể thao.');
         if (score) {
           await page.locator('#news-team-a').fill('Đội Xanh');
           await page.locator('#news-team-b').fill('Đội Đỏ');
@@ -140,6 +145,8 @@ try {
         await page.waitForFunction(() => location.hash.includes('new-fixture'), null, { timeout: 4000 });
         assert.equal(writes.at(-1).category, score ? 'MATCH' : 'TOURNAMENT');
         if (score) {
+          assert.equal(writes.at(-1).title, 'Đội Xanh 0 – 0 Đội Đỏ');
+          assert.ok(writes.at(-1).body.includes('Arena Riverside'));
           assert.equal(writes.at(-1).event.teamAScore, 0);
           assert.equal(writes.at(-1).event.teamBScore, 0);
         } else assert.equal(writes.at(-1).event.registrationUrl, 'https://example.test/join');
@@ -196,6 +203,77 @@ try {
       }
     }
     results.push({ mode, passed: true });
+    await page.close();
+  }
+  // Use a US browser near midnight in Vietnam, so the fixture cannot pass by using device time.
+  for (const width of [360, 1440]) {
+    const page = await browser.newPage({ viewport: { width, height: 980 }, timezoneId: 'America/Los_Angeles', reducedMotion: 'no-preference' });
+    page.setDefaultTimeout(5000);
+    const fixedNow = '2026-12-13T00:06:00+07:00';
+    await page.clock.setFixedTime(new Date(fixedNow));
+    const [fixture, cup, , story, , match] = fixtures();
+    const result = (slug, sportName, teamA, endsAt, status = 'SCHEDULED') => ({ ...match, id: slug, slug,
+      event: { ...match.event, sportName, teamA, startsAt: '2026-12-12T22:00:00+07:00', endsAt, status } });
+    const tournament = (slug, sportName, registrationDeadline, status = 'SCHEDULED') => ({ ...cup, slug, id: slug, title: slug,
+      event: { ...cup.event, sportName, status, registrationDeadline, startsAt: '2026-12-19T09:00:00+07:00', endsAt: '2026-12-19T17:00:00+07:00' } });
+    const data = [result('today', 'Football', 'Đội mới', '2026-12-12T17:02:00Z'),
+      result('old', 'Bóng đá', 'Đội hôm qua', '2026-12-12T16:59:59Z'),
+      result('cancel', 'Bóng đá', 'Trận hủy', '2026-12-12T17:03:00Z', 'CANCELLED'),
+      result('future', 'Bóng đá', 'Chưa đá', '2026-12-12T17:12:00Z'),
+      result('other', 'Cầu lông', 'CLB Tân Bình', '2026-12-13T00:00:00+07:00'),
+      tournament('Cúp bóng đá', 'Bóng đá sân cỏ nhân tạo', '2026-12-17T12:00:00+07:00'),
+      tournament('Giải Pickleball', 'Pickleball', null),
+      tournament('Giải đã đóng', 'Bóng đá', fixedNow),
+      tournament('Giải đã hủy', 'Football', null, 'CANCELLED'),
+      tournament('Giải môn mới', 'Padel', null), story, fixture];
+    await page.route('**/api/**', route => {
+      const path = new URL(route.request().url()).pathname;
+      if (!path.startsWith('/api/')) return route.continue();
+      const json = path.endsWith('/news') ? data : path.endsWith('/publishing-context') ? {canPublishEditorial: false, venues: [{tenantId, name: event.venueName}]} : path.endsWith('/mine') ? [] : {messages: {}};
+      return route.fulfill({ json });
+    });
+    await page.goto('http://127.0.0.1:' + (process.env.NEWS_QA_PORT || 5417) + '/news-preview?lang=vi&role=STAFF');
+    const ticker = page.getByTestId('scores-ticker');
+    const track = ticker.locator('.sports-track');
+    await track.waitFor();
+    const labels = await ticker.locator('.sports-loop').first().locator('button').allTextContents();
+    assert.equal(labels.length, 2);
+    assert.match(labels[0], /Đội mới/);
+    assert.match(labels[1], /CLB Tân Bình/);
+    const position = () => track.evaluate(el => el.getBoundingClientRect().x);
+    await page.mouse.move(0,0);
+    const x = await position();
+    await page.waitForTimeout(350);
+    assert.ok(await position() < x - 4);
+    await ticker.getByRole('button', { name: 'Tạm dừng chạy tin' }).click();
+    await page.waitForTimeout(150);
+    const paused = await position();
+    await page.waitForTimeout(220);
+    assert.ok(Math.abs(await position() - paused) < 1);
+    await ticker.getByRole('button', { name: 'Tiếp tục chạy tin' }).click();
+    const board = page.getByTestId('venue-news-board');
+    assert.equal(await board.locator('.sports-group').count(), 5);
+    const choose = name => page.locator('.sports-nav').getByRole('button', { name, exact: true }).click();
+    await choose('Bóng đá');
+    assert.equal(await board.locator('.sports-result').count(), 2);
+    assert.equal(await board.locator('.sports-cup').count(), 1);
+    assert.match(await board.innerText(), /Cúp bóng đá/);
+    assert.doesNotMatch(await board.innerText(), /CLB Tân Bình|Giải đã đóng|Giải đã hủy|Giải Pickleball/);
+    await page.locator('.sports-filters').getByRole('button', { name: 'Đăng ký giải đấu' }).click();
+    assert.equal(await board.locator('.sports-result').count(), 0);
+    await choose('Padel');
+    assert.match(await board.innerText(), /Giải môn mới/);
+    await choose('Cầu lông');
+    assert.equal(await board.getByRole('link').count(), 0);
+    await page.locator('.sports-filters').getByRole('button', { name: 'Kết quả trận đấu' }).click();
+    assert.equal(await board.locator('.sports-result').count(), 1);
+    await page.getByRole('searchbox').fill('tan binh');
+    assert.match(await board.innerText(), /CLB Tân Bình/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+    await board.getByRole('button', { name: 'Đăng kết quả' }).click();
+    assert.equal(await page.locator('#news-sport').inputValue(), 'Cầu lông');
+    assert.equal(await page.locator('#news-ends').inputValue(), '2026-12-13T00:06');
+    results.push({ mode: 'sports, ticker, Vietnam midnight and deadlines', width, passed: true });
     await page.close();
   }
   await fs.writeFile(path.join(output, 'summary.json'), JSON.stringify({ fixtureOnly: true, checks: results }, null, 2));

@@ -32,6 +32,7 @@ import {
   isSafeCoverImageUrl,
   isSafeExternalUrl,
   isoToVnDateTimeLocal,
+  matchScore,
   MAX_EVENT_CAPACITY,
   MAX_EVENT_MONEY_VND,
   NEWS_COVER_PRESETS,
@@ -39,10 +40,13 @@ import {
   vnDateTimeLocalToIso,
 } from './newsEventHelpers';
 
+import { sportCover, vnDay, vnTime } from './sportsDesk';
 import type { VenueDraft } from './VenueNewsBoard';
 
 interface NewsEventComposerProps {
   draft: VenueDraft | null;
+  selectedSport: string;
+  sports: string[];
   context: NewsPublishingContext;
   authorName: string;
   lang: string;
@@ -65,6 +69,8 @@ function parseOptionalNonNegInt(raw: string): number | null | 'INVALID' {
 export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
   context,
   draft,
+  selectedSport,
+  sports,
   authorName,
   lang,
   editingArticle,
@@ -126,16 +132,16 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
   const [tenantId, setTenantId] = useState<string>(
     () => editingArticle?.event?.tenantId ?? context.venues[0]?.tenantId ?? ''
   );
-  const [sportName, setSportName] = useState<string>(() => editingArticle?.event?.sportName ?? '');
+  const [sportName, setSportName] = useState<string>(() => editingArticle?.event?.sportName ?? selectedSport);
   const [startsAtLocal, setStartsAtLocal] = useState<string>(() =>
     editingArticle?.event?.startsAt
       ? isoToVnDateTimeLocal(editingArticle.event.startsAt)
-      : buildDefaultFutureVnLocal(draft === 'result' ? -3 : 24)
+      : buildDefaultFutureVnLocal(draft === 'result' ? -1 : 24)
   );
   const [endsAtLocal, setEndsAtLocal] = useState<string>(() =>
     editingArticle?.event?.endsAt
       ? isoToVnDateTimeLocal(editingArticle.event.endsAt)
-      : buildDefaultFutureVnLocal(draft === 'result' ? -1 : 26)
+      : draft === 'result' ? isoToVnDateTimeLocal(new Date().toISOString()) : buildDefaultFutureVnLocal(26)
   );
   const [regDeadlineLocal, setRegDeadlineLocal] = useState<string>(() =>
     editingArticle?.event?.registrationDeadline
@@ -192,16 +198,16 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
     setQuote(editingArticle?.pullQuote ?? '');
     setCoverImageUrl(editingArticle?.coverImageUrl ?? '');
     setTenantId(editingArticle?.event?.tenantId ?? context.venues[0]?.tenantId ?? '');
-    setSportName(editingArticle?.event?.sportName ?? '');
+    setSportName(editingArticle?.event?.sportName ?? selectedSport);
     setStartsAtLocal(
       editingArticle?.event?.startsAt
         ? isoToVnDateTimeLocal(editingArticle.event.startsAt)
-        : buildDefaultFutureVnLocal(draft === 'result' ? -3 : 24)
+        : buildDefaultFutureVnLocal(draft === 'result' ? -1 : 24)
     );
     setEndsAtLocal(
       editingArticle?.event?.endsAt
         ? isoToVnDateTimeLocal(editingArticle.event.endsAt)
-        : buildDefaultFutureVnLocal(draft === 'result' ? -1 : 26)
+        : draft === 'result' ? isoToVnDateTimeLocal(new Date().toISOString()) : buildDefaultFutureVnLocal(26)
     );
     setRegDeadlineLocal(
       editingArticle?.event?.registrationDeadline
@@ -232,7 +238,7 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
     setContactPhone(editingArticle?.event?.contactPhone ?? '');
     setEventStatus(editingArticle?.event?.status ?? 'SCHEDULED');
     setValidationError('');
-  }, [editingArticle, initialCategory, draft, context, t]);
+  }, [editingArticle, initialCategory, draft, selectedSport, context, t]);
 
   const isEvent = isEventCategory(category);
   const venueOptions = useMemo(() => {
@@ -288,6 +294,22 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
     }
   };
 
+  const quickResult = postingResult && !editingArticle;
+  const endIso = vnDateTimeLocalToIso(endsAtLocal);
+  const autoTitle = postingResult && teamA.trim() && teamB.trim() && scoreA && scoreB
+    ? [teamA.trim().slice(0, 92), Number(scoreA), '–', Number(scoreB), teamB.trim().slice(0, 92)].join(' ')
+    : '';
+  const autoSummary = postingResult && endIso && Number.isFinite(Date.parse(endIso))
+    ? t('news.desk.summary', { sport: sportName.trim(), venue: selectedVenue?.name, date: vnTime(endIso) + ' · ' + vnDay(endIso) }).slice(0, 400)
+    : '';
+  const autoBody = autoTitle && autoSummary ? autoTitle + '. ' + autoSummary : '';
+  // Correct generated match reports together with the score, preserving custom prose.
+  const previous = editingArticle?.event;
+  const previousLine = previous && matchScore(previous) ? [previous.teamA?.slice(0, 92), matchScore(previous), previous.teamB?.slice(0, 92)].join(' ') : '';
+  const reportTitle = autoTitle && previousLine && title.trim() === previousLine ? autoTitle : title.trim() || (quickResult ? autoTitle : '');
+  const reportBody = autoBody && previousLine && body.trim() === previousLine + '. ' + editingArticle?.sapo ? autoBody : body.trim() || (quickResult ? autoBody : '');
+  const cover = coverImageUrl.trim() || (isEvent && sportName.trim() ? sportCover(sportName) : '');
+
   // Build real-time preview article for live card preview
   const previewArticle = useMemo<NewsArticleItem>(() => {
     const capParsed = parseOptionalNonNegInt(capacityStr);
@@ -301,17 +323,17 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
       slug: 'preview-draft',
       category,
       categoryLabel: t(`news.categories.${category}`),
-      title: title.trim() || t('news.titlePlaceholder'),
-      sapo: sapo.trim() || t('news.sapoPlaceholder'),
+      title: reportTitle || t('news.titlePlaceholder'),
+      sapo: sapo.trim() || autoSummary || t('news.sapoPlaceholder'),
       authorName: authorName || 'ArenaPulse',
       authorRole: selectedVenue?.name || 'Venue Partner',
       publishedDate: new Date().toISOString().slice(0, 10),
       readMinutes: Math.max(1, Math.ceil((body.trim().split(/\s+/).filter(Boolean).length || 60) / 180)),
-      coverImageUrl: coverImageUrl.trim(),
+      coverImageUrl: cover,
       imageCaption: '',
       pullQuote: quote.trim(),
       keyTakeaways: [],
-      sections: [{ heading: heading.trim(), paragraphs: [body.trim()] }],
+      sections: [{ heading: heading.trim(), paragraphs: [reportBody] }],
       layout: isEvent ? (layout === 'EDITORIAL' ? defaultLayoutForCategory(category) : layout) : 'EDITORIAL',
       event: isEvent
         ? {
@@ -346,7 +368,10 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
     heading,
     body,
     quote,
-    coverImageUrl,
+    cover,
+    reportTitle,
+    autoSummary,
+    reportBody,
     selectedVenue,
     authorName,
     sportName,
@@ -375,20 +400,20 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
     if (submitting) return;
     setValidationError('');
 
-    const trimmedTitle = title.trim();
-    const trimmedSapo = sapo.trim();
-    const trimmedBody = body.trim();
-    const trimmedCover = coverImageUrl.trim();
+    const trimmedTitle = reportTitle;
+    const trimmedSapo = sapo.trim() || autoSummary;
+    const trimmedBody = reportBody;
+    const trimmedCover = cover;
 
-    if (!trimmedTitle) {
+    if (!quickResult && !trimmedTitle) {
       setValidationError(t('news.events.validation.titleRequired'));
       return;
     }
-    if (!trimmedSapo) {
+    if (!quickResult && !trimmedSapo) {
       setValidationError(t('news.events.validation.sapoRequired'));
       return;
     }
-    if (!trimmedBody) {
+    if (!quickResult && !trimmedBody) {
       setValidationError(t('news.events.validation.bodyRequired'));
       return;
     }
@@ -524,7 +549,7 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
       category: lockedCategory,
       title: trimmedTitle,
       sapo: trimmedSapo,
-      heading: heading.trim() || t('news.events.eventDefaultHeading'),
+      heading: quickResult && !heading.trim() ? t('news.desk.final') : heading.trim() || t('news.events.eventDefaultHeading'),
       body: trimmedBody,
       quote: quote.trim(),
       layout: effectiveLayout,
@@ -671,34 +696,35 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
             </div>
           )}
 
+          {quickResult && <p className="border-l-4 border-[#16422C] bg-[#F1F7EF] p-3 text-sm text-[#16422C]">{t('news.desk.quick')}</p>}
           {/* Core Headline & Deck */}
           <div className="grid grid-cols-1 gap-3.5">
             <div>
               <label htmlFor="news-title" className="mb-1 block font-semibold text-neutral-700">
-                {t('news.titleLabel')}
+                {quickResult ? t('news.titleLabel').replace(' *', '') + ' · ' + t('news.desk.optional') : t('news.titleLabel')}
               </label>
               <input
                 id="news-title"
                 type="text"
-                required
+                required={!quickResult}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder={t('news.titlePlaceholder')}
+                placeholder={autoTitle || t('news.titlePlaceholder')}
                 className="w-full rounded-xl border border-neutral-200 bg-[#FAFBF9] px-3.5 py-2.5 text-[#0F172A] focus:border-[#16422C] focus:bg-white focus:outline-none"
               />
             </div>
 
             <div>
               <label htmlFor="news-sapo" className="mb-1 block font-semibold text-neutral-700">
-                {t('news.sapoLabel')}
+                {quickResult ? t('news.sapoLabel').replace(' *', '') + ' · ' + t('news.desk.optional') : t('news.sapoLabel')}
               </label>
               <input
                 id="news-sapo"
                 type="text"
-                required
+                required={!quickResult}
                 value={sapo}
                 onChange={(e) => setSapo(e.target.value)}
-                placeholder={t('news.sapoPlaceholder')}
+                placeholder={autoSummary || t('news.sapoPlaceholder')}
                 className="w-full rounded-xl border border-neutral-200 bg-[#FAFBF9] px-3.5 py-2.5 text-[#0F172A] focus:border-[#16422C] focus:bg-white focus:outline-none"
               />
             </div>
@@ -714,6 +740,8 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
                   </label>
                   <input
                     id="news-sport"
+                    list="news-sport-options"
+                    maxLength={100}
                     type="text"
                     required
                     value={sportName}
@@ -721,6 +749,9 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
                     placeholder={t('news.events.composer.sportPlaceholder')}
                     className="w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-[#0F172A] focus:border-[#16422C] focus:outline-none"
                   />
+                  <datalist id="news-sport-options">
+                    {sports.map(name => <option key={name} value={name} />)}
+                  </datalist>
                 </div>
                 <div>
                   <label htmlFor="news-format" className="mb-1 block font-semibold text-neutral-700">
@@ -777,7 +808,14 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
                 <fieldset className="space-y-3 rounded-2xl border border-[#16422C]/15 bg-[#F4F8F4] p-4 text-[#16422C]">
                   <label className="flex cursor-pointer items-center gap-2 text-sm font-bold">
                     <input type="checkbox" id="news-result" className="size-4 accent-[#16422C]" checked={resultMode}
-                      onChange={e => setResultMode(e.target.checked)} />
+                      onChange={e => {
+                        const checked = e.target.checked;
+                        setResultMode(checked);
+                        if (checked && !editingArticle && Date.parse(endIso) > Date.now()) {
+                          setStartsAtLocal(buildDefaultFutureVnLocal(-1));
+                          setEndsAtLocal(isoToVnDateTimeLocal(new Date().toISOString()));
+                        }
+                      }} />
                     {t('news.board.scores')}
                   </label>
                   {postingResult && <>
@@ -1018,12 +1056,13 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
 
           <div>
             <label htmlFor="news-body" className="mb-1 block font-semibold text-neutral-700">
-              {t('news.bodyLabel')}
+              {quickResult ? t('news.bodyLabel').replace(' *', '') + ' · ' + t('news.desk.optional') : t('news.bodyLabel')}
             </label>
             <textarea
               id="news-body"
               rows={4}
-              required
+              placeholder={autoBody}
+              required={!quickResult}
               value={body}
               onChange={(e) => setBody(e.target.value)}
               className="w-full rounded-xl border border-neutral-200 bg-[#FAFBF9] px-3.5 py-2.5 text-[#0F172A] focus:border-[#16422C] focus:bg-white focus:outline-none"
