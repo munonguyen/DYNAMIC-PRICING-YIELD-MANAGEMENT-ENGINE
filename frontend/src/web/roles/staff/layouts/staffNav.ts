@@ -9,5 +9,6 @@ export function getStaffNavOptions(t: TranslateFn): InternalNavOption[] {
     { key: 'staff-weekly', label: t('header.internalNav.weeklySchedule'), targetPage: 'governance', lessorTab: 'WEEKLY_SCHEDULE' },
     { key: 'staff-courts', label: t('header.internalNav.courtGroups'), targetPage: 'governance', lessorTab: 'COURTS_INVENTORY' },
     { key: 'staff-community', label: t('header.internalNav.community'), targetPage: 'community' },
+    { key: 'staff-news', label: t('nav.news'), targetPage: 'news' },
   ];
 }

@@ -358,6 +358,56 @@ class VenueEventNewsIntegrationTest {
         assertEquals("CANCELLED", getJson("/api/v1/news/" + slug, null).path("event").path("status").asText());
     }
 
+    private ObjectNode completedMatch() {
+        ObjectNode input = match();
+        ObjectNode event = (ObjectNode) input.path("event");
+        event.remove("registrationDeadline");
+        event.put("startsAt", Instant.now().minusSeconds(7200).toString());
+        event.put("endsAt", Instant.now().minusSeconds(60).toString());
+        event.put("teamAScore", 0).put("teamBScore", 0);
+        return input;
+    }
+
+    @Test
+    void staffPublishesDrawAndCorrectsScoreWithoutChangingSharedLink() throws Exception {
+        ObjectNode input = completedMatch();
+        String slug = publish(staff, input).path("slug").asText();
+        var event = getJson("/api/v1/news/" + slug, null).path("event");
+        assertEquals(0, event.path("teamAScore").asInt(-1));
+        assertEquals(0, event.path("teamBScore").asInt(-1));
+        ((ObjectNode) input.path("event")).put("teamAScore", 2);
+        assertEquals(2, update(staff, slug, input).path("event").path("teamAScore").asInt());
+        assertTrue(cancel(staff, slug).path("event").path("teamAScore").isNull());
+    }
+
+    @Test
+    void ownerAddsFinalScoreToExistingFixture() throws Exception {
+        String slug = publish(owner, match()).path("slug").asText();
+        var updated = update(owner, slug, completedMatch());
+        assertEquals(slug, updated.path("slug").asText());
+        assertEquals(0, updated.path("event").path("teamBScore").asInt(-1));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"partial", "negative", "too-large", "fraction", "ongoing", "tournament", "cancelled"})
+    void rejectsInvalidResults(String kind) throws Exception {
+        ObjectNode input = completedMatch();
+        ObjectNode event = (ObjectNode) input.path("event");
+        switch (kind) {
+            case "partial" -> event.remove("teamBScore");
+            case "negative" -> event.put("teamAScore", -1);
+            case "too-large" -> event.put("teamBScore", 1000);
+            case "fraction" -> event.put("teamBScore", 1.8);
+            case "ongoing" -> event.put("endsAt", Instant.now().plusSeconds(3600).toString());
+            case "tournament" -> { input = tournament(); ((ObjectNode) input.path("event")).put("teamAScore", 2).put("teamBScore", 1); }
+            case "cancelled" -> event.put("status", "CANCELLED");
+        }
+        mvc.perform(post("/api/v1/news").header("Authorization", owner)
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(input)))
+                .andExpect(status().isBadRequest());
+        assertEquals(0, articleCount(ownerId));
+    }
+
     @ParameterizedTest(name = "Reject malformed event: {0}")
     @ValueSource(strings = {
             "missing-event", "missing-tenant", "missing-sport", "missing-start", "missing-end",

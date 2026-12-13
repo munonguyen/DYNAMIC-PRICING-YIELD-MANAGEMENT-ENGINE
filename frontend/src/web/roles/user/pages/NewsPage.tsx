@@ -27,6 +27,7 @@ import {
   EventScheduleRail,
   NewsHeroStage,
 } from '../components/news/NewsEventCards';
+import { VenueNewsBoard, type VenueDraft } from '../components/news/VenueNewsBoard';
 import { NewsArticleDetailView } from '../components/news/NewsArticleDetailView';
 import {
   MyPublishedNewsPanel,
@@ -83,6 +84,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
   const [myArticles, setMyArticles] = useState<NewsArticleItem[]>([]);
   const [myArticlesLoading, setMyArticlesLoading] = useState(false);
 
+  const [draft, setDraft] = useState<VenueDraft | null>(null);
   const [showComposer, setShowComposer] = useState(false);
   const [showMyPanel, setShowMyPanel] = useState(false);
   const [editingArticle, setEditingArticle] = useState<NewsArticleItem | null>(null);
@@ -235,7 +237,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
   );
 
   const showStatusFilters =
-    hasAnyEvents || selectedCategory === 'MATCH' || selectedCategory === 'TOURNAMENT';
+    (selectedCategory === 'ALL' && hasAnyEvents) || selectedCategory === 'MATCH' || selectedCategory === 'TOURNAMENT';
 
   const filteredArticles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -413,6 +415,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
         article={activeArticle}
         related={related}
         lang={currentLang}
+        nowMs={nowMs}
         copiedLink={copiedLink}
         canEdit={canManageOwned}
         cancelling={cancellingSlug === activeArticle.slug}
@@ -472,6 +475,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
                       setEditingArticle(null);
                       setPublishError('');
                       setShowMyPanel(false);
+                      setDraft(null);
                       setShowComposer((v) => !v);
                     }}
                   >
@@ -542,6 +546,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
               transition={{ duration: 0.25, ease: EXPO_EASE }}
             >
               <NewsEventComposer
+                draft={editingArticle ? null : draft}
                 context={publishingContext}
                 authorName={session?.fullName || session?.username || 'ArenaPulse'}
                 lang={currentLang}
@@ -687,6 +692,19 @@ export const NewsPage: React.FC<NewsPageProps> = ({
           </div>
         )}
 
+        {!listLoading && !listError && selectedCategory === 'ALL' && statusFilter === 'ALL' && !searchQuery.trim() && !showComposer && (
+          <VenueNewsBoard articles={articles} nowMs={nowMs} lang={currentLang} onOpen={openArticle}
+            onBrowse={setSelectedCategory}
+            onCreate={authorizedVenueCount > 0 ? (kind) => {
+              setEditingArticle(null);
+              setDraft(kind);
+              setShowMyPanel(false);
+              setPublishError('');
+              setShowComposer(true);
+              window.scrollTo({ top: 0 });
+            } : undefined} />
+        )}
+
         {/* Empty State */}
         {!listLoading && !listError && filteredArticles.length === 0 && (
           <div className="mt-10 rounded-[28px] border border-dashed border-neutral-300 bg-white px-6 py-14 text-center">
@@ -718,8 +736,8 @@ export const NewsPage: React.FC<NewsPageProps> = ({
 
             <div className="lg:col-span-4">
               <EventScheduleRail
-                events={feedPlan.scheduleRailEvents}
-                fallbackArticles={articles}
+                events={feedPlan.hero.event ? feedPlan.scheduleRailEvents : []}
+                fallbackArticles={articles.filter((item) => !item.event)}
                 onOpen={openArticle}
                 onNavigate={onNavigate}
                 lang={currentLang}

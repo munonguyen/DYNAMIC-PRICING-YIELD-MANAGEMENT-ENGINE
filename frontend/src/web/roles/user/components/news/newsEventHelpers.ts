@@ -142,7 +142,7 @@ export function deriveEventTemporalStatus(
   const startMs = Date.parse(event.startsAt);
   const endMs = Date.parse(event.endsAt);
 
-  if (Number.isFinite(endMs) && nowMs > endMs) {
+  if (Number.isFinite(endMs) && nowMs >= endMs) {
     return 'ENDED';
   }
   if (Number.isFinite(startMs) && nowMs >= startMs) {
@@ -373,6 +373,17 @@ export function getTeamInitials(name: string | null | undefined, fallback: strin
   return `${words[0].charAt(0)}${words[words.length - 1].charAt(0)}`.toUpperCase();
 }
 
+export function matchScore(event: NewsEventDetails | null | undefined): string | null {
+  if (!event || event.status === 'CANCELLED' || !Number.isInteger(event.teamAScore) || !Number.isInteger(event.teamBScore)) return null;
+  return String(event.teamAScore) + ' – ' + String(event.teamBScore);
+}
+
+export function registrationOpen(event: NewsEventDetails, nowMs: number): boolean {
+  return deriveEventTemporalStatus(event, nowMs) === 'UPCOMING'
+    && nowMs < Date.parse(event.registrationDeadline || event.startsAt)
+    && Boolean((event.registrationUrl?.trim() && isSafeExternalUrl(event.registrationUrl)) || event.contactPhone?.trim());
+}
+
 export interface NewsFeedPlan {
   hero: NewsArticleItem | null;
   scheduleRailEvents: NewsArticleItem[];
@@ -406,7 +417,7 @@ export function buildNewsFeedPlan(
     return statusA === 'ENDED' || statusA === 'CANCELLED' ? startB - startA : startA - startB;
   });
 
-  // Hero priority: active (ongoing/upcoming) featured event -> active spotlight/match/tournament -> featured editorial -> first item
+  // Keep magazine features in the lead when the event board is present.
   const activeEventHero =
     sortedScheduleEvents.find((a) => {
       const s = deriveEventTemporalStatus(a.event, nowMs);
@@ -418,7 +429,8 @@ export function buildNewsFeedPlan(
     });
 
   const featuredAny = filtered.find((a) => a.featured);
-  const hero = activeEventHero ?? featuredAny ?? filtered[0] ?? null;
+  const editorial = filtered.filter((item) => !item.event);
+  const hero = editorial.find((item) => item.featured) ?? editorial[0] ?? activeEventHero ?? featuredAny ?? filtered[0] ?? null;
 
   const afterHero = filtered.filter((a) => a.id !== hero?.id);
 

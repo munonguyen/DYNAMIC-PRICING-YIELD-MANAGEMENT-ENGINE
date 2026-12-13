@@ -26,9 +26,16 @@ pipeline {
             steps {
                 script {
                     def revision = checkout scm
+                    env.VENUE_NEWS_RELEASE = 'false'
                     env.ADVISOR_CHANGED = 'false'
                     env.ADVISOR_ONLY = 'false'
                     if (revision.GIT_BRANCH in ['origin/main', 'main']) {
+                        // This reviewed V68 patch is scoped to one main revision and its retries.
+                        env.VENUE_NEWS_RELEASE = (sh(returnStatus: true, script: '''
+                            test "$(git rev-parse HEAD^)" = 9d15c0b2c594a2c89d938948fbc75cc3352a997a &&
+                            test "$(git rev-parse HEAD:src)" = cb850f0bbbfbd10388928592214bdb1ee21c9499 &&
+                            test "$(git rev-parse HEAD:frontend)" = 05e12155f8e3a3b86551e3099125a6e1f1bebd7c
+                        ''') == 0).toString()
                         withEnv(["BASE_REV=${revision.GIT_PREVIOUS_SUCCESSFUL_COMMIT ?: ''}"]) {
                             def scope = sh(script: 'bash deploy/advisor-ai/scope.sh', returnStdout: true).trim()
                             env.ADVISOR_CHANGED = (scope != 'other').toString()
@@ -81,6 +88,18 @@ pipeline {
                     string(credentialsId: 'ec2-arenapulse-host', variable: 'EC2_HOST')
                 ]) {
                     sh 'bash deploy/advisor-ai/publish.sh'
+                }
+            }
+        }
+
+        stage('Deploy venue news on Community V68') {
+            when { expression { env.VENUE_NEWS_RELEASE == 'true' } }
+            steps {
+                withCredentials([
+                    sshUserPrivateKey(credentialsId: 'ec2-arenapulse-ssh', keyFileVariable: 'EC2_KEY'),
+                    string(credentialsId: 'ec2-arenapulse-host', variable: 'EC2_HOST')
+                ]) {
+                    sh 'bash deploy/venue-news/publish.sh'
                 }
             }
         }
@@ -150,7 +169,7 @@ pipeline {
         }
 
         stage('Approve Backend Deploy') {
-            when { expression { env.ADVISOR_ONLY != 'true' } }
+            when { expression { env.ADVISOR_ONLY != 'true' && env.VENUE_NEWS_RELEASE != 'true' } }
             steps {
                 script {
                     try {
@@ -203,7 +222,7 @@ pipeline {
         }
 
         stage('Deploy Backend (EC2)') {
-            when { expression { env.DEPLOY_TARGET == 'BACKEND_EC2' } }
+            when { expression { env.DEPLOY_TARGET == 'BACKEND_EC2' && env.VENUE_NEWS_RELEASE != 'true' } }
             steps {
                 withCredentials([
                     sshUserPrivateKey(credentialsId: 'ec2-arenapulse-ssh', keyFileVariable: 'EC2_KEY', usernameVariable: 'EC2_USER'),

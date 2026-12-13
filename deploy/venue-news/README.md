@@ -1,0 +1,7 @@
+# Venue news release, 13 December 2026
+
+Jenkins builds the main branch and publishes the Web bundle after the API checks pass. The one-time deployment is tied to the reviewed parent commit and source trees in Jenkinsfile. A retry of the same revision checks the installed hash and health. The normal full backend approval path remains in place for other releases.
+
+The server runs the [Community V68 release](../../docs/deployment-community-2026-12-13.md). The full build still includes unreleased migrations. This release keeps the Community JAR and its migration list, replacing only the 11 EditorialArticleService classes and the three message bundles. Scores are optional fields in existing article JSON. The installer verifies the previous JAR hash, the tested compiled payload and every archive entry. The news integration and slug tests passed on an isolated PostgreSQL instance against both the source build and the patched application classes.
+
+The private release directory under /opt/arenapulse/releases/news-<commit> contains the installed SHA-256 and a backup directory with the previous JAR, custom PostgreSQL dump and hashes. The installer checks the dump table of contents before restarting. If post-switch checks fail it restores the old application and checks readiness. No database restore or migration is part of this release. For the next backend deployment, use the actual installed hash and account for the missing V56–V66 migrations.

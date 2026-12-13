@@ -893,6 +893,8 @@ export interface NewsEventInput {
   registrationDeadline?: string | null;
   teamA?: string | null;
   teamB?: string | null;
+  teamAScore?: number | null;
+  teamBScore?: number | null;
   format?: string | null;
   skillLevel?: string | null;
   capacity?: number | null;

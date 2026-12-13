@@ -146,7 +146,7 @@ public class EditorialArticleService {
         EventDetails cancelledEvent = new EventDetails(e.tenantId(), e.sportName(), e.startsAt(), e.endsAt(),
                 e.registrationDeadline(), e.teamA(), e.teamB(), e.format(), e.skillLevel(), e.capacity(),
                 e.participationFeeVnd(), e.prizePoolVnd(), e.registrationUrl(), e.contactPhone(),
-                EventStatus.CANCELLED, e.venueName(), e.venueAddress(), e.organizerName());
+                EventStatus.CANCELLED, e.venueName(), e.venueAddress(), e.organizerName(), null, null);
         Article cancelled = new Article(current.id(), current.slug(), current.category(), current.categoryLabel(),
                 current.title(), current.sapo(), current.authorName(), current.authorRole(), current.publishedDate(),
                 current.readMinutes(), current.coverImageUrl(), current.imageCaption(), current.featured(),
@@ -199,7 +199,12 @@ public class EditorialArticleService {
         if (input.startsAt() == null || input.endsAt() == null || !input.endsAt().isAfter(input.startsAt())) {
             throw invalid("editorial.event.schedule_invalid");
         }
-        if (creating && !input.startsAt().isAfter(now)) throw invalid("editorial.event.start_future");
+        boolean result = input.teamAScore() != null || input.teamBScore() != null;
+        if (result && (request.category() != Category.MATCH || input.endsAt().isAfter(now)
+                || input.status() == EventStatus.CANCELLED || !validScore(input.teamAScore()) || !validScore(input.teamBScore()))) {
+            throw invalid("editorial.event.invalid_score");
+        }
+        if (creating && !result && !input.startsAt().isAfter(now)) throw invalid("editorial.event.start_future");
         if (input.registrationDeadline() != null && input.registrationDeadline().isAfter(input.startsAt())) {
             throw invalid("editorial.event.deadline_invalid");
         }
@@ -227,7 +232,13 @@ public class EditorialArticleService {
         return new EventDetails(input.tenantId(), input.sportName().strip(), input.startsAt(), input.endsAt(),
                 input.registrationDeadline(), teamA, teamB, format, clean(input.skillLevel()), input.capacity(),
                 input.participationFeeVnd(), input.prizePoolVnd(), registrationUrl, phone, status,
-                venue.getName(), Objects.toString(venue.getAddress(), ""), venue.getName());
+                venue.getName(), Objects.toString(venue.getAddress(), ""), venue.getName(),
+                result ? input.teamAScore().intValueExact() : null, result ? input.teamBScore().intValueExact() : null);
+    }
+
+    private static boolean validScore(BigDecimal score) {
+        return score != null && score.signum() >= 0 && score.compareTo(BigDecimal.valueOf(999)) <= 0
+                && score.stripTrailingZeros().scale() <= 0;
     }
 
     private String authorName(SessionPrincipal actor) {
@@ -359,11 +370,12 @@ public class EditorialArticleService {
                              @DecimalMin("0") @DecimalMax("1000000000000") @Digits(integer = 13, fraction = 0) BigDecimal participationFeeVnd,
                              @DecimalMin("0") @DecimalMax("1000000000000") @Digits(integer = 13, fraction = 0) BigDecimal prizePoolVnd,
                              @Size(max = 2000) String registrationUrl, @Size(max = 30) String contactPhone,
-                             EventStatus status) {}
+                             EventStatus status, BigDecimal teamAScore, BigDecimal teamBScore) {}
 
     public record EventDetails(UUID tenantId, String sportName, Instant startsAt, Instant endsAt,
                                Instant registrationDeadline, String teamA, String teamB, String format,
                                String skillLevel, Integer capacity, BigDecimal participationFeeVnd,
                                BigDecimal prizePoolVnd, String registrationUrl, String contactPhone,
-                               EventStatus status, String venueName, String venueAddress, String organizerName) {}
+                               EventStatus status, String venueName, String venueAddress, String organizerName,
+                               Integer teamAScore, Integer teamBScore) {}
 }

@@ -28,7 +28,9 @@ import {
   formatEventTimeWindowVn,
   formatEventVnd,
   getTeamInitials,
+  matchScore,
   isSafeExternalUrl,
+  registrationOpen,
   resolveArticleCover,
   resolveEffectiveLayout,
 } from './newsEventHelpers';
@@ -37,6 +39,7 @@ interface NewsArticleDetailViewProps {
   article: NewsArticleItem;
   related: NewsArticleItem[];
   lang: string;
+  nowMs: number;
   copiedLink: boolean;
   canEdit: boolean;
   cancelling?: boolean;
@@ -54,6 +57,7 @@ export const NewsArticleDetailView: React.FC<NewsArticleDetailViewProps> = ({
   article,
   related,
   lang,
+  nowMs,
   copiedLink,
   canEdit,
   cancelling = false,
@@ -73,7 +77,7 @@ export const NewsArticleDetailView: React.FC<NewsArticleDetailViewProps> = ({
   const ev = article.event ?? null;
   const layout = resolveEffectiveLayout(article);
   const cover = resolveArticleCover(article);
-  const temporalStatus = ev ? deriveEventTemporalStatus(ev) : null;
+  const temporalStatus = ev ? deriveEventTemporalStatus(ev, nowMs) : null;
   const timeWindow = ev ? formatEventTimeWindowVn(ev.startsAt, ev.endsAt, lang) : '';
   const regDeadline = ev?.registrationDeadline
     ? formatEventDateTimeVn(ev.registrationDeadline, lang)
@@ -88,9 +92,7 @@ export const NewsArticleDetailView: React.FC<NewsArticleDetailViewProps> = ({
       ? ev.registrationUrl.trim()
       : null;
   const isEventEnded = temporalStatus === 'ENDED';
-  const deadlineMs = ev?.registrationDeadline ? Date.parse(ev.registrationDeadline) : Number.NaN;
-  const isRegDeadlinePassed = Number.isFinite(deadlineMs) && Date.now() > deadlineMs;
-  const isRegistrationClosed = isEventEnded || isRegDeadlinePassed;
+  const isRegistrationClosed = !ev || !registrationOpen(ev, nowMs);
 
   return (
     <article className="ap-news-shell bg-white pt-24 pb-20 sm:pt-28">
@@ -164,7 +166,7 @@ export const NewsArticleDetailView: React.FC<NewsArticleDetailViewProps> = ({
         )}
 
         {/* Layout-Aware Event Poster Header OR Classic Editorial Header */}
-        {ev && layout === 'MATCHDAY' ? (
+        {ev && (layout === 'MATCHDAY' || matchScore(ev)) ? (
           <motion.header
             initial={prefersReduced ? false : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
@@ -205,8 +207,8 @@ export const NewsArticleDetailView: React.FC<NewsArticleDetailViewProps> = ({
                     </div>
                   </div>
                   <div className="flex items-center justify-center gap-2 sm:flex-col">
-                    <span className="ap-news-vs-medallion flex h-12 w-12 items-center justify-center rounded-full text-sm font-black tracking-widest">
-                      {t('news.events.vsLabel')}
+                    <span className="ap-news-vs-medallion flex h-12 min-w-12 px-2 whitespace-nowrap tabular-nums items-center justify-center rounded-full text-sm font-black tracking-widest">
+                      {matchScore(ev) ?? t('news.events.vsLabel')}
                     </span>
                     {ev.format && (
                       <span className="text-[11px] font-semibold uppercase tracking-wide text-[#E7F7D4]">

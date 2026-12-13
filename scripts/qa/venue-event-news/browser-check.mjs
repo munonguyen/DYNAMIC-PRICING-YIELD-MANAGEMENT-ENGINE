@@ -29,6 +29,7 @@ function fixtures() {
     { ...base, id: 'fixture-spotlight', slug: 'cau-long-giao-huu', category: 'MATCH', layout: 'SPOTLIGHT', title: 'Đêm giao hữu cầu lông · Kết nối cộng đồng', coverImageUrl: '/images/real-badminton-indoor.jpg', event: { ...event, sportName: 'Cầu lông', teamA: 'CLB Riverside', teamB: 'CLB Sunrise', startsAt: at(-1), endsAt: at(2) } },
     { ...base, id: 'fixture-editorial', slug: 'cam-nang-chon-san', category: 'COURT_GUIDE', layout: 'EDITORIAL', categoryLabel: 'Cẩm nang sân', title: 'Chọn mặt sân phù hợp cho buổi tập của bạn', coverImageUrl: '/images/sport-complex-aerial.jpg', event: null },
     { ...base, id: 'fixture-cancelled', slug: 'tran-dau-da-huy', category: 'MATCH', layout: 'MATCHDAY', title: 'Trận giao hữu đã hủy', coverImageUrl: '/images/court-football-night.jpg', event: { ...event, status: 'CANCELLED' } },
+    { ...base, id: 'fixture-result', slug: 'ket-qua', category: 'MATCH', layout: 'MATCHDAY', title: 'Kết quả trận giao hữu', coverImageUrl: '/images/court-football-night.jpg', event: { ...event, startsAt: at(-24), endsAt: at(-22), teamAScore: 3, teamBScore: 0 } },
     { ...base, id: 'fixture-ended', slug: 'giai-dau-da-ket-thuc', category: 'TOURNAMENT', layout: 'TOURNAMENT', title: 'Giải đấu đã kết thúc', coverImageUrl: '/images/court-pickleball-padel.jpg', event: { ...event, startsAt: at(-72), endsAt: at(-65), format: 'Vòng tròn', prizePoolVnd: null, registrationUrl: 'https://example.test/organizer-registration' } },
   ];
 }
@@ -72,6 +73,13 @@ try {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.ok(overflow <= 1, `Overflow at ${width}: ${overflow}`);
     await page.screenshot({ path: path.join(output, `feed-${role}-${lang}-${width}.png`), fullPage: true });
+    const board = page.getByTestId('venue-news-board');
+    await board.getByText('3 – 0').waitFor();
+    assert.equal(await board.getByRole('link').count(), 1);
+    assert.equal(await board.getByRole('link').getAttribute('href'), 'https://example.test/organizer-registration');
+    await page.getByText(lang === 'vi' ? 'Đọc nhiều tuần này' : 'Most Read This Week', { exact: true }).first().waitFor({ timeout: 3000 });
+    await board.getByText('3 – 0').click();
+    await page.locator('article').getByText('3 – 0').first().waitFor({ timeout: 4000 });
     // Shareable event detail must show factual venue/date metadata in GMT+7.
     await page.evaluate(() => { location.hash = 'riverside-pickleball-open'; });
     await page.getByText(/GMT\+7/).first().waitFor();
@@ -96,7 +104,7 @@ try {
       assert.equal(writes.at(-1)?.statusOnly, true);
       // Compose a fresh matchup and verify preview/publish with explicit Vietnam offset.
       await page.goto(`http://127.0.0.1:${process.env.NEWS_QA_PORT || 5417}/news-preview?lang=${lang}&role=${role}`);
-      await page.getByRole('button', { name: en ? '+ Publish Match / Tournament' : '+ Đăng trận / giải đấu', exact: true }).click();
+      await page.getByRole('button', { name: en ? 'Publish Match / Tournament' : 'Đăng trận / giải đấu', exact: true }).click();
       await page.locator('#news-title').fill('Trận giao hữu cộng đồng QA');
       await page.locator('#news-sapo').fill('Thông báo từ cụm sân dành cho hai đội thi đấu.');
       await page.locator('#news-sport').fill('Bóng đá');
@@ -112,6 +120,30 @@ try {
       assert.equal(writes.at(-1)?.event.tenantId, tenantId);
       assert.match(writes.at(-1)?.event.startsAt, /\+07:00$/);
       assert.equal(writes.length, 3);
+      for (const score of [true, false]) {
+        await page.goto('http://127.0.0.1:' + (process.env.NEWS_QA_PORT || 5417) + '/news-preview?lang=' + lang + '&role=' + role);
+        await board.getByRole('button', { name: score ? (en ? 'Post result' : 'Đăng kết quả') : (en ? 'Announce tournament' : 'Mở đăng ký'), exact: true }).click();
+        await page.locator('#news-title').fill(score ? 'Kết quả giao hữu' : 'Giải đấu cầu lông');
+        await page.locator('#news-sapo').fill('Thông báo của ban tổ chức tại sân.');
+        await page.locator('#news-sport').fill('Cầu lông');
+        await page.locator('#news-body').fill('Thông tin cập nhật từ ban tổ chức giải thể thao.');
+        if (score) {
+          await page.locator('#news-team-a').fill('Đội Xanh');
+          await page.locator('#news-team-b').fill('Đội Đỏ');
+          await page.locator('#news-score-a').fill('0');
+          await page.locator('#news-score-b').fill('0');
+        } else {
+          await page.locator('#news-format').fill('Đôi nữ');
+          await page.locator('#news-reg-url').fill('https://example.test/join');
+        }
+        await page.getByRole('button', { name: en ? 'Publish Now' : 'Xuất bản ngay', exact: true }).click();
+        await page.waitForFunction(() => location.hash.includes('new-fixture'), null, { timeout: 4000 });
+        assert.equal(writes.at(-1).category, score ? 'MATCH' : 'TOURNAMENT');
+        if (score) {
+          assert.equal(writes.at(-1).event.teamAScore, 0);
+          assert.equal(writes.at(-1).event.teamBScore, 0);
+        } else assert.equal(writes.at(-1).event.registrationUrl, 'https://example.test/join');
+      }
     }
     assert.deepEqual(errors, [], `Browser errors: ${errors.join(', ')}`);
     results.push({ width, lang, role, overflow, pageErrors: errors, writes: writes.length });
@@ -153,7 +185,7 @@ try {
       const panel = page.getByRole('region', { name: /Your Published Events/ });
       await panel.waitFor();
       if (mode === 'inactive-venue') {
-        assert.equal(await page.getByRole('button', { name: '+ Publish Match / Tournament', exact: true }).count(), 0);
+        assert.equal(await page.getByRole('button', { name: 'Publish Match / Tournament', exact: true }).count(), 0);
         assert.equal(await panel.getByRole('button', { name: 'Edit', exact: true }).count(), 0);
         assert.ok(await panel.getByRole('button', { name: 'Cancel event', exact: true }).count());
       } else {

@@ -21,6 +21,7 @@ import {
   formatEventTimeWindowVn,
   formatEventVnd,
   getTeamInitials,
+  matchScore,
   resolveArticleCover,
   resolveEffectiveLayout,
   type EventTemporalStatus,
@@ -183,8 +184,8 @@ export const MatchdayFixtureCard: React.FC<NewsCardProps> = ({
             </div>
 
             <div className="flex flex-col items-center">
-              <span className="ap-news-vs-medallion flex h-9 w-9 items-center justify-center rounded-full text-[11px] font-black tracking-wider">
-                {t('news.events.vsLabel')}
+              <span className="ap-news-vs-medallion flex h-9 min-w-9 px-2 whitespace-nowrap tabular-nums items-center justify-center rounded-full text-[11px] font-black tracking-wider">
+                {matchScore(ev) ?? t('news.events.vsLabel')}
               </span>
               {ev?.format && (
                 <span className="mt-1.5 max-w-[90px] truncate text-[10px] font-medium text-slate-300">
@@ -449,7 +450,7 @@ export const SpotlightFeatureCard: React.FC<NewsCardProps> = ({
         {ev?.teamA && ev?.teamB && (
           <div className="mb-2 inline-flex flex-wrap items-center gap-1.5 rounded-full border border-white/20 bg-black/35 px-3 py-1 text-[11px] font-bold text-[#E7F7D4] backdrop-blur-xs">
             <span>{ev.teamA}</span>
-            <span className="opacity-70">{t('news.events.vsLabel')}</span>
+            <span className="opacity-70">{matchScore(ev) ?? t('news.events.vsLabel')}</span>
             <span>{ev.teamB}</span>
           </div>
         )}
@@ -652,8 +653,8 @@ export const NewsHeroStage: React.FC<NewsHeroStageProps> = ({
               </div>
 
               <div className="flex items-center justify-center gap-2 sm:flex-col">
-                <span className="ap-news-vs-medallion flex h-11 w-11 items-center justify-center rounded-full text-xs font-black tracking-widest">
-                  {t('news.events.vsLabel')}
+                <span className="ap-news-vs-medallion flex h-11 min-w-11 px-2 whitespace-nowrap tabular-nums items-center justify-center rounded-full text-xs font-black tracking-widest">
+                  {matchScore(ev) ?? t('news.events.vsLabel')}
                 </span>
                 {ev.format && (
                   <span className="text-[11px] font-semibold uppercase tracking-wide text-[#E7F7D4]/85">
@@ -902,7 +903,7 @@ export const EventScheduleRail: React.FC<EventScheduleRailProps> = ({
                       <EventStatusBadge status={status} surface="light" />
                     </div>
                     <h3 className="mt-1 line-clamp-2 text-xs font-semibold leading-snug text-[#0F172A] group-hover:text-[#16422C] group-hover:underline sm:text-[13px]">
-                      {ev.teamA && ev.teamB ? `${ev.teamA} vs ${ev.teamB}` : item.title}
+                      {ev.teamA && ev.teamB ? `${ev.teamA} ${matchScore(ev) ?? 'vs'} ${ev.teamB}` : item.title}
                     </h3>
                     <div className="mt-1 flex items-center gap-1 truncate text-[11px] text-neutral-500">
                       <MapPin className="h-3 w-3 shrink-0 text-neutral-400" aria-hidden="true" />

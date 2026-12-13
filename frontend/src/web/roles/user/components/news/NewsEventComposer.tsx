@@ -39,7 +39,10 @@ import {
   vnDateTimeLocalToIso,
 } from './newsEventHelpers';
 
+import type { VenueDraft } from './VenueNewsBoard';
+
 interface NewsEventComposerProps {
+  draft: VenueDraft | null;
   context: NewsPublishingContext;
   authorName: string;
   lang: string;
@@ -61,6 +64,7 @@ function parseOptionalNonNegInt(raw: string): number | null | 'INVALID' {
 
 export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
   context,
+  draft,
   authorName,
   lang,
   editingArticle,
@@ -91,11 +95,13 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
     if (editingArticle && allowedCategories.includes(editingArticle.category)) {
       return editingArticle.category;
     }
+    if (draft === 'registration') return 'TOURNAMENT';
+    if (draft === 'result') return 'MATCH';
     if (!context.canPublishEditorial && context.venues.length > 0) {
       return 'MATCH';
     }
     return allowedCategories[0] ?? 'MATCH';
-  }, [editingArticle, allowedCategories, context]);
+  }, [editingArticle, allowedCategories, context, draft]);
 
   const [category, setCategory] = useState<NewsCategory>(initialCategory);
   const [layout, setLayout] = useState<NewsLayout>(() =>
@@ -124,12 +130,12 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
   const [startsAtLocal, setStartsAtLocal] = useState<string>(() =>
     editingArticle?.event?.startsAt
       ? isoToVnDateTimeLocal(editingArticle.event.startsAt)
-      : buildDefaultFutureVnLocal(24)
+      : buildDefaultFutureVnLocal(draft === 'result' ? -3 : 24)
   );
   const [endsAtLocal, setEndsAtLocal] = useState<string>(() =>
     editingArticle?.event?.endsAt
       ? isoToVnDateTimeLocal(editingArticle.event.endsAt)
-      : buildDefaultFutureVnLocal(26)
+      : buildDefaultFutureVnLocal(draft === 'result' ? -1 : 26)
   );
   const [regDeadlineLocal, setRegDeadlineLocal] = useState<string>(() =>
     editingArticle?.event?.registrationDeadline
@@ -138,6 +144,9 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
   );
   const [teamA, setTeamA] = useState<string>(() => editingArticle?.event?.teamA ?? '');
   const [teamB, setTeamB] = useState<string>(() => editingArticle?.event?.teamB ?? '');
+  const [scoreA, setScoreA] = useState('');
+  const [scoreB, setScoreB] = useState('');
+  const [resultMode, setResultMode] = useState(draft === 'result');
   const [format, setFormat] = useState<string>(() => editingArticle?.event?.format ?? '');
   const [skillLevel, setSkillLevel] = useState<string>(() => editingArticle?.event?.skillLevel ?? '');
   const [capacityStr, setCapacityStr] = useState<string>(() =>
@@ -166,12 +175,7 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
 
   // Re-hydrate when editingArticle changes
   useEffect(() => {
-    const nextCat =
-      editingArticle && allowedCategories.includes(editingArticle.category)
-        ? editingArticle.category
-        : !context.canPublishEditorial && context.venues.length > 0
-          ? 'MATCH'
-          : allowedCategories[0] ?? 'MATCH';
+    const nextCat = initialCategory;
     setCategory(nextCat);
     setLayout(
       editingArticle ? resolveEffectiveLayout(editingArticle) : defaultLayoutForCategory(nextCat)
@@ -192,18 +196,21 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
     setStartsAtLocal(
       editingArticle?.event?.startsAt
         ? isoToVnDateTimeLocal(editingArticle.event.startsAt)
-        : buildDefaultFutureVnLocal(24)
+        : buildDefaultFutureVnLocal(draft === 'result' ? -3 : 24)
     );
     setEndsAtLocal(
       editingArticle?.event?.endsAt
         ? isoToVnDateTimeLocal(editingArticle.event.endsAt)
-        : buildDefaultFutureVnLocal(26)
+        : buildDefaultFutureVnLocal(draft === 'result' ? -1 : 26)
     );
     setRegDeadlineLocal(
       editingArticle?.event?.registrationDeadline
         ? isoToVnDateTimeLocal(editingArticle.event.registrationDeadline)
         : ''
     );
+    setScoreA(String(editingArticle?.event?.teamAScore ?? ''));
+    setScoreB(String(editingArticle?.event?.teamBScore ?? ''));
+    setResultMode(draft === 'result' || editingArticle?.event?.teamAScore != null);
     setTeamA(editingArticle?.event?.teamA ?? '');
     setTeamB(editingArticle?.event?.teamB ?? '');
     setFormat(editingArticle?.event?.format ?? '');
@@ -225,7 +232,7 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
     setContactPhone(editingArticle?.event?.contactPhone ?? '');
     setEventStatus(editingArticle?.event?.status ?? 'SCHEDULED');
     setValidationError('');
-  }, [editingArticle, allowedCategories, context, t]);
+  }, [editingArticle, initialCategory, draft, context, t]);
 
   const isEvent = isEventCategory(category);
   const venueOptions = useMemo(() => {
@@ -260,6 +267,7 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
     return null;
   }, [context.venues, tenantId, editingArticle]);
 
+  const postingResult = category === 'MATCH' && resultMode && eventStatus !== 'CANCELLED';
   const handleCategoryChange = (next: NewsCategory) => {
     if (isEditingEvent) return;
     setCategory(next);
@@ -315,6 +323,8 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
             startsAt: previewStarts,
             endsAt: previewEnds,
             registrationDeadline: regDeadlineLocal ? vnDateTimeLocalToIso(regDeadlineLocal) : null,
+            teamAScore: postingResult && scoreA ? Number(scoreA) : null,
+            teamBScore: postingResult && scoreB ? Number(scoreB) : null,
             teamA: teamA.trim() || (category === 'MATCH' ? 'Team A' : null),
             teamB: teamB.trim() || (category === 'MATCH' ? 'Team B' : null),
             format: format.trim() || null,
@@ -345,6 +355,9 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
     regDeadlineLocal,
     teamA,
     teamB,
+    postingResult,
+    scoreA,
+    scoreB,
     format,
     skillLevel,
     capacityStr,
@@ -428,7 +441,12 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
       return;
     }
 
-    if (!editingArticle) {
+    if (postingResult) {
+      if (endMs > Date.now() || ![scoreA, scoreB].every(score => /^\d{1,3}$/.test(score))) {
+        setValidationError(t('news.board.invalidScore'));
+        return;
+      }
+    } else if (!editingArticle) {
       const nowMs = Date.now();
       if (startMs <= nowMs || endMs <= nowMs) {
         setValidationError(t('news.events.validation.mustBeFuture'));
@@ -437,7 +455,7 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
     }
 
     let deadlineIso: string | null = null;
-    if (regDeadlineLocal.trim()) {
+    if (!postingResult && regDeadlineLocal.trim()) {
       deadlineIso = vnDateTimeLocalToIso(regDeadlineLocal);
       const deadlineMs = Date.parse(deadlineIso);
       if (!Number.isFinite(deadlineMs) || deadlineMs > startMs) {
@@ -491,6 +509,11 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
       return;
     }
 
+    if (category === 'TOURNAMENT' && draft === 'registration' &&
+        ((!trimmedRegUrl && !contactPhone.trim()) || Date.parse(deadlineIso || startsIso) <= Date.now())) {
+      setValidationError(t('news.board.needContact'));
+      return;
+    }
     const lockedCategory = isEditingEvent && editingArticle ? editingArticle.category : category;
     const lockedTenantId =
       isEditingEvent && editingArticle?.event ? editingArticle.event.tenantId : tenantId;
@@ -512,8 +535,10 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
         startsAt: startsIso,
         endsAt: endsIso,
         registrationDeadline: deadlineIso,
-        teamA: trimmedTeamA || null,
-        teamB: trimmedTeamB || null,
+        teamA: category === 'MATCH' ? trimmedTeamA : null,
+        teamB: category === 'MATCH' ? trimmedTeamB : null,
+        teamAScore: postingResult ? Number(scoreA) : null,
+        teamBScore: postingResult ? Number(scoreB) : null,
         format: trimmedFormat || null,
         skillLevel: skillLevel.trim() || null,
         capacity: capParsed,
@@ -748,6 +773,29 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
                 </div>
               )}
 
+              {category === 'MATCH' && eventStatus !== 'CANCELLED' && (
+                <fieldset className="space-y-3 rounded-2xl border border-[#16422C]/15 bg-[#F4F8F4] p-4 text-[#16422C]">
+                  <label className="flex cursor-pointer items-center gap-2 text-sm font-bold">
+                    <input type="checkbox" id="news-result" className="size-4 accent-[#16422C]" checked={resultMode}
+                      onChange={e => setResultMode(e.target.checked)} />
+                    {t('news.board.scores')}
+                  </label>
+                  {postingResult && <>
+                    <p>{t('news.board.scoreHelp')}</p>
+                    <div className="grid grid-cols-2 gap-3">
+                      <label className="min-w-0 font-semibold">{t('news.board.scoreA')}
+                        <input id="news-score-a" type="number" min="0" max="999" required inputMode="numeric" value={scoreA}
+                          onChange={e => setScoreA(e.target.value)} className="mt-1 w-full rounded-xl border border-neutral-200 bg-white p-2 text-center text-xl font-bold" />
+                      </label>
+                      <label className="min-w-0 font-semibold">{t('news.board.scoreB')}
+                        <input id="news-score-b" type="number" min="0" max="999" required inputMode="numeric" value={scoreB}
+                          onChange={e => setScoreB(e.target.value)} className="mt-1 w-full rounded-xl border border-neutral-200 bg-white p-2 text-center text-xl font-bold" />
+                      </label>
+                    </div>
+                  </>}
+                </fieldset>
+              )}
+              {category === 'TOURNAMENT' && <p className="rounded-xl bg-[#F4F8F4] p-3 leading-relaxed text-[#16422C]">{t('news.board.cupHelp')}</p>}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
                   <label htmlFor="news-starts" className="mb-1 block font-semibold text-neutral-700">
@@ -781,6 +829,7 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
                   </label>
                   <input
                     id="news-deadline"
+                    disabled={postingResult}
                     type="datetime-local"
                     value={regDeadlineLocal}
                     onChange={(e) => setRegDeadlineLocal(e.target.value)}
