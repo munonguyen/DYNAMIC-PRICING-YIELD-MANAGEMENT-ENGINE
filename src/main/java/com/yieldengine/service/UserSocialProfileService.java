@@ -4,10 +4,10 @@ import com.yieldengine.exception.ResourceNotFoundException;
 import com.yieldengine.i18n.Messages;
 import com.yieldengine.record.profile.*;
 import com.yieldengine.repository.UserRepository;
-import com.yieldengine.repository.CommunityChatRepository;
 import com.yieldengine.repository.custom.CommunityHubRepositoryCustom;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.net.URI;
@@ -18,32 +18,14 @@ import java.time.ZoneId;
 import java.util.*;
 
 @Service
-@FieldDefaults(level = lombok.AccessLevel.PRIVATE, makeFinal = true)
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class UserSocialProfileService {
     UserRepository users;
     UserProfileMediaService media;
     CommunityHubRepositoryCustom posts;
-    CommunityChatRepository communityChat;
-
-    @Autowired
-    public UserSocialProfileService(UserRepository users, UserProfileMediaService media,
-            CommunityHubRepositoryCustom posts, CommunityChatRepository communityChat) {
-        this.users = users;
-        this.media = media;
-        this.posts = posts;
-        this.communityChat = communityChat;
-    }
-
-    /** Backward-compatible constructor for isolated profile unit tests. */
-    public UserSocialProfileService(UserRepository users, UserProfileMediaService media,
-            CommunityHubRepositoryCustom posts) {
-        this(users, media, posts, null);
-    }
-
     @Transactional(readOnly=true)
-    public PublicUserProfile getPublic(UUID id){return getPublic(id,null);}
-    @Transactional(readOnly=true)
-    public PublicUserProfile getPublic(UUID id, UUID viewerId){return publicView(active(id,false),viewerId);}
+    public PublicUserProfile getPublic(UUID id){return publicView(active(id,false));}
     @Transactional(readOnly=true)
     public PersonalUserProfile getPersonal(UUID owner){return personalView(active(owner,false));}
     @Transactional
@@ -99,8 +81,7 @@ public class UserSocialProfileService {
         var found=lock?users.lockForContactVerification(id):users.findById(id);
         return found.filter(User::isActive).orElseThrow(()->new ResourceNotFoundException(Messages.get("social_profile.user_not_found")));
     }
-    private PublicUserProfile publicView(User user) { return publicView(user, null); }
-    private PublicUserProfile publicView(User user, UUID viewerId) {
+    private PublicUserProfile publicView(User user) {
         Map<String, String> images = media.urls(user.getId());
         return PublicUserProfile.builder()
                 .id(user.getId())
@@ -115,8 +96,6 @@ public class UserSocialProfileService {
                 .favoriteSports(user.getFavoriteSports() == null ? List.of() : List.copyOf(user.getFavoriteSports()))
                 .joinedAt(user.getCreatedAt())
                 .publishedPostCount(posts.countProfilePosts(user.getId(), false))
-                .isFollowing(viewerId != null && !viewerId.equals(user.getId())
-                        && communityChat.isFollowing(viewerId, user.getId()))
                 .build();
     }
     private PersonalUserProfile personalView(User user) {

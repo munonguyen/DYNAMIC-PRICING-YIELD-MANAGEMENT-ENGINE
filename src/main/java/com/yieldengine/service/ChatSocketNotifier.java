@@ -104,7 +104,7 @@ public class ChatSocketNotifier {
         try {
             var payload = Map.of(
                     "event", "chat:message",
-                    "conversationId", message.conversationId(),
+                    // A previously joined room can outlive membership. Deliver only to current recipients.
                     "rooms", message.participantUserIds().stream().map(id -> "user:" + id).toList(),
                     "data", Map.of(
                             "id", Map.of("id", message.messageId(), "createdAt", message.createdAt().toString()),

@@ -1,6 +1,5 @@
 package com.yieldengine.record.profile;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Builder;
 
 import java.time.Instant;
@@ -21,6 +20,5 @@ public record PublicUserProfile(
         String website,
         List<String> favoriteSports,
         Instant joinedAt,
-        long publishedPostCount,
-        @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean isFollowing
+        long publishedPostCount
 ) { }
