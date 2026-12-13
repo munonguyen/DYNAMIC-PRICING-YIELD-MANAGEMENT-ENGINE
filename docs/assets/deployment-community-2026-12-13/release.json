@@ -1,0 +1,69 @@
+{
+  "release": "arena-community-20261213-ca45ad4",
+  "finishedAtUtc": "2026-12-13T07:41:34.619291+00:00",
+  "baseline": "097ef82157f2f39d6ce243a1427ce102dc23caff6e39e53fea91e2c1620a1a82",
+  "installed": "b7906a680cd13c018ed1d97c1eced8fefcf6538dca50065c0b7369aef54eaa91",
+  "dbBackup": "bc01736d50a21415707a0f4e97bec9b298a9dd66e4baef8d53cf275380e2337c",
+  "schemaBefore": "67",
+  "schemaAfter": "68",
+  "failedMigrations": "0",
+  "reservationCount": "48",
+  "paymentCount": "39",
+  "reservationCountAndPaymentFingerprintUnchanged": true,
+  "runtimeChecks": {
+    "news": 200,
+    "community/chat/following": 401,
+    "community/chat/conversations": 401,
+    "advisor/config": 200
+  },
+  "aiEnabled": false,
+  "source": "ca45ad4bb5a8340893acdeab845bc152f141e3fe",
+  "overlay": {
+    "baselineJar": "097ef82157f2f39d6ce243a1427ce102dc23caff6e39e53fea91e2c1620a1a82",
+    "candidateJar": "b7906a680cd13c018ed1d97c1eced8fefcf6538dca50065c0b7369aef54eaa91",
+    "dependency": "BOOT-INF/lib/uuid-creator-6.1.1.jar",
+    "dependencySha256": "0e14ed193ddf560883946319a154e7d87f2ef309353574b7389034bb2ae2b7ae",
+    "overlay": [
+      "BOOT-INF/classes/com/yieldengine/controller/publicapi/CommunityChatController$CreateGroupRequest.class",
+      "BOOT-INF/classes/com/yieldengine/controller/publicapi/CommunityChatController$OpenCommunityDirectRequest.class",
+      "BOOT-INF/classes/com/yieldengine/controller/publicapi/CommunityChatController.class",
+      "BOOT-INF/classes/com/yieldengine/controller/publicapi/PublicUserProfileController$ViewedProfile.class",
+      "BOOT-INF/classes/com/yieldengine/controller/publicapi/PublicUserProfileController.class",
+      "BOOT-INF/classes/com/yieldengine/controller/staff/VenueChatController.class",
+      "BOOT-INF/classes/com/yieldengine/id/UuidV7.class",
+      "BOOT-INF/classes/com/yieldengine/repository/CommunityChatRepository$ContactRow.class",
+      "BOOT-INF/classes/com/yieldengine/repository/CommunityChatRepository$ConversationRow.class",
+      "BOOT-INF/classes/com/yieldengine/repository/CommunityChatRepository$MessageRow.class",
+      "BOOT-INF/classes/com/yieldengine/repository/CommunityChatRepository.class",
+      "BOOT-INF/classes/com/yieldengine/service/ChatSocketNotifier$CommunityConversationCreated.class",
+      "BOOT-INF/classes/com/yieldengine/service/ChatSocketNotifier$CommunityMessageCommitted.class",
+      "BOOT-INF/classes/com/yieldengine/service/ChatSocketNotifier$MessageCommitted.class",
+      "BOOT-INF/classes/com/yieldengine/service/ChatSocketNotifier.class",
+      "BOOT-INF/classes/com/yieldengine/service/CommunityChatService$CommunityMessage.class",
+      "BOOT-INF/classes/com/yieldengine/service/CommunityChatService$Contact.class",
+      "BOOT-INF/classes/com/yieldengine/service/CommunityChatService$ConversationSummary.class",
+      "BOOT-INF/classes/com/yieldengine/service/CommunityChatService$FollowResult.class",
+      "BOOT-INF/classes/com/yieldengine/service/CommunityChatService$MessageId.class",
+      "BOOT-INF/classes/com/yieldengine/service/CommunityChatService.class",
+      "BOOT-INF/classes/db/migration/V68__community_follows_and_messaging.sql"
+    ]
+  },
+  "publicVerification": {
+    "/api/v1/community/chat/conversations": 401,
+    "/api/v1/community/chat/following": 401,
+    "/api/v1/advisor/config": 200,
+    "aiEnabled": false,
+    "/api/v1/news": 200,
+    "/news": 200,
+    "indexMatchesBuild": true,
+    "/assets/index-CurQvwyo.js": {
+      "sha256": "59bf251ad1ff410ec95d25338e61bc4638c6ca61bf64dca6e88ee91806799b62",
+      "matchesBuild": true
+    },
+    "communityUI": true,
+    "/assets/index-CZmsoGL-.css": {
+      "sha256": "c29459468bf213499209873f0953a8bffdbf346c7a5957e5cf8a6672974805f8",
+      "matchesBuild": true
+    }
+  }
+}

@@ -16,7 +16,9 @@ Supply environment variables through a protected service environment or secret m
 | `OPENAI_API_KEY` | Provider API key, server-side only | empty |
 | `ADVISOR_MODEL` | Operator-selected compatible model | empty |
 | `ADVISOR_INTERNAL_TOKEN` | Shared server-to-server secret | empty |
-| `ADVISOR_OPENAI_BASE_URL` | Trusted operator-configured HTTPS provider base URL | `https://api.openai.com` |
+| `ADVISOR_OPENAI_BASE_URL` | Trusted HTTPS provider root, optionally ending in `/v1` | `https://api.openai.com` |
+| `ADVISOR_WIRE_API` | `chat-completions` or `responses` | `chat-completions` |
+| `ADVISOR_REASONING_EFFORT` | Responses only. Default omits the setting. Other values depend on the provider and model. | `default` |
 | `ADVISOR_PORT` | Internal listener port | `8091` |
 
 When disabled or missing the key/model/token, the application starts without an AI client and responds with safe HTTP 503. A configured token is required before any request body is processed; an incorrect token returns 401. HTTP errors never echo provider exceptions, prompts, credentials or request content. Do not enable request/response or AI prompt logging in production.
@@ -41,6 +43,12 @@ Automatic model-driven tool recursion is disabled on both requests. The provider
 
 User text, prior turns and catalogue strings are marked untrusted data in a fixed server system prompt. Previous turns are placed in a bounded data message, never accepted as a system message. Output is plain text and server-issued cards; structured output constrains shape, not factual accuracy. Availability is never inferred from a listing, prices are advertised ranges rather than a locked quote, and METERED units must be checked in court details. Missing/unknown player-count metadata does not satisfy an explicit player-count filter. The bounded catalogue can omit other matching courts; the assistant must not claim an exhaustive global search.
 
-Tests use a local `ChatModel` stub and the actual Spring AI `ChatClient`, structured converter and tool callback. No external LLM is contacted.
+The standard test suite uses fixtures with the Spring AI `ChatClient`, structured converter and tool callback. It does not contact an external model. Responses requests use `/v1/responses`, set `store` and `stream` to false and reject incomplete answers, refusals and tool calls. The advisor supplies the court catalogue itself. Reasoning tokens can consume the output budget, so check both calls with the intended model and effort.
+
+## Opt-in provider check
+
+Configure the provider key through the test process environment and explicitly set `ADVISOR_OPENAI_BASE_URL` and `ADVISOR_MODEL`. For the Responses API, set `ADVISOR_WIRE_API=responses`. Run `mvn -f advisor-ai/pom.xml -Dtest=AdvisorLiveCheck test`. This check enables only the test context, uses a generated internal token and makes up to two potentially billable calls with synthetic data. It expects one affordable football court in Thủ Đức for ten people. No web server or production catalogue is involved.
+
+Access to the model list alone does not prove permission to generate a response. HTTP 403 with `client_not_allowed` requires a provider plan or endpoint that allows direct server SDK calls from a chat application. Leave the production gateway disabled until the live check succeeds.
 
 Official references: [Spring AI 1.1 getting started](https://docs.spring.io/spring-ai/reference/1.1/getting-started.html), [ChatClient](https://docs.spring.io/spring-ai/reference/1.1/api/chatclient.html), [tools](https://docs.spring.io/spring-ai/reference/1.1/api/tools.html), [OpenAI adapter](https://docs.spring.io/spring-ai/reference/1.1/api/chat/openai-chat.html), [structured output](https://docs.spring.io/spring-ai/reference/1.1/api/structured-output-converter.html).

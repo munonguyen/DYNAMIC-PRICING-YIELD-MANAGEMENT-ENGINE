@@ -23,17 +23,20 @@ public class AdvisorConfiguration {
     @Bean
     ModelAccess modelAccess(AdvisorProperties properties) {
         if (!properties.configured()) return new ModelAccess(null);
-        URI base = URI.create(properties.getOpenaiBaseUrl());
-        if (!"https".equalsIgnoreCase(base.getScheme()) || base.getHost() == null || base.getUserInfo() != null) {
-            throw new IllegalArgumentException("ADVISOR_OPENAI_BASE_URL must be an operator-configured HTTPS URL");
-        }
-        var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
+        String base = providerRoot(properties.getOpenaiBaseUrl());
+        var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3))
+                .followRedirects(HttpClient.Redirect.NEVER).build();
         var requests = new JdkClientHttpRequestFactory(http);
         requests.setReadTimeout(Duration.ofSeconds(10));
+        var rest = RestClient.builder().requestFactory(requests);
+        if (properties.getWireApi() == AdvisorProperties.WireApi.RESPONSES) {
+            var model = new ResponsesChatModel(rest.build(), URI.create(base + "/v1/responses"), properties);
+            return new ModelAccess(ChatClient.create(model));
+        }
         var api = OpenAiApi.builder()
                 .apiKey(properties.getApiKey())
-                .baseUrl(properties.getOpenaiBaseUrl())
-                .restClientBuilder(RestClient.builder().requestFactory(requests))
+                .baseUrl(base)
+                .restClientBuilder(rest)
                 .build();
         var model = OpenAiChatModel.builder().openAiApi(api)
                 .defaultOptions(OpenAiChatOptions.builder()
@@ -46,6 +49,15 @@ public class AdvisorConfiguration {
                 .retryTemplate(RetryTemplate.builder().maxAttempts(1).fixedBackoff(1).build())
                 .build();
         return new ModelAccess(ChatClient.create(model));
+    }
+
+    static String providerRoot(String url) {
+        URI base = URI.create(url);
+        if (!"https".equalsIgnoreCase(base.getScheme()) || base.getHost() == null || base.getUserInfo() != null
+                || base.getQuery() != null || base.getFragment() != null) {
+            throw new IllegalArgumentException("ADVISOR_OPENAI_BASE_URL must be an operator-configured HTTPS URL");
+        }
+        return url.replaceFirst("/+$", "").replaceFirst("/v1$", "");
     }
 
     @Bean
