@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, FolderKanban, Plus, Search, X } from 'lucide-react';
+import { ChevronDown, LayoutGrid, FolderKanban, Plus, Search, X } from 'lucide-react';
 import type {
   AppPageId,
   AuthSession,
@@ -21,7 +21,7 @@ import {
   deriveEventTemporalStatus,
   type EventStatusFilter,
 } from '../components/news/newsEventHelpers';
-import { SportsStory, ScoresTicker } from '../components/news/SportsFrontPage';
+import { SportsFrontPage, SportsStory, ScoresTicker } from '../components/news/SportsFrontPage';
 import { frontPage, searchKey, sportKey, sportOptions, sportsFeed } from '../components/news/sportsDesk';
 import { VenueNewsBoard, type VenueDraft } from '../components/news/VenueNewsBoard';
 import { NewsArticleDetailView } from '../components/news/NewsArticleDetailView';
@@ -67,7 +67,9 @@ export const NewsPage: React.FC<NewsPageProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sport, setSport] = useState('');
   const [section, setSection] = useState<'home' | VenueDraft>('home');
-  const nav = React.useRef<HTMLDivElement>(null);
+  const [allSports, setAllSports] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchField = React.useRef<HTMLInputElement>(null);
   const [slug, setSlug] = useState(readArticleSlug);
 
   const [articles, setArticles] = useState<NewsArticleItem[]>([]);
@@ -258,7 +260,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
   const options = useMemo(() => sportOptions(articles, currentLang), [articles, currentLang]);
   const selectedSport = options.get(sport) ?? '';
   const stories = useMemo(() => sport ? articles.filter(a => a.event && sportKey(a.event.sportName) === sport) : articles, [articles, sport]);
-  const ticker = useMemo(() => sportsFeed(stories, nowMs).today, [stories, nowMs]);
+  const { today: ticker, cups: openCups } = useMemo(() => sportsFeed(stories, nowMs), [stories, nowMs]);
   const showStatusFilters = selectedCategory === 'MATCH' || selectedCategory === 'TOURNAMENT';
 
   const filteredArticles = useMemo(() => {
@@ -472,32 +474,74 @@ export const NewsPage: React.FC<NewsPageProps> = ({
       <div className="sports-paper">
         {!showComposer && <>
           <nav className="sports-nav" aria-label={t('news.desk.sports')}>
-            <button className="sports-step" type="button" aria-label={t('news.desk.navPrev')}
-              onClick={() => nav.current?.scrollBy({ left: -240, behavior: 'smooth' })}><ChevronLeft size={17} /></button>
-            <div ref={nav}>
-              {Array.from(new Map([['', t('news.desk.all')], ...options]), ([key, label]) => (
-                <button key={key} type="button" aria-pressed={sport === key} onClick={e => {
-                  setSport(key);
-                  setSelectedCategory('ALL');
-                  setStatusFilter('ALL');
-                  e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' });
-                }}>{label}</button>
+            <div className="sports-links" id="sports-links" data-expanded={allSports}>
+              {Array.from(new Map([['', t('news.desk.all')], ...options]), ([key, label], i) => (
+                <button key={key} type="button" aria-label={label} aria-pressed={sport === key}
+                  data-compact={i < 2 || sport === key || (i === 2 && (!sport || sport === 'bong da'))}
+                  onClick={() => {
+                    setSport(key);
+                    setSelectedCategory('ALL');
+                    setStatusFilter('ALL');
+                    setAllSports(false);
+                  }}>
+                  {!key && <LayoutGrid size={17} aria-hidden />}<span>{label}</span>
+                </button>
               ))}
             </div>
-            <button className="sports-step" type="button" aria-label={t('news.desk.navNext')}
-              onClick={() => nav.current?.scrollBy({ left: 240, behavior: 'smooth' })}><ChevronRight size={17} /></button>
-            <label className="sports-search"><Search size={16} aria-hidden />
-              <input type="search" value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
+            <button className="sports-toggle" type="button" aria-label={t('news.desk.sports')} aria-expanded={allSports}
+              aria-controls="sports-links" onClick={() => setAllSports(!allSports)}><ChevronDown size={19} aria-hidden /></button>
+            <button className="sports-toggle" type="button" aria-expanded={searchOpen || !!searchQuery} aria-controls="sports-search"
+              aria-label={t('news.desk.toggleSearch')} onClick={() => {
+                if (searchOpen || searchQuery) {
+                  setSearchQuery('');
+                  setSearchOpen(false);
+                } else {
+                  setSearchOpen(true);
+                  requestAnimationFrame(() => searchField.current?.focus());
+                }
+              }}>
+              {searchOpen || searchQuery ? <X size={19} aria-hidden /> : <Search size={18} aria-hidden />}
+            </button>
+            <label className="sports-search" id="sports-search" data-open={searchOpen || !!searchQuery}>
+              <Search size={16} aria-hidden />
+              <input ref={searchField} type="search" value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
                 aria-label={t('news.searchPlaceholder')} placeholder={t('news.desk.search')} />
             </label>
           </nav>
           {!listLoading && !listError && (
-            <ScoresTicker key={sport} results={ticker} headlines={stories.filter(a => !a.event || (a.category === 'TOURNAMENT' && a.event.status !== 'CANCELLED'))} lang={currentLang} onOpen={openArticle} />
+            <ScoresTicker key={sport} results={ticker} headlines={[...openCups, ...stories.filter(a => !a.event)]} lang={currentLang} onOpen={openArticle} />
           )}
         </>}
         <div className="sports-heading">
           <h1>{selectedSport ? t('news.desk.sportPage', { sport: selectedSport }) : t('news.desk.heading')}</h1>
-            {(canShowMyPosts || canPublishAny) && (
+          {!showComposer && <div className="sports-filters" role="group" aria-label={t('news.desk.filters')}>
+            {(['home', 'result', 'registration'] as const).map(mode => (
+              <button key={mode} type="button" aria-pressed={section === mode && selectedCategory === 'ALL'} onClick={() => {
+                setSection(mode);
+                setSelectedCategory('ALL');
+                setStatusFilter('ALL');
+              }} aria-label={t(mode === 'home' ? 'news.desk.news' : mode === 'result' ? 'news.board.results' : 'news.board.registration')}>
+                <span className="sports-long">{t(mode === 'home' ? 'news.desk.news' : mode === 'result' ? 'news.board.results' : 'news.board.registration')}</span>
+                <span className="sports-short">{t(mode === 'home' ? 'news.desk.articles' : mode === 'result' ? 'news.desk.matches' : 'news.desk.cups')}</span>
+              </button>
+            ))}
+            <div className="sports-categories">
+              <select title={t('news.desk.topics')} aria-label={t('news.catLabel')} value={selectedCategory} onChange={e => {
+                const category = e.target.value as NewsCategory | 'ALL';
+                setSelectedCategory(category);
+                setSection('home');
+                setStatusFilter('ALL');
+                if (!['ALL', 'MATCH', 'TOURNAMENT'].includes(category)) setSport('');
+              }}>
+                {ALL_NEWS_CATEGORIES.map(cat => <option key={cat} value={cat}>{t('news.categories.' + cat)}</option>)}
+              </select>
+              {showStatusFilters && <select aria-label={t('news.events.statusFilterLabel')} value={statusFilter}
+                onChange={e => setStatusFilter(e.target.value as EventStatusFilter)}>
+                {EVENT_STATUS_FILTERS.map(st => <option key={st} value={st}>{t('news.events.statuses.' + st)}</option>)}
+              </select>}
+            </div>
+          </div>}
+          {(canShowMyPosts || canPublishAny) && (
               <div className="flex flex-wrap items-center gap-2.5">
                 {canShowMyPosts && (
                   <ActionButton
@@ -613,31 +657,6 @@ export const NewsPage: React.FC<NewsPageProps> = ({
           )}
         </AnimatePresence>
 
-        {!showComposer && <div className="sports-filters" role="group" aria-label={t('news.desk.filters')}>
-          {(['home', 'result', 'registration'] as const).map(mode => (
-            <button key={mode} type="button" aria-pressed={section === mode && selectedCategory === 'ALL'} onClick={() => {
-              setSection(mode);
-              setSelectedCategory('ALL');
-              setStatusFilter('ALL');
-            }}>{t(mode === 'home' ? 'news.desk.news' : mode === 'result' ? 'news.board.results' : 'news.board.registration')}</button>
-          ))}
-          <div>
-            <select aria-label={t('news.catLabel')} value={selectedCategory} onChange={e => {
-              const category = e.target.value as NewsCategory | 'ALL';
-              setSelectedCategory(category);
-              setSection('home');
-              setStatusFilter('ALL');
-              if (!['ALL', 'MATCH', 'TOURNAMENT'].includes(category)) setSport('');
-            }}>
-              {ALL_NEWS_CATEGORIES.map(cat => <option key={cat} value={cat}>{t('news.categories.' + cat)}</option>)}
-            </select>
-            {showStatusFilters && <select aria-label={t('news.events.statusFilterLabel')} value={statusFilter}
-              onChange={e => setStatusFilter(e.target.value as EventStatusFilter)}>
-              {EVENT_STATUS_FILTERS.map(st => <option key={st} value={st}>{t('news.events.statuses.' + st)}</option>)}
-            </select>}
-          </div>
-        </div>}
-
         {/* Loading & Error States */}
         {listLoading && articles.length === 0 && (
           <div role="status" aria-label={t('news.loadingList')} className="mt-8 space-y-6">
@@ -671,21 +690,17 @@ export const NewsPage: React.FC<NewsPageProps> = ({
 
         {!listLoading && !listError && !showComposer && <>
           {section === 'home' && lead && (
-            <div className="sports-front" data-count={side.length}>
-              <SportsStory lead item={lead} lang={currentLang} nowMs={nowMs} onOpen={openArticle} />
-              {side.length > 0 && <aside>
-                {side.map(item => <SportsStory key={item.id} item={item} lang={currentLang} nowMs={nowMs} onOpen={openArticle} />)}
-              </aside>}
-            </div>
+            <SportsFrontPage key={JSON.stringify([lead, ...side].map(article => article.slug))}
+              stories={[lead, ...side]} lang={currentLang} nowMs={nowMs} onOpen={openArticle} />
           )}
-          {showBoard && (
-            <VenueNewsBoard results={results} cups={cups} sport={selectedSport} section={section} lang={currentLang}
+          {showBoard && (section !== 'home' || lead || authorizedVenueCount > 0 || !searchQuery.trim()) && (
+            <VenueNewsBoard nowMs={nowMs} results={results} cups={cups} sport={selectedSport} section={section} lang={currentLang}
               onOpen={openArticle} onCreate={authorizedVenueCount > 0 ? startPost : undefined} />
           )}
-          {visible.length === 0 && (section === 'home' || !!searchQuery.trim()) && (
+          {visible.length === 0 && section === 'home' && (!showBoard || !!searchQuery.trim() || (!!sport && !authorizedVenueCount) || !articles.length) && (
             <div className="sports-empty">
               <h2>{selectedSport && !searchQuery.trim() ? t('news.desk.noMatch') : t('news.emptyTitle')}</h2>
-              {(sport || selectedCategory !== 'ALL' || section !== 'home' || searchQuery.trim()) && (
+              {(sport || selectedCategory !== 'ALL' || searchQuery.trim()) && (
                 <ActionButton variant="outline" size="sm" onClick={resetFilters}>{t('news.clearFiltersBtn')}</ActionButton>
               )}
             </div>

@@ -44,6 +44,12 @@ export function sportCover(name: string) {
 const day = new Intl.DateTimeFormat('vi-VN', { timeZone: VN_TIMEZONE, day: '2-digit', month: '2-digit', year: 'numeric' });
 const time = new Intl.DateTimeFormat('vi-VN', { timeZone: VN_TIMEZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 export const vnDay = (date: number | string) => day.format(new Date(date));
+// Match the UI timezone even when the browser uses a different calendar order.
+export const vnDateKey = (date: number | string) => {
+  const parts = day.formatToParts(new Date(date));
+  return ['year', 'month', 'day'].map(type => parts.find(p => p.type === type)?.value).join('-');
+};
+export const vnPreviousDateKey = (now: number) => vnDateKey(now - 86400_000);
 export const vnTime = (date: string) => time.format(new Date(date));
 export type VenueStory = NewsArticleItem & { event: NewsEventDetails };
 export const deadline = (item: VenueStory) => item.event.registrationDeadline || item.event.startsAt;

@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowUpRight, ChevronDown, ChartNoAxesColumn, Plus, Trophy } from 'lucide-react';
 import type { NewsArticleItem } from '@shared/types/marketplace';
 import { isSafeExternalUrl, matchScore, registrationOpen, formatEventVnd } from './newsEventHelpers';
-import { deadline, sportLabel, sportKey, vnDay, vnTime, type VenueStory } from './sportsDesk';
+import { deadline, sportCover, sportLabel, sportKey, vnDateKey, vnDay, vnPreviousDateKey, vnTime, type VenueStory } from './sportsDesk';
 
 export type VenueDraft = 'result' | 'registration';
 interface BoardProps {
+  nowMs: number;
   results: VenueStory[];
   cups: VenueStory[];
   lang: string;
@@ -26,8 +27,14 @@ function SportGroup({ items, score, lang, onOpen }: Pick<BoardProps, 'lang' | 'o
         const ev = item.event;
         if (score) return (
           <button key={item.slug} type="button" onClick={() => onOpen(item)} className="sports-result">
-            <span>{ev.venueName} · {vnTime(ev.endsAt)} · {vnDay(ev.endsAt)}</span>
-            <span>{ev.teamA}</span><strong>{matchScore(ev)}</strong><span>{ev.teamB}</span>
+            <span className="sports-result-meta">{vnTime(ev.endsAt)} <i>·</i> {vnDay(ev.endsAt)} <i>·</i> {ev.venueName}</span>
+            <span className={'sports-team' + (Number(ev.teamAScore) > Number(ev.teamBScore) ? ' is-winner' : '')}>
+              <b aria-hidden>{(ev.teamA || '?').trim().slice(0, 1).toLocaleUpperCase(lang)}</b><span>{ev.teamA}</span>
+            </span>
+            <strong>{matchScore(ev)}</strong>
+            <span className={'sports-team' + (Number(ev.teamBScore) > Number(ev.teamAScore) ? ' is-winner' : '')}>
+              <span>{ev.teamB}</span><b aria-hidden>{(ev.teamB || '?').trim().slice(0, 1).toLocaleUpperCase(lang)}</b>
+            </span>
           </button>
         );
         const link = ev.registrationUrl?.trim();
@@ -36,9 +43,9 @@ function SportGroup({ items, score, lang, onOpen }: Pick<BoardProps, 'lang' | 'o
         return (
           <div key={item.slug} className="sports-cup">
             <button type="button" onClick={() => onOpen(item)}>
-              <span>{ev.venueName}{fee && ' · ' + fee}</span>
+              <span>{vnDay(ev.startsAt)} · {ev.venueName}</span>
               <strong>{item.title}</strong>
-              <span>{t('news.board.until')} {vnTime(deadline(item))} · {vnDay(deadline(item))}</span>
+              <span>{t('news.board.until')} {vnTime(deadline(item))} · {vnDay(deadline(item))}{fee && <b> · {fee}</b>}</span>
             </button>
             <a href={url || 'tel:' + ev.contactPhone} target={url ? '_blank' : undefined} rel="noopener noreferrer"
               onClick={e => { if (!registrationOpen(ev, Date.now())) e.preventDefault(); }}>
@@ -54,15 +61,21 @@ function SportGroup({ items, score, lang, onOpen }: Pick<BoardProps, 'lang' | 'o
   );
 }
 
-export function VenueNewsBoard({ results, cups, sport, section, lang, onOpen, onCreate }: BoardProps) {
+export function VenueNewsBoard({ results, cups, sport, section, lang, onOpen, onCreate, nowMs }: BoardProps) {
   const { t } = useTranslation();
+  const [dateFilter, setDateFilter] = useState<'ALL' | 'TODAY' | 'YESTERDAY' | 'CUSTOM'>('ALL');
+  const [customDate, setCustomDate] = useState('');
+  const today = vnDateKey(nowMs);
+  const yesterday = vnPreviousDateKey(nowMs);
+  const filterDay = dateFilter === 'TODAY' ? today : dateFilter === 'YESTERDAY' ? yesterday : customDate;
   return (
     <div className="sports-board" data-section={section} data-testid="venue-news-board">
       {(['result', 'registration'] as const).map(kind => {
         if (section !== 'home' && section !== kind) return null;
         const score = kind === 'result';
         const groups = new Map<string, VenueStory[]>();
-        for (const item of score ? results : cups) {
+        const scoped = !score ? cups : !filterDay ? results : results.filter(item => vnDateKey(item.event.endsAt) === filterDay);
+        for (const item of scoped) {
           const key = sportKey(item.event.sportName);
           if (!groups.has(key)) groups.set(key, []);
           groups.get(key)!.push(item);
@@ -72,11 +85,26 @@ export function VenueNewsBoard({ results, cups, sport, section, lang, onOpen, on
           <section key={kind} id={'sports-' + kind}>
             <header>
               <h2><Icon size={20} aria-hidden />{score ? t('news.board.results') : t('news.desk.open')}</h2>
+              {score && (results.length > 0 || section === 'result' || dateFilter !== 'ALL') && <div className="sports-date-filter" role="group" aria-label={t('news.desk.scoreDate')}>
+                {(['ALL', 'TODAY', 'YESTERDAY'] as const).map(filter => <button type="button" key={filter} aria-pressed={dateFilter === filter}
+                  onClick={() => { setDateFilter(filter); setCustomDate(''); }}>
+                  {t(filter === 'ALL' ? 'news.desk.allDates' : filter === 'TODAY' ? 'news.desk.day' : 'news.desk.previousDay')}
+                </button>)}
+                <label className="sports-date-picker" title={t('news.desk.dateFilter')} data-selected={dateFilter === 'CUSTOM'}>
+                  <input type="date" max={today} value={dateFilter === 'CUSTOM' ? customDate : ''} aria-label={t('news.desk.scoreDate')}
+                    onChange={e => { setCustomDate(e.target.value); setDateFilter(e.target.value ? 'CUSTOM' : 'ALL'); }} />
+                </label>
+              </div>}
               {onCreate && <button type="button" onClick={() => onCreate(kind)}>
                 <Plus size={15} aria-hidden />{score ? t('news.board.postScore') : t('news.board.postCup')}
               </button>}
             </header>
-            {groups.size === 0 && <p>{sport && <strong>{sport} · </strong>}{score ? t('news.board.noResults') : t('news.board.noCups')}</p>}
+            {groups.size === 0 && <div className="sports-empty-board" style={{ '--sports-cover': 'url("' + (sport ? sportCover(sport) : score ? '/images/rankings/hero-stadium-bg.jpg' : '/images/rankings/trophy-showcase.jpg') + '")' } as CSSProperties}>
+              <div>
+                {sport && <span>{sport}</span>}
+                <h3>{t(!score ? 'news.board.noCups' : dateFilter === 'ALL' ? 'news.board.noResults' : 'news.desk.noDay')}</h3>
+              </div>
+            </div>}
             {Array.from(groups, ([key, items]) => (
               <SportGroup key={key} items={items} score={score} lang={lang} onOpen={onOpen} />
             ))}

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useReducedMotion } from 'framer-motion';
-import { Activity, Pause, Play } from 'lucide-react';
+import { Activity, ChevronLeft, ChevronRight, Clock3, Newspaper, Pause, Play } from 'lucide-react';
 import type { NewsArticleItem } from '@shared/types/marketplace';
 import { deriveEventTemporalStatus, matchScore, resolveArticleCover } from './newsEventHelpers';
-import { sportCover, sportLabel, vnTime, type VenueStory } from './sportsDesk';
+import { sportCover, sportLabel, vnDay, vnTime, type VenueStory } from './sportsDesk';
 
 interface StoryProps {
   lang: string;
@@ -24,6 +24,8 @@ export function ScoresTicker({ results, headlines, lang, onOpen }: TickerProps) 
   const strip = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const items = results.length ? results : headlines.slice(0, 4);
+  const label = t(results.length || !items.length ? 'news.desk.today' : 'news.desk.latest');
+  const Icon = results.length || !items.length ? Activity : Newspaper;
   const scrolling = !reduced && items.length > 0;
   useEffect(() => {
     const node = strip.current;
@@ -34,13 +36,13 @@ export function ScoresTicker({ results, headlines, lang, onOpen }: TickerProps) 
   }, [scrolling]);
 
   return (
-    <section className="sports-ticker" aria-label={t('news.desk.today')} data-testid="scores-ticker">
-      <h2><Activity size={17} aria-hidden />{t('news.desk.today')}</h2>
-      <div ref={viewport} className="sports-window" data-moving={scrolling}>
-        <div className="sports-track" data-paused={paused} style={{ animationDuration: Math.max(width / 47, 10) + 's' }}>
-          {(scrolling ? [false, true] : [false]).map(copy => (
+    <section className="sports-ticker" aria-label={label} data-testid="scores-ticker">
+      <h2><Icon size={17} aria-hidden />{label}</h2>
+      <div ref={viewport} className="sports-window" data-moving={scrolling && !paused}>
+        <div className="sports-track" style={{ animationDuration: Math.max(width / 42, 10) + 's' }}>
+          {(scrolling && !paused ? [false, true] : [false]).map(copy => (
             <div className="sports-loop" key={String(copy)} ref={copy ? undefined : strip} aria-hidden={copy || undefined}>
-              {!results.length && <span className="sports-none">{t('news.desk.noneToday')}</span>}
+              {!items.length && <span className="sports-none">{t('news.desk.noneToday')}</span>}
               {items.map(item => (
                 <button type="button" key={item.slug} onClick={() => onOpen(item)} tabIndex={copy ? -1 : 0}
                   onFocus={e => {
@@ -53,7 +55,7 @@ export function ScoresTicker({ results, headlines, lang, onOpen }: TickerProps) 
                     <time dateTime={item.event.endsAt}>{vnTime(item.event.endsAt)}</time>
                     <span>{item.event.teamA}</span><strong>{matchScore(item.event)}</strong><span>{item.event.teamB}</span>
                     <small>{item.event.venueName}</small>
-                  </> : <><b>{t('news.desk.latest')}</b><span>{item.title}</span></>}
+                  </> : <><b>{item.event ? sportLabel(item.event.sportName, lang) : t('news.categories.' + item.category)}</b><span>{item.title}</span></>}
                 </button>
               ))}
             </div>
@@ -61,7 +63,13 @@ export function ScoresTicker({ results, headlines, lang, onOpen }: TickerProps) 
         </div>
       </div>
       {scrolling && <button type="button" className="sports-pause" aria-label={t(paused ? 'news.desk.resume' : 'news.desk.pause')}
-        onClick={() => { setPaused(!paused); if (viewport.current) viewport.current.scrollLeft = 0; }}>
+        aria-pressed={paused} onClick={() => {
+          const frame = viewport.current;
+          const first = strip.current;
+          const offset = frame && first ? frame.getBoundingClientRect().x - first.getBoundingClientRect().x : 0;
+          setPaused(!paused);
+          if (frame) requestAnimationFrame(() => { frame.scrollLeft = paused ? 0 : offset; });
+        }}>
         {paused ? <Play size={15} aria-hidden /> : <Pause size={15} aria-hidden />}
       </button>}
     </section>
@@ -85,12 +93,42 @@ export function SportsStory({ item, lang, onOpen, nowMs, lead = false }: StoryPr
           const fallback = sportCover(ev?.sportName ?? '');
           if (e.currentTarget.getAttribute('src') !== fallback) e.currentTarget.src = fallback;
         }} />
+      {lead && <span className="sports-flag">{t('news.desk.feature')}</span>}
       <span className="sports-copy">
         <span className="sports-kicker">{name}{meta && '  /  ' + meta}</span>
-        {score && ev && <span className="sports-pair">{ev.teamA} <b>{score}</b> {ev.teamB}</span>}
+        {score && ev && <span className="sports-pair"><span>{ev.teamA}</span> <b>{score}</b> <span>{ev.teamB}</span></span>}
         {(!score || item.title !== [ev?.teamA, score, ev?.teamB].join(' ')) && <strong>{item.title}</strong>}
-        <span className="sports-credit">{ev ? ev.venueName : item.authorName} · {item.publishedDate}</span>
+        <span className="sports-credit">{ev ? ev.venueName : item.authorName} · {ev ? (score ? vnDay(ev.endsAt) : vnTime(ev.startsAt) + ' · ' + vnDay(ev.startsAt)) : item.publishedDate}
+          {lead && !ev && item.readMinutes > 0 && <span><Clock3 size={14} aria-hidden />{t('news.desk.read', { count: item.readMinutes })}</span>}
+        </span>
       </span>
     </button>
+  );
+}
+
+export function SportsFrontPage({ stories, ...props }: StoryProps & { stories: NewsArticleItem[]; nowMs: number }) {
+  const { t } = useTranslation();
+  const [index, setIndex] = useState(0);
+  const count = stories.length;
+  const move = (delta: number) => setIndex(i => (i + delta + count) % count);
+  const current = stories[index];
+  return (
+    <div className="sports-front" data-count={count - 1}>
+      <section className="sports-feature" aria-label={t('news.desk.feature')}>
+        <SportsStory item={current} lead {...props} />
+        {count > 1 && <div className="sports-switch">
+          <span aria-live="polite" aria-atomic="true">
+            {String(index + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}
+            <span className="sr-only">{current.title}</span>
+          </span>
+          <button type="button" aria-label={t('news.desk.previous')} onClick={() => move(-1)}><ChevronLeft size={21} aria-hidden /></button>
+          <button type="button" aria-label={t('news.desk.next')} onClick={() => move(1)}><ChevronRight size={21} aria-hidden /></button>
+        </div>}
+      </section>
+      {count > 1 && <aside>
+        <h2>{t('news.desk.highlights')}</h2>
+        {stories.filter(item => item !== current).map(item => <SportsStory key={item.id} item={item} {...props} />)}
+      </aside>}
+    </div>
   );
 }

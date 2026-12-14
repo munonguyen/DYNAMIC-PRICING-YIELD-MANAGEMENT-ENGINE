@@ -81,6 +81,11 @@ try {
     assert.equal(await page.locator('.sports-front aside img').count(), 4);
     assert.equal(await page.getByTestId('scores-ticker').locator('.sports-loop').count(), 1);
     await page.screenshot({ path: path.join(output, 'top-' + role + '-' + width + '.png') });
+    const leadBefore = await page.locator('.sports-lead').innerText();
+    await page.getByRole('button', { name: lang === 'en' ? 'Next story' : 'Bài tiếp theo' }).click();
+    assert.notEqual(await page.locator('.sports-lead').innerText(), leadBefore);
+    await page.getByRole('button', { name: lang === 'en' ? 'Previous story' : 'Bài trước' }).click();
+    assert.equal(await page.locator('.sports-lead').innerText(), leadBefore);
     await board.getByText('3 – 0').click();
     await page.locator('article').getByText('3 – 0').first().waitFor({ timeout: 4000 });
     // Shareable event detail must show factual venue/date metadata in GMT+7.
@@ -176,7 +181,7 @@ try {
     });
     const role = ['cancel-error', 'inactive-venue'].includes(mode) ? 'STAFF' : 'USER';
     await page.goto(`http://127.0.0.1:${process.env.NEWS_QA_PORT || 5417}/news-preview?lang=en&role=${role}`);
-    if (mode === 'empty') await page.getByText('No stories or events match your filters').waitFor();
+    if (mode === 'empty') { await page.getByText('No stories or events match your filters').waitFor(); await page.getByTestId('venue-news-board').locator('.sports-empty-board').first().waitFor(); }
     else if (mode === 'error') {
       await page.getByRole('alert').waitFor();
       retried = true;
@@ -253,7 +258,24 @@ try {
     await ticker.getByRole('button', { name: 'Tiếp tục chạy tin' }).click();
     const board = page.getByTestId('venue-news-board');
     assert.equal(await board.locator('.sports-group').count(), 5);
-    const choose = name => page.locator('.sports-nav').getByRole('button', { name, exact: true }).click();
+    const dates = board.getByRole('group', { name: 'Ngày kết thúc trận' });
+    await dates.getByRole('button', { name: 'Hôm nay' }).click();
+    assert.equal(await board.locator('.sports-result').count(), 2);
+    await dates.getByRole('button', { name: 'Hôm qua' }).click();
+    assert.equal(await board.locator('.sports-result').count(), 1);
+    const custom = dates.locator('input[type=date]');
+    await custom.fill('2026-12-11');
+    assert.equal(await board.locator('.sports-result').count(), 0);
+    await board.getByText('Chưa có tỷ số trong ngày này.').waitFor();
+    await custom.fill('2026-12-13');
+    assert.equal(await board.locator('.sports-result').count(), 2);
+    await dates.getByRole('button', { name: 'Mọi ngày' }).click();
+    assert.equal(await custom.inputValue(), '');
+    const choose = async name => {
+      const button = page.locator('.sports-nav').getByRole('button', { name, exact: true });
+      if (!await button.isVisible()) await page.locator('.sports-nav').getByRole('button', { name: 'Chọn môn thể thao' }).click();
+      await page.locator('.sports-nav').getByRole('button', { name, exact: true }).click();
+    };
     await choose('Bóng đá');
     assert.equal(await board.locator('.sports-result').count(), 2);
     assert.equal(await board.locator('.sports-cup').count(), 1);
@@ -262,12 +284,15 @@ try {
     await page.locator('.sports-filters').getByRole('button', { name: 'Đăng ký giải đấu' }).click();
     assert.equal(await board.locator('.sports-result').count(), 0);
     await choose('Padel');
+    assert.equal(await ticker.locator('h2').innerText().then(s => s.toLowerCase()), 'tin mới');
     assert.match(await board.innerText(), /Giải môn mới/);
     await choose('Cầu lông');
     assert.equal(await board.getByRole('link').count(), 0);
     await page.locator('.sports-filters').getByRole('button', { name: 'Kết quả trận đấu' }).click();
     assert.equal(await board.locator('.sports-result').count(), 1);
-    await page.getByRole('searchbox').fill('tan binh');
+    const search = page.getByRole('searchbox');
+    if (!await search.isVisible()) await page.locator('.sports-nav').getByRole('button', { name: 'Tìm kiếm' }).click();
+    await search.fill('tan binh');
     assert.match(await board.innerText(), /CLB Tân Bình/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
     await board.getByRole('button', { name: 'Đăng kết quả' }).click();
