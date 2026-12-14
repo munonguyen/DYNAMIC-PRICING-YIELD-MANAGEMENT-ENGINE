@@ -1854,6 +1854,18 @@
   },
   "news": {
     "desk": {
+      "pauseSlides": "Tạm dừng chuyển bài",
+      "playSlides": "Tiếp tục chuyển bài",
+      "tryDemo": "Xem dữ liệu mẫu",
+      "preview": "Dữ liệu mẫu",
+      "previewNote": "Trận đấu và giải chỉ để xem thử.",
+      "exitDemo": "Thoát xem thử",
+      "tryRegister": "Đăng ký thử",
+      "confirmDemo": "Xác nhận đăng ký thử",
+      "demoDone": "Đã hoàn tất đăng ký thử",
+      "demoNotice": "Thao tác này không giữ chỗ, thu phí hay gửi thông tin cho ban tổ chức.",
+      "dismiss": "Đóng",
+      "resetDemo": "Thử lại",
       "highlights": "Tin đáng chú ý",
       "feature": "Tiêu điểm",
       "previous": "Bài trước",

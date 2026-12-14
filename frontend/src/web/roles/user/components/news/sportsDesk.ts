@@ -35,7 +35,7 @@ export function sportCover(name: string) {
   const covers: Record<string, string> = {
     'bong da': '/images/court-football-night.jpg', 'cau long': '/images/court-badminton-arena.jpg',
     'bong ro': '/images/real-basketball-indoor.jpg', tennis: '/images/court-tennis-pro.jpg',
-    pickleball: '/images/court-pickleball-dome.jpg',
+    pickleball: '/images/real-pickleball-outdoor.jpg',
   };
   const key = sportKey(name);
   return Object.hasOwn(covers, key) ? covers[key] : '/images/sport-complex-aerial.jpg';
@@ -54,18 +54,18 @@ export const vnTime = (date: string) => time.format(new Date(date));
 export type VenueStory = NewsArticleItem & { event: NewsEventDetails };
 export const deadline = (item: VenueStory) => item.event.registrationDeadline || item.event.startsAt;
 
-export function sportsFeed(articles: NewsArticleItem[], now: number) {
+export function sportsFeed(articles: NewsArticleItem[], now: number, preview = false) {
   const results = articles.filter((a): a is VenueStory => a.category === 'MATCH' && !!a.event &&
     !!matchScore(a.event) && Date.parse(a.event.endsAt) <= now)
     .sort((a, b) => Date.parse(b.event.endsAt) - Date.parse(a.event.endsAt));
   const today = results.filter(a => vnDay(a.event.endsAt) === vnDay(now));
-  const cups = articles.filter((a): a is VenueStory => a.category === 'TOURNAMENT' && !!a.event && registrationOpen(a.event, now))
+  const cups = articles.filter((a): a is VenueStory => a.category === 'TOURNAMENT' && !!a.event && registrationOpen(a.event, now, preview))
     .sort((a, b) => Date.parse(deadline(a)) - Date.parse(deadline(b)));
   return { results, today, cups };
 }
 
-export function frontPage(articles: NewsArticleItem[], now: number) {
-  const { today, cups } = sportsFeed(articles, now);
+export function frontPage(articles: NewsArticleItem[], now: number, preview = false) {
+  const { today, cups } = sportsFeed(articles, now, preview);
   const active = articles.filter(a => a.event?.status !== 'CANCELLED');
   const lead = today[0] ?? active.find(a => a.featured) ?? active[0] ?? articles[0];
   const ordered = new Set([lead, ...cups.slice(0, 1), ...active, ...articles]);

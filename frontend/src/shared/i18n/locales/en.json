@@ -1854,6 +1854,18 @@
   },
   "news": {
     "desk": {
+      "pauseSlides": "Pause slideshow",
+      "playSlides": "Resume slideshow",
+      "tryDemo": "Explore sample data",
+      "preview": "Demo data",
+      "previewNote": "These matches and tournaments are fictional.",
+      "exitDemo": "Exit demo",
+      "tryRegister": "Try signup",
+      "confirmDemo": "Confirm demo signup",
+      "demoDone": "Demo signup complete",
+      "demoNotice": "This demo does not reserve a place, take payment or send data to the organizer.",
+      "dismiss": "Close",
+      "resetDemo": "Try again",
       "highlights": "More highlights",
       "feature": "Spotlight",
       "previous": "Previous story",

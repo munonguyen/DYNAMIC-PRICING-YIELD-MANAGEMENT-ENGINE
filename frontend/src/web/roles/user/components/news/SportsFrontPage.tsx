@@ -76,25 +76,31 @@ export function ScoresTicker({ results, headlines, lang, onOpen }: TickerProps) 
   );
 }
 
-export function SportsStory({ item, lang, onOpen, nowMs, lead = false }: StoryProps & {
+export function SportsStory({ item, lang, onOpen, nowMs, covers, selected }: StoryProps & {
   item: NewsArticleItem;
   nowMs: number;
-  lead?: boolean;
+  covers?: NewsArticleItem[];
+  selected?: boolean;
 }) {
   const { t } = useTranslation();
+  const lead = !!covers;
   const ev = item.event;
   const score = matchScore(ev);
   const name = ev ? sportLabel(ev.sportName, lang) : t('news.categories.' + item.category);
   const meta = ev && (score ? t('news.board.final') : t('news.events.statuses.' + deriveEventTemporalStatus(ev, nowMs)));
   return (
-    <button type="button" className={lead ? 'sports-lead' : 'sports-teaser'} onClick={() => onOpen(item)}>
-      <img src={resolveArticleCover(item)} alt="" loading={lead ? 'eager' : 'lazy'}
-        onError={e => {
-          const fallback = sportCover(ev?.sportName ?? '');
-          if (e.currentTarget.getAttribute('src') !== fallback) e.currentTarget.src = fallback;
-        }} />
+    <button type="button" className={lead ? 'sports-lead' : 'sports-teaser'}
+      aria-current={selected || undefined} onClick={() => onOpen(item)}>
+      {(covers ?? [item]).map(story => (
+        <img key={story.slug} src={resolveArticleCover(story)} alt="" loading={lead ? 'eager' : 'lazy'}
+          data-active={story === item} fetchPriority={lead && story === item ? 'high' : 'auto'}
+          onError={e => {
+            const fallback = sportCover(story.event?.sportName ?? '');
+            if (e.currentTarget.getAttribute('src') !== fallback) e.currentTarget.src = fallback;
+          }} />
+      ))}
       {lead && <span className="sports-flag">{t('news.desk.feature')}</span>}
-      <span className="sports-copy">
+      <span className="sports-copy" key={item.slug}>
         <span className="sports-kicker">{name}{meta && '  /  ' + meta}</span>
         {score && ev && <span className="sports-pair"><span>{ev.teamA}</span> <b>{score}</b> <span>{ev.teamB}</span></span>}
         {(!score || item.title !== [ev?.teamA, score, ev?.teamB].join(' ')) && <strong>{item.title}</strong>}
@@ -109,25 +115,64 @@ export function SportsStory({ item, lang, onOpen, nowMs, lead = false }: StoryPr
 export function SportsFrontPage({ stories, ...props }: StoryProps & { stories: NewsArticleItem[]; nowMs: number }) {
   const { t } = useTranslation();
   const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [hidden, setHidden] = useState(document.hidden);
+  const [focused, setFocused] = useState(false);
+  const [touching, setTouching] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
+  const feature = useRef<HTMLElement>(null);
+  const reduced = useReducedMotion();
   const count = stories.length;
-  const move = (delta: number) => setIndex(i => (i + delta + count) % count);
   const current = stories[index];
+  const playing = count > 1 && !reduced && !paused && visible && !hidden && !focused && !touching;
+
+  useEffect(() => {
+    const node = feature.current;
+    if (!node || count < 2 || reduced) return;
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.intersectionRatio >= 0.1), { threshold: 0.1 });
+    observer.observe(node);
+    const syncVisibility = () => setHidden(document.hidden);
+    syncVisibility();
+    document.addEventListener('visibilitychange', syncVisibility);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', syncVisibility);
+    };
+  }, [count, reduced]);
+
+  function move(delta: number, manual = true) {
+    const next = (index + delta + count) % count;
+    setIndex(next);
+    if (manual) setAnnouncement(stories[next].title);
+  }
+
   return (
     <div className="sports-front" data-count={count - 1}>
-      <section className="sports-feature" aria-label={t('news.desk.feature')}>
-        <SportsStory item={current} lead {...props} />
+      <section className="sports-feature" ref={feature} aria-label={t('news.desk.feature')}
+        onPointerLeave={() => setTouching(false)}
+        onPointerDown={e => { if (e.pointerType !== 'mouse') setTouching(true); }} onPointerUp={() => setTouching(false)}
+        onPointerCancel={() => setTouching(false)} onLostPointerCapture={() => setTouching(false)}
+        onFocus={e => setFocused(e.target.matches('.sports-lead:focus-visible'))} onBlur={() => setFocused(false)}>
+        <SportsStory item={current} covers={stories} {...props} />
         {count > 1 && <div className="sports-switch">
-          <span aria-live="polite" aria-atomic="true">
-            {String(index + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}
-            <span className="sr-only">{current.title}</span>
-          </span>
+          <span aria-hidden="true">{String(index + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}</span>
+          {!reduced && <button type="button" aria-label={t(paused ? 'news.desk.playSlides' : 'news.desk.pauseSlides')}
+            onClick={() => setPaused(p => !p)}>
+            {paused ? <Play size={16} aria-hidden /> : <Pause size={16} aria-hidden />}
+          </button>}
           <button type="button" aria-label={t('news.desk.previous')} onClick={() => move(-1)}><ChevronLeft size={21} aria-hidden /></button>
           <button type="button" aria-label={t('news.desk.next')} onClick={() => move(1)}><ChevronRight size={21} aria-hidden /></button>
+        </div>}
+        <span className="sr-only" role="status" aria-atomic="true">{announcement}</span>
+        {/* One animation drives both the visual progress and the change of story. */}
+        {count > 1 && !reduced && <div className="sports-progress" aria-hidden="true">
+          <span key={current.slug} data-playing={playing} onAnimationEnd={() => move(1, false)} />
         </div>}
       </section>
       {count > 1 && <aside>
         <h2>{t('news.desk.highlights')}</h2>
-        {stories.filter(item => item !== current).map(item => <SportsStory key={item.id} item={item} {...props} />)}
+        {stories.slice(1).map(item => <SportsStory key={item.id} item={item} selected={item === current} {...props} />)}
       </aside>}
     </div>
   );

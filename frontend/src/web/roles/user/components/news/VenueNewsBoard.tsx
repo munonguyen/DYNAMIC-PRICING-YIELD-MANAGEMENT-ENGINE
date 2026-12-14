@@ -2,11 +2,13 @@ import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowUpRight, ChevronDown, ChartNoAxesColumn, Plus, Trophy } from 'lucide-react';
 import type { NewsArticleItem } from '@shared/types/marketplace';
+import { DemoRegistration } from './NewsDemo';
 import { isSafeExternalUrl, matchScore, registrationOpen, formatEventVnd } from './newsEventHelpers';
 import { deadline, sportCover, sportLabel, sportKey, vnDateKey, vnDay, vnPreviousDateKey, vnTime, type VenueStory } from './sportsDesk';
 
 export type VenueDraft = 'result' | 'registration';
 interface BoardProps {
+  preview: boolean;
   nowMs: number;
   results: VenueStory[];
   cups: VenueStory[];
@@ -17,7 +19,7 @@ interface BoardProps {
   onCreate?: (kind: VenueDraft) => void;
 }
 
-function SportGroup({ items, score, lang, onOpen }: Pick<BoardProps, 'lang' | 'onOpen'> & { items: VenueStory[]; score: boolean }) {
+function SportGroup({ items, score, lang, onOpen, preview }: Pick<BoardProps, 'lang' | 'onOpen' | 'preview'> & { items: VenueStory[]; score: boolean }) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   return (
@@ -47,10 +49,10 @@ function SportGroup({ items, score, lang, onOpen }: Pick<BoardProps, 'lang' | 'o
               <strong>{item.title}</strong>
               <span>{t('news.board.until')} {vnTime(deadline(item))} · {vnDay(deadline(item))}{fee && <b> · {fee}</b>}</span>
             </button>
-            <a href={url || 'tel:' + ev.contactPhone} target={url ? '_blank' : undefined} rel="noopener noreferrer"
+            {preview ? <DemoRegistration item={item} lang={lang} /> : <a href={url || 'tel:' + ev.contactPhone} target={url ? '_blank' : undefined} rel="noopener noreferrer"
               onClick={e => { if (!registrationOpen(ev, Date.now())) e.preventDefault(); }}>
               {url ? t('news.board.register') : t('news.board.contact')}<ArrowUpRight size={15} aria-hidden />
-            </a>
+            </a>}
           </div>
         );
       })}
@@ -61,7 +63,7 @@ function SportGroup({ items, score, lang, onOpen }: Pick<BoardProps, 'lang' | 'o
   );
 }
 
-export function VenueNewsBoard({ results, cups, sport, section, lang, onOpen, onCreate, nowMs }: BoardProps) {
+export function VenueNewsBoard({ results, cups, sport, section, lang, onOpen, onCreate, nowMs, preview }: BoardProps) {
   const { t } = useTranslation();
   const [dateFilter, setDateFilter] = useState<'ALL' | 'TODAY' | 'YESTERDAY' | 'CUSTOM'>('ALL');
   const [customDate, setCustomDate] = useState('');
@@ -103,10 +105,13 @@ export function VenueNewsBoard({ results, cups, sport, section, lang, onOpen, on
               <div>
                 {sport && <span>{sport}</span>}
                 <h3>{t(!score ? 'news.board.noCups' : dateFilter === 'ALL' ? 'news.board.noResults' : 'news.desk.noDay')}</h3>
+                {!preview && !sport && !filterDay && !results.length && !cups.length && score && (
+                  <a className="sports-demo-link" href="?demo=1">{t('news.desk.tryDemo')}<ArrowUpRight size={14} aria-hidden /></a>
+                )}
               </div>
             </div>}
             {Array.from(groups, ([key, items]) => (
-              <SportGroup key={key} items={items} score={score} lang={lang} onOpen={onOpen} />
+              <SportGroup preview={preview} key={key} items={items} score={score} lang={lang} onOpen={onOpen} />
             ))}
           </section>
         );

@@ -81,6 +81,7 @@ try {
     assert.equal(await page.locator('.sports-front aside img').count(), 4);
     assert.equal(await page.getByTestId('scores-ticker').locator('.sports-loop').count(), 1);
     await page.screenshot({ path: path.join(output, 'top-' + role + '-' + width + '.png') });
+    assert.equal(await page.locator('.sports-progress').count(), 0, 'Reduced motion must disable autoplay');
     const leadBefore = await page.locator('.sports-lead').innerText();
     await page.getByRole('button', { name: lang === 'en' ? 'Next story' : 'Bài tiếp theo' }).click();
     assert.notEqual(await page.locator('.sports-lead').innerText(), leadBefore);
@@ -299,6 +300,71 @@ try {
     assert.equal(await page.locator('#news-sport').inputValue(), 'Cầu lông');
     assert.equal(await page.locator('#news-ends').inputValue(), '2026-12-13T00:06');
     results.push({ mode: 'sports, ticker, Vietnam midnight and deadlines', width, passed: true });
+    await page.close();
+  }
+  // The opt-in preview has no news API traffic, even for a staff session.
+  for (const width of [390, 1440]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: width === 390,
+      timezoneId: 'America/Los_Angeles', reducedMotion: 'no-preference' });
+    const requests = [];
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.route('**/api/**', route => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (!url.pathname.startsWith('/api/')) return route.continue();
+      if (url.pathname.includes('news') || request.method() !== 'GET') requests.push(url.pathname);
+      return route.fulfill({ json: { messages: {} } });
+    });
+    const url = 'http://127.0.0.1:' + (process.env.NEWS_QA_PORT || 5417) + '/news-preview?demo=1&role=STAFF&lang=vi';
+    await page.goto(url);
+    const lead = page.locator('.sports-lead');
+    const progress = page.locator('.sports-progress>span');
+    await lead.waitFor();
+    await page.mouse.move(1, 1);
+    const first = await lead.innerText();
+    const teasers = await page.locator('.sports-front aside').innerText();
+    assert.equal(await page.locator('.sports-result').count(), 8);
+    assert.equal(await page.locator('.sports-cup').count(), 7);
+    assert.equal(await page.locator('.sports-loop').first().locator('button').count(), 7);
+    assert.equal(await page.locator('.sports-board>section>header>button').count(), 0);
+    const choose = name => {
+      const button = page.getByRole('button', { name, exact: true });
+      return width === 390 ? button.tap() : button.click();
+    };
+    await page.waitForFunction(text => document.querySelector('.sports-lead').innerText !== text, first, { timeout: 10000 });
+    assert.equal(await page.locator('.sports-front aside').innerText(), teasers);
+    await choose('Tạm dừng chuyển bài');
+    await choose('Bài trước');
+    assert.equal(await lead.innerText(), first);
+    assert.equal(await progress.getAttribute('data-playing'), 'false');
+    await choose('Tiếp tục chuyển bài');
+    await page.mouse.move(1, 1);
+    await page.waitForFunction(() => document.querySelector('.sports-progress>span').getBoundingClientRect().width > 5,
+      null, { timeout: 2000 });
+    await choose('Kết quả trận đấu');
+    await choose('Hôm qua');
+    assert.match(await page.locator('.sports-result').innerText(), /0 – 0/);
+    await choose('Hôm nay');
+    assert.equal(await page.locator('.sports-result').count(), 7);
+    await choose('Đăng ký giải đấu');
+    await choose('Bóng đá');
+    assert.equal(await page.locator('.sports-cup').count(), 1);
+    await choose('Đăng ký thử');
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Xác nhận đăng ký thử' }).click();
+    await dialog.getByText('Đã hoàn tất đăng ký thử').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('.sports-cup>button:first-child').click();
+    await page.locator('article .sports-demo-banner').waitFor();
+    await page.reload();
+    await page.locator('article .sports-demo-banner').waitFor();
+    await choose('Đăng ký thử');
+    await dialog.waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+    assert.deepEqual(requests, []);
+    assert.deepEqual(errors, []);
+    results.push({ mode: 'carousel and isolated signup preview', width, passed: true });
     await page.close();
   }
   await fs.writeFile(path.join(output, 'summary.json'), JSON.stringify({ fixtureOnly: true, checks: results }, null, 2));

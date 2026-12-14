@@ -378,8 +378,8 @@ export function matchScore(event: NewsEventDetails | null | undefined): string |
   return String(event.teamAScore) + ' – ' + String(event.teamBScore);
 }
 
-export function registrationOpen(event: NewsEventDetails, nowMs: number): boolean {
+export function registrationOpen(event: NewsEventDetails, nowMs: number, preview = false): boolean {
   return deriveEventTemporalStatus(event, nowMs) === 'UPCOMING'
     && nowMs < Date.parse(event.registrationDeadline || event.startsAt)
-    && Boolean((event.registrationUrl?.trim() && isSafeExternalUrl(event.registrationUrl)) || event.contactPhone?.trim());
+    && (preview || Boolean((event.registrationUrl?.trim() && isSafeExternalUrl(event.registrationUrl)) || event.contactPhone?.trim()));
 }

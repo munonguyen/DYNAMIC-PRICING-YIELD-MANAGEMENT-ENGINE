@@ -21,8 +21,10 @@ import {
   deriveEventTemporalStatus,
   type EventStatusFilter,
 } from '../components/news/newsEventHelpers';
+import { DemoBanner } from '../components/news/NewsDemo';
+import { previewStories } from '../components/news/newsPreview';
 import { SportsFrontPage, SportsStory, ScoresTicker } from '../components/news/SportsFrontPage';
-import { frontPage, searchKey, sportKey, sportOptions, sportsFeed } from '../components/news/sportsDesk';
+import { frontPage, searchKey, sportKey, sportOptions, sportsFeed, vnDateKey } from '../components/news/sportsDesk';
 import { VenueNewsBoard, type VenueDraft } from '../components/news/VenueNewsBoard';
 import { NewsArticleDetailView } from '../components/news/NewsArticleDetailView';
 import {
@@ -62,6 +64,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
   const prefersReduced = useReducedMotion();
   const currentLang = i18n.resolvedLanguage || i18n.language || 'vi';
 
+  const preview = new URLSearchParams(window.location.search).get('demo') === '1';
   const [selectedCategory, setSelectedCategory] = useState<NewsCategory | 'ALL'>('ALL');
   const [statusFilter, setStatusFilter] = useState<EventStatusFilter>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -72,9 +75,9 @@ export const NewsPage: React.FC<NewsPageProps> = ({
   const searchField = React.useRef<HTMLInputElement>(null);
   const [slug, setSlug] = useState(readArticleSlug);
 
-  const [articles, setArticles] = useState<NewsArticleItem[]>([]);
+  const [publicArticles, setArticles] = useState<NewsArticleItem[]>([]);
   const [loadedArticle, setLoadedArticle] = useState<NewsArticleItem | null>(null);
-  const [listLoading, setListLoading] = useState(true);
+  const [listLoading, setListLoading] = useState(!preview);
   const [listError, setListError] = useState('');
   const [detailError, setDetailError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -101,8 +104,16 @@ export const NewsPage: React.FC<NewsPageProps> = ({
     return () => window.clearInterval(id);
   }, []);
 
-  // Load public news + events list
+  const previewDay = preview ? vnDateKey(nowMs) : '';
+  const articles = useMemo(() => previewDay ? previewStories(Date.now(), currentLang) : publicArticles,
+    [previewDay, currentLang, publicArticles]);
+
+  // Keep the demo isolated from both public event requests and operator actions.
   useEffect(() => {
+    if (preview) {
+      setListLoading(false);
+      return;
+    }
     const controller = new AbortController();
     setListLoading(true);
     setListError('');
@@ -118,11 +129,11 @@ export const NewsPage: React.FC<NewsPageProps> = ({
         if (!controller.signal.aborted) setListLoading(false);
       });
     return () => controller.abort();
-  }, [retry, currentLang, t]);
+  }, [preview, retry, currentLang, t]);
 
   // Keep the public scoreboard current without closing a draft or losing the last good feed.
   useEffect(() => {
-    if (slug || listLoading || listError || showComposer || showMyPanel || cancellingSlug) return;
+    if (preview || slug || listLoading || listError || showComposer || showMyPanel || cancellingSlug) return;
     const controller = new AbortController();
     let pending = false;
     const refresh = async () => {
@@ -143,11 +154,11 @@ export const NewsPage: React.FC<NewsPageProps> = ({
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [slug, listLoading, listError, showComposer, showMyPanel, cancellingSlug, currentLang]);
+  }, [preview, slug, listLoading, listError, showComposer, showMyPanel, cancellingSlug, currentLang]);
 
   // Load operator publishing permissions from server context
-  const sessionUserId = session?.userId ?? null;
-  const sessionToken = session?.accessToken ?? null;
+  const sessionUserId = preview ? null : session?.userId ?? null;
+  const sessionToken = preview ? null : session?.accessToken ?? null;
   useEffect(() => {
     setPublishingContext(null);
     setMyArticles([]);
@@ -225,6 +236,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
   useEffect(() => {
     setDetailError('');
     if (!slug || listedArticle) return;
+    if (preview) { setDetailError(t('news.detailError')); return; }
     const controller = new AbortController();
     marketplaceApi
       .getNewsArticle(slug, controller.signal)
@@ -237,7 +249,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
         }
       });
     return () => controller.abort();
-  }, [slug, listedArticle, retry, currentLang, t]);
+  }, [preview, slug, listedArticle, retry, currentLang, t]);
 
   const myArticleSlugs = useMemo(
     () => new Set(myArticles.map((item) => item.slug)),
@@ -260,7 +272,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
   const options = useMemo(() => sportOptions(articles, currentLang), [articles, currentLang]);
   const selectedSport = options.get(sport) ?? '';
   const stories = useMemo(() => sport ? articles.filter(a => a.event && sportKey(a.event.sportName) === sport) : articles, [articles, sport]);
-  const { today: ticker, cups: openCups } = useMemo(() => sportsFeed(stories, nowMs), [stories, nowMs]);
+  const { today: ticker, cups: openCups } = useMemo(() => sportsFeed(stories, nowMs, preview), [stories, nowMs, preview]);
   const showStatusFilters = selectedCategory === 'MATCH' || selectedCategory === 'TOURNAMENT';
 
   const filteredArticles = useMemo(() => {
@@ -294,9 +306,9 @@ export const NewsPage: React.FC<NewsPageProps> = ({
     });
   }, [stories, options, selectedCategory, statusFilter, searchQuery, nowMs]);
 
-  const { results, cups } = useMemo(() => sportsFeed(filteredArticles, nowMs), [filteredArticles, nowMs]);
+  const { results, cups } = useMemo(() => sportsFeed(filteredArticles, nowMs, preview), [filteredArticles, nowMs, preview]);
   const visible = section === 'result' ? results : section === 'registration' ? cups : filteredArticles;
-  const { lead, side, more } = useMemo(() => frontPage(visible, nowMs), [visible, nowMs]);
+  const { lead, side, more } = useMemo(() => frontPage(visible, nowMs, preview), [visible, nowMs, preview]);
   const showBoard = selectedCategory === 'ALL' && statusFilter === 'ALL';
 
   const activeArticle = listedArticle ?? (loadedArticle?.slug === slug ? loadedArticle : null);
@@ -315,7 +327,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
   }, []);
 
   const handleCopyShareLink = async (articleSlug: string) => {
-    const url = `${window.location.origin}/news#${encodeURIComponent(articleSlug)}`;
+    const url = `${window.location.origin}/news${preview ? '?demo=1' : ''}#${encodeURIComponent(articleSlug)}`;
     try {
       await navigator.clipboard.writeText(url);
       setCopiedLink(true);
@@ -449,6 +461,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
     const canEditActive = canEditArticle(activeArticle);
     return (
       <NewsArticleDetailView
+        preview={preview}
         key={activeArticle.slug}
         article={activeArticle}
         related={related}
@@ -512,6 +525,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
             <ScoresTicker key={sport} results={ticker} headlines={[...openCups, ...stories.filter(a => !a.event)]} lang={currentLang} onOpen={openArticle} />
           )}
         </>}
+        {preview && <DemoBanner />}
         <div className="sports-heading">
           <h1>{selectedSport ? t('news.desk.sportPage', { sport: selectedSport }) : t('news.desk.heading')}</h1>
           {!showComposer && <div className="sports-filters" role="group" aria-label={t('news.desk.filters')}>
@@ -694,7 +708,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
               stories={[lead, ...side]} lang={currentLang} nowMs={nowMs} onOpen={openArticle} />
           )}
           {showBoard && (section !== 'home' || lead || authorizedVenueCount > 0 || !searchQuery.trim()) && (
-            <VenueNewsBoard nowMs={nowMs} results={results} cups={cups} sport={selectedSport} section={section} lang={currentLang}
+            <VenueNewsBoard preview={preview} nowMs={nowMs} results={results} cups={cups} sport={selectedSport} section={section} lang={currentLang}
               onOpen={openArticle} onCreate={authorizedVenueCount > 0 ? startPost : undefined} />
           )}
           {visible.length === 0 && section === 'home' && (!showBoard || !!searchQuery.trim() || (!!sport && !authorizedVenueCount) || !articles.length) && (

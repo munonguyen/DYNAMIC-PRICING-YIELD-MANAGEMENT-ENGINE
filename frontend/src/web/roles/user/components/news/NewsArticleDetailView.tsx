@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import type { AppPageId, NewsArticleItem } from '@shared/types/marketplace';
 import { EXPO_EASE } from '@shared/components/ui/motionPrimitives';
+import { DemoBanner, DemoRegistration } from './NewsDemo';
 import { EventDateTile, EventStatusBadge } from './NewsEventCards';
 import {
   deriveEventTemporalStatus,
@@ -36,6 +37,7 @@ import {
 } from './newsEventHelpers';
 
 interface NewsArticleDetailViewProps {
+  preview: boolean;
   article: NewsArticleItem;
   related: NewsArticleItem[];
   lang: string;
@@ -54,6 +56,7 @@ interface NewsArticleDetailViewProps {
 }
 
 export const NewsArticleDetailView: React.FC<NewsArticleDetailViewProps> = ({
+  preview,
   article,
   related,
   lang,
@@ -97,6 +100,7 @@ export const NewsArticleDetailView: React.FC<NewsArticleDetailViewProps> = ({
   return (
     <article className="ap-news-shell bg-white pt-24 pb-20 sm:pt-28">
       <div className="mx-auto max-w-[1160px] px-4 sm:px-8">
+        {preview && <DemoBanner />}
         {/* Breadcrumb & Back */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200/80 pb-4 text-xs">
           <div className="flex min-w-0 flex-wrap items-center gap-2 text-neutral-500">
@@ -605,7 +609,10 @@ export const NewsArticleDetailView: React.FC<NewsArticleDetailViewProps> = ({
                   )}
                 </dl>
 
-                {safeRegUrl && temporalStatus !== 'CANCELLED' && (
+                {preview && article.category === 'TOURNAMENT' && registrationOpen(ev, nowMs, true) && (
+                  <div className="p-5"><DemoRegistration item={article} lang={lang} /></div>
+                )}
+                {!preview && safeRegUrl && temporalStatus !== 'CANCELLED' && (
                   <div className="border-t border-neutral-100 bg-[#FAFBF9] px-5 py-4">
                     {isRegistrationClosed ? (
                       <>
