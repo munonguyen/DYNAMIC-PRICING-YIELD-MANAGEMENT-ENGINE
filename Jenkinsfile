@@ -32,9 +32,10 @@ pipeline {
                     if (revision.GIT_BRANCH in ['origin/main', 'main']) {
                         // The reviewed V69 venue-news overlay is scoped to one commit and its retries.
                         env.VENUE_NEWS_RELEASE = (sh(returnStatus: true, script: '''
-                            test "$(git rev-parse HEAD^)" = f9ef5a145c7d35537c79d7e60fe7861b403c21f3 &&
+                            test "$(git rev-parse HEAD^)" = f5a0000993f947f67a24d116ac0efc4b81e6627c &&
                             test "$(git rev-parse HEAD:src)" = fc6b64b7f629f1b78d6c58b4d01277ef1cc3d1f6 &&
-                            test "$(git rev-parse HEAD:frontend)" = 9b63296f992fde952a730078cb0ccf223f63e063
+                            test "$(git rev-parse HEAD:frontend)" = 9b63296f992fde952a730078cb0ccf223f63e063 &&
+                            test "$(git rev-parse HEAD:deploy/venue-news)" = 7e4c8b618a7599fe75d9cff76d40002a07e77d8c
                         ''') == 0).toString()
                         withEnv(["BASE_REV=${revision.GIT_PREVIOUS_SUCCESSFUL_COMMIT ?: ''}"]) {
                             def scope = sh(script: 'bash deploy/advisor-ai/scope.sh', returnStdout: true).trim()
