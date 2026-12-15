@@ -2,11 +2,11 @@ import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowUpRight, ChevronDown, ChartNoAxesColumn, Plus, Trophy } from 'lucide-react';
 import type { NewsArticleItem } from '@shared/types/marketplace';
-import { DemoRegistration } from './NewsDemo';
+import { TournamentEntry } from './TournamentEntry';
 import { isSafeExternalUrl, matchScore, registrationOpen, formatEventVnd } from './newsEventHelpers';
 import { deadline, sportCover, sportLabel, sportKey, vnDateKey, vnDay, vnPreviousDateKey, vnTime, type VenueStory } from './sportsDesk';
 
-export type VenueDraft = 'result' | 'registration';
+export type VenueDraft = 'result' | 'registration' | 'fixture' | 'notice';
 interface BoardProps {
   preview: boolean;
   nowMs: number;
@@ -47,9 +47,11 @@ function SportGroup({ items, score, lang, onOpen, preview }: Pick<BoardProps, 'l
             <button type="button" onClick={() => onOpen(item)}>
               <span>{vnDay(ev.startsAt)} · {ev.venueName}</span>
               <strong>{item.title}</strong>
+              <span>{[ev.format,ev.skillLevel,ev.registration && t('news.cup.'+ev.registration.mode)].filter(Boolean).join(' · ')}</span>
+              {ev.registration && <span>{t('news.cup.places',{used:ev.registered ?? 0,total:ev.capacity})}</span>}
               <span>{t('news.board.until')} {vnTime(deadline(item))} · {vnDay(deadline(item))}{fee && <b> · {fee}</b>}</span>
             </button>
-            {preview ? <DemoRegistration item={item} lang={lang} /> : <a href={url || 'tel:' + ev.contactPhone} target={url ? '_blank' : undefined} rel="noopener noreferrer"
+            {ev.registration ? <TournamentEntry item={item} lang={lang} preview={preview} /> : <a href={url || 'tel:' + ev.contactPhone} target={url ? '_blank' : undefined} rel="noopener noreferrer"
               onClick={e => { if (!registrationOpen(ev, Date.now())) e.preventDefault(); }}>
               {url ? t('news.board.register') : t('news.board.contact')}<ArrowUpRight size={15} aria-hidden />
             </a>}

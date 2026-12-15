@@ -21,6 +21,7 @@ export function previewStories(now: number, lang: string): VenueStory[] {
   const results: VenueStory[] = [];
   const cups: VenueStory[] = [];
   const previous: VenueStory[] = [];
+  const fixtures: VenueStory[] = [];
   sports.forEach(([name, teamA, teamB, a, b, cup, cupEn, formatVi, formatEn, venue, matchImage, cupImage], i) => {
     const sportName = sportLabel(name, lang);
     const venueName = en ? venue + ' Arena' : 'Cụm sân ' + venue;
@@ -50,6 +51,18 @@ export function previewStories(now: number, lang: string): VenueStory[] {
     }
     result('', Math.max(0, latest - i * 43), teamA, teamB, a, b);
     if (i === 0) result('-draw', -240, 'FC Mây Trắng', 'Bến Xanh', 0, 0);
+    const kick = (i+1)*1440 + (i%3 === 0 ? 18 : 9)*60 + 30;
+    const fixtureSlug = 'demo-fixture-' + i;
+    fixtures.push({...shared, id:fixtureSlug, slug:fixtureSlug, title:teamA+' – '+teamB,
+      authorName: i%2 ? 'Thu An' : 'Hoàng Nam', authorRole: i%2 ? (en?'Staff':'Nhân viên sân') : (en?'Venue owner':'Chủ sân'),
+      category:'MATCH', categoryLabel:en?'Fixture':'Lịch thi đấu', layout:'MATCHDAY', publishedDate:vnDay(now),
+      sapo:format+' · '+venueName, coverImageUrl:'/images/'+matchImage+'.jpg',
+      sections:[{heading:en?'Match information':'Thông tin trước trận', paragraphs:[en?'Arrive 20 minutes before play for check-in and warm-up.':'Có mặt trước 20 phút để điểm danh, nhận số sân và khởi động.',
+        en?'Check in at reception and bring your own equipment.':'Tập trung tại quầy lễ tân. Vận động viên tự chuẩn bị trang phục và dụng cụ thi đấu.']}],
+      event:{...event,courtName:(en?'Court ':'Sân ')+(i+1),venueAddress:(en?'Demo sports park, zone ':'Công viên thể thao mẫu, khu ')+String.fromCharCode(65+i),
+        startsAt:instant(kick), endsAt:instant(kick+90), teamA,teamB},
+    });
+    const size = [7,2,2,1,5,6,1][i];
     const slug = 'demo-cup-' + i;
     const start = (i + 4) * 1440 + 8 * 60;
     const title = en ? cupEn : cup;
@@ -61,9 +74,11 @@ export function previewStories(now: number, lang: string): VenueStory[] {
         ? 'Use the demo button to try registration. No information is sent and no payment is taken.'
         : 'Bấm Đăng ký thử để xem bước xác nhận. Hệ thống không gửi thông tin cho ban tổ chức và không thu phí.'] }],
       event: { ...event, startsAt: instant(start), endsAt: instant(start + 540), registrationDeadline: instant(start - 2160),
+        registration:{mode:size===1?'SINGLE':size===2?'PAIR':'TEAM',minPlayers:size,maxPlayers:size>2?size+4:size,
+          question:en?'Club or district':'Câu lạc bộ hoặc khu vực thi đấu'},registered:6+i,
         capacity, participationFeeVnd: [450000, 250000, 0, 200000, 350000, 300000, 0][i] },
     });
   });
   // Alternate the disciplines on the cover while preserving the full per-sport boards.
-  return sports.flatMap((_, i) => [results[i], cups[i]]).concat(previous);
+  return sports.flatMap((_, i) => [results[i], cups[i]]).concat(fixtures, previous);
 }

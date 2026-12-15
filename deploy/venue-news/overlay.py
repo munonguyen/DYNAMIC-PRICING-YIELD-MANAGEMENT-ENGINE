@@ -1,11 +1,11 @@
-"""Apply the tested news classes to the V68 Community release, retaining its migrations."""
+"""Apply the tested news classes and V69 only to the installed score release."""
 import hashlib
 from pathlib import Path
 import sys
 import zipfile
 
-BASE = 'b7906a680cd13c018ed1d97c1eced8fefcf6538dca50065c0b7369aef54eaa91'
-PAYLOAD = '5ad68cdcc5c00be21922ded967c73f314341cd308d84573c763465ee3a49d5ef'
+BASE = 'd99d93fb3d42736dbee15aa64b0e0e9526d6cd5a3ac868e0676edf2d7d17461f'
+PAYLOAD = 'c04974e8a3f544d63d2133d161a6a7172a30bea6e42553d0b70367e491a59d72'
 PREFIX = 'BOOT-INF/classes/'
 SERVICE = 'com/yieldengine/service/EditorialArticleService'
 BUNDLES = {'messages.properties', 'messages_en.properties', 'messages_vi.properties'}
@@ -20,19 +20,19 @@ def build(source, classes, target):
     if digest(source) != BASE:
         sys.exit('Unexpected production baseline. Revalidate the release before deploying.')
     with zipfile.ZipFile(source) as original:
-        patches = {}
-        for name in original.namelist():
-            relative = name.removeprefix(PREFIX)
-            if relative in BUNDLES or relative == SERVICE + '.class' or (
-                    relative.startswith(SERVICE + '$') and relative.endswith('.class')):
-                content = (classes / relative).read_bytes()
-                if relative in BUNDLES:
-                    old = original.read(name).splitlines()
-                    if [line for line in content.splitlines() if not line.startswith(b'editorial.event.invalid_score=')] != old:
-                        sys.exit('Unrelated localization changes detected')
-                patches[name] = content
-        if len(patches) != 14 or b'teamAScore' not in patches[PREFIX + SERVICE + '$EventDetails.class']:
-            sys.exit('Unexpected news classes')
+        paths = BUNDLES | {
+            'com/yieldengine/controller/publicapi/EditorialArticleController.class',
+            'com/yieldengine/repository/custom/EditorialArticleRepositoryCustomImpl.class',
+            'db/migration/V69__venue_tournaments.sql',
+        }
+        for service in (SERVICE, 'com/yieldengine/service/VenueTournamentService',
+                        'com/yieldengine/service/VenueNewsDelivery'):
+            paths.add(service + '.class')
+            paths.update(str(f.relative_to(classes)) for f in classes.glob(service + '$*.class'))
+        patches = {PREFIX + p: (classes / p).read_bytes() for p in paths}
+        if len(patches) != 28 or any(not patches[PREFIX + p].startswith(original.read(PREFIX + p)) for p in BUNDLES):
+            sys.exit('Unexpected news payload or unrelated translations')
+        added = sorted(set(patches) - set(original.namelist()))
         payload = hashlib.sha256()
         for name, content in sorted(patches.items()):
             payload.update(name.removeprefix(PREFIX).encode() + b'\0' + hashlib.sha256(content).digest())
@@ -42,10 +42,12 @@ def build(source, classes, target):
             for entry in original.infolist():
                 data = patches[entry.filename] if entry.filename in patches else original.read(entry)
                 output.writestr(entry, data)
+            for name in added:
+                output.writestr(zipfile.ZipInfo(name), patches[name])
     with zipfile.ZipFile(source) as original, zipfile.ZipFile(target) as candidate:
-        if original.namelist() != candidate.namelist():
+        if original.namelist() + added != candidate.namelist():
             sys.exit('Release entries differ')
-        for name in original.namelist():
+        for name in candidate.namelist():
             expected = patches[name] if name in patches else original.read(name)
             if candidate.read(name) != expected:
                 sys.exit('Release content mismatch')

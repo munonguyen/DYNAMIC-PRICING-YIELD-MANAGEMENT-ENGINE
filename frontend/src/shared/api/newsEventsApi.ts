@@ -1,7 +1,7 @@
 import i18n from '@shared/i18n';
 import { marketplaceApi } from './marketplaceApi';
 import { ApiRequestError, parseApiError } from '@shared/utils/systemMessages';
-import type { NewsArticleItem, NewsPublishingContext, PublishNewsArticle } from '@shared/types/marketplace';
+import type { CupEntry, CupRoster, CupStatus, NewsArticleItem, NewsPublishingContext, PublishNewsArticle } from '@shared/types/marketplace';
 
 async function request<T>(path: string, body?: object, method = body ? 'POST' : 'GET', signal?: AbortSignal): Promise<T> {
   const token = marketplaceApi.getAccessToken();
@@ -33,6 +33,13 @@ async function request<T>(path: string, body?: object, method = body ? 'POST' : 
 }
 
 export const newsEventsApi = {
+  following: (signal?: AbortSignal) => request<string[]>('/venues/following', undefined, 'GET', signal),
+  follow: (id: string, enabled: boolean) => request<string[]>('/venues/' + encodeURIComponent(id) + '/follow?enabled=' + enabled, {}, 'PUT'),
+  managed: (signal?: AbortSignal) => request<NewsArticleItem[]>('/tournaments/managed', undefined, 'GET', signal),
+  roster: (slug: string, page: number, signal?: AbortSignal) => request<CupRoster>('/' + encodeURIComponent(slug) + '/entries?page=' + page, undefined, 'GET', signal),
+  status: (slug: string, signal?: AbortSignal) => request<CupStatus>('/' + encodeURIComponent(slug) + '/entry', undefined, 'GET', signal),
+  register: (slug: string, entry: CupEntry) => request<CupStatus>('/' + encodeURIComponent(slug) + '/entry', entry),
+  withdraw: (slug: string) => request<CupStatus>('/' + encodeURIComponent(slug) + '/entry', undefined, 'DELETE'),
   publishingContext: (signal?: AbortSignal) => request<NewsPublishingContext>('/publishing-context', undefined, 'GET', signal),
   listMine: (signal?: AbortSignal) => request<NewsArticleItem[]>('/mine', undefined, 'GET', signal),
   update: (slug: string, body: PublishNewsArticle) => request<NewsArticleItem>(`/${encodeURIComponent(slug)}`, body, 'PUT'),

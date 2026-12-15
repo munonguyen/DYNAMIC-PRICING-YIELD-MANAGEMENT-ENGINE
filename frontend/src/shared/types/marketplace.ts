@@ -882,10 +882,30 @@ export interface PersonalUserNotification {
   actionTargetPage?: AppPageId;
 }
 
-export type NewsCategory = 'YIELD_TECH' | 'COURT_GUIDE' | 'COMMUNITY' | 'FINANCE_LAW' | 'MATCH' | 'TOURNAMENT';
+export type NewsCategory = 'YIELD_TECH' | 'COURT_GUIDE' | 'COMMUNITY' | 'FINANCE_LAW' | 'MATCH' | 'TOURNAMENT' | 'NOTICE';
 export type NewsLayout = 'EDITORIAL' | 'MATCHDAY' | 'TOURNAMENT' | 'SPOTLIGHT';
 
+export interface CupRules {
+  mode: 'SINGLE' | 'PAIR' | 'TEAM';
+  minPlayers: number;
+  maxPlayers: number;
+  question?: string | null;
+}
+export interface CupEntry {
+  players: { name: string; position?: string }[];
+  teamName?: string | null;
+  phone: string;
+  email: string;
+  answer?: string;
+  consent: boolean;
+}
+export interface CupReceipt { submittedAt: string; consentedAt: string; consentVersion: string; entry: CupEntry }
+export interface CupStatus { registered: number; mine: CupReceipt | null }
+export interface CupRoster { entries: CupReceipt[]; total: number }
+
 export interface NewsEventInput {
+  registration?: CupRules | null;
+  courtName?: string | null;
   tenantId: string;
   sportName: string;
   startsAt: string;
@@ -906,6 +926,7 @@ export interface NewsEventInput {
 }
 
 export interface NewsEventDetails extends NewsEventInput {
+  registered?: number | null;
   venueName: string;
   venueAddress: string;
   organizerName: string;
@@ -918,6 +939,7 @@ export interface NewsPublishingContext {
 }
 
 export interface PublishNewsArticle {
+  notifyFollowers?: boolean;
   category: NewsCategory;
   title: string;
   sapo: string;

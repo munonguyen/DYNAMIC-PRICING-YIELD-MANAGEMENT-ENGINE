@@ -61,7 +61,10 @@ export function sportsFeed(articles: NewsArticleItem[], now: number, preview = f
   const today = results.filter(a => vnDay(a.event.endsAt) === vnDay(now));
   const cups = articles.filter((a): a is VenueStory => a.category === 'TOURNAMENT' && !!a.event && registrationOpen(a.event, now, preview))
     .sort((a, b) => Date.parse(deadline(a)) - Date.parse(deadline(b)));
-  return { results, today, cups };
+  const fixtures = articles.filter((a): a is VenueStory => a.category === 'MATCH' && !!a.event &&
+    a.event.status !== 'CANCELLED' && !matchScore(a.event) && Date.parse(a.event.endsAt) > now)
+    .sort((a,b) => Date.parse(a.event.startsAt) - Date.parse(b.event.startsAt));
+  return { results, today, cups, fixtures };
 }
 
 export function frontPage(articles: NewsArticleItem[], now: number, preview = false) {

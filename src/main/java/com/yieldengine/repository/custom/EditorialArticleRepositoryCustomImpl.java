@@ -16,16 +16,26 @@ public class EditorialArticleRepositoryCustomImpl implements EditorialArticleRep
 
     private final JdbcTemplate jdbc;
 
+    public static final String FEED = """
+            SELECT CASE WHEN content->'event'->'registration'->>'mode' IS NOT NULL
+                THEN jsonb_set(content, '{event,registered}', to_jsonb((SELECT count(*) FROM venue_tournament_entries r
+                    WHERE r.article_id=a.id))) ELSE content END AS content
+            FROM editorial_articles a
+            """;
+
     @Override
     public List<String> findLatestContents(int limit) {
-        return jdbc.query("""
-                SELECT content FROM editorial_articles ORDER BY published_at DESC, id DESC LIMIT ?
+        return jdbc.query(FEED + """
+                WHERE a.id IN (SELECT id FROM editorial_articles ORDER BY published_at DESC,id DESC LIMIT ?)
+                   OR (content->>'category' IN ('MATCH','TOURNAMENT') AND content->'event'->>'status'='SCHEDULED'
+                       AND (content->'event'->>'endsAt')::timestamptz >= now()-interval '1 day')
+                ORDER BY published_at DESC,id DESC
                 """, (rs, i) -> rs.getString(1), limit);
     }
 
     @Override
     public Optional<String> findContentBySlug(String slug) {
-        return jdbc.query("SELECT content FROM editorial_articles WHERE slug = ?",
+        return jdbc.query(FEED + " WHERE slug = ?",
                 (rs, i) -> rs.getString(1), slug).stream().findFirst();
     }
 

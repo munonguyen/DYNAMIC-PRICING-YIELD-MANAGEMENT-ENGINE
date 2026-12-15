@@ -13,6 +13,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.UUID;
+import com.yieldengine.service.VenueTournamentService;
+import com.yieldengine.service.VenueNewsDelivery;
+import com.yieldengine.service.VenueTournamentService.*;
 
 @Tag(name = "News & Venue Events", description = "Editorial news and tenant-scoped match/tournament announcements")
 @RestController
@@ -21,6 +25,48 @@ import java.util.List;
 public class EditorialArticleController {
     private final EditorialArticleService articles;
     private final RbacGuard rbac;
+    private final VenueTournamentService tournaments;
+    private final VenueNewsDelivery delivery;
+
+    private static <T> ResponseEntity<T> personal(T body) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
+    }
+
+    @GetMapping("/venues/following")
+    public ResponseEntity<List<UUID>> following() {
+        return personal(delivery.following(rbac.requireAuthenticated().userId()));
+    }
+
+    @PutMapping("/venues/{venue}/follow")
+    public ResponseEntity<List<UUID>> follow(@PathVariable UUID venue, @RequestParam boolean enabled) {
+        return personal(delivery.follow(rbac.requireAuthenticated().userId(), venue, enabled));
+    }
+
+    @GetMapping("/tournaments/managed")
+    public ResponseEntity<List<Article>> managed() {
+        var actor = rbac.requireAuthenticated();
+        return personal(tournaments.managed(actor, articles.publishingContext(actor)));
+    }
+
+    @GetMapping("/{slug}/entries")
+    public ResponseEntity<Roster> roster(@PathVariable String slug, @RequestParam(defaultValue="0") int page) {
+        return personal(tournaments.roster(rbac.requireAuthenticated(), slug, page));
+    }
+
+    @GetMapping("/{slug}/entry")
+    public ResponseEntity<Status> status(@PathVariable String slug) {
+        return personal(tournaments.status(rbac.requireAuthenticated().userId(), slug));
+    }
+
+    @PostMapping("/{slug}/entry")
+    public ResponseEntity<Status> register(@PathVariable String slug, @Valid @RequestBody Entry entry) {
+        return personal(tournaments.register(rbac.requireAuthenticated().userId(), slug, entry));
+    }
+
+    @DeleteMapping("/{slug}/entry")
+    public ResponseEntity<Status> withdraw(@PathVariable String slug) {
+        return personal(tournaments.withdraw(rbac.requireAuthenticated().userId(), slug));
+    }
 
     @Operation(summary = "[PUBLIC] List published editorial articles")
     @GetMapping

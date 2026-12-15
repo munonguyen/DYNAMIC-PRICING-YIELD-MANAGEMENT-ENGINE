@@ -21,6 +21,7 @@ import {
   deriveEventTemporalStatus,
   type EventStatusFilter,
 } from '../components/news/newsEventHelpers';
+import { VenueDesk, Fixtures } from '../components/news/VenueDesk';
 import { DemoBanner } from '../components/news/NewsDemo';
 import { previewStories } from '../components/news/newsPreview';
 import { SportsFrontPage, SportsStory, ScoresTicker } from '../components/news/SportsFrontPage';
@@ -294,7 +295,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
         a.categoryLabel,
         a.event?.sportName ?? '',
         (a.event && options.get(sportKey(a.event.sportName))) ?? '',
-        a.event?.venueName ?? '',
+        a.event?.venueName ?? '', a.event?.courtName ?? '', a.event?.venueAddress ?? '',
         a.event?.organizerName ?? '',
         a.event?.teamA ?? '',
         a.event?.teamB ?? '',
@@ -306,7 +307,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
     });
   }, [stories, options, selectedCategory, statusFilter, searchQuery, nowMs]);
 
-  const { results, cups } = useMemo(() => sportsFeed(filteredArticles, nowMs, preview), [filteredArticles, nowMs, preview]);
+  const { results, cups, fixtures } = useMemo(() => sportsFeed(filteredArticles, nowMs, preview), [filteredArticles, nowMs, preview]);
   const visible = section === 'result' ? results : section === 'registration' ? cups : filteredArticles;
   const { lead, side, more } = useMemo(() => frontPage(visible, nowMs, preview), [visible, nowMs, preview]);
   const showBoard = selectedCategory === 'ALL' && statusFilter === 'ALL';
@@ -381,7 +382,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
 
   const handleStartEdit = (article: NewsArticleItem) => {
     if (!canEditArticle(article)) return;
-    setEditingArticle(article);
+    setEditingArticle(articles.find(a => a.slug === article.slug) ?? article);
     setPublishError('');
     setShowMyPanel(false);
     setShowComposer(true);
@@ -529,14 +530,14 @@ export const NewsPage: React.FC<NewsPageProps> = ({
         <div className="sports-heading">
           <h1>{selectedSport ? t('news.desk.sportPage', { sport: selectedSport }) : t('news.desk.heading')}</h1>
           {!showComposer && <div className="sports-filters" role="group" aria-label={t('news.desk.filters')}>
-            {(['home', 'result', 'registration'] as const).map(mode => (
+            {(['home', 'fixture', 'result', 'registration'] as const).map(mode => (
               <button key={mode} type="button" aria-pressed={section === mode && selectedCategory === 'ALL'} onClick={() => {
                 setSection(mode);
                 setSelectedCategory('ALL');
                 setStatusFilter('ALL');
-              }} aria-label={t(mode === 'home' ? 'news.desk.news' : mode === 'result' ? 'news.board.results' : 'news.board.registration')}>
-                <span className="sports-long">{t(mode === 'home' ? 'news.desk.news' : mode === 'result' ? 'news.board.results' : 'news.board.registration')}</span>
-                <span className="sports-short">{t(mode === 'home' ? 'news.desk.articles' : mode === 'result' ? 'news.desk.matches' : 'news.desk.cups')}</span>
+              }} aria-label={t(mode === 'fixture' ? 'news.cup.fixtures' : mode === 'home' ? 'news.desk.news' : mode === 'result' ? 'news.board.results' : 'news.board.registration')}>
+                <span className="sports-long">{t(mode === 'fixture' ? 'news.cup.fixtures' : mode === 'home' ? 'news.desk.news' : mode === 'result' ? 'news.board.results' : 'news.board.registration')}</span>
+                <span className="sports-short">{t(mode === 'fixture' ? 'news.cup.schedule' : mode === 'home' ? 'news.desk.articles' : mode === 'result' ? 'news.desk.matches' : 'news.desk.cups')}</span>
               </button>
             ))}
             <div className="sports-categories">
@@ -595,6 +596,16 @@ export const NewsPage: React.FC<NewsPageProps> = ({
             )}
         </div>
 
+        {authorizedVenueCount > 0 && !showComposer && <div className="venue-operator">
+          <div className="venue-actions">
+            <strong>{t('news.cup.news')}</strong>
+            <button onClick={() => startPost('fixture')}>{t('news.cup.post')}</button>
+            <button onClick={() => startPost('notice')}>{t('news.cup.postNotice')}</button>
+            <button onClick={() => startPost('result')}>{t('news.board.postScore')}</button>
+            <button onClick={() => startPost('registration')}>{t('news.board.postCup')}</button>
+          </div>
+          <VenueDesk key={sessionUserId} lang={currentLang} now={nowMs} onOpen={openArticle} />
+        </div>}
         {/* Action Feedback Banner */}
         {actionNotice && (
           <div
@@ -651,6 +662,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
               transition={{ duration: 0.25, ease: EXPO_EASE }}
             >
               <NewsEventComposer
+                key={editingArticle?.slug ?? draft ?? 'new'}
                 draft={editingArticle ? null : draft}
                 sports={Array.from(options.values())}
                 selectedSport={selectedSport}
@@ -707,7 +719,9 @@ export const NewsPage: React.FC<NewsPageProps> = ({
             <SportsFrontPage key={JSON.stringify([lead, ...side].map(article => article.slug))}
               stories={[lead, ...side]} lang={currentLang} nowMs={nowMs} onOpen={openArticle} />
           )}
-          {showBoard && (section !== 'home' || lead || authorizedVenueCount > 0 || !searchQuery.trim()) && (
+          {showBoard && (section === 'home' || section === 'fixture') && <Fixtures fixtures={fixtures} lang={currentLang} now={nowMs}
+            full={section === 'fixture'} onOpen={openArticle} onAll={() => { setSection('fixture'); window.scrollTo({top:0}); }} />}
+          {section !== 'fixture' && showBoard && (section !== 'home' || lead || authorizedVenueCount > 0 || !searchQuery.trim()) && (
             <VenueNewsBoard preview={preview} nowMs={nowMs} results={results} cups={cups} sport={selectedSport} section={section} lang={currentLang}
               onOpen={openArticle} onCreate={authorizedVenueCount > 0 ? startPost : undefined} />
           )}

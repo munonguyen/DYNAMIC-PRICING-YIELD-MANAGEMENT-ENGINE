@@ -451,6 +451,123 @@ class VenueEventNewsIntegrationTest {
         assertEquals(0, articleCount(ownerId));
     }
 
+    @Autowired com.yieldengine.service.VenueNewsDelivery delivery;
+
+    private ObjectNode form(String mode, int size, int capacity) {
+        ObjectNode input = tournament();
+        var ev = (ObjectNode) input.path("event");
+        ev.put("capacity",capacity).put("courtName","A3").putObject("registration")
+                .put("mode",mode).put("minPlayers",size).put("maxPlayers",size).put("question","Club?");
+        return input;
+    }
+
+    private ObjectNode entry(int size) {
+        ObjectNode data = json.createObjectNode().put("phone","0900000000").put("email","captain@example.test")
+                .put("answer","Club 1").put("consent",true);
+        var members = data.putArray("players");
+        for (int i=0; i<size; i++) members.addObject().put("name","Player " + i).put("position","Wing");
+        if (size > 2) data.put("teamName","Stars");
+        return data;
+    }
+
+    private int submit(String token, String slug, ObjectNode body) throws Exception {
+        return mvc.perform(post("/api/v1/news/" + slug + "/entry").header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(body)))
+                .andReturn().getResponse().getStatus();
+    }
+
+    @Test
+    void sameVenueCanReviewTeamWithoutContactDataInPublicFeed() throws Exception {
+        var input = form("TEAM",5,2);
+        String slug = publish(staff,input).get("slug").asText();
+        String path = "/api/v1/news/" + slug;
+        assertTrue(containsSlug(getJson("/api/v1/news/tournaments/managed",owner),slug));
+        assertFalse(containsSlug(getJson("/api/v1/news/tournaments/managed",outsider),slug));
+        assertEquals(400,submit(player,slug,entry(4)));
+        assertEquals(400,submit(player,slug,entry(5).put("consent",false)));
+        assertEquals(400,submit(player,slug,entry(5).put("answer","")));
+        assertEquals(200,submit(player,slug,entry(5)));
+        assertEquals(409,submit(player,slug,entry(5).put("teamName","Other")));
+        assertEquals(409,submit(outsider,slug,entry(5).put("teamName"," stars ")));
+        assertTrue(getJson(path+"/entry", outsider).path("mine").isNull());
+        for (String token : List.of(owner,staff,peerStaff)) {
+            var roster = getJson(path+"/entries",token);
+            assertEquals(1,roster.get("total").asInt());
+            assertEquals(entry(5),roster.at("/entries/0/entry"));
+            assertEquals("venue-tournament-entry-v1",roster.at("/entries/0/consentVersion").asText());
+            assertTrue(Instant.parse(roster.at("/entries/0/consentedAt").asText()).isBefore(Instant.now().plusSeconds(1)));
+        }
+        for (String token : List.of(outsider,player,platformStaff)) {
+            mvc.perform(get(path+"/entries").header("Authorization",token)).andExpect(status().isForbidden());
+        }
+        mvc.perform(get(path+"/entries")).andExpect(status().isUnauthorized());
+        assertEquals(1,getJson(path,null).at("/event/registered").asInt());
+        assertFalse(getJson("/api/v1/news",null).toString().contains("captain@example.test"));
+        mvc.perform(put(path).header("Authorization",staff).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(form("PAIR",2,2)))).andExpect(status().isConflict());
+        jdbc.update("UPDATE tenants SET status='SUSPENDED' WHERE id=?",venue);
+        mvc.perform(get(path+"/entries").header("Authorization",owner)).andExpect(status().isForbidden());
+        assertEquals(409,submit(outsider,slug,entry(5).put("teamName","Next")));
+    }
+
+    @Test
+    void pairWithdrawRejoinDeadlineAndCancellation() throws Exception {
+        var input = form("PAIR",2,1);
+        String slug = publish(owner,input).get("slug").asText();
+        String path = "/api/v1/news/" + slug + "/entry";
+        assertEquals(400,submit(player,slug,entry(1)));
+        assertEquals(200,submit(player,slug,entry(2)));
+        assertEquals(409,submit(outsider,slug,entry(2)));
+        mvc.perform(delete(path).header("Authorization",player)).andExpect(status().isOk()).andExpect(jsonPath("$.registered").value(0));
+        assertEquals(200,submit(outsider,slug,entry(2)));
+        ((ObjectNode)input.path("event")).put("capacity",2).put("registrationDeadline",Instant.now().minusSeconds(1).toString());
+        update(owner,slug,input);
+        assertEquals(409,submit(player,slug,entry(2)));
+        cancel(owner,slug);
+        assertEquals(409,submit(player,slug,entry(2)));
+        assertTrue(getJson(path,outsider).path("mine").isObject());
+    }
+
+    @Test
+    void followersOptInAndUnfollowWithoutDuplicateInboxDelivery() throws Exception {
+        var uri = "/api/v1/news/venues/" + venue + "/follow?enabled=";
+        for (String token : List.of(player,outsider,peerStaff)) {
+            mvc.perform(put(uri+"true").header("Authorization",token)).andExpect(status().isOk());
+        }
+        var muted = actors.get(peerStaff.substring(7)).userId();
+        jdbc.update("UPDATE users SET in_app_notifications_enabled=false WHERE id=?",muted);
+        var notice = match().put("category","NOTICE");
+        publish(owner,notice);
+        assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM venue_news_delivery WHERE tenant_id=?",Integer.class,venue));
+        var post = publish(staff,notice.put("notifyFollowers",true));
+        mvc.perform(put(uri+"false").header("Authorization",outsider)).andExpect(status().isOk());
+        assertEquals(2,jdbc.queryForObject("SELECT count(*) FROM venue_news_delivery WHERE tenant_id=?",Integer.class,venue));
+        delivery.deliver();
+        delivery.deliver();
+        entityManager.flush();
+        assertEquals(List.of(actors.get(player.substring(7)).userId()),jdbc.queryForList(
+                "SELECT user_id FROM user_notifications WHERE category='VENUE_NEWS' AND entity_id=?", UUID.class, post.get("id").asText()));
+    }
+
+    @Test
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void twoConcurrentSinglesForOnePlace() throws Exception {
+        String slug = publish(owner,form("SINGLE",1,1)).get("slug").asText();
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        var gate = new java.util.concurrent.CyclicBarrier(2);
+        try {
+            var first = pool.submit(() -> { gate.await(); return submit(player,slug,entry(1)); });
+            var second = pool.submit(() -> { gate.await(); return submit(outsider,slug,entry(1)); });
+            assertEquals(java.util.Set.of(200,409), java.util.Set.of(first.get(),second.get()));
+            assertEquals(1,getJson("/api/v1/news/"+slug,null).at("/event/registered").asInt());
+        } finally {
+            pool.shutdownNow();
+            jdbc.update("DELETE FROM editorial_articles WHERE slug=?",slug);
+            jdbc.update("DELETE FROM tenants WHERE id IN (?,?)",venue,otherVenue);
+            actors.values().forEach(a -> jdbc.update("DELETE FROM users WHERE id=?",a.userId()));
+        }
+    }
+
     private ObjectNode editorial() {
         ObjectNode input = json.createObjectNode();
         input.put("category", "COMMUNITY");

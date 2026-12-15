@@ -19,12 +19,13 @@ export const EDITORIAL_CATEGORIES: NewsCategory[] = [
   'COMMUNITY',
 ];
 
-export const EVENT_CATEGORIES: NewsCategory[] = ['MATCH', 'TOURNAMENT'];
+export const EVENT_CATEGORIES: NewsCategory[] = ['MATCH', 'TOURNAMENT', 'NOTICE'];
 
 export const ALL_NEWS_CATEGORIES: Array<NewsCategory | 'ALL'> = [
   'ALL',
   'MATCH',
   'TOURNAMENT',
+  'NOTICE',
   'YIELD_TECH',
   'COURT_GUIDE',
   'FINANCE_LAW',
@@ -97,7 +98,7 @@ export const NEWS_COVER_PRESETS: NewsCoverPreset[] = [
 ];
 
 export function isEventCategory(category: NewsCategory): boolean {
-  return category === 'MATCH' || category === 'TOURNAMENT';
+  return EVENT_CATEGORIES.includes(category);
 }
 
 export function isEventArticle(article: NewsArticleItem): boolean {
@@ -123,6 +124,7 @@ export function resolveEffectiveLayout(article: NewsArticleItem): NewsLayout {
 }
 
 export function defaultLayoutForCategory(category: NewsCategory): NewsLayout {
+  if (category === 'NOTICE') return 'SPOTLIGHT';
   if (category === 'MATCH') return 'MATCHDAY';
   if (category === 'TOURNAMENT') return 'TOURNAMENT';
   return 'EDITORIAL';
@@ -381,5 +383,5 @@ export function matchScore(event: NewsEventDetails | null | undefined): string |
 export function registrationOpen(event: NewsEventDetails, nowMs: number, preview = false): boolean {
   return deriveEventTemporalStatus(event, nowMs) === 'UPCOMING'
     && nowMs < Date.parse(event.registrationDeadline || event.startsAt)
-    && (preview || Boolean((event.registrationUrl?.trim() && isSafeExternalUrl(event.registrationUrl)) || event.contactPhone?.trim()));
+    && (event.registration ? (event.registered ?? 0) < (event.capacity ?? 0) : preview || Boolean((event.registrationUrl?.trim() && isSafeExternalUrl(event.registrationUrl)) || event.contactPhone?.trim()));
 }

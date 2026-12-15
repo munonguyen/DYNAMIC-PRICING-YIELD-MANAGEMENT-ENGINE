@@ -12,14 +12,30 @@ release=$app/releases/news-$revision
 exec 9>"$app/releases/venue-news.lock"
 flock -n 9
 
+advisor_services_active() {
+    systemctl is-active --quiet arenapulse-advisor && systemctl is-active --quiet arenapulse-advisor-model
+}
 schema() {
     sudo -n docker exec yield_engine_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select max(version::integer),count(*) filter(where not success),count(*) filter(where version::integer between 56 and 66) from flyway_schema_history"'
+}
+advisor_enabled() {
+    curl -fs --max-time 5 "$api/advisor/config" | python3 -c 'import json,sys
+value=json.load(sys.stdin).get("enabled")
+if not isinstance(value,bool):sys.exit(1)
+print(str(value).lower())'
 }
 health() {
     systemctl is-active --quiet "$service" || return 1
     curl -fs --max-time 5 "$api/news" | python3 -c 'import sys,json; sys.exit(0 if isinstance(json.load(sys.stdin),list) else 1)' 2>/dev/null || return 1
-    curl -fs --max-time 5 "$api/advisor/config" | python3 -c 'import sys,json; sys.exit(0 if json.load(sys.stdin).get("enabled") is False else 1)' 2>/dev/null || return 1
+    advisor_enabled >/dev/null || return 1
     for endpoint in news/publishing-context community/chat/conversations; do
+        [[ $(curl -s --max-time 5 -o /dev/null -w '%{http_code}' "$api/$endpoint") == 401 ]] || return 1
+    done
+}
+verify_news() {
+    [[ $(schema) == '69|0|0' ]] || return 1
+    sudo -n docker exec yield_engine_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -c "SELECT 1 FROM venue_tournament_entries,venue_news_followers,venue_news_delivery LIMIT 0"' >/dev/null || return 1
+    for endpoint in news/tournaments/managed news/venues/following news/qa/entries news/qa/entry; do
         [[ $(curl -s --max-time 5 -o /dev/null -w '%{http_code}' "$api/$endpoint") == 401 ]] || return 1
     done
 }
@@ -36,8 +52,15 @@ replace_jar() {
     sudo -n systemctl restart "$service"
 }
 health
-[[ $(schema) == '68|0|0' ]]
+advisor_before=$(advisor_enabled)
+if [[ $advisor_before == true ]]; then
+    advisor_services_active
+fi
+before=$(schema)
+[[ $before == '68|0|0' || $before == '69|0|0' ]]
 if [[ -f $release/installed.sha256 ]] && sha256sum -c "$release/installed.sha256"; then
+    verify_news
+    [[ $(advisor_enabled) == "$advisor_before" ]]
     echo 'Venue news is already active and healthy.'
     exit 0
 fi
@@ -55,12 +78,15 @@ rollback() {
     if [[ $(sha256sum "$live" | cut -d' ' -f1) == "$expected" ]]; then
         echo 'Venue news verification failed. Restoring previous application.' >&2
         replace_jar "$backup/app.jar"
-        wait_for_backend && echo 'Previous application is healthy.'
+        wait_for_backend
+        [[ $(advisor_enabled) == "$advisor_before" ]]
+        if [[ $advisor_before == true ]]; then advisor_services_active; fi
+        echo 'Previous application is healthy and advisor state is preserved.'
     fi
     exit 1
 }
 # Recheck the base after taking the backup and before switching the live file.
-echo "b7906a680cd13c018ed1d97c1eced8fefcf6538dca50065c0b7369aef54eaa91  $backup/app.jar" | sha256sum -c -
+echo "d99d93fb3d42736dbee15aa64b0e0e9526d6cd5a3ac868e0676edf2d7d17461f  $backup/app.jar" | sha256sum -c -
 cmp "$backup/app.jar" "$live"
 old_pid=$(systemctl show -p MainPID --value "$service")
 trap rollback EXIT
@@ -68,8 +94,12 @@ trap 'exit 1' INT TERM HUP
 replace_jar "$upload/candidate.jar"
 wait_for_backend
 [[ $(systemctl show -p MainPID --value "$service") != "$old_pid" ]]
-[[ $(schema) == '68|0|0' ]]
+[[ $(advisor_enabled) == "$advisor_before" ]]
+if [[ $advisor_before == true ]]; then
+    advisor_services_active
+fi
+verify_news
 echo "$expected  $live" | sha256sum -c -
 printf '%s  %s\n' "$expected" "$live" > "$release/installed.sha256"
 trap - EXIT INT TERM HUP
-echo "Venue news deployed $revision SHA-256 $expected, V68 unchanged, health checks passed."
+echo "Venue news deployed $revision SHA-256 $expected, V69 verified, advisor enabled state preserved, health checks passed."

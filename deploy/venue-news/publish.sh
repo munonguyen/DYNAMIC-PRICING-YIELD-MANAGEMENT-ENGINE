@@ -10,7 +10,10 @@ upload=$(ssh "${opts[@]}" "$remote" 'mktemp -d /tmp/arena-news.XXXXXXXXXX')
 trap 'ssh "${opts[@]}" "$remote" "rm -rf -- $upload"' EXIT
 (
     cd target/classes
-    tar czf - com/yieldengine/service/EditorialArticleService*.class messages{,_vi,_en}.properties
+    tar czf - com/yieldengine/service/{EditorialArticleService,VenueTournamentService,VenueNewsDelivery}*.class \
+        com/yieldengine/controller/publicapi/EditorialArticleController.class \
+        com/yieldengine/repository/custom/EditorialArticleRepositoryCustomImpl.class \
+        db/migration/V69__venue_tournaments.sql messages{,_vi,_en}.properties
 ) | ssh "${opts[@]}" "$remote" "tar xzf - -C $upload"
 scp -q "${opts[@]}" deploy/venue-news/{overlay.py,install.sh} "$remote:$upload/"
 ssh "${opts[@]}" "$remote" "bash $upload/install.sh $upload $revision"

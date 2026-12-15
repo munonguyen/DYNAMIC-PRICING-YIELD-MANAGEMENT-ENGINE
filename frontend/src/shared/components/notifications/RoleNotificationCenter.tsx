@@ -377,13 +377,14 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
       // 1. Live Backend Account Notifications (ONLY for authenticated sessions)
       if (session) {
         for (const n of userFeed) {
+        const isNews = n.category === 'VENUE_NEWS';
         const isPayment = n.category === 'PAYMENT' || n.category === 'BOOKING_CANCEL';
         list.push({
           id: `acct:${n.id}`,
           backendNotificationId: n.id,
           backendRead: n.read,
-          category: isPayment ? 'PAYMENT_ESCROW' : 'TICKET_BOOKING',
-          categoryLabel: isPayment
+          category: isNews ? 'PERSONAL_ACCOUNT' : isPayment ? 'PAYMENT_ESCROW' : 'TICKET_BOOKING',
+          categoryLabel: isNews ? t('nav.news') : isPayment
             ? t('notifications.center.labels.paymentEscrow')
             : t('notifications.center.labels.ticketAndSchedule'),
           priority: !n.read ? 'ACTION' : 'INFO',
@@ -395,10 +396,11 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
           timestampLabel: formatRelativeLocalized(n.createdAt, isEnglish, t),
           sortTime: Date.parse(n.createdAt) || Date.now(),
           icon: isPayment ? 'WALLET' : 'TICKET',
-          actionLabel: isPayment
+          actionLabel: isNews ? t('nav.news') : isPayment
             ? t('notifications.center.labels.viewPaymentHistory')
             : t('notifications.center.labels.openScheduleTickets'),
           onAction: () => {
+            if (isNews) { onNavigate('news'); return; }
             if (isPayment && onOpenAccountCenter) {
               onOpenAccountCenter('PAYMENTS');
             } else {

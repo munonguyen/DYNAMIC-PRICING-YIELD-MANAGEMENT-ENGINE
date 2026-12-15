@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  CupRules,
   NewsArticleItem,
   NewsCategory,
   NewsLayout,
@@ -40,7 +41,7 @@ import {
   vnDateTimeLocalToIso,
 } from './newsEventHelpers';
 
-import { sportCover, vnDay, vnTime } from './sportsDesk';
+import { sportCover, sportKey, vnDay, vnTime } from './sportsDesk';
 import type { VenueDraft } from './VenueNewsBoard';
 
 interface NewsEventComposerProps {
@@ -102,7 +103,8 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
       return editingArticle.category;
     }
     if (draft === 'registration') return 'TOURNAMENT';
-    if (draft === 'result') return 'MATCH';
+    if (draft === 'notice') return 'NOTICE';
+    if (draft === 'result' || draft === 'fixture') return 'MATCH';
     if (!context.canPublishEditorial && context.venues.length > 0) {
       return 'MATCH';
     }
@@ -136,7 +138,7 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
   const [startsAtLocal, setStartsAtLocal] = useState<string>(() =>
     editingArticle?.event?.startsAt
       ? isoToVnDateTimeLocal(editingArticle.event.startsAt)
-      : buildDefaultFutureVnLocal(draft === 'result' ? -1 : 24)
+      : buildDefaultFutureVnLocal(draft === 'result' ? -1 : draft === 'notice' ? 0 : 24)
   );
   const [endsAtLocal, setEndsAtLocal] = useState<string>(() =>
     editingArticle?.event?.endsAt
@@ -152,6 +154,22 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
   const [teamB, setTeamB] = useState<string>(() => editingArticle?.event?.teamB ?? '');
   const [scoreA, setScoreA] = useState('');
   const [scoreB, setScoreB] = useState('');
+  const existing = editingArticle?.event;
+  const [notifyFollowers, setNotifyFollowers] = useState(false);
+  const [courtName, setCourtName] = useState(existing?.courtName ?? '');
+  const [mode, setMode] = useState<CupRules['mode'] | 'EXTERNAL'>(existing?.registration?.mode ?? (existing ? 'EXTERNAL' : 'SINGLE'));
+  const [minimum, setMinimum] = useState(existing?.registration?.minPlayers ?? 5);
+  const [maximum, setMaximum] = useState(existing?.registration?.maxPlayers ?? 12);
+  const [question, setQuestion] = useState(existing?.registration?.question ?? '');
+  const [customMode, setCustomMode] = useState(false);
+  useEffect(() => {
+    if (existing || customMode || category !== 'TOURNAMENT') return;
+    const teamSize = new Map([['bong da', 7], ['bong ro', 5], ['bong chuyen', 6]]).get(sportKey(sportName));
+    setMode(teamSize ? 'TEAM' : 'SINGLE');
+    if (teamSize) setMinimum(teamSize);
+  }, [sportName, existing, customMode, category]);
+  const native = category === 'TOURNAMENT' && mode !== 'EXTERNAL';
+  const locked = !!existing?.registered;
   const [resultMode, setResultMode] = useState(draft === 'result');
   const [format, setFormat] = useState<string>(() => editingArticle?.event?.format ?? '');
   const [skillLevel, setSkillLevel] = useState<string>(() => editingArticle?.event?.skillLevel ?? '');
@@ -202,7 +220,7 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
     setStartsAtLocal(
       editingArticle?.event?.startsAt
         ? isoToVnDateTimeLocal(editingArticle.event.startsAt)
-        : buildDefaultFutureVnLocal(draft === 'result' ? -1 : 24)
+        : buildDefaultFutureVnLocal(draft === 'result' ? -1 : draft === 'notice' ? 0 : 24)
     );
     setEndsAtLocal(
       editingArticle?.event?.endsAt
@@ -276,6 +294,9 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
   const postingResult = category === 'MATCH' && resultMode && eventStatus !== 'CANCELLED';
   const handleCategoryChange = (next: NewsCategory) => {
     if (isEditingEvent) return;
+    if (next === 'NOTICE') {
+      setRegDeadlineLocal(''); setSkillLevel(''); setCapacityStr(''); setFeeStr(''); setPrizeStr(''); setRegistrationUrl('');
+    }
     setCategory(next);
     setValidationError('');
     if (isEventCategory(next)) {
@@ -471,7 +492,7 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
         setValidationError(t('news.board.invalidScore'));
         return;
       }
-    } else if (!editingArticle) {
+    } else if (!editingArticle && category !== 'NOTICE') {
       const nowMs = Date.now();
       if (startMs <= nowMs || endMs <= nowMs) {
         setValidationError(t('news.events.validation.mustBeFuture'));
@@ -480,7 +501,7 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
     }
 
     let deadlineIso: string | null = null;
-    if (!postingResult && regDeadlineLocal.trim()) {
+    if (category !== 'NOTICE' && !postingResult && regDeadlineLocal.trim()) {
       deadlineIso = vnDateTimeLocalToIso(regDeadlineLocal);
       const deadlineMs = Date.parse(deadlineIso);
       if (!Number.isFinite(deadlineMs) || deadlineMs > startMs) {
@@ -528,13 +549,18 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
       return;
     }
 
-    const trimmedRegUrl = registrationUrl.trim();
+    const trimmedRegUrl = native || category === 'NOTICE' ? '' : registrationUrl.trim();
     if (trimmedRegUrl && !isSafeExternalUrl(trimmedRegUrl)) {
       setValidationError(t('news.events.validation.invalidRegistrationUrl'));
       return;
     }
 
-    if (category === 'TOURNAMENT' && draft === 'registration' &&
+    if (native && (!capParsed || (mode === 'TEAM' && (!Number.isInteger(minimum) || !Number.isInteger(maximum) || minimum < 2 || maximum > 30 || minimum > maximum)) ||
+        (!editingArticle && Date.parse(deadlineIso || startsIso) <= Date.now()))) {
+      setValidationError(t('news.cup.invalid'));
+      return;
+    }
+    if (!native && category === 'TOURNAMENT' && draft === 'registration' &&
         ((!trimmedRegUrl && !contactPhone.trim()) || Date.parse(deadlineIso || startsIso) <= Date.now())) {
       setValidationError(t('news.board.needContact'));
       return;
@@ -547,6 +573,7 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
 
     const payload: PublishNewsArticle = {
       category: lockedCategory,
+      notifyFollowers: !editingArticle && notifyFollowers,
       title: trimmedTitle,
       sapo: trimmedSapo,
       heading: quickResult && !heading.trim() ? t('news.desk.final') : heading.trim() || t('news.events.eventDefaultHeading'),
@@ -556,6 +583,12 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
       coverImageUrl: trimmedCover || undefined,
       event: {
         tenantId: lockedTenantId,
+        courtName: courtName.trim() || null,
+        registration: native ? {
+          mode, minPlayers: mode === 'TEAM' ? minimum : mode === 'PAIR' ? 2 : 1,
+          maxPlayers: mode === 'TEAM' ? maximum : mode === 'PAIR' ? 2 : 1,
+          question: question.trim() || null,
+        } : null,
         sportName: trimmedSport,
         startsAt: startsIso,
         endsAt: endsIso,
@@ -739,7 +772,7 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
                     {t('news.events.composer.sportLabel')}
                   </label>
                   <input
-                    id="news-sport"
+                    id="news-sport" readOnly={locked}
                     list="news-sport-options"
                     maxLength={100}
                     type="text"
@@ -760,7 +793,7 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
                       : t('news.events.composer.formatLabel')}
                   </label>
                   <input
-                    id="news-format"
+                    id="news-format" readOnly={locked}
                     type="text"
                     required={category === 'TOURNAMENT'}
                     value={format}
@@ -833,7 +866,30 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
                   </>}
                 </fieldset>
               )}
-              {category === 'TOURNAMENT' && <p className="rounded-xl bg-[#F4F8F4] p-3 leading-relaxed text-[#16422C]">{t('news.board.cupHelp')}</p>}
+              <label className="venue-field">{t('news.cup.court')}
+                <input id="news-court" maxLength={100} value={courtName} onChange={e => setCourtName(e.target.value)} />
+              </label>
+              {!editingArticle && <label className="venue-check"><input type="checkbox" checked={notifyFollowers}
+                onChange={e => setNotifyFollowers(e.target.checked)} />{t('news.cup.notify')}</label>}
+              {category === 'TOURNAMENT' && <fieldset disabled={locked} className="venue-rules">
+                <legend>{t('news.cup.mode')}</legend>
+                <select id="news-mode" aria-label={t('news.cup.mode')} value={mode} onChange={e => { setCustomMode(true); setMode(e.target.value as typeof mode); }}>
+                  {(['SINGLE', 'PAIR', 'TEAM', 'EXTERNAL'] as const).map(m => <option key={m} value={m}>
+                    {m === 'EXTERNAL' ? t('news.cup.external') : t('news.cup.' + m) + ' · ArenaPulse'}
+                  </option>)}
+                </select>
+                {native && <>
+                  <p>{t('news.cup.unit')}</p>
+                  {mode === 'TEAM' && <div className="venue-pair">
+                    <label>{t('news.cup.min')}<input type="number" min={2} max={30} required value={minimum || ''} onChange={e => setMinimum(+e.target.value)} /></label>
+                    <label>{t('news.cup.max')}<input type="number" min={minimum || 2} max={30} required value={maximum || ''} onChange={e => setMaximum(+e.target.value)} /></label>
+                  </div>}
+                  <label>{t('news.cup.question')}<input maxLength={160} value={question} onChange={e => setQuestion(e.target.value)} /></label>
+                  <p>{t('news.cup.questionNote')}</p>
+                  {locked && <strong>{t('news.cup.locked')}</strong>}
+                </>}
+                {!native && <p>{t('news.board.cupHelp')}</p>}
+              </fieldset>}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
                   <label htmlFor="news-starts" className="mb-1 block font-semibold text-neutral-700">
@@ -861,7 +917,7 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
                     className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-[#0F172A] tabular-nums focus:border-[#16422C] focus:outline-none"
                   />
                 </div>
-                <div>
+                <div hidden={category === 'NOTICE'}>
                   <label htmlFor="news-deadline" className="mb-1 block font-semibold text-neutral-700">
                     {t('news.events.composer.regDeadlineLabel')}
                   </label>
@@ -876,7 +932,7 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div hidden={category === 'NOTICE'} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
                   <label htmlFor="news-skill" className="mb-1 block font-semibold text-neutral-700">
                     {t('news.events.composer.skillLevelLabel')}
@@ -892,10 +948,10 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
                 </div>
                 <div>
                   <label htmlFor="news-capacity" className="mb-1 block font-semibold text-neutral-700">
-                    {t('news.events.composer.capacityLabel')}
+                    {t(native ? 'news.cup.capacity' : 'news.events.composer.capacityLabel')}
                   </label>
                   <input
-                    id="news-capacity"
+                    id="news-capacity" required={native}
                     type="number"
                     min={1}
                     max={MAX_EVENT_CAPACITY}
@@ -941,12 +997,12 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
+                <div hidden={native || category === 'NOTICE'}>
                   <label htmlFor="news-reg-url" className="mb-1 block font-semibold text-neutral-700">
                     {t('news.events.composer.registrationUrlLabel')}
                   </label>
                   <input
-                    id="news-reg-url"
+                    id="news-reg-url" disabled={native}
                     type="url"
                     value={registrationUrl}
                     onChange={(e) => setRegistrationUrl(e.target.value)}

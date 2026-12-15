@@ -21,7 +21,8 @@ import {
 } from 'lucide-react';
 import type { AppPageId, NewsArticleItem } from '@shared/types/marketplace';
 import { EXPO_EASE } from '@shared/components/ui/motionPrimitives';
-import { DemoBanner, DemoRegistration } from './NewsDemo';
+import { TournamentEntry } from './TournamentEntry';
+import { DemoBanner } from './NewsDemo';
 import { EventDateTile, EventStatusBadge } from './NewsEventCards';
 import {
   deriveEventTemporalStatus,
@@ -242,7 +243,7 @@ export const NewsArticleDetailView: React.FC<NewsArticleDetailViewProps> = ({
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-white">
                     <MapPin className="h-4 w-4 text-[#C7F284]" aria-hidden="true" />
-                    <span>{ev.venueName}</span>
+                    <span>{[ev.venueName,ev.courtName].filter(Boolean).join(' · ')}</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5 tabular-nums">
                     <Calendar className="h-4 w-4 text-slate-400" aria-hidden="true" />
@@ -515,7 +516,7 @@ export const NewsArticleDetailView: React.FC<NewsArticleDetailViewProps> = ({
                       <MapPin className="h-3.5 w-3.5 text-[#16422C]" aria-hidden="true" />
                       <span>{t('news.events.venueLabel')}</span>
                     </dt>
-                    <dd className="mt-1 font-semibold text-[#0F172A]">{ev.venueName}</dd>
+                    <dd className="mt-1 font-semibold text-[#0F172A]">{[ev.venueName,ev.courtName].filter(Boolean).join(' · ')}</dd>
                     {ev.venueAddress && (
                       <dd className="mt-0.5 leading-relaxed text-neutral-600">
                         {ev.venueAddress}
@@ -561,7 +562,7 @@ export const NewsArticleDetailView: React.FC<NewsArticleDetailViewProps> = ({
                           <span>{t('news.events.capacityLabel')}</span>
                         </dt>
                         <dd className="mt-1 font-semibold text-[#0F172A] tabular-nums">
-                          {t('news.events.capacityValue', { count: ev.capacity })}
+                          {ev.registration ? t('news.cup.places',{used:ev.registered ?? 0,total:ev.capacity}) : t('news.events.capacityValue', { count: ev.capacity })}
                         </dd>
                       </div>
                     )}
@@ -609,8 +610,8 @@ export const NewsArticleDetailView: React.FC<NewsArticleDetailViewProps> = ({
                   )}
                 </dl>
 
-                {preview && article.category === 'TOURNAMENT' && registrationOpen(ev, nowMs, true) && (
-                  <div className="p-5"><DemoRegistration item={article} lang={lang} /></div>
+                {ev.registration && article.category === 'TOURNAMENT' && (
+                  <div className="p-5"><TournamentEntry item={article} lang={lang} preview={preview} detail /></div>
                 )}
                 {!preview && safeRegUrl && temporalStatus !== 'CANCELLED' && (
                   <div className="border-t border-neutral-100 bg-[#FAFBF9] px-5 py-4">

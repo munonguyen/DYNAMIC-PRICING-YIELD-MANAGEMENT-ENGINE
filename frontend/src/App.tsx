@@ -1,3 +1,4 @@
+import { newsEventsApi } from '@shared/api/newsEventsApi';
 import React, { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import type {
@@ -215,14 +216,19 @@ export function App() {
   const [selectedProviderId, setSelectedProviderId] = useState<string | null>(() =>
     resolveProviderIdFromPath(window.location.pathname)
   );
-  const [followedProviderIds, setFollowedProviderIds] = useState<string[]>(() => {
-    try {
-      const saved = window.localStorage.getItem('arenapulse_followed_providers');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
+  const [followedProviderIds, setFollowedProviderIds] = useState<string[]>([]);
+  const followRequest = useRef(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    const seq = ++followRequest.current;
+    setFollowedProviderIds([]);
+    if (session?.accessToken && currentPage === 'lessors') {
+      newsEventsApi.following(controller.signal).then(ids => {
+        if (seq === followRequest.current) setFollowedProviderIds(ids);
+      }).catch(() => { if (!controller.signal.aborted) notify('error', i18n.t('news.cup.followError')); });
     }
-  });
+    return () => { controller.abort(); followRequest.current++; };
+  }, [session?.accessToken, currentPage, notify]);
   const [activeChatProviderId, setActiveChatProviderId] = useState<string | null>(null);
   const [chatContextListing, setChatContextListing] = useState<PublishedListing | null>(null);
   const [requestedCourtDetailId, setRequestedCourtDetailId] = useState<string | null>(null);
@@ -682,18 +688,18 @@ export function App() {
     setCurrentPage('lessors');
   };
 
-  const handleToggleFollowProvider = (providerId: string) => {
-    setFollowedProviderIds((prev) => {
-      const next = prev.includes(providerId)
-        ? prev.filter((id) => id !== providerId)
-        : [...prev, providerId];
-      try {
-        window.localStorage.setItem('arenapulse_followed_providers', JSON.stringify(next));
-      } catch {
-        // ignore storage quota errors
-      }
-      return next;
-    });
+  const handleToggleFollowProvider = async (providerId: string) => {
+    if (!session) { navigateTo('login'); return; }
+    const seq = ++followRequest.current;
+    const enabled = !followedProviderIds.includes(providerId);
+    try {
+      const ids = await newsEventsApi.follow(providerId, enabled);
+      if (seq !== followRequest.current) return;
+      setFollowedProviderIds(ids);
+      notify('success', i18n.t(enabled ? 'news.cup.followed' : 'news.cup.unfollowed'));
+    } catch {
+      if (seq === followRequest.current) notify('error', i18n.t('news.cup.followError'));
+    }
   };
 
   const runVenueWrite = async (write: () => Promise<unknown>, success: string) => {
@@ -1196,7 +1202,7 @@ export function App() {
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.34, ease: EXPO_EASE }}
               >
-                <NewsPage
+                <NewsPage key={session?.userId ?? 'guest'}
                   activeRole={activeRole}
                   session={session}
                   onNavigate={navigateTo}

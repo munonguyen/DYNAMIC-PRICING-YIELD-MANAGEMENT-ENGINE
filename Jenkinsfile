@@ -30,11 +30,11 @@ pipeline {
                     env.ADVISOR_CHANGED = 'false'
                     env.ADVISOR_ONLY = 'false'
                     if (revision.GIT_BRANCH in ['origin/main', 'main']) {
-                        // This reviewed V68 patch is scoped to one main revision and its retries.
+                        // The reviewed V69 venue-news overlay is scoped to one commit and its retries.
                         env.VENUE_NEWS_RELEASE = (sh(returnStatus: true, script: '''
-                            test "$(git rev-parse HEAD^)" = 9d15c0b2c594a2c89d938948fbc75cc3352a997a &&
-                            test "$(git rev-parse HEAD:src)" = cb850f0bbbfbd10388928592214bdb1ee21c9499 &&
-                            test "$(git rev-parse HEAD:frontend)" = 05e12155f8e3a3b86551e3099125a6e1f1bebd7c
+                            test "$(git rev-parse HEAD^)" = f9ef5a145c7d35537c79d7e60fe7861b403c21f3 &&
+                            test "$(git rev-parse HEAD:src)" = fc6b64b7f629f1b78d6c58b4d01277ef1cc3d1f6 &&
+                            test "$(git rev-parse HEAD:frontend)" = 9b63296f992fde952a730078cb0ccf223f63e063
                         ''') == 0).toString()
                         withEnv(["BASE_REV=${revision.GIT_PREVIOUS_SUCCESSFUL_COMMIT ?: ''}"]) {
                             def scope = sh(script: 'bash deploy/advisor-ai/scope.sh', returnStdout: true).trim()
@@ -92,7 +92,7 @@ pipeline {
             }
         }
 
-        stage('Deploy venue news on Community V68') {
+        stage('Deploy venue fixtures and tournament news V69') {
             when { expression { env.VENUE_NEWS_RELEASE == 'true' } }
             steps {
                 withCredentials([

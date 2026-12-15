@@ -44,15 +44,17 @@ public class EditorialArticleService {
     private final ObjectMapper json;
     private final UserRepository users;
     private final TenantRepository tenants;
+    private final VenueNewsDelivery delivery;
+    private final VenueTournamentService tournaments;
 
     @Transactional(readOnly = true)
     public List<Article> list() {
-        return repository.findLatestContents(100).stream().map(this::decode).toList();
+        return repository.findLatestContents(100).stream().map(s -> decode(json, s)).toList();
     }
 
     @Transactional(readOnly = true)
     public Article read(String slug) {
-        return repository.findContentBySlug(slug).map(this::decode)
+        return repository.findContentBySlug(slug).map(s -> decode(json, s))
                 .orElseThrow(() -> new ResourceNotFoundException(Messages.get("editorial.not_found")));
     }
 
@@ -84,7 +86,7 @@ public class EditorialArticleService {
     @Transactional(readOnly = true)
     public List<Article> listMine(SessionPrincipal actor) {
         requireActor(actor);
-        return repository.findLatestContentsByAuthor(actor.userId(), 100).stream().map(this::decode).toList();
+        return repository.findLatestContentsByAuthor(actor.userId(), 100).stream().map(s -> decode(json, s)).toList();
     }
 
     @Transactional
@@ -98,6 +100,7 @@ public class EditorialArticleService {
                 authorName(actor), authorRole(actor, event), VIETNAM_DATE.format(now), false, event);
         repository.insertArticle(article.id(), article.slug(), now, encode(article), actor.userId(),
                 event == null ? null : event.tenantId());
+        if (event != null && request.notifyFollowers()) delivery.enqueue(article.id(), event.tenantId(), actor.userId());
         return article;
     }
 
@@ -123,10 +126,11 @@ public class EditorialArticleService {
             throw invalid("editorial.event.immutable_tenant");
         }
         EventDetails event = prepareEvent(actor, request, Instant.now(), false);
+        tournaments.checkEdit(previous, event);
         Article updated = buildArticle(request, previous.id(), previous.slug(), previous.authorName(),
                 previous.authorRole(), previous.publishedDate(), previous.featured(), event);
         repository.updateContent(slug, encode(updated), event == null ? null : event.tenantId());
-        return updated;
+        return read(slug);
     }
 
     /** Cancel the latest stored event without resubmitting stale editorial or schedule fields. */
@@ -146,7 +150,7 @@ public class EditorialArticleService {
         EventDetails cancelledEvent = new EventDetails(e.tenantId(), e.sportName(), e.startsAt(), e.endsAt(),
                 e.registrationDeadline(), e.teamA(), e.teamB(), e.format(), e.skillLevel(), e.capacity(),
                 e.participationFeeVnd(), e.prizePoolVnd(), e.registrationUrl(), e.contactPhone(),
-                EventStatus.CANCELLED, e.venueName(), e.venueAddress(), e.organizerName(), null, null);
+                EventStatus.CANCELLED, e.venueName(), e.venueAddress(), e.organizerName(), null, null, e.registration(), e.courtName(), e.registered());
         Article cancelled = new Article(current.id(), current.slug(), current.category(), current.categoryLabel(),
                 current.title(), current.sapo(), current.authorName(), current.authorRole(), current.publishedDate(),
                 current.readMinutes(), current.coverImageUrl(), current.imageCaption(), current.featured(),
@@ -204,7 +208,7 @@ public class EditorialArticleService {
                 || input.status() == EventStatus.CANCELLED || !validScore(input.teamAScore()) || !validScore(input.teamBScore()))) {
             throw invalid("editorial.event.invalid_score");
         }
-        if (creating && !result && !input.startsAt().isAfter(now)) throw invalid("editorial.event.start_future");
+        if (creating && request.category() != Category.NOTICE && !result && !input.startsAt().isAfter(now)) throw invalid("editorial.event.start_future");
         if (input.registrationDeadline() != null && input.registrationDeadline().isAfter(input.startsAt())) {
             throw invalid("editorial.event.deadline_invalid");
         }
@@ -229,11 +233,26 @@ public class EditorialArticleService {
         validateText(teamB, 100, false);
         validateText(format, 100, false);
         validateText(input.skillLevel(), 100, false);
+        validateText(input.courtName(), 100, false);
+        if (input.registration() != null) {
+            Registration rule = input.registration();
+            if (request.category() != Category.TOURNAMENT || input.capacity() == null || registrationUrl != null
+                    || rule.mode() == null || rule.minPlayers() < 1 || rule.maxPlayers() > 30
+                    || rule.minPlayers() > rule.maxPlayers()
+                    || switch (rule.mode()) {
+                        case SINGLE -> rule.minPlayers() != 1 || rule.maxPlayers() != 1;
+                        case PAIR -> rule.minPlayers() != 2 || rule.maxPlayers() != 2;
+                        case TEAM -> rule.minPlayers() < 2;
+                    } || (creating && input.registrationDeadline() != null && !input.registrationDeadline().isAfter(now))) {
+                throw invalid("editorial.entry.rules");
+            }
+        }
         return new EventDetails(input.tenantId(), input.sportName().strip(), input.startsAt(), input.endsAt(),
                 input.registrationDeadline(), teamA, teamB, format, clean(input.skillLevel()), input.capacity(),
                 input.participationFeeVnd(), input.prizePoolVnd(), registrationUrl, phone, status,
                 venue.getName(), Objects.toString(venue.getAddress(), ""), venue.getName(),
-                result ? input.teamAScore().intValueExact() : null, result ? input.teamBScore().intValueExact() : null);
+                result ? input.teamAScore().intValueExact() : null, result ? input.teamBScore().intValueExact() : null,
+                input.registration(), clean(input.courtName()), input.registration() == null ? null : 0);
     }
 
     private static boolean validScore(BigDecimal score) {
@@ -304,7 +323,7 @@ public class EditorialArticleService {
 
     private static Layout defaultLayout(Category category) {
         return category == Category.MATCH ? Layout.MATCHDAY
-                : category == Category.TOURNAMENT ? Layout.TOURNAMENT : Layout.EDITORIAL;
+                : category == Category.TOURNAMENT ? Layout.TOURNAMENT : category == Category.NOTICE ? Layout.SPOTLIGHT : Layout.EDITORIAL;
     }
 
     static String slug(String title, UUID id) {
@@ -315,7 +334,7 @@ public class EditorialArticleService {
         return (clean.isEmpty() ? "bai-viet" : clean) + "-" + id;
     }
 
-    private Article decode(String content) {
+    static Article decode(ObjectMapper json, String content) {
         try {
             return json.readValue(content, Article.class);
         } catch (JsonProcessingException ex) {
@@ -332,9 +351,9 @@ public class EditorialArticleService {
     }
 
     public enum Category {
-        YIELD_TECH, COURT_GUIDE, COMMUNITY, FINANCE_LAW, MATCH, TOURNAMENT;
+        YIELD_TECH, COURT_GUIDE, COMMUNITY, FINANCE_LAW, MATCH, TOURNAMENT, NOTICE;
         public String label() { return Messages.get("editorial.category." + name()); }
-        public boolean isEvent() { return this == MATCH || this == TOURNAMENT; }
+        public boolean isEvent() { return this == MATCH || this == TOURNAMENT || this == NOTICE; }
     }
 
     public enum Layout { EDITORIAL, MATCHDAY, TOURNAMENT, SPOTLIGHT }
@@ -359,7 +378,10 @@ public class EditorialArticleService {
                           @Size(max = 400) String quote,
                           Layout layout,
                           @Size(max = 2000) String coverImageUrl,
-                          @Valid EventInput event) {}
+                          @Valid EventInput event, boolean notifyFollowers) {}
+
+    public enum EntryMode { SINGLE, PAIR, TEAM }
+    public record Registration(@NotNull EntryMode mode, int minPlayers, int maxPlayers, @Size(max=160) String question) {}
 
     public record EventInput(@NotNull UUID tenantId,
                              @NotBlank @Size(max = 100) String sportName,
@@ -370,12 +392,14 @@ public class EditorialArticleService {
                              @DecimalMin("0") @DecimalMax("1000000000000") @Digits(integer = 13, fraction = 0) BigDecimal participationFeeVnd,
                              @DecimalMin("0") @DecimalMax("1000000000000") @Digits(integer = 13, fraction = 0) BigDecimal prizePoolVnd,
                              @Size(max = 2000) String registrationUrl, @Size(max = 30) String contactPhone,
-                             EventStatus status, BigDecimal teamAScore, BigDecimal teamBScore) {}
+                             EventStatus status, BigDecimal teamAScore, BigDecimal teamBScore,
+                             @Valid Registration registration, @Size(max=100) String courtName) {}
 
     public record EventDetails(UUID tenantId, String sportName, Instant startsAt, Instant endsAt,
                                Instant registrationDeadline, String teamA, String teamB, String format,
                                String skillLevel, Integer capacity, BigDecimal participationFeeVnd,
                                BigDecimal prizePoolVnd, String registrationUrl, String contactPhone,
                                EventStatus status, String venueName, String venueAddress, String organizerName,
-                               Integer teamAScore, Integer teamBScore) {}
+                               Integer teamAScore, Integer teamBScore, Registration registration,
+                               String courtName, Integer registered) {}
 }

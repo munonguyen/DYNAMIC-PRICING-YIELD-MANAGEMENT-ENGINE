@@ -82,11 +82,7 @@ try {
     assert.equal(await page.getByTestId('scores-ticker').locator('.sports-loop').count(), 1);
     await page.screenshot({ path: path.join(output, 'top-' + role + '-' + width + '.png') });
     assert.equal(await page.locator('.sports-progress').count(), 0, 'Reduced motion must disable autoplay');
-    const leadBefore = await page.locator('.sports-lead').innerText();
-    await page.getByRole('button', { name: lang === 'en' ? 'Next story' : 'Bài tiếp theo' }).click();
-    assert.notEqual(await page.locator('.sports-lead').innerText(), leadBefore);
-    await page.getByRole('button', { name: lang === 'en' ? 'Previous story' : 'Bài trước' }).click();
-    assert.equal(await page.locator('.sports-lead').innerText(), leadBefore);
+    assert.equal(await page.locator('.sports-switch,.sports-pause').count(), 0);
     await board.getByText('3 – 0').click();
     await page.locator('article').getByText('3 – 0').first().waitFor({ timeout: 4000 });
     // Shareable event detail must show factual venue/date metadata in GMT+7.
@@ -145,6 +141,7 @@ try {
           await page.locator('#news-score-b').fill('0');
         } else {
           await page.locator('#news-format').fill('Đôi nữ');
+          await page.locator('#news-mode').selectOption('EXTERNAL');
           await page.locator('#news-reg-url').fill('https://example.test/join');
         }
         await page.getByRole('button', { name: en ? 'Publish Now' : 'Xuất bản ngay', exact: true }).click();
@@ -251,12 +248,7 @@ try {
     const x = await position();
     await page.waitForTimeout(350);
     assert.ok(await position() < x - 4);
-    await ticker.getByRole('button', { name: 'Tạm dừng chạy tin' }).click();
-    await page.waitForTimeout(150);
-    const paused = await position();
-    await page.waitForTimeout(220);
-    assert.ok(Math.abs(await position() - paused) < 1);
-    await ticker.getByRole('button', { name: 'Tiếp tục chạy tin' }).click();
+    assert.equal(await page.locator('.sports-switch,.sports-pause').count(), 0);
     const board = page.getByTestId('venue-news-board');
     assert.equal(await board.locator('.sports-group').count(), 5);
     const dates = board.getByRole('group', { name: 'Ngày kết thúc trận' });
@@ -302,6 +294,65 @@ try {
     results.push({ mode: 'sports, ticker, Vietnam midnight and deadlines', width, passed: true });
     await page.close();
   }
+  for (const width of [390,1440]) {
+    const page = await browser.newPage({ viewport:{width,height:920}, reducedMotion:'reduce' });
+    page.setDefaultTimeout(6000);
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    const cup = fixtures()[1];
+    cup.event = {...cup.event, registrationUrl:null, registered:0, registration:{mode:'PAIR',minPlayers:2,maxPlayers:2,question:'CLB?'}};
+    let entry = null;
+    await page.route('**/api/**',async route=>{
+      const req=route.request(), u=new URL(req.url());
+      if(!u.pathname.startsWith('/api/')) return route.continue();
+      let json = {messages:{}};
+      if(u.pathname.endsWith('/news') || u.pathname.endsWith('/managed')) json=[cup];
+      if(u.pathname.endsWith('/publishing-context')) json={canPublishEditorial:false,venues:[{tenantId,name:event.venueName}]};
+      if(u.pathname.endsWith('/mine')) json=[];
+      if(u.pathname.endsWith('/entry')) {
+        if(req.method()==='POST') entry={submittedAt:at(0),consentedAt:at(0),consentVersion:'venue-tournament-entry-v1',entry:req.postDataJSON()};
+        if(req.method()==='DELETE') entry=null;
+        json={mine:entry,registered:entry?1:0};
+      }
+      if(u.pathname.endsWith('/entries')) json={entries:entry?[entry]:[],total:entry?1:0};
+      return route.fulfill({json});
+    });
+    await page.goto('http://127.0.0.1:'+(process.env.NEWS_QA_PORT || 5417)+'/news-preview?lang=vi&role=STAFF');
+    await page.locator('.sports-cup>.sports-demo-action').click();
+    const d=page.getByRole('dialog');
+    for(const [name,value] of Object.entries({player0:'An',player1:'Bình',phone:'0900000000',email:'pair@example.test',answer:'CLB Ban Mai'})) {
+      await d.locator('input[name='+name+']').fill(value);
+    }
+    await d.getByRole('checkbox').check();
+    await d.getByRole('button',{name:'Gửi đăng ký'}).click();
+    await d.locator('.venue-receipt').waitFor();
+    assert.equal(entry.entry.players.length,2);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button',{name:'Giải của sân'}).click();
+    await page.locator('.venue-row').click();
+    await page.locator('.venue-panel .venue-receipt').waitFor();
+    assert.match(await page.locator('.venue-panel').innerText(), /pair@example.test/);
+    await page.screenshot({path:path.join(output,'operators-'+width+'.png')});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);
+    await page.locator('.sports-cup>.sports-demo-action').click();
+    await d.getByRole('button',{name:'Rút đăng ký'}).click();
+    await d.getByRole('button',{name:'Xác nhận rút đăng ký'}).click();
+    await d.locator('input[name=player1]').waitFor();
+    assert.equal(entry,null);
+    await page.keyboard.press('Escape');
+    await page.locator('.venue-operator').getByRole('button',{name:'Mở đăng ký'}).click();
+    await page.locator('#news-sport').fill('Bóng đá');
+    await page.waitForFunction(() => document.querySelector('#news-mode').value === 'TEAM');
+    assert.equal(await page.locator('.venue-rules input[type=number]').first().inputValue(),'7');
+    await page.locator('#news-court').fill('A3');
+    await page.getByRole('checkbox',{name:'Gửi vào hộp thông báo của người theo dõi sân'}).check();
+    await page.locator('#news-mode').scrollIntoViewIfNeeded();
+    await page.screenshot({path:path.join(output,'rules-'+width+'.png')});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);
+    assert.deepEqual(errors,[]);
+    results.push({mode:'pair registration, private roster, withdrawal and team form',width,passed:true});
+    await page.close();
+  }
   // The opt-in preview has no news API traffic, even for a staff session.
   for (const width of [390, 1440]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: width === 390,
@@ -334,14 +385,13 @@ try {
     };
     await page.waitForFunction(text => document.querySelector('.sports-lead').innerText !== text, first, { timeout: 10000 });
     assert.equal(await page.locator('.sports-front aside').innerText(), teasers);
-    await choose('Tạm dừng chuyển bài');
-    await choose('Bài trước');
-    assert.equal(await lead.innerText(), first);
-    assert.equal(await progress.getAttribute('data-playing'), 'false');
-    await choose('Tiếp tục chuyển bài');
-    await page.mouse.move(1, 1);
-    await page.waitForFunction(() => document.querySelector('.sports-progress>span').getBoundingClientRect().width > 5,
-      null, { timeout: 2000 });
+    assert.equal(await page.locator('.sports-switch,.sports-pause').count(),0);
+    await choose('Lịch thi đấu');
+    assert.equal(await page.locator('.venue-games>button').count(),7);
+    await page.locator('.venue-games>button').first().scrollIntoViewIfNeeded();
+    await page.waitForTimeout(650);
+    await page.screenshot({path:path.join(output,'fixtures-'+width+'.png')});
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
     await choose('Kết quả trận đấu');
     await choose('Hôm qua');
     assert.match(await page.locator('.sports-result').innerText(), /0 – 0/);
@@ -352,6 +402,9 @@ try {
     assert.equal(await page.locator('.sports-cup').count(), 1);
     await choose('Đăng ký thử');
     const dialog = page.getByRole('dialog');
+    await page.waitForTimeout(500);
+    await page.screenshot({path:path.join(output,'entry-'+width+'.png')});
+    assert.equal(await dialog.locator('input[name^=player]').count(),7);
     await dialog.getByRole('button', { name: 'Xác nhận đăng ký thử' }).click();
     await dialog.getByText('Đã hoàn tất đăng ký thử').waitFor();
     await page.keyboard.press('Escape');
