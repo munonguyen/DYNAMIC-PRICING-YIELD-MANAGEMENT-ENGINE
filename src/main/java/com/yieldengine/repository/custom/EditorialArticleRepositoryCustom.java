@@ -11,9 +11,13 @@ public interface EditorialArticleRepositoryCustom {
 
     Optional<String> findContentBySlug(String slug);
 
+    Optional<String> findContentById(String id);
+
     void insertArticle(String id, String slug, Instant publishedAt, String contentJson, UUID authorUserId, UUID tenantId);
 
     List<String> findLatestContentsByAuthor(UUID authorUserId, int limit);
+
+    List<String> findLatestEventContentsByTenants(List<UUID> tenantIds, int limit);
 
     Optional<Authorship> findAuthorshipBySlug(String slug);
 

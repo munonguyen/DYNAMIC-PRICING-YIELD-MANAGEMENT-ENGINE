@@ -45,7 +45,15 @@ public class VenueNewsDelivery {
                 """, article, venue, author);
     }
 
+    void enqueueUpdate(EditorialArticleService.Article article, String kind) {
+        jdbc.update("""
+                INSERT INTO venue_event_updates(revision_id,article_id,user_id,change_kind,title,slug)
+                SELECT ?,article_id,user_id,?,?,? FROM venue_tournament_entries WHERE article_id=?
+                """, UUID.randomUUID(), kind, article.title(), article.slug(), article.id());
+    }
+
     private record Notice(String id, UUID recipient, String venue, String title) {}
+    private record EventUpdate(UUID revision, UUID recipient, String kind, String title, String articleId) {}
 
     @Scheduled(fixedDelay = 15000, initialDelay = 20000)
     public void deliver() {
@@ -75,6 +83,39 @@ public class VenueNewsDelivery {
                 jdbc.update("DELETE FROM venue_news_delivery WHERE article_id=? AND user_id=?", n.id(), n.recipient());
             } catch (RuntimeException error) {
                 log.warn("Venue announcement delivery failed for article {} ({})", n.id(), error.getClass().getSimpleName());
+            }
+        }
+        deliverEventUpdates();
+    }
+
+    private void deliverEventUpdates() {
+        var pending = jdbc.query("""
+                WITH batch AS (
+                    SELECT revision_id,user_id FROM venue_event_updates WHERE attempts<6 AND available_at<=now()
+                    ORDER BY available_at LIMIT 30 FOR UPDATE SKIP LOCKED
+                )
+                UPDATE venue_event_updates d SET attempts=attempts+1,
+                    available_at=now()+interval '2 minutes' * (attempts+1)
+                FROM batch b WHERE d.revision_id=b.revision_id AND d.user_id=b.user_id
+                RETURNING d.revision_id,d.user_id,d.change_kind,d.title,d.article_id
+                """, (rs,i) -> new EventUpdate(rs.getObject(1,UUID.class), rs.getObject(2,UUID.class),
+                    rs.getString(3), rs.getString(4), rs.getString(5)));
+        for (EventUpdate update : pending) {
+            try {
+                boolean cancelled = "CANCELLED".equals(update.kind());
+                notifications.notify(NotificationCommand.builder().userId(update.recipient()).roleScope("USER")
+                        .category("VENUE_EVENT_UPDATE").priority("ACTION")
+                        .titleVi(cancelled ? "Giải bạn đăng ký đã bị hủy" : "Giải bạn đăng ký có thay đổi")
+                        .titleEn(cancelled ? "Your tournament has been cancelled" : "Your tournament has changed")
+                        .bodyVi(update.title() + " · Mở bài đăng để xem thông tin mới nhất và liên hệ ban tổ chức.")
+                        .bodyEn(update.title() + " · Open the post for the latest details and organizer contact.")
+                        .targetPage("news").entityType("NEWS").entityId(update.articleId())
+                        .dedupeKey("venue-event-update:" + update.revision()).build());
+                jdbc.update("DELETE FROM venue_event_updates WHERE revision_id=? AND user_id=?",
+                        update.revision(), update.recipient());
+            } catch (RuntimeException error) {
+                log.warn("Tournament update delivery failed for revision {} ({})",
+                        update.revision(), error.getClass().getSimpleName());
             }
         }
     }

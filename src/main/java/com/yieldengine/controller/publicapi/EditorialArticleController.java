@@ -86,6 +86,17 @@ public class EditorialArticleController {
                 .body(articles.listMine(rbac.requireAuthenticated()));
     }
 
+    @GetMapping("/managed")
+    public ResponseEntity<List<Article>> managedEvents() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(articles.listVenueEvents(rbac.requireAuthenticated()));
+    }
+
+    @GetMapping("/by-id/{id}")
+    public ResponseEntity<Article> readById(@PathVariable String id) {
+        return personal(articles.readById(id));
+    }
+
     @Operation(summary = "[PUBLIC] Read single editorial article by slug")
     @GetMapping("/{slug}")
     public ResponseEntity<Article> read(@PathVariable String slug) {

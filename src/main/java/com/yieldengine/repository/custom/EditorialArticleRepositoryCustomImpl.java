@@ -40,6 +40,11 @@ public class EditorialArticleRepositoryCustomImpl implements EditorialArticleRep
     }
 
     @Override
+    public Optional<String> findContentById(String id) {
+        return jdbc.query(FEED + " WHERE a.id=?", (rs, i) -> rs.getString(1), id).stream().findFirst();
+    }
+
+    @Override
     public void insertArticle(String id, String slug, Instant publishedAt, String contentJson, UUID authorUserId, UUID tenantId) {
         jdbc.update("""
                 INSERT INTO editorial_articles (id, slug, published_at, content, author_user_id, tenant_id)
@@ -49,10 +54,22 @@ public class EditorialArticleRepositoryCustomImpl implements EditorialArticleRep
 
     @Override
     public List<String> findLatestContentsByAuthor(UUID authorUserId, int limit) {
-        return jdbc.query("""
-                SELECT content FROM editorial_articles WHERE author_user_id = ?
+        return jdbc.query(FEED + """
+                WHERE author_user_id = ?
                 ORDER BY published_at DESC, id DESC LIMIT ?
                 """, (rs, i) -> rs.getString(1), authorUserId, limit);
+    }
+
+    @Override
+    public List<String> findLatestEventContentsByTenants(List<UUID> tenantIds, int limit) {
+        if (tenantIds == null || tenantIds.isEmpty()) return List.of();
+        String placeholders = String.join(",", java.util.Collections.nCopies(tenantIds.size(), "?"));
+        var args = new java.util.ArrayList<Object>(tenantIds);
+        args.add(limit);
+        return jdbc.query(FEED + " WHERE a.tenant_id IN (" + placeholders + ")"
+                        + " AND content->>'category' IN ('MATCH','TOURNAMENT','NOTICE')"
+                        + " ORDER BY a.published_at DESC,a.id DESC LIMIT ?",
+                (rs, i) -> rs.getString(1), args.toArray());
     }
 
     @Override

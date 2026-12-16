@@ -49,7 +49,7 @@ try {
       let payload = [];
       if (url.pathname.endsWith('/i18n/bundle')) payload = { messages: {} };
       else if (url.pathname.endsWith('/news/publishing-context')) payload = { canPublishEditorial: role === 'ADMIN', venues: role === 'USER' ? [] : [{ tenantId, name: event.venueName, address: event.venueAddress }] };
-      else if (url.pathname.endsWith('/news/mine')) payload = role === 'USER' ? [] : articles.filter(a => a.event);
+      else if ((url.pathname.endsWith('/news/mine') || url.pathname.endsWith('/news/managed'))) payload = role === 'USER' ? [] : articles.filter(a => a.event);
       else if (url.pathname.endsWith('/news') && request.method() === 'GET') payload = articles;
       else if (url.pathname.endsWith('/cancel') && request.method() === 'POST') {
         const slug = decodeURIComponent(url.pathname.split('/').at(-2));
@@ -330,6 +330,7 @@ try {
     await page.keyboard.press('Escape');
     await page.getByRole('button',{name:'Giải của sân'}).click();
     await page.locator('.venue-row').click();
+    await page.locator('.venue-roster summary').first().click();
     await page.locator('.venue-panel .venue-receipt').waitFor();
     assert.match(await page.locator('.venue-panel').innerText(), /pair@example.test/);
     await page.screenshot({path:path.join(output,'operators-'+width+'.png')});

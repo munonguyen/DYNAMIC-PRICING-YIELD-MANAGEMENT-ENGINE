@@ -86,6 +86,7 @@ import {
 import { BookingOrderDetailModal } from '@web/roles/staff/components/BookingOrderDetailModal';
 import { LiveCourtsInUseSection } from '@web/roles/staff/components/LiveCourtsInUseSection';
 import { StaffCourtStatus } from '@web/roles/staff/components/StaffCourtStatus';
+import { NewsPage } from '@web/roles/user/pages/NewsPage';
 import { CourtFloorEditor } from './CourtFloorEditor';
 import { VenueMasterFloorEditor } from './VenueMasterFloorEditor';
 import type { VenueFloorArchetype } from '@shared/components/court-floor/CourtFloorCanvas';
@@ -222,7 +223,8 @@ export type LessorPortalTabId =
   | 'ADDON_PRODUCTS'
   | 'YIELD_PRICING'
   | 'SHOP_AND_STAFF'
-  | 'ESCROW_WALLET';
+  | 'ESCROW_WALLET'
+  | 'NEWS_EVENTS';
 
 interface LessorPartnerPortalProps {
   session: AuthSession;
@@ -1236,6 +1238,13 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
       label: t('lessorExtra.portal.nav.escrowWalletLabel'),
       sub: t('lessorExtra.portal.nav.escrowWalletSub', { rate: activeProvider.commissionRatePct }),
       staffAllowed: false,
+    },
+    {
+      id: 'NEWS_EVENTS',
+      label: t('header.newsEvents.navLabel'),
+      sub: t('header.newsEvents.navSub'),
+      badge: '•',
+      staffAllowed: true,
     },
   ];
 
@@ -3887,6 +3896,29 @@ export const LessorPartnerPortal: React.FC<LessorPartnerPortalProps> = ({
                   </div>
                   </details>
                   )}
+                </motion.div>
+              )}
+
+              {/* ===================================================================== */}
+              {/* NEWS, EVENT POSTS AND REGISTRATION MANAGEMENT                         */}
+              {/* ===================================================================== */}
+              {activeTab === 'NEWS_EVENTS' && (
+                <motion.div
+                  key="lessor-news-events"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.24, ease: EXPO_EASE }}
+                  className="rounded-[26px] border border-neutral-200/90 bg-white p-3 shadow-xs sm:p-5"
+                >
+                  <NewsPage
+                    key={String(session.userId) + '-' + String(tenantId ?? 'none')}
+                    activeRole={activeRole}
+                    session={session}
+                    onNavigate={onNavigate ?? (() => {})}
+                    managementOnly
+                    managementTenantId={tenantId}
+                  />
                 </motion.div>
               )}
 

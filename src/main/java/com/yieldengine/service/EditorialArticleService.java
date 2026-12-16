@@ -58,6 +58,12 @@ public class EditorialArticleService {
                 .orElseThrow(() -> new ResourceNotFoundException(Messages.get("editorial.not_found")));
     }
 
+    @Transactional(readOnly = true)
+    public Article readById(String id) {
+        return repository.findContentById(id).map(s -> decode(json, s))
+                .orElseThrow(() -> new ResourceNotFoundException(Messages.get("editorial.not_found")));
+    }
+
     /** The venue picker is based on server-side grants, independent of the selected UI role. */
     @Transactional(readOnly = true)
     public PublishingContext publishingContext(SessionPrincipal actor) {
@@ -89,6 +95,14 @@ public class EditorialArticleService {
         return repository.findLatestContentsByAuthor(actor.userId(), 100).stream().map(s -> decode(json, s)).toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<Article> listVenueEvents(SessionPrincipal actor) {
+        requireActor(actor);
+        var tenantIds = publishingContext(actor).venues().stream().map(PublishingVenue::tenantId).toList();
+        return repository.findLatestEventContentsByTenants(tenantIds, 500).stream()
+                .map(s -> decode(json, s)).toList();
+    }
+
     @Transactional
     public Article publish(SessionPrincipal actor, Publish request) {
         requireActor(actor);
@@ -111,8 +125,11 @@ public class EditorialArticleService {
         var authorship = repository.findAuthorshipBySlug(slug)
                 .orElseThrow(() -> new ResourceNotFoundException(Messages.get("editorial.not_found")));
         boolean admin = actor.hasPlatformRole("ADMIN");
-        if (!admin && (!actor.userId().equals(authorship.authorUserId())
-                || !actor.hasTenantRole(authorship.tenantId(), "MANAGER", "STAFF"))) {
+        boolean venueManager = authorship.tenantId() != null
+                && actor.hasTenantRole(authorship.tenantId(), "MANAGER");
+        boolean originalVenueAuthor = actor.userId().equals(authorship.authorUserId())
+                && actor.hasTenantRole(authorship.tenantId(), "MANAGER", "STAFF");
+        if (!admin && !venueManager && !originalVenueAuthor) {
             throw new ForbiddenAccessException(Messages.get("editorial.event.edit_forbidden"));
         }
         validateContent(request);
@@ -130,6 +147,10 @@ public class EditorialArticleService {
         Article updated = buildArticle(request, previous.id(), previous.slug(), previous.authorName(),
                 previous.authorRole(), previous.publishedDate(), previous.featured(), event);
         repository.updateContent(slug, encode(updated), event == null ? null : event.tenantId());
+        if (previous.category() == Category.TOURNAMENT && previous.event().registration() != null
+                && materialTournamentChange(previous.event(), event)) {
+            delivery.enqueueUpdate(updated, event.status() == EventStatus.CANCELLED ? "CANCELLED" : "UPDATED");
+        }
         return read(slug);
     }
 
@@ -139,8 +160,12 @@ public class EditorialArticleService {
         requireActor(actor);
         var authorship = repository.findAuthorshipBySlug(slug)
                 .orElseThrow(() -> new ResourceNotFoundException(Messages.get("editorial.not_found")));
-        if (!actor.hasPlatformRole("ADMIN") && (!actor.userId().equals(authorship.authorUserId())
-                || !actor.hasTenantRole(authorship.tenantId(), "MANAGER", "STAFF"))) {
+        boolean admin = actor.hasPlatformRole("ADMIN");
+        boolean venueManager = authorship.tenantId() != null
+                && actor.hasTenantRole(authorship.tenantId(), "MANAGER");
+        boolean originalVenueAuthor = actor.userId().equals(authorship.authorUserId())
+                && actor.hasTenantRole(authorship.tenantId(), "MANAGER", "STAFF");
+        if (!admin && !venueManager && !originalVenueAuthor) {
             throw new ForbiddenAccessException(Messages.get("editorial.event.edit_forbidden"));
         }
         Article current = read(slug);
@@ -157,7 +182,19 @@ public class EditorialArticleService {
                 current.pullQuote(), current.keyTakeaways(), current.sections(), current.ctaLabel(),
                 current.ctaTargetPage(), current.layout(), cancelledEvent);
         repository.updateContent(slug, encode(cancelled), authorship.tenantId());
+        if (current.category() == Category.TOURNAMENT && e.registration() != null) {
+            delivery.enqueueUpdate(cancelled, "CANCELLED");
+        }
         return cancelled;
+    }
+
+    private static boolean materialTournamentChange(EventDetails before, EventDetails after) {
+        return before.status() != after.status()
+                || !Objects.equals(before.startsAt(), after.startsAt())
+                || !Objects.equals(before.endsAt(), after.endsAt())
+                || !Objects.equals(before.registrationDeadline(), after.registrationDeadline())
+                || !Objects.equals(before.courtName(), after.courtName())
+                || !Objects.equals(before.participationFeeVnd(), after.participationFeeVnd());
     }
 
     private Article buildArticle(Publish request, String id, String slug, String author, String authorRole,
@@ -228,6 +265,8 @@ public class EditorialArticleService {
         String registrationUrl = clean(input.registrationUrl()), phone = clean(input.contactPhone());
         if (registrationUrl != null) validateUrl(registrationUrl, false);
         if (phone != null && !phone.matches("[+0-9(). -]{5,30}")) throw invalid("editorial.invalid");
+        if (creating && request.category() == Category.TOURNAMENT && input.registration() == null
+                && registrationUrl == null && phone == null) throw invalid("editorial.entry.contact_required");
         validateText(input.sportName(), 100, true);
         validateText(teamA, 100, false);
         validateText(teamB, 100, false);

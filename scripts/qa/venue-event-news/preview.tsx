@@ -1,5 +1,6 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
+import { LessorPartnerPortal } from '../../../frontend/src/web/roles/lessor/components/LessorPartnerPortal';
 import { NewsPage } from '../../../frontend/src/web/roles/user/pages/NewsPage';
 import '../../../frontend/src/index.css';
 import i18n from '../../../frontend/src/shared/i18n';
@@ -18,6 +19,6 @@ const session = signedIn ? {
 marketplaceApi.setAccessToken(session?.accessToken ?? null);
 void i18n.changeLanguage(query.get('lang') || 'vi').then(() => {
   createRoot(document.getElementById('root')!).render(
-    <NewsPage activeRole={role} session={session} onNavigate={() => {}} />
+    query.get('portal') === '1' && session ? <LessorPartnerPortal session={session} activeRole={role} sports={[]} listings={[]} staffChatEnabled={false} onToggleStaffChat={() => {}} onOpenChatDrawer={() => {}} onNavigate={() => {}} onUpdateListingPricing={() => {}} onUpdateListingServices={() => {}} onToggleListingPublished={() => {}} onCreateListingSlot={async () => {}} onCreateNewListing={async () => {}} onUpdateProviderProfile={() => {}} /> : <NewsPage activeRole={role} session={session} onNavigate={() => {}} managementOnly={query.get('workspace') === '1'} managementTenantId={query.get('workspace') === '1' ? tenantId : null} />
   );
 });

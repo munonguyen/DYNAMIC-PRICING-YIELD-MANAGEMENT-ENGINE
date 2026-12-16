@@ -955,3 +955,16 @@
   .venue-panel,.venue-entry[open],.venue-receipt,.sports-group,.sports-front { animation: venue-enter .38s cubic-bezier(.2,.75,.3,1) both; }
   @keyframes venue-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 }
+
+/* Compact private roster in the venue operations workspace. */
+.venue-roster summary { display: grid; grid-template-columns: 24px minmax(0,1fr) auto; gap: 8px 12px; align-items: center; }
+.venue-roster summary>span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
+.venue-roster summary>span:nth-child(3) { grid-column: 2 / -1; }
+.venue-roster summary>span:nth-child(4) { grid-column: 3; grid-row: 1; }
+.venue-admin .venue-panel { padding: 12px; }
+.venue-admin :is(button,summary):focus-visible { outline: 3px solid #a1d869; outline-offset: 3px; }
+@media (min-width: 1024px) {
+  .venue-roster summary { grid-template-columns: 24px minmax(0,1fr) minmax(140px,auto) auto; }
+  .venue-roster summary>span:nth-child(3) { grid-column: 3; }
+  .venue-roster summary>span:nth-child(4) { grid-column: 4; }
+}

@@ -16,7 +16,7 @@ advisor_services_active() {
     systemctl is-active --quiet arenapulse-advisor && systemctl is-active --quiet arenapulse-advisor-model
 }
 schema() {
-    sudo -n docker exec yield_engine_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select max(version::integer),count(*) filter(where not success),count(*) filter(where version::integer between 56 and 66) from flyway_schema_history"'
+    sudo -n docker exec yield_engine_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select max(version::integer),count(*) filter(where not success),count(*) filter(where version::integer between 56 and 66 or version::integer=70) from flyway_schema_history"'
 }
 advisor_enabled() {
     curl -fs --max-time 5 "$api/advisor/config" | python3 -c 'import json,sys
@@ -33,9 +33,9 @@ health() {
     done
 }
 verify_news() {
-    [[ $(schema) == '69|0|0' ]] || return 1
-    sudo -n docker exec yield_engine_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -c "SELECT 1 FROM venue_tournament_entries,venue_news_followers,venue_news_delivery LIMIT 0"' >/dev/null || return 1
-    for endpoint in news/tournaments/managed news/venues/following news/qa/entries news/qa/entry; do
+    [[ $(schema) == '71|0|0' ]] || return 1
+    sudo -n docker exec yield_engine_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -c "SELECT 1 FROM venue_tournament_entries,venue_news_followers,venue_news_delivery,venue_event_updates LIMIT 0"' >/dev/null || return 1
+    for endpoint in news/managed news/tournaments/managed news/venues/following news/qa/entries news/qa/entry; do
         [[ $(curl -s --max-time 5 -o /dev/null -w '%{http_code}' "$api/$endpoint") == 401 ]] || return 1
     done
 }
@@ -57,7 +57,7 @@ if [[ $advisor_before == true ]]; then
     advisor_services_active
 fi
 before=$(schema)
-[[ $before == '68|0|0' || $before == '69|0|0' ]]
+[[ $before == '69|0|0' || $before == '71|0|0' ]]
 if [[ -f $release/installed.sha256 ]] && sha256sum -c "$release/installed.sha256"; then
     verify_news
     [[ $(advisor_enabled) == "$advisor_before" ]]
@@ -86,7 +86,7 @@ rollback() {
     exit 1
 }
 # Recheck the base after taking the backup and before switching the live file.
-echo "d99d93fb3d42736dbee15aa64b0e0e9526d6cd5a3ac868e0676edf2d7d17461f  $backup/app.jar" | sha256sum -c -
+echo "48b2441032e585aa481dcf348bb4223171abfaaaa3174d7b3d4836d4e4d70da7  $backup/app.jar" | sha256sum -c -
 cmp "$backup/app.jar" "$live"
 old_pid=$(systemctl show -p MainPID --value "$service")
 trap rollback EXIT
@@ -102,4 +102,4 @@ verify_news
 echo "$expected  $live" | sha256sum -c -
 printf '%s  %s\n' "$expected" "$live" > "$release/installed.sha256"
 trap - EXIT INT TERM HUP
-echo "Venue news deployed $revision SHA-256 $expected, V69 verified, advisor enabled state preserved, health checks passed."
+echo "Venue news deployed $revision SHA-256 $expected, V69/V71 verified, advisor enabled state preserved, health checks passed."

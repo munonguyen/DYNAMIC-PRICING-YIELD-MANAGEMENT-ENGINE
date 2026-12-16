@@ -13,6 +13,6 @@ export function getLessorNavOptions(t: TranslateFn): InternalNavOption[] {
     { key: 'lessor-shop', label: t('header.internalNav.storefront'), targetPage: 'governance', lessorTab: 'SHOP_AND_STAFF' },
     { key: 'lessor-wallet', label: t('header.internalNav.settlementWallet'), targetPage: 'governance', lessorTab: 'ESCROW_WALLET' },
     { key: 'lessor-community', label: t('header.internalNav.community'), targetPage: 'community' },
-    { key: 'lessor-news', label: t('nav.news'), targetPage: 'news' },
+    { key: 'lessor-news', label: t('nav.news'), targetPage: 'governance', lessorTab: 'NEWS_EVENTS' },
   ];
 }

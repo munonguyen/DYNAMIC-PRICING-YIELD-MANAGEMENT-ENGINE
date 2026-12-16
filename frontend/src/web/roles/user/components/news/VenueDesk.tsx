@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, CalendarDays, ChevronRight, Clock3, MapPin, RefreshCw, Trophy, UsersRound } from 'lucide-react';
 import { newsEventsApi } from '@shared/api/newsEventsApi';
 import type { CupRoster, NewsArticleItem } from '@shared/types/marketplace';
-import { deriveEventTemporalStatus, formatEventTimeWindowVn, resolveArticleCover } from './newsEventHelpers';
+import { deriveEventTemporalStatus, formatEventDateTimeVn, formatEventTimeWindowVn, resolveArticleCover } from './newsEventHelpers';
 import { searchKey, sportLabel, vnDay, vnTime, type VenueStory } from './sportsDesk';
 import { EntryDetails } from './TournamentEntry';
 
@@ -50,9 +50,9 @@ export function Fixtures({ fixtures, lang, now, full, onOpen, onAll }: {
   </section>;
 }
 
-export function VenueDesk({ lang, now, onOpen }: { lang: string; now: number; onOpen: (item:NewsArticleItem)=>void }) {
+export function VenueDesk({ lang, now, onOpen, tenantId, initialExpanded = false }: { lang: string; now: number; onOpen: (item:NewsArticleItem)=>void; tenantId?: string | null; initialExpanded?: boolean }) {
   const { t } = useTranslation();
-  const [expanded,setExpanded] = useState(false);
+  const [expanded,setExpanded] = useState(initialExpanded);
   const [cups,setCups] = useState<NewsArticleItem[]>([]);
   const [cup,setCup] = useState<NewsArticleItem | null>(null);
   const [roster,setRoster] = useState<CupRoster | null>(null);
@@ -73,12 +73,12 @@ export function VenueDesk({ lang, now, onOpen }: { lang: string; now: number; on
         if (!c.signal.aborted) setRoster(data);
       } else {
         const data = await newsEventsApi.managed(c.signal);
-        if (!c.signal.aborted) setCups(data);
+        if (!c.signal.aborted) setCups(tenantId ? data.filter(item => item.event?.tenantId === tenantId) : data);
       }
     };
     load().catch(() => { if (!c.signal.aborted) setError(true); }).finally(() => { if (!c.signal.aborted) setLoading(false); });
     return () => c.abort();
-  },[expanded,cup,page,refresh]);
+  },[expanded,cup,page,refresh,tenantId]);
   const filtered = cups.filter(a=>searchKey([a.title,a.event?.venueName,a.event?.sportName].join(' ')).includes(searchKey(q)));
   return <section className="venue-desk">
     <div className="venue-actions">
@@ -92,7 +92,18 @@ export function VenueDesk({ lang, now, onOpen }: { lang: string; now: number; on
         cup ? <>
           <h3><UsersRound size={20}/>{t('news.cup.players')} · {roster?.total ?? 0}</h3>
           <b>{cup.title}</b><p>{cup.event?.venueName} · {cup.event?.format}</p>
-          {roster?.entries.map((r,i) => <EntryDetails key={i} receipt={r} question={cup.event?.registration?.question} lang={lang} />)}
+          {roster && <p className="text-sm text-neutral-600">{t('news.cup.page', { page: page + 1, total: Math.max(1, Math.ceil(roster.total / 25)) })} · {t('news.cup.places', { used: roster.total, total: cup.event?.capacity })}</p>}
+          <div className="venue-roster">
+            {roster?.entries.map((r,i) => <details key={r.submittedAt + r.entry.email} className="my-2 rounded-xl border border-neutral-200 bg-white">
+              <summary className="flex min-h-14 cursor-pointer flex-wrap items-center gap-3 px-4 py-3 text-sm marker:text-emerald-700">
+                <span className="text-xs font-bold text-neutral-400">{page * 25 + i + 1}</span>
+                <span className="min-w-0 flex-1"><b className="block break-words">{r.entry.teamName || r.entry.players[0]?.name}</b><span className="text-xs text-neutral-600">{t('news.cup.' + cup.event!.registration!.mode)} · {r.entry.players.length} {t('news.cup.members')}</span></span>
+                <span className="text-xs text-neutral-600">{r.entry.phone}<span className="block">{formatEventDateTimeVn(r.submittedAt, lang)}</span></span>
+                <span className="text-xs font-semibold text-[#16422C]">{t('news.cup.details')}</span>
+              </summary>
+              <EntryDetails receipt={r} question={cup.event?.registration?.question} lang={lang} />
+            </details>)}
+          </div>
           {roster && !roster.entries.length && <p>{t('news.cup.none')}</p>}
           <div className="venue-actions">
             {page>0 && <button onClick={()=>setPage(page-1)}>{t('news.cup.previous')}</button>}

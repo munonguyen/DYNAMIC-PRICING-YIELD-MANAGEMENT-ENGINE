@@ -36,3 +36,16 @@ Validated locally against isolated PostgreSQL 16: 51 Spring integration tests on
 ## Remaining operational check
 
 After publication, verify Jenkins's exact commit and successful frontend and scoped-backend stages, public asset hashes, live /api/v1/news, V69 migration status, new unauthenticated API statuses and the same advisor enabled state. The final release manifest must identify the actual overlay JAR hash, backup path and deployed Web bundle. Do not run test signups or create example results in the live tenant database.
+
+
+## Internal workspace update, 16 December 2026
+
+The venue portal and mobile menus now open News & Tournaments inside the manager/staff workspace. The selected venue is passed into the workspace and filters the publishing picker, posts and tournament list. Changing venue or account remounts the workspace and clears private roster state. Publishing stays inside the workspace and offers a separate public-news link.
+
+Managers can edit and cancel any event authored within their own venue. Staff can edit and cancel their own events, and all active staff assigned to the venue can read its private tournament roster. The server checks current tenant grants and preserves the original byline. An original author with a current venue grant can still cancel an event after the venue is suspended. The managed event list is capped at 500, the author's personal list at 100, and dashboard labels explicitly describe the displayed subset.
+
+Private rosters use a compact expandable row per entry, 25 entries per page, with a visible page count. Expanded details include the team roster, captain contact, organizer answer and recorded consent timestamp/version. External registration requires an HTTPS signup URL or organizer phone. Native signup normalizes common phone punctuation before submitting digits to the server. Existing entrants prevent incompatible format, entry-rule or capacity changes. Posting a future fixture announces its named court and does not reserve a bookable slot.
+
+V71 adds a durable recipient queue for registered participants when a tournament changes its schedule, court, deadline, fee or cancellation status. Entrants receive these updates even if they do not follow the venue. Identical repeated saves and cancellation do not enqueue a duplicate update. Inbox preferences still apply. A dedicated article-ID lookup resolves notification links to the public article without storing a long slug in the notification entity ID.
+
+Source verification includes 53 PostgreSQL integration tests and the 16 existing browser scenarios. The additional management suite checks Chromium and WebKit at 390px and 1280px, venue isolation, loading failures/retry, and pagination of 27 team entries. Release-specific evidence and the actual deployment outcome are recorded in docs/deployment-news-2026-12-16.md.

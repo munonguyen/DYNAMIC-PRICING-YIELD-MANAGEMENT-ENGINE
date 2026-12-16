@@ -10,7 +10,7 @@ export function EntryDetails({ receipt, lang, question }: { receipt: CupReceipt;
   const { t } = useTranslation();
   const { entry } = receipt;
   return <div className="venue-receipt">
-    <strong>{entry.teamName || entry.players[0].name}</strong>
+    <strong>{entry.teamName || (entry.players[0]?.name ?? '')}</strong>
     <small>{t('news.cup.submitted')} {formatEventDateTimeVn(receipt.submittedAt, lang)}</small>
     {receipt.consentedAt && <small>{t('news.cup.consentAudit')} {formatEventDateTimeVn(receipt.consentedAt, lang)}{receipt.consentVersion && ' · ' + receipt.consentVersion}</small>}
     <div>{entry.phone} · {entry.email}</div>
@@ -104,7 +104,7 @@ export function TournamentEntry({ item, lang, preview, detail = false }: {
           {team && <label>{t('news.cup.team')}<input required name="team" maxLength={100} defaultValue={sample('FC Mây Xanh')} /></label>}
           <label>{t(team ? 'news.cup.captain' : 'news.cup.player')}<input name="player0" required maxLength={100} defaultValue={sample('Minh An')} /></label>
           <div className="venue-pair">
-            <label>{t('news.cup.phone')}<input type="tel" name="phone" required pattern="[+]?[0-9]{8,15}" defaultValue={sample('0900000000')} /></label>
+            <label>{t('news.cup.phone')}<input type="tel" inputMode="tel" name="phone" required maxLength={30} onChange={e => { const value = e.currentTarget.value.replace(/[ .()-]/g, ''); e.currentTarget.setCustomValidity(/^\+?\d{8,15}$/.test(value) ? '' : t('news.cup.phoneHint')); }} title={t('news.cup.phoneHint')} defaultValue={sample('0900000000')} /></label>
             <label>{t('news.cup.email')}<input type="email" required name="email" maxLength={200} defaultValue={sample('demo@example.test')} /></label>
           </div>
           {team && <label>{t('news.cup.position')}<input name="position0" maxLength={60} defaultValue={sample('10')} /></label>}

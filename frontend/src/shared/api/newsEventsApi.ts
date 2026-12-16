@@ -42,6 +42,17 @@ export const newsEventsApi = {
   withdraw: (slug: string) => request<CupStatus>('/' + encodeURIComponent(slug) + '/entry', undefined, 'DELETE'),
   publishingContext: (signal?: AbortSignal) => request<NewsPublishingContext>('/publishing-context', undefined, 'GET', signal),
   listMine: (signal?: AbortSignal) => request<NewsArticleItem[]>('/mine', undefined, 'GET', signal),
+  listManaged: (signal?: AbortSignal) => request<NewsArticleItem[]>('/managed', undefined, 'GET', signal),
   update: (slug: string, body: PublishNewsArticle) => request<NewsArticleItem>(`/${encodeURIComponent(slug)}`, body, 'PUT'),
   cancel: (slug: string) => request<NewsArticleItem>(`/${encodeURIComponent(slug)}/cancel`, {}, 'POST'),
 };
+
+export async function openNewsNotification(articleId: string, navigate: () => void): Promise<void> {
+  try {
+    const article = await request<NewsArticleItem>('/by-id/' + encodeURIComponent(articleId));
+    navigate();
+    window.setTimeout(() => { window.location.hash = article.slug; }, 0);
+  } catch {
+    navigate();
+  }
+}

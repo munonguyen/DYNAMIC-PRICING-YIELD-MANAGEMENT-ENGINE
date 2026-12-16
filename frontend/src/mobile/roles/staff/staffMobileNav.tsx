@@ -1,5 +1,5 @@
 import React from 'react';
-import { BarChart3, Building2, CalendarCheck2, ClipboardList, QrCode } from 'lucide-react';
+import { BarChart3, Building2, CalendarCheck2, ClipboardList, Newspaper, QrCode } from 'lucide-react';
 import i18n from '@shared/i18n';
 import type { AppPageId } from '@shared/types/marketplace';
 import type { LessorPortalTabId } from '@web/roles/lessor/components/LessorPartnerPortal';
@@ -51,6 +51,13 @@ export function buildStaffMobileTabs(
       icon: <Building2 className="h-3.5 w-3.5" />,
       active: currentPage === 'governance' && lessorTab === 'COURTS_INVENTORY',
       onClick: () => go('COURTS_INVENTORY'),
+    },
+    {
+      key: 'stf-news',
+      label: i18n.t('nav.news'),
+      icon: <Newspaper className="h-3.5 w-3.5" />,
+      active: currentPage === 'governance' && lessorTab === 'NEWS_EVENTS',
+      onClick: () => go('NEWS_EVENTS'),
     },
   ];
 }

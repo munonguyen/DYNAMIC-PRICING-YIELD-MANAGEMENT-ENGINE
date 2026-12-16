@@ -30,17 +30,21 @@ pipeline {
                     env.ADVISOR_CHANGED = 'false'
                     env.ADVISOR_ONLY = 'false'
                     if (revision.GIT_BRANCH in ['origin/main', 'main']) {
-                        // The reviewed V69 venue-news overlay is scoped to one commit and its retries.
+                        // The reviewed V69/V71 news overlay is scoped to one commit and its retries.
                         env.VENUE_NEWS_RELEASE = (sh(returnStatus: true, script: '''
-                            test "$(git rev-parse HEAD^)" = f5a0000993f947f67a24d116ac0efc4b81e6627c &&
-                            test "$(git rev-parse HEAD:src)" = fc6b64b7f629f1b78d6c58b4d01277ef1cc3d1f6 &&
-                            test "$(git rev-parse HEAD:frontend)" = 9b63296f992fde952a730078cb0ccf223f63e063 &&
-                            test "$(git rev-parse HEAD:deploy/venue-news)" = 7e4c8b618a7599fe75d9cff76d40002a07e77d8c
+                            test "$(git rev-parse HEAD^)" = ec2e6bc9d48fa55f664bef63c802a590502bd24c &&
+                            test "$(git rev-parse HEAD:src)" = 17fbefa021236b56230b3d1bd55853e60fd1f546 &&
+                            test "$(git rev-parse HEAD:frontend)" = e72f11b92a0644406195f569c9c92045d70c2b6c &&
+                            test "$(git rev-parse HEAD:deploy/venue-news)" = 386d8ca54b2c41ea98bfc7ad0fafc5415b34be32
                         ''') == 0).toString()
                         withEnv(["BASE_REV=${revision.GIT_PREVIOUS_SUCCESSFUL_COMMIT ?: ''}"]) {
                             def scope = sh(script: 'bash deploy/advisor-ai/scope.sh', returnStdout: true).trim()
                             env.ADVISOR_CHANGED = (scope != 'other').toString()
                             env.ADVISOR_ONLY = (scope == 'advisor').toString()
+                            if (env.VENUE_NEWS_RELEASE == 'true') {
+                                env.ADVISOR_CHANGED = 'false'
+                                env.ADVISOR_ONLY = 'false'
+                            }
                             echo "Release scope: ${scope}"
                         }
                     }
@@ -93,7 +97,7 @@ pipeline {
             }
         }
 
-        stage('Deploy venue fixtures and tournament news V69') {
+        stage('Deploy venue news management V69 and V71') {
             when { expression { env.VENUE_NEWS_RELEASE == 'true' } }
             steps {
                 withCredentials([

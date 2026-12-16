@@ -53,6 +53,7 @@ import {
 import { useDynamicTranslatedLookup } from '@shared/i18n/dynamicTranslator';
 import type { AdminHeaderTabId } from '@web/layouts/FairwayHeader';
 import type { LessorPortalTabId } from '@web/roles/lessor/components/LessorPartnerPortal';
+import { openNewsNotification } from '@shared/api/newsEventsApi';
 import { ActionButton } from '@shared/components/ui/FairwayControls';
 import { EXPO_EASE } from '@shared/components/ui/motionPrimitives';
 import {
@@ -377,7 +378,7 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
       // 1. Live Backend Account Notifications (ONLY for authenticated sessions)
       if (session) {
         for (const n of userFeed) {
-        const isNews = n.category === 'VENUE_NEWS';
+        const isNews = n.category === 'VENUE_NEWS' || n.category === 'VENUE_EVENT_UPDATE';
         const isPayment = n.category === 'PAYMENT' || n.category === 'BOOKING_CANCEL';
         list.push({
           id: `acct:${n.id}`,
@@ -400,7 +401,7 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
             ? t('notifications.center.labels.viewPaymentHistory')
             : t('notifications.center.labels.openScheduleTickets'),
           onAction: () => {
-            if (isNews) { onNavigate('news'); return; }
+            if (isNews) { if (n.entityId) void openNewsNotification(n.entityId, () => onNavigate('news')); else onNavigate('news'); return; }
             if (isPayment && onOpenAccountCenter) {
               onOpenAccountCenter('PAYMENTS');
             } else {
@@ -926,7 +927,8 @@ export const RoleNotificationCenter: React.FC<RoleNotificationCenterProps> = ({
               ? t('sharedExtra.notifications.acctItem.actionCommunity')
               : t('sharedExtra.notifications.acctItem.actionGovernance'),
           onAction: () => {
-            if (n.targetPage === 'community') onNavigate('community');
+            if (n.targetPage === 'news') { if (n.entityId) void openNewsNotification(n.entityId, () => onNavigate('news')); else onNavigate('news'); }
+            else if (n.targetPage === 'community') onNavigate('community');
             else if (n.targetTab && (activeRole === 'MANAGER' || activeRole === 'STAFF')) {
               goLessorTab(n.targetTab as LessorPortalTabId);
             } else {

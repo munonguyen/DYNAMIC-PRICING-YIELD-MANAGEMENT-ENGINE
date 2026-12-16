@@ -243,7 +243,7 @@ class VenueEventNewsIntegrationTest {
         JsonNode created = publish(staff, input);
         String slug = created.path("slug").asText();
         input.put("title", "Unauthorized replacement");
-        for (String token : List.of(peerStaff, owner, outsider, player)) {
+        for (String token : List.of(peerStaff, outsider, player)) {
             mvc.perform(put("/api/v1/news/" + slug).header("Authorization", token)
                     .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(input)))
                     .andExpect(status().isForbidden());
@@ -568,6 +568,55 @@ class VenueEventNewsIntegrationTest {
         }
     }
 
+    @Test
+    void venueManagerManagesStaffPostsWhileOtherTenantsCannotSeeThem() throws Exception {
+        var input = match();
+        var created = publish(staff, input);
+        String slug = created.path("slug").asText();
+        assertTrue(containsSlug(getJson("/api/v1/news/managed", owner), slug));
+        assertFalse(containsSlug(getJson("/api/v1/news/managed", outsider), slug));
+        mvc.perform(get("/api/v1/news/managed")).andExpect(status().isUnauthorized());
+        input.put("title", "Manager corrects the staff fixture");
+        var updated = update(owner, slug, input);
+        assertEquals(created.path("authorName"), updated.path("authorName"));
+        assertEquals("Manager corrects the staff fixture", updated.path("title").asText());
+        assertEquals("CANCELLED", cancel(owner, slug).at("/event/status").asText());
+    }
+
+    @Test
+    void externalTournamentNeedsARegistrationChannel() throws Exception {
+        var input = tournament();
+        ((ObjectNode) input.path("event")).remove(List.of("contactPhone", "registrationUrl"));
+        mvc.perform(post("/api/v1/news").header("Authorization", owner)
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(input)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void tournamentChangesNotifyEntrantsOnceEvenWithoutFollowingTheVenue() throws Exception {
+        var input = form("SINGLE", 1, 4);
+        var created = publish(staff, input);
+        String slug = created.path("slug").asText();
+        assertEquals(200, submit(player, slug, entry(1)));
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM venue_news_followers WHERE tenant_id=?", Integer.class, venue));
+        var event = (ObjectNode) input.path("event");
+        event.put("courtName", "Court 2");
+        update(owner, slug, input);
+        update(owner, slug, input);
+        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM venue_event_updates WHERE article_id=?", Integer.class, created.path("id").asText()));
+        delivery.deliver();
+        delivery.deliver();
+        entityManager.flush();
+        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM user_notifications WHERE category='VENUE_EVENT_UPDATE' AND entity_id=?", Integer.class, created.path("id").asText()));
+        cancel(owner, slug);
+        cancel(owner, slug);
+        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM venue_event_updates WHERE article_id=? AND change_kind='CANCELLED'", Integer.class, created.path("id").asText()));
+        delivery.deliver();
+        entityManager.flush();
+        assertEquals(2, jdbc.queryForObject("SELECT count(*) FROM user_notifications WHERE category='VENUE_EVENT_UPDATE' AND entity_id=?", Integer.class, created.path("id").asText()));
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM venue_event_updates WHERE article_id=?", Integer.class, created.path("id").asText()));
+    }
+
     private ObjectNode editorial() {
         ObjectNode input = json.createObjectNode();
         input.put("category", "COMMUNITY");
@@ -603,6 +652,7 @@ class VenueEventNewsIntegrationTest {
         event.put("sportName", "Pickleball");
         event.put("format", "Knockout");
         event.put("skillLevel", "Intermediate");
+        event.put("contactPhone", "+84901234567");
         return input;
     }
 

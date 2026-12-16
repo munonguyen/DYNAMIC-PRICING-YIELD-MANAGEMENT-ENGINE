@@ -252,6 +252,11 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
         ? String(editingArticle.event.prizePoolVnd)
         : ''
     );
+    setCourtName(editingArticle?.event?.courtName ?? '');
+    setMode(editingArticle?.event?.registration?.mode ?? (editingArticle?.event ? 'EXTERNAL' : 'SINGLE'));
+    setMinimum(editingArticle?.event?.registration?.minPlayers ?? 5);
+    setMaximum(editingArticle?.event?.registration?.maxPlayers ?? 12);
+    setQuestion(editingArticle?.event?.registration?.question ?? '');
     setRegistrationUrl(editingArticle?.event?.registrationUrl ?? '');
     setContactPhone(editingArticle?.event?.contactPhone ?? '');
     setEventStatus(editingArticle?.event?.status ?? 'SCHEDULED');
@@ -532,7 +537,7 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
     const capParsed = parseOptionalNonNegInt(capacityStr);
     if (
       capParsed === 'INVALID' ||
-      (typeof capParsed === 'number' && (capParsed < 1 || capParsed > MAX_EVENT_CAPACITY))
+      (typeof capParsed === 'number' && (capParsed < Math.max(1, existing?.registered ?? 0) || capParsed > MAX_EVENT_CAPACITY))
     ) {
       setValidationError(t('news.events.validation.invalidCapacity'));
       return;
@@ -560,8 +565,8 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
       setValidationError(t('news.cup.invalid'));
       return;
     }
-    if (!native && category === 'TOURNAMENT' && draft === 'registration' &&
-        ((!trimmedRegUrl && !contactPhone.trim()) || Date.parse(deadlineIso || startsIso) <= Date.now())) {
+    if (!native && category === 'TOURNAMENT' &&
+        ((!trimmedRegUrl && !contactPhone.trim()) || (!editingArticle && Date.parse(deadlineIso || startsIso) <= Date.now()))) {
       setValidationError(t('news.board.needContact'));
       return;
     }
@@ -644,9 +649,9 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
         </button>
       </div>
 
-      <div className="mt-5 grid grid-cols-1 gap-7 xl:grid-cols-12">
+      <div className="mt-5 grid grid-cols-1 gap-7 2xl:grid-cols-12">
         {/* Form Fields */}
-        <div className="space-y-4 text-xs xl:col-span-7">
+        <div className="space-y-4 text-xs 2xl:col-span-7">
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <div>
               <label htmlFor="news-cat" className="mb-1 block font-semibold text-neutral-700">
@@ -1151,8 +1156,8 @@ export const NewsEventComposer: React.FC<NewsEventComposerProps> = ({
         </div>
 
         {/* Sticky Live Visual Card Preview */}
-        <div className="xl:col-span-5">
-          <div className="xl:sticky xl:top-24 space-y-3">
+        <div className="2xl:col-span-5">
+          <div className="2xl:sticky 2xl:top-24 space-y-3">
             <div className="flex items-center justify-between text-xs font-bold uppercase tracking-[0.08em] text-[#16422C]">
               <span className="inline-flex items-center gap-1.5">
                 <Eye className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1183,6 +1188,8 @@ interface MyPublishedNewsPanelProps {
   lang: string;
   cancellingSlug: string | null;
   actionError?: string;
+  loadError?: string;
+  onRetry?: () => void;
   canEditItem?: (article: NewsArticleItem) => boolean;
   onOpen: (article: NewsArticleItem) => void;
   onEdit: (article: NewsArticleItem) => void;
@@ -1196,6 +1203,8 @@ export const MyPublishedNewsPanel: React.FC<MyPublishedNewsPanelProps> = ({
   lang,
   cancellingSlug,
   actionError = '',
+  loadError = '',
+  onRetry,
   canEditItem,
   onOpen,
   onEdit,
@@ -1237,6 +1246,8 @@ export const MyPublishedNewsPanel: React.FC<MyPublishedNewsPanelProps> = ({
         <p role="status" className="py-4 text-xs text-neutral-500">
           {t('news.events.manage.loading')}
         </p>
+      ) : loadError ? (
+        <div role="alert" className="my-4 rounded-xl bg-rose-50 p-4 text-sm text-rose-900">{loadError}<button type="button" className="ml-3 font-bold underline" onClick={onRetry}>{t('news.retry')}</button></div>
       ) : articles.length === 0 ? (
         <p className="py-5 text-center text-xs text-neutral-500">
           {t('news.events.manage.empty')}
@@ -1266,7 +1277,7 @@ export const MyPublishedNewsPanel: React.FC<MyPublishedNewsPanelProps> = ({
                       {item.title}
                     </button>
                     <div className="mt-0.5 text-[11px] text-neutral-500 tabular-nums">
-                      {ev
+                      {item.authorName} · {item.authorRole} · {ev
                         ? `${ev.venueName} · ${formatEventTimeWindowVn(ev.startsAt, ev.endsAt, lang)}`
                         : item.publishedDate}
                     </div>

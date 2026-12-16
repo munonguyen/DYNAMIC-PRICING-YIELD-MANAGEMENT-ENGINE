@@ -37,6 +37,8 @@ interface NewsPageProps {
   activeRole: RoleCode;
   session: AuthSession | null;
   onNavigate: (page: AppPageId) => void;
+  managementOnly?: boolean;
+  managementTenantId?: string | null;
 }
 
 const EVENT_STATUS_FILTERS: EventStatusFilter[] = [
@@ -58,8 +60,11 @@ function readArticleSlug(): string {
 }
 
 export const NewsPage: React.FC<NewsPageProps> = ({
+  activeRole,
   session,
   onNavigate,
+  managementOnly = false,
+  managementTenantId,
 }) => {
   const { t, i18n } = useTranslation();
   const prefersReduced = useReducedMotion();
@@ -74,7 +79,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
   const [allSports, setAllSports] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const searchField = React.useRef<HTMLInputElement>(null);
-  const [slug, setSlug] = useState(readArticleSlug);
+  const [slug, setSlug] = useState(() => managementOnly ? '' : readArticleSlug());
 
   const [publicArticles, setArticles] = useState<NewsArticleItem[]>([]);
   const [loadedArticle, setLoadedArticle] = useState<NewsArticleItem | null>(null);
@@ -88,6 +93,10 @@ export const NewsPage: React.FC<NewsPageProps> = ({
   const [publishingContext, setPublishingContext] = useState<NewsPublishingContext | null>(null);
   const [myArticles, setMyArticles] = useState<NewsArticleItem[]>([]);
   const [myArticlesLoading, setMyArticlesLoading] = useState(false);
+  const [myArticlesError, setMyArticlesError] = useState(false);
+  const [publishingContextError, setPublishingContextError] = useState(false);
+  const [operatorRetry, setOperatorRetry] = useState(0);
+  const [managementSection, setManagementSection] = useState<'overview' | 'posts' | 'tournaments'>('overview');
 
   const [draft, setDraft] = useState<VenueDraft | null>(null);
   const [showComposer, setShowComposer] = useState(false);
@@ -161,6 +170,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
   const sessionUserId = preview ? null : session?.userId ?? null;
   const sessionToken = preview ? null : session?.accessToken ?? null;
   useEffect(() => {
+    setPublishingContextError(false);
     setPublishingContext(null);
     setMyArticles([]);
     setShowComposer(false);
@@ -176,16 +186,17 @@ export const NewsPage: React.FC<NewsPageProps> = ({
       .publishingContext(controller.signal)
       .then((ctx) => {
         if (!controller.signal.aborted) {
-          setPublishingContext(ctx);
+          setPublishingContext(managementTenantId ? { ...ctx, venues: ctx.venues.filter(venue => venue.tenantId === managementTenantId) } : ctx);
         }
       })
       .catch(() => {
         if (!controller.signal.aborted) {
           setPublishingContext(null);
+          setPublishingContextError(true);
         }
       });
     return () => controller.abort();
-  }, [sessionUserId, sessionToken]);
+  }, [sessionUserId, sessionToken, operatorRetry, managementTenantId]);
 
   const isAuthenticated = Boolean(sessionUserId && sessionToken);
   const canPublishEditorial = Boolean(publishingContext?.canPublishEditorial);
@@ -201,25 +212,27 @@ export const NewsPage: React.FC<NewsPageProps> = ({
     if (!sessionUserId || !sessionToken) {
       setMyArticles([]);
       setMyArticlesLoading(false);
+      setMyArticlesError(false);
       return;
     }
     const controller = new AbortController();
     setMyArticlesLoading(true);
-    newsEventsApi
-      .listMine(controller.signal)
+    setMyArticlesError(false);
+    (activeRole === 'MANAGER' ? newsEventsApi.listManaged(controller.signal) : newsEventsApi.listMine(controller.signal))
       .then((mine) => {
-        if (!controller.signal.aborted) setMyArticles(mine);
+        if (!controller.signal.aborted) setMyArticles(managementTenantId ? mine.filter(item => item.event?.tenantId === managementTenantId) : mine);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setMyArticles([]);
+        if (!controller.signal.aborted) setMyArticlesError(true);
       })
       .finally(() => {
         if (!controller.signal.aborted) setMyArticlesLoading(false);
       });
     return () => controller.abort();
-  }, [sessionUserId, sessionToken, currentLang]);
+  }, [sessionUserId, sessionToken, currentLang, activeRole, operatorRetry, managementTenantId]);
 
   useEffect(() => {
+    if (managementOnly) return;
     const sync = () => setSlug(readArticleSlug());
     window.addEventListener('hashchange', sync);
     window.addEventListener('popstate', sync);
@@ -227,7 +240,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
       window.removeEventListener('hashchange', sync);
       window.removeEventListener('popstate', sync);
     };
-  }, []);
+  }, [managementOnly]);
 
   const listedArticle = useMemo(
     () => articles.find((article) => article.slug === slug),
@@ -315,17 +328,17 @@ export const NewsPage: React.FC<NewsPageProps> = ({
   const activeArticle = listedArticle ?? (loadedArticle?.slug === slug ? loadedArticle : null);
 
   const openArticle = useCallback((article: NewsArticleItem) => {
-    window.location.hash = article.slug;
+    if (!managementOnly) window.location.hash = article.slug;
     setSlug(article.slug);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  }, [managementOnly]);
 
   const closeArticle = useCallback(() => {
     const { pathname, search } = window.location;
-    window.history.pushState(null, '', pathname + search);
+    if (!managementOnly) window.history.pushState(null, '', pathname + search);
     setSlug('');
     window.scrollTo({ top: 0 });
-  }, []);
+  }, [managementOnly]);
 
   const handleCopyShareLink = async (articleSlug: string) => {
     const url = `${window.location.origin}/news${preview ? '?demo=1' : ''}#${encodeURIComponent(articleSlug)}`;
@@ -372,7 +385,8 @@ export const NewsPage: React.FC<NewsPageProps> = ({
           ? t('news.events.composer.updateSuccess')
           : t('news.events.composer.publishSuccess')
       );
-      openArticle(saved);
+      if (managementOnly) { setManagementSection('posts'); setShowMyPanel(true); }
+      else openArticle(saved);
     } catch (error) {
       setPublishError(error instanceof Error ? error.message : t('news.publishError'));
     } finally {
@@ -382,6 +396,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
 
   const handleStartEdit = (article: NewsArticleItem) => {
     if (!canEditArticle(article)) return;
+    setManagementSection('posts');
     setEditingArticle(articles.find(a => a.slug === article.slug) ?? article);
     setPublishError('');
     setShowMyPanel(false);
@@ -422,6 +437,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({
     setShowMyPanel(false);
     setPublishError('');
     setShowComposer(true);
+    setManagementSection('posts');
     window.scrollTo({ top: 0 });
   };
 
@@ -483,9 +499,50 @@ export const NewsPage: React.FC<NewsPageProps> = ({
     );
   }
 
+  if (managementOnly) {
+    const eventPosts = myArticles.filter((item) => !!item.event);
+    const tournamentPosts = eventPosts.filter((item) => item.category === 'TOURNAMENT');
+    const upcomingPosts = eventPosts.filter((item) => item.event && deriveEventTemporalStatus(item.event, nowMs) === 'UPCOMING');
+    const registeredPlayers = tournamentPosts.reduce((sum, item) => sum + (item.event?.registered ?? 0), 0);
+    const postButton = (kind: VenueDraft) => <button key={kind} type="button" onClick={() => startPost(kind)} className="rounded-xl border border-[#16422C]/20 bg-white px-3 py-2.5 text-sm font-semibold text-[#16422C] hover:bg-[#F4F8F4]">{t('news.' + (kind === 'fixture' ? 'cup.post' : kind === 'notice' ? 'cup.postNotice' : kind === 'result' ? 'board.postScore' : 'board.postCup'))}</button>;
+    return (
+      <section className="venue-admin min-h-[70vh] rounded-3xl bg-[#F7F9F8] p-4 sm:p-6">
+        <header className="mb-5 rounded-2xl bg-gradient-to-br from-[#0B2218] to-[#16422C] p-5 text-white sm:p-7">
+          <button type="button" onClick={() => onNavigate('news')} className="float-right rounded-lg border border-white/25 px-3 py-2 text-xs font-semibold hover:bg-white/10">{t('header.newsEvents.publicPage')}</button><span className="text-xs font-bold uppercase tracking-[.12em] text-[#D4ECA9]">{t('header.newsEvents.eyebrow')}</span>
+          <h1 className="mt-2 text-2xl font-extrabold sm:text-3xl">{t('header.newsEvents.title')}</h1>
+          <p className="mt-2 max-w-3xl text-sm text-emerald-50/85">{t('header.newsEvents.description')}</p>
+        </header>
+        {publishingContextError && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900"><span>{t('header.newsEvents.contextError')}</span><button type="button" onClick={() => setOperatorRetry(value => value + 1)} className="rounded-lg bg-white px-3 py-2 font-semibold">{t('news.retry')}</button></div>}
+        {publishingContext && authorizedVenueCount === 0 && <p role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">{t('header.newsEvents.noVenue')}</p>}
+        {!publishingContext && !publishingContextError && <p role="status" className="mb-4 rounded-xl bg-white p-4 text-sm">{t('news.loadingList')}</p>}
+        {canPublishAny && <>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {[[t('header.newsEvents.metricPosts'), eventPosts.length], [t('header.newsEvents.metricUpcoming'), upcomingPosts.length], [t('header.newsEvents.metricEntries'), registeredPlayers]].map(([label, value]) => <div key={String(label)} className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs"><span className="text-xs text-neutral-600">{label}</span><strong className="mt-1 block text-2xl text-[#16422C]">{value}</strong></div>)}
+          </div>
+          <nav aria-label={t('header.newsEvents.tabs')} className="my-5 grid grid-cols-3 gap-1 sm:flex sm:flex-wrap sm:gap-2 rounded-2xl border border-neutral-200 bg-white p-2">
+            {(['overview','posts','tournaments'] as const).map(tab => <button key={tab} type="button" aria-pressed={managementSection===tab} onClick={() => { setManagementSection(tab); setShowComposer(false); setShowMyPanel(false); setEditingArticle(null); setPublishError(''); }} className={managementSection===tab ? 'rounded-xl bg-[#16422C] px-2 py-3 sm:px-4 text-sm font-bold text-white' : 'rounded-xl px-2 py-3 sm:px-4 text-sm font-bold text-neutral-700 hover:bg-[#F4F8F4]'}>{t('header.newsEvents.tab.'+tab)}</button>)}
+          </nav>
+          {managementSection === 'overview' && <div className="grid gap-4 lg:grid-cols-2">
+            <section className="rounded-2xl border border-neutral-200 bg-white p-5"><h2 className="font-bold text-[#16422C]">{t('header.newsEvents.quickPublish')}</h2><p className="mt-1 text-sm text-neutral-600">{t('header.newsEvents.quickPublishHint')}</p><div className="mt-4 grid grid-cols-2 gap-2">{(['fixture','notice','result','registration'] as const).map(postButton)}</div></section>
+            <section className="rounded-2xl border border-neutral-200 bg-white p-5"><h2 className="font-bold text-[#16422C]">{t('header.newsEvents.latest')}</h2>{myArticlesLoading ? <p role="status" className="mt-3 text-sm">{t('news.events.manage.loading')}</p> : myArticlesError ? <div role="alert" className="mt-3 flex items-center justify-between gap-2 text-sm"><span>{t('header.newsEvents.listError')}</span><button type="button" onClick={() => setOperatorRetry(value => value + 1)} className="font-bold text-[#16422C]">{t('news.retry')}</button></div> : eventPosts.slice(0,5).map(item => <button key={item.slug} type="button" onClick={() => openArticle(item)} className="mt-3 block w-full rounded-lg border border-neutral-100 p-3 text-left hover:bg-[#F7F9F8]"><b>{item.title}</b><span className="mt-1 block text-xs text-neutral-600">{item.event?.venueName} · {item.authorName} · {t('news.events.statuses.'+deriveEventTemporalStatus(item.event!,nowMs))}</span></button>)}</section>
+          </div>}
+          {managementSection === 'posts' && <div className="space-y-4">
+            <div className="flex flex-wrap gap-2">{(['fixture','notice','result','registration'] as const).map(postButton)}<button type="button" onClick={() => { setShowMyPanel(true); setShowComposer(false); }} className="rounded-xl border px-3 py-2.5 text-sm font-semibold">{t('header.newsEvents.allPosts')}</button></div>
+            {showComposer && publishingContext && <NewsEventComposer key={editingArticle?.slug ?? draft ?? 'new'} draft={editingArticle ? null : draft} sports={Array.from(options.values())} selectedSport={selectedSport} context={publishingContext} authorName={session?.fullName || session?.username || 'ArenaPulse'} lang={currentLang} editingArticle={editingArticle} submitting={publishing} serverError={publishError} onSubmit={handleSubmitComposer} onCancel={() => { setShowComposer(false); setEditingArticle(null); setPublishError(''); }} />}
+            {actionNotice && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">{actionNotice}</p>}
+            {showMyPanel && <MyPublishedNewsPanel articles={myArticles} loading={myArticlesLoading} loadError={myArticlesError ? t('header.newsEvents.listError') : ''} onRetry={() => setOperatorRetry(value => value + 1)} lang={currentLang} cancellingSlug={cancellingSlug} actionError={publishError} canEditItem={canEditArticle} onOpen={openArticle} onEdit={handleStartEdit} onCancelEvent={handleCancelEvent} onClose={() => setShowMyPanel(false)} />}
+            {!showComposer && !showMyPanel && <div className="rounded-2xl border border-neutral-200 bg-white p-5"><p className="text-sm text-neutral-600">{t('header.newsEvents.postsHint')}</p><div className="mt-4 grid gap-3 sm:grid-cols-2">{eventPosts.slice(0,6).map(item => <button key={item.slug} type="button" onClick={() => openArticle(item)} className="rounded-xl border border-neutral-200 p-4 text-left"><b>{item.title}</b><span className="mt-1 block text-xs text-neutral-600">{item.event?.venueName} · {item.authorName} · {t('news.events.statuses.'+deriveEventTemporalStatus(item.event!,nowMs))}</span><span className="mt-2 block text-xs font-semibold text-[#16422C]">{item.event?.registered ?? 0} {t('header.newsEvents.entries')}</span></button>)}</div>{myArticlesError && <p role="alert" className="mt-3 text-sm text-rose-700">{t('header.newsEvents.listError')} <button onClick={() => setOperatorRetry(value => value + 1)}>{t('news.retry')}</button></p>}</div>}
+          </div>}
+          {managementSection === 'tournaments' && <div className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5"><h2 className="text-lg font-bold text-[#16422C]">{t('header.newsEvents.tournamentsTitle')}</h2><p className="mb-4 mt-1 text-sm text-neutral-600">{t('header.newsEvents.tournamentsHint')}</p><div className="venue-operator"><VenueDesk key={sessionUserId} lang={currentLang} now={nowMs} onOpen={openArticle} tenantId={managementTenantId} initialExpanded /></div></div>}
+        </>}
+      </section>
+    );
+  }
+
   return (
     <section className="ap-news-shell sports-page">
       <div className="sports-paper">
+        {publishingContextError && isAuthenticated && <div role="alert" className="m-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">{t('header.newsEvents.contextError')} <button className="ml-2 font-bold underline" onClick={() => setOperatorRetry(value => value + 1)}>{t('news.retry')}</button></div>}
         {!showComposer && <>
           <nav className="sports-nav" aria-label={t('news.desk.sports')}>
             <div className="sports-links" id="sports-links" data-expanded={allSports}>
@@ -636,6 +693,8 @@ export const NewsPage: React.FC<NewsPageProps> = ({
               <MyPublishedNewsPanel
                 articles={myArticles}
                 loading={myArticlesLoading}
+                loadError={myArticlesError ? t('header.newsEvents.listError') : ''}
+                onRetry={() => setOperatorRetry(value => value + 1)}
                 lang={currentLang}
                 cancellingSlug={cancellingSlug}
                 actionError={publishError}

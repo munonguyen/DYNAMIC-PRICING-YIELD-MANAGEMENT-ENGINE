@@ -1,11 +1,11 @@
-"""Apply the tested news classes and V69 only to the installed score release."""
+"""Apply the tested news classes and V69/V71 only to the installed score release."""
 import hashlib
 from pathlib import Path
 import sys
 import zipfile
 
-BASE = 'd99d93fb3d42736dbee15aa64b0e0e9526d6cd5a3ac868e0676edf2d7d17461f'
-PAYLOAD = '845ae0d390d9472056da031f89f6ae21cb5e4485ee93f695c6f6ec9e918e35f7'
+BASE = '48b2441032e585aa481dcf348bb4223171abfaaaa3174d7b3d4836d4e4d70da7'
+PAYLOAD = 'ddb80be886432fcfc58694debfc5aed26e46e1c0e0a7a3ba492ed331d91edf6f'
 PREFIX = 'BOOT-INF/classes/'
 SERVICE = 'com/yieldengine/service/EditorialArticleService'
 BUNDLES = {'messages.properties', 'messages_en.properties', 'messages_vi.properties'}
@@ -23,14 +23,16 @@ def build(source, classes, target):
         paths = BUNDLES | {
             'com/yieldengine/controller/publicapi/EditorialArticleController.class',
             'com/yieldengine/repository/custom/EditorialArticleRepositoryCustomImpl.class',
+            'com/yieldengine/repository/custom/EditorialArticleRepositoryCustom.class',
             'db/migration/V69__venue_tournaments.sql',
+            'db/migration/V71__venue_event_updates.sql',
         }
         for service in (SERVICE, 'com/yieldengine/service/VenueTournamentService',
                         'com/yieldengine/service/VenueNewsDelivery'):
             paths.add(service + '.class')
             paths.update(str(f.relative_to(classes)) for f in classes.glob(service + '$*.class'))
         patches = {PREFIX + p: (classes / p).read_bytes() for p in paths}
-        if len(patches) != 27:
+        if len(patches) != 31:
             sys.exit('The clean CI build produced an unexpected venue news overlay file count')
         if any(not patches[PREFIX + p].startswith(original.read(PREFIX + p)) for p in BUNDLES):
             sys.exit('News translation bundles must preserve the deployed prefix')
