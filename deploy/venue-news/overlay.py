@@ -5,7 +5,7 @@ import sys
 import zipfile
 
 BASE = '48b2441032e585aa481dcf348bb4223171abfaaaa3174d7b3d4836d4e4d70da7'
-PAYLOAD = 'ddb80be886432fcfc58694debfc5aed26e46e1c0e0a7a3ba492ed331d91edf6f'
+PAYLOAD = '5462cc6e92a5663b7a6d7d2260576354cee52ff2eda0188e455d64a5a7040972'
 PREFIX = 'BOOT-INF/classes/'
 SERVICE = 'com/yieldengine/service/EditorialArticleService'
 BUNDLES = {'messages.properties', 'messages_en.properties', 'messages_vi.properties'}
@@ -32,7 +32,7 @@ def build(source, classes, target):
             paths.add(service + '.class')
             paths.update(str(f.relative_to(classes)) for f in classes.glob(service + '$*.class'))
         patches = {PREFIX + p: (classes / p).read_bytes() for p in paths}
-        if len(patches) != 31:
+        if len(patches) != 30:
             sys.exit('The clean CI build produced an unexpected venue news overlay file count')
         if any(not patches[PREFIX + p].startswith(original.read(PREFIX + p)) for p in BUNDLES):
             sys.exit('News translation bundles must preserve the deployed prefix')
