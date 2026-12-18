@@ -24,116 +24,157 @@ export interface NewsMediaAsset {
 }
 
 /**
- * Replaces older low-resolution default stock thumbnails with ArenaPulse's newer
- * broadcast-grade stadium/court photography, while preserving any custom uploaded cover.
+ * Replaces older shared stock thumbnails with brand-new editorial photography
+ * and dedicated HD looping sport videos produced exclusively for /news.
+ * Custom uploaded or external HTTPS cover URLs remain completely intact.
  */
 const LEGACY_COVER_UPGRADES: Record<string, NewsMediaAsset> = {
   '/images/sport-complex-aerial.jpg': {
-    cover: '/images/rankings/hero-stadium-bg.jpg',
-    videoWebm: '/videos/hero-multisport.webm',
-    videoMp4: '/videos/hero-multisport.mp4',
+    cover: '/images/news/news-yield-stadium.jpg',
+    videoWebm: '/videos/news/news-stadium-aerial.webm',
+    videoMp4: '/videos/news/news-stadium-aerial.mp4',
   },
   '/images/court-pickleball-padel.jpg': {
-    cover: '/images/court-pickleball-indoor.jpg',
-    videoWebm: '/videos/showcase-pickleball.webm',
-    videoMp4: '/videos/showcase-pickleball.mp4',
+    cover: '/images/news/news-pickleball-pro.jpg',
+    videoWebm: '/videos/news/news-court-rally.webm',
+    videoMp4: '/videos/news/news-court-rally.mp4',
   },
   '/images/court-pickleball-dome.jpg': {
-    cover: '/images/court-pickleball-indoor.jpg',
-    videoWebm: '/videos/showcase-pickleball.webm',
-    videoMp4: '/videos/showcase-pickleball.mp4',
+    cover: '/images/news/news-pickleball-pro.jpg',
+    videoWebm: '/videos/news/news-court-rally.webm',
+    videoMp4: '/videos/news/news-court-rally.mp4',
+  },
+  '/images/real-pickleball-outdoor.jpg': {
+    cover: '/images/news/news-pickleball-pro.jpg',
+    videoWebm: '/videos/news/news-court-rally.webm',
+    videoMp4: '/videos/news/news-court-rally.mp4',
+  },
+  '/images/real-pickleball-net.jpg': {
+    cover: '/images/news/news-pickleball-pro.jpg',
+    videoWebm: '/videos/news/news-court-rally.webm',
+    videoMp4: '/videos/news/news-court-rally.mp4',
+  },
+  '/images/real-badminton-indoor.jpg': {
+    cover: '/images/news/news-tennis-aerial.jpg',
+    videoWebm: '/videos/news/news-outdoor-courts.webm',
+    videoMp4: '/videos/news/news-outdoor-courts.mp4',
+  },
+  '/images/court-basketball-riverside.jpg': {
+    cover: '/images/news/news-tournament-arena.jpg',
+    videoWebm: '/videos/news/news-tournament-court.webm',
+    videoMp4: '/videos/news/news-tournament-court.mp4',
   },
   '/images/sport-football-pitch.jpg': {
-    cover: '/images/real-football-night-turf.jpg',
-    videoWebm: '/videos/showcase-football.webm',
-    videoMp4: '/videos/showcase-football.mp4',
+    cover: '/images/news/news-football-matchnight.jpg',
+    videoWebm: '/videos/news/news-match-goal.webm',
+    videoMp4: '/videos/news/news-match-goal.mp4',
+  },
+  '/images/court-football-night.jpg': {
+    cover: '/images/news/news-football-matchnight.jpg',
+    videoWebm: '/videos/news/news-match-goal.webm',
+    videoMp4: '/videos/news/news-match-goal.mp4',
   },
   '/images/sport-tennis-sunny.jpg': {
-    cover: '/images/rankings/venue-outdoor-court.jpg',
-    videoWebm: '/videos/showcase-community.webm',
-    videoMp4: '/videos/showcase-community.mp4',
+    cover: '/images/news/news-clubhouse-community.jpg',
+    videoWebm: '/videos/news/news-outdoor-courts.webm',
+    videoMp4: '/videos/news/news-outdoor-courts.mp4',
+  },
+  '/images/court-tennis-pro.jpg': {
+    cover: '/images/news/news-tennis-aerial.jpg',
+    videoWebm: '/videos/news/news-court-rally.webm',
+    videoMp4: '/videos/news/news-court-rally.mp4',
+  },
+  '/images/court-badminton-arena.jpg': {
+    cover: '/images/news/news-tennis-aerial.jpg',
+    videoWebm: '/videos/news/news-outdoor-courts.webm',
+    videoMp4: '/videos/news/news-outdoor-courts.mp4',
+  },
+  '/images/real-basketball-indoor.jpg': {
+    cover: '/images/news/news-tournament-arena.jpg',
+    videoWebm: '/videos/news/news-tournament-court.webm',
+    videoMp4: '/videos/news/news-tournament-court.mp4',
   },
   '/images/hero-fairway-complex.jpg': {
-    cover: '/images/rankings/venue-indoor-court.jpg',
-    videoWebm: '/videos/hero-multisport.webm',
-    videoMp4: '/videos/hero-multisport.mp4',
+    cover: '/images/news/news-yield-stadium.jpg',
+    videoWebm: '/videos/news/news-stadium-aerial.webm',
+    videoMp4: '/videos/news/news-stadium-aerial.mp4',
   },
 };
 
 const SPORT_MEDIA: Record<string, NewsMediaAsset> = {
   'bong da': {
-    cover: '/images/real-football-night-turf.jpg',
-    videoWebm: '/videos/showcase-football.webm',
-    videoMp4: '/videos/showcase-football.mp4',
+    cover: '/images/news/news-football-matchnight.jpg',
+    videoWebm: '/videos/news/news-match-goal.webm',
+    videoMp4: '/videos/news/news-match-goal.mp4',
   },
   pickleball: {
-    cover: '/images/court-pickleball-indoor.jpg',
-    videoWebm: '/videos/showcase-pickleball.webm',
-    videoMp4: '/videos/showcase-pickleball.mp4',
+    cover: '/images/news/news-pickleball-pro.jpg',
+    videoWebm: '/videos/news/news-court-rally.webm',
+    videoMp4: '/videos/news/news-court-rally.mp4',
   },
   'cau long': {
-    cover: '/images/rankings/venue-indoor-court.jpg',
-    videoWebm: '/videos/showcase-badminton.webm',
-    videoMp4: '/videos/showcase-badminton.mp4',
+    cover: '/images/news/news-tennis-aerial.jpg',
+    videoWebm: '/videos/news/news-outdoor-courts.webm',
+    videoMp4: '/videos/news/news-outdoor-courts.mp4',
   },
   tennis: {
-    cover: '/images/court-tennis-pro.jpg',
-    videoWebm: '/videos/showcase-tennis.webm',
-    videoMp4: '/videos/showcase-tennis.mp4',
+    cover: '/images/news/news-tennis-aerial.jpg',
+    videoWebm: '/videos/news/news-court-rally.webm',
+    videoMp4: '/videos/news/news-court-rally.mp4',
   },
   'bong ro': {
-    cover: '/images/real-basketball-outdoor.jpg',
-    videoWebm: '/videos/showcase-basketball.webm',
-    videoMp4: '/videos/showcase-basketball.mp4',
+    cover: '/images/news/news-tournament-arena.jpg',
+    videoWebm: '/videos/news/news-tournament-court.webm',
+    videoMp4: '/videos/news/news-tournament-court.mp4',
   },
 };
 
 const CATEGORY_MEDIA: Record<NewsCategory, NewsMediaAsset> = {
   YIELD_TECH: {
-    cover: '/images/rankings/hero-stadium-bg.jpg',
-    videoWebm: '/videos/hero-multisport.webm',
-    videoMp4: '/videos/hero-multisport.mp4',
+    cover: '/images/news/news-yield-stadium.jpg',
+    videoWebm: '/videos/news/news-stadium-aerial.webm',
+    videoMp4: '/videos/news/news-stadium-aerial.mp4',
   },
   COURT_GUIDE: {
-    cover: '/images/court-pickleball-indoor.jpg',
-    videoWebm: '/videos/showcase-pickleball.webm',
-    videoMp4: '/videos/showcase-pickleball.mp4',
+    cover: '/images/news/news-pickleball-pro.jpg',
+    videoWebm: '/videos/news/news-court-rally.webm',
+    videoMp4: '/videos/news/news-court-rally.mp4',
   },
   FINANCE_LAW: {
-    cover: '/images/real-football-night-turf.jpg',
-    videoWebm: '/videos/showcase-football.webm',
-    videoMp4: '/videos/showcase-football.mp4',
+    cover: '/images/news/news-football-matchnight.jpg',
+    videoWebm: '/videos/news/news-match-goal.webm',
+    videoMp4: '/videos/news/news-match-goal.mp4',
   },
   COMMUNITY: {
-    cover: '/images/rankings/venue-outdoor-court.jpg',
-    videoWebm: '/videos/showcase-community.webm',
-    videoMp4: '/videos/showcase-community.mp4',
+    cover: '/images/news/news-clubhouse-community.jpg',
+    videoWebm: '/videos/news/news-outdoor-courts.webm',
+    videoMp4: '/videos/news/news-outdoor-courts.mp4',
   },
   MATCH: {
-    cover: '/images/real-football-night-turf.jpg',
-    videoWebm: '/videos/showcase-football.webm',
-    videoMp4: '/videos/showcase-football.mp4',
+    cover: '/images/news/news-football-matchnight.jpg',
+    videoWebm: '/videos/news/news-match-goal.webm',
+    videoMp4: '/videos/news/news-match-goal.mp4',
   },
   TOURNAMENT: {
-    cover: '/images/rankings/trophy-showcase.jpg',
-    videoWebm: '/videos/hero-multisport.webm',
-    videoMp4: '/videos/hero-multisport.mp4',
+    cover: '/images/news/news-tournament-arena.jpg',
+    videoWebm: '/videos/news/news-tournament-court.webm',
+    videoMp4: '/videos/news/news-tournament-court.mp4',
   },
   NOTICE: {
-    cover: '/images/rankings/venue-indoor-court.jpg',
-    videoWebm: '/videos/showcase-community.webm',
-    videoMp4: '/videos/showcase-community.mp4',
+    cover: '/images/news/news-clubhouse-community.jpg',
+    videoWebm: '/videos/news/news-outdoor-courts.webm',
+    videoMp4: '/videos/news/news-outdoor-courts.mp4',
   },
 };
 
 const DEFAULT_MEDIA: NewsMediaAsset = {
-  cover: '/images/rankings/hero-stadium-bg.jpg',
-  videoWebm: '/videos/hero-multisport.webm',
-  videoMp4: '/videos/hero-multisport.mp4',
+  cover: '/images/news/news-yield-stadium.jpg',
+  videoWebm: '/videos/news/news-stadium-aerial.webm',
+  videoMp4: '/videos/news/news-stadium-aerial.mp4',
 };
 
 /**
- * Resolves the crispest cover image and optional looping HD sport reel for a news story.
+ * Resolves the dedicated /news editorial cover image and looping HD sport video.
  * Custom uploaded or external HTTPS covers are preserved intact; legacy stock covers upgrade cleanly.
  */
 export function resolveNewsMedia(
@@ -163,7 +204,7 @@ export function resolveNewsMedia(
   return sport ?? byCategory ?? DEFAULT_MEDIA;
 }
 
-/** Resolves a looping showcase video + poster for empty Results / Open Tournaments boards. */
+/** Resolves dedicated brand-new looping HD showcase videos + posters for empty Results / Open Tournaments boards. */
 export function resolveBoardShowcaseMedia(kind: 'result' | 'registration', sport?: string): NewsMediaAsset {
   if (sport) {
     const bySport = SPORT_MEDIA[normalizeSportKey(sport)];
@@ -171,13 +212,13 @@ export function resolveBoardShowcaseMedia(kind: 'result' | 'registration', sport
   }
   return kind === 'result'
     ? {
-        cover: '/images/real-football-night-turf.jpg',
-        videoWebm: '/videos/showcase-football.webm',
-        videoMp4: '/videos/showcase-football.mp4',
+        cover: '/images/news/news-match-action.jpg',
+        videoWebm: '/videos/news/news-match-results.webm',
+        videoMp4: '/videos/news/news-match-results.mp4',
       }
     : {
-        cover: '/images/rankings/trophy-showcase.jpg',
-        videoWebm: '/videos/showcase-badminton.webm',
-        videoMp4: '/videos/showcase-badminton.mp4',
+        cover: '/images/news/news-tournament-arena.jpg',
+        videoWebm: '/videos/news/news-tournament-court.webm',
+        videoMp4: '/videos/news/news-tournament-court.mp4',
       };
 }

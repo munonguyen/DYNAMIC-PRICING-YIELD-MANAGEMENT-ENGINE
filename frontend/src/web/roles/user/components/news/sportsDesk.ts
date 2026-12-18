@@ -33,12 +33,14 @@ export function sportOptions(articles: NewsArticleItem[], lang: string) {
 }
 export function sportCover(name: string) {
   const covers: Record<string, string> = {
-    'bong da': '/images/court-football-night.jpg', 'cau long': '/images/court-badminton-arena.jpg',
-    'bong ro': '/images/real-basketball-indoor.jpg', tennis: '/images/court-tennis-pro.jpg',
-    pickleball: '/images/real-pickleball-outdoor.jpg',
+    'bong da': '/images/news/news-football-matchnight.jpg',
+    'cau long': '/images/news/news-tennis-aerial.jpg',
+    'bong ro': '/images/news/news-tournament-arena.jpg',
+    tennis: '/images/news/news-tennis-aerial.jpg',
+    pickleball: '/images/news/news-pickleball-pro.jpg',
   };
   const key = sportKey(name);
-  return Object.hasOwn(covers, key) ? covers[key] : '/images/sport-complex-aerial.jpg';
+  return Object.hasOwn(covers, key) ? covers[key] : '/images/news/news-yield-stadium.jpg';
 }
 
 const day = new Intl.DateTimeFormat('vi-VN', { timeZone: VN_TIMEZONE, day: '2-digit', month: '2-digit', year: 'numeric' });

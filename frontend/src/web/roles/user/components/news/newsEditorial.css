@@ -418,39 +418,14 @@
   width: 20px;
   background: #c7f284;
 }
-.sports-hero-btns {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.sports-hero-btns>button {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 999px;
-  background: rgba(7, 24, 16, 0.68);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(8px);
-  color: #ffffff;
-  transition: background-color 180ms ease, border-color 180ms ease;
-  cursor: pointer;
-}
-.sports-hero-btns>button:hover {
-  background: #16422c;
-  border-color: #c7f284;
-}
-.sports-hero-btns>button:focus-visible,
 .sports-hero-dots>button:focus-visible {
   outline: 2px solid #c7f284;
   outline-offset: 2px;
 }
 @media (max-width: 640px) {
   .sports-lead>.sports-flag-row { top: 12px; left: 12px; gap: 6px; }
-  .sports-hero-controls { top: 11px; right: 12px; gap: 6px; }
-  .sports-hero-dots { display: none; }
-  .sports-hero-btns { gap: 5px; }
-  .sports-hero-btns>button { width: 28px; height: 28px; }
+  .sports-hero-controls { top: 12px; right: 12px; }
+  .sports-hero-dots { padding: 5px 8px; gap: 5px; }
 }
 .sports-lead>.sports-copy {
   position: absolute;

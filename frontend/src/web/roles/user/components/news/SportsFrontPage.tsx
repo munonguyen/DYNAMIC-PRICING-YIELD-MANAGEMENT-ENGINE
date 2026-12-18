@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useReducedMotion } from 'framer-motion';
-import { Activity, ChevronLeft, ChevronRight, Clock3, Film, Newspaper, Pause, Play } from 'lucide-react';
+import { Activity, Clock3, Film, Newspaper } from 'lucide-react';
 import type { NewsArticleItem } from '@shared/types/marketplace';
 import { deriveEventTemporalStatus, matchScore, resolveArticleCover } from './newsEventHelpers';
 import { resolveNewsMedia } from './newsMediaCatalog';
@@ -161,13 +161,12 @@ export function SportsFrontPage({ stories, ...props }: StoryProps & { stories: N
   const [hidden, setHidden] = useState(document.hidden);
   const [focused, setFocused] = useState(false);
   const [touching, setTouching] = useState(false);
-  const [userPaused, setUserPaused] = useState(false);
   const feature = useRef<HTMLElement>(null);
   const reduced = useReducedMotion();
   const count = stories.length;
   const safeIndex = index % Math.max(count, 1);
   const current = stories[safeIndex];
-  const playing = count > 1 && !reduced && visible && !hidden && !focused && !touching && !userPaused;
+  const playing = count > 1 && !reduced && visible && !hidden && !focused && !touching;
 
   useEffect(() => {
     const node = feature.current;
@@ -183,11 +182,6 @@ export function SportsFrontPage({ stories, ...props }: StoryProps & { stories: N
     };
   }, [count, reduced]);
 
-  const stepSlide = (delta: number) => {
-    if (count < 2) return;
-    setIndex((prev) => (prev + delta + count) % count);
-  };
-
   return (
     <div className="sports-front" data-count={count - 1}>
       <section className="sports-feature" ref={feature} aria-live="off" aria-label={t('news.desk.feature')}
@@ -195,7 +189,7 @@ export function SportsFrontPage({ stories, ...props }: StoryProps & { stories: N
         onPointerDown={e => { if (e.pointerType !== 'mouse') setTouching(true); }} onPointerUp={() => setTouching(false)}
         onPointerCancel={() => setTouching(false)} onLostPointerCapture={() => setTouching(false)}
         onFocus={e => setFocused(e.target.matches('.sports-lead:focus-visible'))} onBlur={() => setFocused(false)}>
-        <SportsStory item={current} covers={stories} playingVideo={!userPaused && !hidden && visible} {...props} />
+        <SportsStory item={current} covers={stories} playingVideo={!hidden && visible} {...props} />
         {count > 1 && (
           <div className="sports-hero-controls">
             <div className="sports-hero-dots" role="tablist" aria-label={t('news.desk.highlights')}>
@@ -209,32 +203,6 @@ export function SportsFrontPage({ stories, ...props }: StoryProps & { stories: N
                   onClick={() => setIndex(idx)}
                 />
               ))}
-            </div>
-            <div className="sports-hero-btns">
-              <button
-                type="button"
-                aria-label={t('news.desk.previous')}
-                title={t('news.desk.previous')}
-                onClick={() => stepSlide(-1)}
-              >
-                <ChevronLeft size={16} aria-hidden />
-              </button>
-              <button
-                type="button"
-                aria-label={userPaused ? t('news.desk.playSlides') : t('news.desk.pauseSlides')}
-                title={userPaused ? t('news.desk.playSlides') : t('news.desk.pauseSlides')}
-                onClick={() => setUserPaused((p) => !p)}
-              >
-                {userPaused ? <Play size={14} aria-hidden /> : <Pause size={14} aria-hidden />}
-              </button>
-              <button
-                type="button"
-                aria-label={t('news.desk.next')}
-                title={t('news.desk.next')}
-                onClick={() => stepSlide(1)}
-              >
-                <ChevronRight size={16} aria-hidden />
-              </button>
             </div>
           </div>
         )}

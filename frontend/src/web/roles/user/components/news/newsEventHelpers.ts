@@ -45,53 +45,53 @@ export interface NewsCoverPreset {
   labelKey: string;
 }
 
-/** Curated real sports photography assets already shipped in public/images/. */
+/** Curated brand-new sports photography assets dedicated to /news. */
 export const NEWS_COVER_PRESETS: NewsCoverPreset[] = [
   {
     id: 'pickleball-dome',
-    url: '/images/court-pickleball-indoor.jpg',
+    url: '/images/news/news-pickleball-pro.jpg',
     sportHint: 'Pickleball',
     labelKey: 'news.events.coverPresets.pickleballDome',
   },
   {
     id: 'pickleball-outdoor',
-    url: '/images/real-pickleball-outdoor.jpg',
+    url: '/images/news/news-clubhouse-community.jpg',
     sportHint: 'Pickleball',
     labelKey: 'news.events.coverPresets.pickleballOutdoor',
   },
   {
     id: 'badminton-arena',
-    url: '/images/court-badminton-arena.jpg',
+    url: '/images/news/news-tennis-aerial.jpg',
     sportHint: 'Badminton',
     labelKey: 'news.events.coverPresets.badmintonArena',
   },
   {
     id: 'badminton-indoor',
-    url: '/images/real-badminton-indoor.jpg',
+    url: '/images/news/news-yield-stadium.jpg',
     sportHint: 'Badminton',
     labelKey: 'news.events.coverPresets.badmintonIndoor',
   },
   {
     id: 'football-night',
-    url: '/images/court-football-night.jpg',
+    url: '/images/news/news-football-matchnight.jpg',
     sportHint: 'Football',
     labelKey: 'news.events.coverPresets.footballNight',
   },
   {
     id: 'football-turf',
-    url: '/images/real-football-turf.jpg',
+    url: '/images/news/news-match-action.jpg',
     sportHint: 'Football',
     labelKey: 'news.events.coverPresets.footballTurf',
   },
   {
     id: 'tennis-pro',
-    url: '/images/court-tennis-pro.jpg',
+    url: '/images/news/news-tennis-aerial.jpg',
     sportHint: 'Tennis',
     labelKey: 'news.events.coverPresets.tennisPro',
   },
   {
     id: 'basketball-indoor',
-    url: '/images/real-basketball-indoor.jpg',
+    url: '/images/news/news-tournament-arena.jpg',
     sportHint: 'Basketball',
     labelKey: 'news.events.coverPresets.basketballIndoor',
   },

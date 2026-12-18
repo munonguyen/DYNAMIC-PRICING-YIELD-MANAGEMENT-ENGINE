@@ -167,7 +167,7 @@ pipeline {
                         # 5. Invalidate CloudFront
                         aws cloudfront create-invalidation \
                           --distribution-id "${CLOUDFRONT_ID}" \
-                          --paths "/" "/index.html" "/images/rankings/*"
+                          --paths "/" "/index.html" "/images/rankings/*" "/images/news/*"
                     '''
                 }
             }
