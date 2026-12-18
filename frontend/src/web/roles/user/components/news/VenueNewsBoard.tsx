@@ -1,10 +1,12 @@
 import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useReducedMotion } from 'framer-motion';
 import { ArrowUpRight, ChevronDown, ChartNoAxesColumn, Plus, Trophy } from 'lucide-react';
 import type { NewsArticleItem } from '@shared/types/marketplace';
 import { TournamentEntry } from './TournamentEntry';
 import { isSafeExternalUrl, matchScore, registrationOpen, formatEventVnd } from './newsEventHelpers';
-import { deadline, sportCover, sportLabel, sportKey, vnDateKey, vnDay, vnPreviousDateKey, vnTime, type VenueStory } from './sportsDesk';
+import { resolveBoardShowcaseMedia } from './newsMediaCatalog';
+import { deadline, sportLabel, sportKey, vnDateKey, vnDay, vnPreviousDateKey, vnTime, type VenueStory } from './sportsDesk';
 
 export type VenueDraft = 'result' | 'registration' | 'fixture' | 'notice';
 interface BoardProps {
@@ -67,6 +69,7 @@ function SportGroup({ items, score, lang, onOpen, preview }: Pick<BoardProps, 'l
 
 export function VenueNewsBoard({ results, cups, sport, section, lang, onOpen, onCreate, nowMs, preview }: BoardProps) {
   const { t } = useTranslation();
+  const reduced = useReducedMotion();
   const [dateFilter, setDateFilter] = useState<'ALL' | 'TODAY' | 'YESTERDAY' | 'CUSTOM'>('ALL');
   const [customDate, setCustomDate] = useState('');
   const today = vnDateKey(nowMs);
@@ -103,15 +106,59 @@ export function VenueNewsBoard({ results, cups, sport, section, lang, onOpen, on
                 <Plus size={15} aria-hidden />{score ? t('news.board.postScore') : t('news.board.postCup')}
               </button>}
             </header>
-            {groups.size === 0 && <div className="sports-empty-board" style={{ '--sports-cover': 'url("' + (sport ? sportCover(sport) : score ? '/images/rankings/hero-stadium-bg.jpg' : '/images/rankings/trophy-showcase.jpg') + '")' } as CSSProperties}>
-              <div>
-                {sport && <span>{sport}</span>}
-                <h3>{t(!score ? 'news.board.noCups' : dateFilter === 'ALL' ? 'news.board.noResults' : 'news.desk.noDay')}</h3>
-                {!preview && !sport && !filterDay && !results.length && !cups.length && score && (
-                  <a className="sports-demo-link" href="?demo=1">{t('news.desk.tryDemo')}<ArrowUpRight size={14} aria-hidden /></a>
-                )}
-              </div>
-            </div>}
+            {groups.size === 0 && (() => {
+              const showcase = resolveBoardShowcaseMedia(kind, sport);
+              const showDemoAction = !preview && !sport && !filterDay;
+              return (
+                <div
+                  className="sports-empty-board"
+                  style={{ '--sports-cover': `url("${showcase.cover}")` } as CSSProperties}
+                >
+                  {!reduced && (showcase.videoWebm || showcase.videoMp4) && (
+                    <video
+                      className="sports-empty-video"
+                      poster={showcase.cover}
+                      autoPlay
+                      muted
+                      loop
+                      playsInline
+                      preload="metadata"
+                      aria-hidden="true"
+                    >
+                      {showcase.videoWebm && <source src={showcase.videoWebm} type="video/webm" />}
+                      {showcase.videoMp4 && <source src={showcase.videoMp4} type="video/mp4" />}
+                    </video>
+                  )}
+                  <div className="sports-empty-content">
+                    {sport && <span>{sport}</span>}
+                    <h3>{t(!score ? 'news.board.noCups' : dateFilter === 'ALL' ? 'news.board.noResults' : 'news.desk.noDay')}</h3>
+                    {dateFilter === 'ALL' && (
+                      <p className="sports-empty-sub">
+                        {t(score ? 'news.board.noResultsSub' : 'news.board.noCupsSub')}
+                      </p>
+                    )}
+                    <div className="sports-empty-actions">
+                      {showDemoAction && (
+                        <a className="sports-demo-link" href="?demo=1">
+                          {t(score ? 'news.desk.tryDemo' : 'news.board.tryDemoCups')}
+                          <ArrowUpRight size={14} aria-hidden />
+                        </a>
+                      )}
+                      {onCreate && (
+                        <button
+                          type="button"
+                          className="sports-empty-create"
+                          onClick={() => onCreate(kind)}
+                        >
+                          <Plus size={14} aria-hidden />
+                          <span>{score ? t('news.board.postScore') : t('news.board.postCup')}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
             {Array.from(groups, ([key, items]) => (
               <SportGroup preview={preview} key={key} items={items} score={score} lang={lang} onOpen={onOpen} />
             ))}

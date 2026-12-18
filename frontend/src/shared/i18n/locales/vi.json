@@ -633,7 +633,11 @@
       "contextError": "Không tải được quyền cơ sở. Thử lại trước khi đăng.",
       "noVenue": "Tài khoản chưa được cấp quyền quản lý cơ sở đang hoạt động.",
       "tabs": "Quản lý tin tức và giải đấu",
-      "tab": { "overview": "Tổng quan", "posts": "Bài đăng", "tournaments": "Giải & Đăng ký" },
+      "tab": {
+        "overview": "Tổng quan",
+        "posts": "Bài đăng",
+        "tournaments": "Giải & Đăng ký"
+      },
       "metricPosts": "Bài trong danh sách hiện tại",
       "metricUpcoming": "Sắp diễn ra trong danh sách",
       "metricEntries": "Đăng ký của các giải hiển thị",
@@ -2022,7 +2026,10 @@
       "scoreA": "Điểm đội A",
       "scoreB": "Điểm đội B",
       "cupHelp": "Thêm liên kết HTTPS hoặc số điện thoại để mở đăng ký. Nếu không đặt hạn, đăng ký sẽ đóng khi giải bắt đầu.",
-      "needContact": "Thêm liên kết hoặc số điện thoại và chọn hạn đăng ký trong tương lai."
+      "needContact": "Thêm liên kết hoặc số điện thoại và chọn hạn đăng ký trong tương lai.",
+      "noResultsSub": "Tỷ số trận đấu từ các cụm sân đối tác sẽ cập nhật trực tiếp tại đây ngay khi kết thúc trận.",
+      "noCupsSub": "Các giải đấu giao lưu và giải mở rộng nhận đăng ký trực tuyến sẽ hiển thị ngay khi ban tổ chức công bố.",
+      "tryDemoCups": "Xem giải đấu mẫu"
     },
     "categories": {
       "NOTICE": "Thông báo từ sân",

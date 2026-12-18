@@ -4,7 +4,7 @@ import type {
   NewsEventDetails,
   NewsLayout,
 } from '@shared/types/marketplace';
-import { resolveCourtThumbnail } from '@shared/data/courtServicesData';
+import { resolveNewsMedia } from './newsMediaCatalog';
 
 export const VN_TIMEZONE = 'Asia/Ho_Chi_Minh';
 export const VN_UTC_OFFSET = '+07:00';
@@ -49,7 +49,7 @@ export interface NewsCoverPreset {
 export const NEWS_COVER_PRESETS: NewsCoverPreset[] = [
   {
     id: 'pickleball-dome',
-    url: '/images/court-pickleball-dome.jpg',
+    url: '/images/court-pickleball-indoor.jpg',
     sportHint: 'Pickleball',
     labelKey: 'news.events.coverPresets.pickleballDome',
   },
@@ -153,11 +153,10 @@ export function deriveEventTemporalStatus(
   return 'UPCOMING';
 }
 
-export function resolveArticleCover(article: Pick<NewsArticleItem, 'coverImageUrl' | 'event'>): string {
-  if (article.coverImageUrl && article.coverImageUrl.trim()) {
-    return article.coverImageUrl.trim();
-  }
-  return resolveCourtThumbnail('', article.event?.sportName);
+export function resolveArticleCover(
+  article: Pick<NewsArticleItem, 'coverImageUrl' | 'event'> & Partial<Pick<NewsArticleItem, 'category'>>
+): string {
+  return resolveNewsMedia(article).cover;
 }
 
 export const MAX_EVENT_CAPACITY = 100_000;

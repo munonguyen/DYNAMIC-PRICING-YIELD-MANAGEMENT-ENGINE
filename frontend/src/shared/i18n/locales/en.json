@@ -633,7 +633,11 @@
       "contextError": "Unable to load your venue permissions. Publishing is unavailable until you retry.",
       "noVenue": "This account has no active venue management access.",
       "tabs": "News and tournament management",
-      "tab": { "overview": "Overview", "posts": "Posts", "tournaments": "Tournaments & entries" },
+      "tab": {
+        "overview": "Overview",
+        "posts": "Posts",
+        "tournaments": "Tournaments & entries"
+      },
       "metricPosts": "Posts in the current list",
       "metricUpcoming": "Upcoming in the current list",
       "metricEntries": "Entries across listed tournaments",
@@ -2022,7 +2026,10 @@
       "scoreA": "Team A score",
       "scoreB": "Team B score",
       "cupHelp": "Add an HTTPS link or phone number to open registration. Registration closes at kickoff unless you set an earlier deadline.",
-      "needContact": "Provide a link or phone number and a future deadline."
+      "needContact": "Provide a link or phone number and a future deadline.",
+      "noResultsSub": "Verified match scores published by partner venues will appear here as soon as games conclude.",
+      "noCupsSub": "Open tournaments with online roster registration will appear here once published by venue organizers.",
+      "tryDemoCups": "Explore sample tournaments"
     },
     "categories": {
       "NOTICE": "Venue notice",
